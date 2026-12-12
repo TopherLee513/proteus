@@ -122,6 +122,25 @@ visible file picker entries alphabetically, hides dot entries, and uses a red
 ImGui palette. This is a build check only; interactive GUI behavior was not
 exercised in this session.
 
+## PS3 SDK-root compiler path repair (2026-12-12)
+
+The PS3 wrapper now seeds `PS3DEV` from `PROTEUS_SDK_ROOT` before including a
+vendor toolchain. This fixes nested vendor files that derive an incomplete SDK
+root from their own directory. It also corrects a missing C or C++ compiler
+path using candidates under the selected root. A focused fixture clears
+inherited `PS3DEV`, uses a nested vendor toolchain, and checks both compilers
+under the fixture SDK root. It passed with
+`cmake -DTEST_ROOT=/tmp/proteus-ps3-compiler-regression-2 -DPROTEUS_TOOLCHAIN=<checkout>/cmake/toolchains/Proteus.cmake -P tests/ps3_cxx_compiler_test.cmake`.
+
+No SDK installer or upstream SDK build script was executed. The SDK Manager
+supports devkitPro package groups through dkp-pacman, checksum-verified SDK
+archives through explicit URL/SHA256 input, and the LibXenon source recipe when
+a full commit is supplied. PS3Dev's source build spans separately pinned
+repositories and remains documented/manual; the Manager can install a selected
+PS3Dev release archive. The GUI compile check did not finish after CMake
+regenerated its build tree, so the new revision/archive input widgets are not
+reported as compiled here.
+
 The Engine's SDL2 renderer, mixer, raylib SDL bridge, GX2 clear adapter, RSX
 clear adapter, and the game testbed were moved to C++ translation units while
 retaining C ABI headers. The Engine built for Wii, Wii U, and PS3. The C++ game

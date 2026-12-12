@@ -34,58 +34,62 @@ Example command shape (replace the version placeholders with values shown by
 
 ## devkitPro
 
-Install devkitPro pacman using the current OS-specific official setup, then
-update the package databases and install the target group (for Wii U,
-`wiiu-dev`; for Wii, `wii-dev`; for GameCube, `gamecube-dev`). On supported
-setups, use `dkp-pacman -Syu` for a system update and `dkp-pacman -S <group>` for
-a platform group. Keep `DEVKITPRO` and the toolchain-specific root such as
-`DEVKITPPC` set to the installed tree. Use devkitPro's pacman for package
-updates instead of rebuilding vendor portlibs manually. The Workbench package
-browser invokes package operations only on explicit user action.
+Install devkitPro pacman using the current OS-specific official setup. The SDK
+Manager does not bootstrap pacman itself. Once installed, its package browser
+can update packages or install the target group (Wii U `wiiu-dev`, Wii
+`wii-dev`, GameCube `gamecube-dev`) after confirmation. The equivalent commands
+are `dkp-pacman -Syu` and `dkp-pacman -S <group>`. Keep `DEVKITPRO` and the
+toolchain-specific root such as `DEVKITPPC` set to the installed tree. Use
+devkitPro pacman to maintain SDK and portlib packages instead of rebuilding
+those vendor packages manually. The official pacman release notes provide
+OS-specific installation guidance and warn against manually installing its
+Debian package on other distributions.
 
 ## PS3
 
-The supported community path is the `ps3dev/ps3dev` build orchestration with
-`ps3dev/ps3toolchain`, PSL1GHT, and `ps3libraries`. Install prerequisites from
-its `prepare.sh` after reviewing it; it runs the host package manager. Choose a
-user-owned absolute `PS3DEV` prefix, keep `PSL1GHT` pointed where the selected
-build expects it, and pin the orchestrator and component refs for repeatable
-source builds. `build-all.sh` defaults to a prebuilt toolchain release. Set
-`LOCAL_TOOLCHAIN_BUILD=1` only when intentionally building the compiler from
-source; that path is slower and more sensitive to host compiler, Python,
-autotools, and library discovery. The project publishes prebuilt releases and a
-Debian 12 Docker build recipe as alternative ways to get a consistent host
-environment. Keep the installed SDK path outside the checkout/build path.
+The supported community path is the `ps3dev/ps3dev` orchestrator, which brings
+together `ps3dev/ps3toolchain`, PSL1GHT, and `ps3libraries`. Upstream recommends
+its prebuilt release as the quickstart: extract it into the `PS3DEV` prefix,
+set `PSL1GHT` (normally the same prefix), and add its `bin`, `ppu/bin`, and
+`spu/bin` directories to `PATH`. Verify with `ppu-gcc --version`. The SDK
+Manager can install a selected HTTPS archive when its URL and SHA256 are
+entered; it will not choose an ambiguous release asset or execute an upstream
+installer automatically. Choose a new user-owned prefix for each update.
 
-The workflow can build from a checkout or use the upstream prebuilt compiler
-release. For a prebuilt update, use a new `PS3DEV` directory and select an
-explicit release tag; avoid overlaying a working toolchain. For a source build,
-set `LOCAL_TOOLCHAIN_BUILD=1` and pin `PS3TOOLCHAIN_REF`, `PSL1GHT_REF`, and
-`PS3LIBRARIES_REF` to reviewed full commits before running the appropriate
-`build-all.sh` stages. The upstream `prepare.sh` and build scripts execute
-host package/build commands, so review them before running.
+For a source build, clone the orchestrator, install its documented host
+prerequisites, and review the scripts before running them. `prepare.sh` invokes
+the host package manager, so do not run it from the manager as an unreviewed
+step. Set absolute `PS3DEV` and `PSL1GHT` values and use `build-all.sh 1` then
+`build-all.sh 2 3` for staged builds. Set `LOCAL_TOOLCHAIN_BUILD=1` when stage 1
+should build the compiler from source; otherwise it uses a prebuilt toolchain
+release. Pin `PS3TOOLCHAIN_REF`, `PSL1GHT_REF`, and `PS3LIBRARIES_REF` for a
+repeatable source build. The upstream project documents Debian 12 as a Docker
+build environment. Its default component refs can move, so an unpinned build
+is not reproducible.
 
-Typical prebuilt flow after reviewing the scripts and selecting a new prefix:
+For a source build, clone the orchestrator and install its host prerequisites
+separately. `prepare.sh` installs host packages; it is not an SDK-prefix
+installer. Then set `PS3DEV="$HOME/opt/ps3dev/<release>"`, set
+`PS3DEV_BUILD_DIR` to a separate build cache, and run `build-all.sh 1` followed
+by `build-all.sh 2 3`. For source toolchain compilation, set
+`LOCAL_TOOLCHAIN_BUILD=1` and supply reviewed full commit IDs using
+`PS3TOOLCHAIN_REF`, `PSL1GHT_REF`, and `PS3LIBRARIES_REF`. Use a distinct prefix
+for each candidate build.
 
-```sh
-git clone https://github.com/ps3dev/ps3dev.git
-cd ps3dev
-./prepare.sh
-export PS3DEV="$HOME/opt/ps3dev/<release>"
-export PS3DEV_BUILD_DIR="$HOME/.cache/ps3dev/<release>"
-PS3TOOLCHAIN_RELEASE_TAG="<reviewed-release-tag>" ./build-all.sh 1
-./build-all.sh 2 3
-```
-
-For source builds, set `LOCAL_TOOLCHAIN_BUILD=1` and supply reviewed full
-commit IDs via `PS3TOOLCHAIN_REF`, `PSL1GHT_REF`, and `PS3LIBRARIES_REF` before
-the corresponding stages. `prepare.sh` installs host packages; it is not a
-Proteus SDK-prefix installer. Use a distinct prefix for each candidate build.
+In the SDK Manager, choose **archive** acquisition, enter the selected release
+asset's HTTPS URL and published SHA256, review **Plan SDK install**, then confirm
+**Install selected SDK**. The manager extracts into its managed SDK directory
+and verifies toolchain discovery. The PS3 source orchestrator requires multiple
+separately pinned repositories, so its source build is a manual workflow at
+present.
 
 Proteus checks `PS3DEV` before `PSL1GHT`, searches PS3Dev PPU toolchain paths,
-and reports `ppu-gcc` and `ppu-g++` separately. The CMake wrapper corrects a
-vendor toolchain that leaves C++ on the C driver when the matching PPU C++
-compiler is present. Portlibs under `PS3DEV/portlibs/ppu` and
+and reports `ppu-gcc` and `ppu-g++` separately. CMake environment references
+use `$ENV{PS3DEV}`; `${PS3DEV}` is a CMake variable and can be stale in a reused
+build directory. The wrapper now resolves C and C++ drivers from the selected
+SDK root after loading the vendor file when its compiler path does not exist.
+Always use a fresh CMake binary directory after changing SDK roots. Portlibs
+under `PS3DEV/portlibs/ppu` and
 `PSL1GHT/portlibs/ppu` are searched before the Proteus-managed prefix.
 
 ### PS3DEV host-library version conflicts
@@ -132,11 +136,18 @@ layouts are not interchangeable. nxdk prerequisites are host tools (LLVM/Clang,
 LLD, make, bison/flex, Git, CMake); clone with submodules, activate with
 `bin/activate`, and use a reviewed source revision. Update by selecting a
 reviewed new commit and rebuilding, rather than mutating a dirty SDK checkout.
-LibXenon documents a source build via `build-xenon-toolchain toolchain`, then
-`libxenon` and optionally `libs`; select a user-owned `PREFIX` and set
-`DEVKITXENON` to that same prefix. These recipes can download and compile code,
-so Proteus requires explicit review/approval before execution. XSDK is a
-separate project whose provenance and licensing need review.
+LibXenon documents Linux prerequisites (`flex`, `bison`, multilib GCC on x86_64,
+GMP, MPFR, MPC, texinfo, Git, build tools, wget, and file), then
+`toolchain/build-xenon-toolchain toolchain`; follow with `libxenon` and
+optionally `libs`. Set a user-owned `PREFIX` and `DEVKITXENON` to that same
+prefix. The SDK Manager has a source recipe for those stages; enter a reviewed
+full commit in **Pinned source commit**, inspect the generated plan, then
+confirm. The upstream script also downloads compiler and auxiliary sources
+without a complete digest lock, and has a privilege fallback for unwritable
+prefixes. Keep the prefix writable by the current user and review the script
+and URLs first. The recipe pins only the main checkout, so dependency downloads
+are not fully reproducible yet. XSDK is a separate project whose provenance
+and licensing need review.
 
 For LibXenon, the documented build sequence is `build-xenon-toolchain toolchain`,
 then `libxenon`, and optionally `libs`. Pass the same user-owned `PREFIX` each
@@ -169,7 +180,8 @@ cd nxdk
 
 - [Android NDK with CMake](https://developer.android.com/ndk/guides/cmake) and
   [Android SDK Manager](https://developer.android.com/tools/sdkmanager)
-- [devkitPro setup](https://devkitpro.org/wiki/Getting_Started)
+- [devkitPro setup](https://devkitpro.org/wiki/Getting_Started) and
+  [devkitPro pacman releases and OS-specific setup](https://github.com/devkitPro/pacman/releases/latest)
 - [PS3Dev toolchain](https://github.com/ps3dev/ps3toolchain) and
   [PS3Dev build environment](https://github.com/ps3dev/ps3dev),
   [PSL1GHT](https://github.com/ps3dev/PSL1GHT), and the
