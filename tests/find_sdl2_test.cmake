@@ -1,6 +1,7 @@
 if(NOT TEST_ROOT OR NOT MODULE_DIR OR NOT TOOLCHAIN_FILE OR NOT CMAKE_C_COMPILER OR NOT CMAKE_CXX_COMPILER)
   message(FATAL_ERROR "TEST_ROOT, MODULE_DIR, TOOLCHAIN_FILE, and C/C++ compilers are required")
 endif()
+file(REMOVE_RECURSE "${TEST_ROOT}")
 set(_sdk "${TEST_ROOT}/sdk")
 set(_sdk_build "${TEST_ROOT}/sdk-build")
 set(_src "${TEST_ROOT}/src")
@@ -109,7 +110,8 @@ file(WRITE "${_src}/main.c" [=[
 #include <proteus/sdl2.h>
 int main(void) { int status = proteus_sdl2_init(); proteus_sdl2_shutdown(); return status; }
 ]=])
-execute_process(COMMAND "${CMAKE_COMMAND}" -S "${_src}" -B "${_build}"
+execute_process(COMMAND "${CMAKE_COMMAND}" -E env --unset=DEVKITPRO --unset=PS3DEV --unset=PSL1GHT --unset=NXDK
+  "${CMAKE_COMMAND}" -S "${_src}" -B "${_build}"
   "-DCMAKE_TOOLCHAIN_FILE=${TOOLCHAIN_FILE}"
   "-DMODULE_DIR=${MODULE_DIR}"
   "-DEXPECTED_SDL2_ROOT=${_sdk}"

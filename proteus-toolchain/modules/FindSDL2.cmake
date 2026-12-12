@@ -1,8 +1,9 @@
 # Find the SDL2 port for the selected Proteus target.
 #
-# Resolution order: explicit portlib root, Proteus overlay, SDK root and known
-# SDK portlib locations. Native builds may then use normal CMake/pkg-config
-# discovery. Cross builds never fall back to host package discovery.
+# Resolution order: explicit and discovered SDK/community portlib roots,
+# remaining SDK root, then Proteus-managed overlay. Native builds may then use
+# normal CMake/pkg-config discovery. Cross builds never fall back to host
+# package discovery.
 include(FindPackageHandleStandardArgs)
 
 set(_proteus_sdl2_platform "${PROTEUS_PLATFORM}")
@@ -11,33 +12,8 @@ if(_proteus_sdl2_platform STREQUAL "psvita")
   set(_proteus_sdl2_platform vita)
 endif()
 
-set(_proteus_sdl2_roots)
-if(PROTEUS_PORTLIB_ROOT)
-  list(APPEND _proteus_sdl2_roots "${PROTEUS_PORTLIB_ROOT}")
-endif()
-if(PROTEUS_PREFIX)
-  list(APPEND _proteus_sdl2_roots "${PROTEUS_PREFIX}")
-endif()
-if(PROTEUS_SDK_ROOT)
-  list(APPEND _proteus_sdl2_roots "${PROTEUS_SDK_ROOT}")
-endif()
-
-if(_proteus_sdl2_platform MATCHES "^(wii|gamecube)$" AND DEFINED ENV{DEVKITPRO})
-  list(APPEND _proteus_sdl2_roots "$ENV{DEVKITPRO}/portlibs/${_proteus_sdl2_platform}")
-elseif(_proteus_sdl2_platform STREQUAL "wiiu" AND DEFINED ENV{DEVKITPRO})
-  list(APPEND _proteus_sdl2_roots "$ENV{DEVKITPRO}/portlibs/wiiu")
-elseif(_proteus_sdl2_platform STREQUAL "ps3")
-  foreach(_root_var PS3DEV PSL1GHT)
-    if(DEFINED ENV{${_root_var}})
-      list(APPEND _proteus_sdl2_roots "$ENV{${_root_var}}/portlibs/ppu")
-    endif()
-  endforeach()
-elseif(_proteus_sdl2_platform STREQUAL "xbox" AND DEFINED ENV{NXDK})
-  # nxdk does not define a universal SDL2 install layout. Check common local
-  # port locations while allowing PROTEUS_PORTLIB_ROOT to take precedence.
-  list(APPEND _proteus_sdl2_roots "$ENV{NXDK}/ports/SDL2" "$ENV{NXDK}/ports/sdl2")
-endif()
-list(REMOVE_DUPLICATES _proteus_sdl2_roots)
+include("${CMAKE_CURRENT_LIST_DIR}/ProteusPortlibs.cmake")
+proteus_get_dependency_roots(_proteus_sdl2_roots)
 
 set(_proteus_sdl2_config_paths)
 foreach(_root IN LISTS _proteus_sdl2_roots)

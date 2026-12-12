@@ -9,3 +9,9 @@
 | GameCube, Switch, 3DS, PSP, Vita, PS2, PS4, Dreamcast, Xbox, Xbox 360, Android, Windows | Experimental wrappers. Target compilation and linking are unverified in the publication audit. |
 
 The console entries have no verified packaging, emulator, or physical hardware results. SDK detection and library inventory are reported separately from compiler and linker results. See the [verification record](../verification.md) for details.
+
+Cross-target package lookup checks existing SDK/community portlib prefixes
+before appending the Proteus-managed `platforms/<target>` prefix. The dispatcher
+records detected prefixes in `PROTEUS_SDK_PORTLIB_ROOTS`; see
+[`dependencies.md`](../dependencies.md) for supported path conventions and
+overrides. Finding a prefix does not imply that a library is present or usable.

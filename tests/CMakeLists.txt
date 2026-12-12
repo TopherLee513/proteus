@@ -15,6 +15,13 @@ add_test(NAME ps3_cxx_compiler_override
     "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ps3-cxx-fixture"
     "-DPROTEUS_TOOLCHAIN=${PROJECT_SOURCE_DIR}/cmake/toolchains/Proteus.cmake"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/ps3_cxx_compiler_test.cmake")
+add_test(NAME sdk_portlib_root_order
+  COMMAND ${CMAKE_COMMAND}
+    "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/portlib-roots-fixture"
+    "-DTOOLCHAIN_FILE=${PROJECT_SOURCE_DIR}/cmake/toolchains/Proteus.cmake"
+    "-DC_COMPILER=${CMAKE_C_COMPILER}"
+    "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/portlib_roots_test.cmake")
 add_test(NAME find_sdl2_target_prefix
   COMMAND ${CMAKE_COMMAND}
     -DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/sdl2-fixture

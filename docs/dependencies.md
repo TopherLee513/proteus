@@ -15,9 +15,25 @@ Engine when building all three with the same toolchain.
 
 ## Target dependency discovery
 
-Proteus toolchains put the selected SDK and managed target prefix in
-`CMAKE_FIND_ROOT_PATH`, and set cross-build find modes so packages, headers,
-and libraries resolve for the target. Native builds may use host dependencies.
+Proteus toolchains discover SDK/community portlib directories and place those
+before Proteus-managed target prefixes in `CMAKE_PREFIX_PATH`,
+`CMAKE_FIND_ROOT_PATH`, package finders, and target-only `pkg-config` search
+paths. For example, devkitPro targets use
+`DEVKITPRO/portlibs/<platform>`, PS3 checks `PS3DEV/portlibs/ppu` and
+`PSL1GHT/portlibs/ppu`, and original Xbox checks `NXDK/portlibs` plus its
+`ports` layouts. Existing paths are recorded in the CMake cache as
+`PROTEUS_SDK_PORTLIB_ROOTS` and printed during configure. Set
+`PROTEUS_PORTLIB_ROOT` or `PROTEUS_PORTLIB_ROOTS` to add explicit SDK/community
+locations. The Proteus workspace prefix is appended after these SDK paths, so
+an SDK package wins when the same library exists in both places. Native builds
+may use host dependencies.
+
+The toolchain does not replace the SDK compiler sysroot or rewrite vendor
+package metadata through the Proteus overlay. `PKG_CONFIG_LIBDIR` contains
+SDK portlib metadata directories first and Proteus-managed metadata last;
+`PKG_CONFIG_SYSROOT_DIR` is left to the SDK/toolchain. Missing SDK directories
+are skipped. Discovery is path evidence only and does not validate package
+architecture or linking.
 Use CMake's built-in find modules for common libraries rather than maintaining
 copies of CMake's package logic:
 

@@ -57,9 +57,19 @@ if(NOT _proteus_native)
   set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
   set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
   set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
-  # Managed packages only by default; vendor pkg-config needs explicit adapter policy.
-  set(ENV{PKG_CONFIG_LIBDIR} "${PROTEUS_PREFIX}/lib/pkgconfig:${PROTEUS_PREFIX}/share/pkgconfig")
+  # Search SDK/community portlib metadata first, then Proteus-managed packages.
+  # Keep pkg-config target-only while preserving any SDK-provided sysroot
+  # rewriting instead of incorrectly rewriting vendor paths through our overlay.
+  include("${CMAKE_CURRENT_LIST_DIR}/../modules/ProteusPortlibs.cmake")
+  proteus_discover_sdk_portlibs(_proteus_pc_roots)
+  set(_proteus_pc_dirs)
+  foreach(_root IN LISTS _proteus_pc_roots)
+    list(APPEND _proteus_pc_dirs "${_root}/lib/pkgconfig" "${_root}/share/pkgconfig")
+  endforeach()
+  list(APPEND _proteus_pc_dirs "${PROTEUS_PREFIX}/lib/pkgconfig" "${PROTEUS_PREFIX}/share/pkgconfig")
+  list(REMOVE_DUPLICATES _proteus_pc_dirs)
+  string(REPLACE ";" ":" _proteus_pc_libdir "${_proteus_pc_dirs}")
+  set(ENV{PKG_CONFIG_LIBDIR} "${_proteus_pc_libdir}")
   set(ENV{PKG_CONFIG_PATH} "")
-  set(ENV{PKG_CONFIG_SYSROOT_DIR} "${PROTEUS_PREFIX}")
 endif()
 message(STATUS "Proteus: ${_p}; SDK=${PROTEUS_SDK_TOOLCHAIN}; overlay=${PROTEUS_SYSROOT}")
