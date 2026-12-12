@@ -1,6 +1,10 @@
 #include <proteus/sdl2.h>
 #include <proteus/raylib_sdl2.h>
 #include <SDL.h>
+#ifdef TEST_ENGINE_IMGUI
+#include <proteus/imgui_sdl2.h>
+#include <imgui.h>
+#endif
 #ifdef TEST_IMGUI
 #include <imgui.h>
 #include <imgui_impl_sdl2.h>
@@ -14,10 +18,25 @@ int main(int, char **) {
         proteus_sdl2_shutdown();
         return 1;
     }
-    SDL_Renderer *renderer = static_cast<SDL_Renderer *>(platform.renderer);
-    SDL_SetRenderDrawColor(renderer, 32, 64, 96, 255);
-    SDL_RenderClear(renderer);
+    int result = proteus_raylib_sdl2_show(&platform);
+    result |= proteus_raylib_sdl2_clear(&platform, 32, 64, 96, 255);
+    result |= proteus_raylib_sdl2_fill_rect(&platform, 20, 20, 80, 48, 255, 32, 64, 255);
+#ifdef TEST_ENGINE_IMGUI
+    auto *ui = proteus_imgui_sdl2_create(platform.window, platform.renderer);
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) proteus_imgui_sdl2_event(ui, &event);
+    if (proteus_imgui_sdl2_begin(ui)) {
+        ImGui::Begin("Proteus");
+        ImGui::TextUnformatted("Engine ImGui target probe");
+        ImGui::End();
+        if (!proteus_imgui_sdl2_render(ui)) result = 1;
+    } else {
+        result = 1;
+    }
+    proteus_imgui_sdl2_destroy(ui);
+#endif
 #ifdef TEST_IMGUI
+    auto *renderer = static_cast<SDL_Renderer *>(platform.renderer);
     ImGui::CreateContext();
     if (!ImGui_ImplSDL2_InitForSDLRenderer(static_cast<SDL_Window *>(platform.window), renderer)) return 1;
     if (!ImGui_ImplSDLRenderer2_Init(renderer)) return 1;
@@ -35,5 +54,5 @@ int main(int, char **) {
     proteus_raylib_sdl2_present(&platform);
     proteus_raylib_sdl2_close(&platform);
     proteus_sdl2_shutdown();
-    return 0;
+    return result ? 1 : 0;
 }

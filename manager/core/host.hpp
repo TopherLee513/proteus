@@ -8,8 +8,8 @@ namespace proteus::host {
 namespace fs=std::filesystem;
 using Args=std::vector<std::string>;
 using Log=std::function<void(const std::string&)>;
-struct Profile { std::string platform="linux", sdk, toolchain, url, revision, kind="git", sha256, environment; };
-struct SDKRecipe { std::string platform, name, url, group; };
+struct Profile { std::string platform="linux", sdk, toolchain, url, revision, kind="git", sha256, environment; std::string c_compiler, cxx_compiler, discovery_status; bool detected=false, toolchain_valid=false; };
+struct SDKRecipe { std::string platform, name, url, group, install_method, update_method, community_url; };
 const std::vector<SDKRecipe>& sdk_catalog();
 struct RepoLocation { std::string role, kind, provider, url, revision, path, package; };
 struct PortlibPort { std::string platform; RepoLocation source; };
@@ -17,7 +17,7 @@ struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstre
 fs::path portlib_manifest_path();
 std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest);
 struct InstalledPort { std::string name, config; std::size_t files=0, missing=0; };
-struct Project { std::string name="sample", source, config="Release", options; int jobs=2; };
+struct Project { std::string name="sample", source, config="Release", options, android_abi="arm64-v8a"; int android_api=24, jobs=2; };
 class Workspace {
 public:
  fs::path root;

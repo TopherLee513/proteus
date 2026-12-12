@@ -1,4 +1,5 @@
 #include <SDL.h>
+#include <proteus/sdl2.h>
 #include <proteus/sdl2_compat.h>
 #include <proteus/image.h>
 #include <proteus/mixer.h>
@@ -16,12 +17,15 @@ typedef struct Options {
     const char *sound;
     const char *host;
     const char *video;
+    const char *json;
+    const char *gltf;
+    int require_input;
     int port;
     int frames;
 } Options;
 
 static void usage(const char *program) {
-    printf("Usage: %s [--image file] [--sound wav] [--connect host port] [--video file] [--frames count]\n", program);
+    printf("Usage: %s [--image png] [--sound wav|mp3] [--json file] [--gltf file] [--connect host port] [--video file] [--frames count] [--require-input]\n", program);
 }
 
 static int parse_options(int argc, char **argv, Options *options) {
@@ -41,6 +45,12 @@ static int parse_options(int argc, char **argv, Options *options) {
             options->port = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--video") == 0 && i + 1 < argc) {
             options->video = argv[++i];
+        } else if (strcmp(argv[i], "--json") == 0 && i + 1 < argc) {
+            options->json = argv[++i];
+        } else if (strcmp(argv[i], "--gltf") == 0 && i + 1 < argc) {
+            options->gltf = argv[++i];
+        } else if (strcmp(argv[i], "--require-input") == 0) {
+            options->require_input = 1;
         } else if (strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
             options->frames = atoi(argv[++i]);
             if (options->frames < 1) return -1;
@@ -50,21 +60,50 @@ static int parse_options(int argc, char **argv, Options *options) {
             return -1;
         }
     }
+    if (options->require_input && !options->frames) {
+        fprintf(stderr, "--require-input needs a finite --frames count\n");
+        return -1;
+    }
     return 0;
 }
 
+#if PROTEUS_TESTBED_HAS_JSON
+int proteus_testbed_json(const char *path);
+#endif
+#if PROTEUS_TESTBED_HAS_GLTF
+int proteus_testbed_gltf(const char *path);
+#endif
+
 int main(int argc, char **argv) {
-    Options options = {0};
-    SDL_Window *window = NULL;
-    SDL_Renderer *renderer = NULL;
-    SDL_Texture *image_texture = NULL;
+    Options options{};
+    SDL_Window *window = nullptr;
+    SDL_Renderer *renderer = nullptr;
+    SDL_Texture *image_texture = nullptr;
     SDL_Event event;
-    ProteusImage image = {0, 0, NULL};
+    SDL_Joystick *joystick = nullptr;
+    int observed_input = 0;
+    ProteusImage image{0, 0, nullptr};
     int mixer_open = 0;
     int network_open = 0;
     int failed = 0;
     int running = 1;
     int frame = 0;
+#ifdef PROTEUS_TESTBED_ASSET_DIR
+    if (argc <= 1) {
+#if PROTEUS_TESTBED_HAS_IMAGE
+        options.image = PROTEUS_TESTBED_ASSET_DIR "/image.png";
+#endif
+#if PROTEUS_TESTBED_HAS_MIXER
+        options.sound = PROTEUS_TESTBED_ASSET_DIR "/" PROTEUS_TESTBED_DEFAULT_SOUND;
+#endif
+#if PROTEUS_TESTBED_HAS_JSON
+        options.json = PROTEUS_TESTBED_ASSET_DIR "/config.json";
+#endif
+#if PROTEUS_TESTBED_HAS_GLTF
+        options.gltf = PROTEUS_TESTBED_ASSET_DIR "/model.gltf";
+#endif
+    }
+#endif
     int parsed = parse_options(argc, argv, &options);
 
     if (parsed > 0) return 0;
@@ -97,9 +136,38 @@ int main(int argc, char **argv) {
         SDL_Quit();
         return 1;
     }
-    renderer = SDL_CreateRenderer(window, -1,
-        SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!renderer) renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+    renderer = static_cast<SDL_Renderer *>(proteus_sdl2_create_renderer(window));
+    if (!renderer) {
+        fprintf(stderr, "Renderer creation failed: %s\n", SDL_GetError());
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+    SDL_RendererInfo renderer_info;
+    if (SDL_GetRendererInfo(renderer, &renderer_info) == 0)
+        printf("Renderer: %s (%s)\n", renderer_info.name,
+               renderer_info.flags & SDL_RENDERER_ACCELERATED ? "reports acceleration" : "software or unreported acceleration");
+    if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) == 0) {
+        if (SDL_NumJoysticks() > 0) joystick = SDL_JoystickOpen(0);
+    } else {
+        fprintf(stderr, "Joystick subsystem unavailable: %s\n", SDL_GetError());
+    }
+    if (options.json) {
+#if PROTEUS_TESTBED_HAS_JSON
+        failed |= proteus_testbed_json(options.json);
+#else
+        fprintf(stderr, "JSON probe requires a jsoncpp target source checkout\n");
+        failed = 1;
+#endif
+    }
+    if (options.gltf) {
+#if PROTEUS_TESTBED_HAS_GLTF
+        failed |= proteus_testbed_gltf(options.gltf);
+#else
+        fprintf(stderr, "glTF probe requires PROTEUS_TESTBED_CGLTF_INCLUDE\n");
+        failed = 1;
+#endif
+    }
 
     if (options.image) {
 #if PROTEUS_TESTBED_HAS_IMAGE
@@ -111,7 +179,7 @@ int main(int argc, char **argv) {
             if (renderer) {
                 image_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
                     SDL_TEXTUREACCESS_STATIC, image.width, image.height);
-                if (!image_texture || SDL_UpdateTexture(image_texture, NULL, image.rgba,
+                if (!image_texture || SDL_UpdateTexture(image_texture, nullptr, image.rgba,
                     image.width * 4) != 0) {
                     fprintf(stderr, "Image texture upload failed: %s\n", SDL_GetError());
                     failed = 1;
@@ -131,7 +199,10 @@ int main(int argc, char **argv) {
             failed = 1;
         } else {
             mixer_open = 1;
-            if (proteus_mixer_play(options.sound) != 0) {
+            const char *extension = strrchr(options.sound, '.');
+            int result = extension && SDL_strcasecmp(extension, ".mp3") == 0
+                ? proteus_mixer_play_mp3(options.sound) : proteus_mixer_play(options.sound);
+            if (result != 0) {
                 fprintf(stderr, "Sound playback failed: %s\n", proteus_mixer_error());
                 failed = 1;
             } else {
@@ -184,13 +255,34 @@ int main(int argc, char **argv) {
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE))
                 running = 0;
+            if (event.type == SDL_JOYDEVICEADDED && !joystick)
+                joystick = SDL_JoystickOpen(event.jdevice.which);
+            if (event.type == SDL_JOYDEVICEREMOVED && joystick &&
+                SDL_JoystickInstanceID(joystick) == event.jdevice.which) {
+                SDL_JoystickClose(joystick);
+                joystick = nullptr;
+            }
+            if (!observed_input && (event.type == SDL_KEYDOWN || event.type == SDL_MOUSEBUTTONDOWN ||
+                event.type == SDL_FINGERDOWN || event.type == SDL_JOYBUTTONDOWN ||
+                (event.type == SDL_JOYAXISMOTION && (event.jaxis.value > 16000 || event.jaxis.value < -16000)))) {
+                observed_input = 1;
+                printf("Input event observed: %u\n", (unsigned)event.type);
+            }
         }
         if (renderer) {
-            SDL_SetRenderDrawColor(renderer, 24, 32, 48, 255);
-            SDL_RenderClear(renderer);
+            if (SDL_SetRenderDrawColor(renderer, 24, observed_input ? 80 : 32, 48, 255) < 0 ||
+                SDL_RenderClear(renderer) < 0) {
+                fprintf(stderr, "Frame rendering failed: %s\n", SDL_GetError());
+                failed = 1;
+                break;
+            }
             if (image_texture) {
-                SDL_Rect destination = {0, 0, image.width, image.height};
-                SDL_RenderCopy(renderer, image_texture, NULL, &destination);
+                SDL_Rect destination{0, 0, image.width, image.height};
+                if (SDL_RenderCopy(renderer, image_texture, nullptr, &destination) < 0) {
+                    fprintf(stderr, "Image drawing failed: %s\n", SDL_GetError());
+                    failed = 1;
+                    break;
+                }
             }
             SDL_RenderPresent(renderer);
         }
@@ -198,6 +290,12 @@ int main(int argc, char **argv) {
         if (options.frames && frame >= options.frames) running = 0;
         SDL_Delay(16);
     }
+
+    if (options.require_input && !observed_input) {
+        fprintf(stderr, "No input event observed\n");
+        failed = 1;
+    }
+    if (joystick) SDL_JoystickClose(joystick);
 
     if (image_texture) SDL_DestroyTexture(image_texture);
 #if PROTEUS_TESTBED_HAS_IMAGE

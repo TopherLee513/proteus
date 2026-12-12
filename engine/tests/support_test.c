@@ -37,6 +37,10 @@ int main(void) {
 #endif
     expect(proteus_sdl2_init() == 0, proteus_sdl2_error());
     expect(proteus_raylib_sdl2_open(&platform, 32, 32, "proteus-raylib-sdl2") == 0, proteus_raylib_sdl2_error());
+    expect(proteus_raylib_sdl2_show(&platform) == 0, "show SDL software window");
+    expect(proteus_raylib_sdl2_clear(&platform, 0, 0, 0, 255) == 0, "clear SDL software renderer");
+    expect(proteus_raylib_sdl2_fill_rect(&platform, 2, 2, 12, 9, 255, 32, 64, 255) == 0, "fill SDL rectangle");
+    expect(proteus_raylib_sdl2_fill_rect(&platform, 0, 0, 0, 12, 255, 0, 0, 255) != 0, "reject empty rectangle");
     proteus_raylib_sdl2_poll(&platform);
     proteus_raylib_sdl2_present(&platform);
     expect(platform.should_close == 0, "platform closed during probe");

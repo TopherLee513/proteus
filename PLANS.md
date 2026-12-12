@@ -9,6 +9,43 @@ Proteus has two release deliverables, the native Workbench and the portable runt
 | Runtime | `engine/` | C ABI core, SDL2 and companion libraries where available, raylib integration, and optional silent FFmpeg video. |
 | Host dependencies | `host-deps/` | Shared native prefix for build dependencies. Console builds use target SDKs and portlibs. |
 
-Follow [MILESTONES.md](MILESTONES.md) in order. First close the foundation and toolchain verification gaps, then improve project orchestration and portlib ownership. The Workbench alpha requires reproducible Linux and Wii U build workflows. The runtime alpha requires a Linux reference and a physical Wii U sample, including the GX2 vertical slice. PS3 is the next priority console. Godot integration follows both alpha gates in a separate downstream project.
+## ProteusSDK project and editor direction
+
+ProteusSDK is the project and editor layer above four independently usable
+parts: Proteus Engine (runtime and graphics backends), Proteus Toolchain
+(CMake target environments and build settings), Proteus SDK Manager (SDK and
+portlib discovery/management), and the Proteus Workbench services (project
+build and artifact workflows). The editor must compose these services without
+making Engine a requirement for arbitrary CMake builds.
+
+An editor project is a directory containing `project.proteus` at its root.
+That file is versioned JSON metadata, not a build script. The project browser
+lists directories with a valid manifest and reports malformed or unsupported
+manifests clearly. Machine-specific SDK paths, credentials, build directories
+and transient editor state do not belong in the shared project manifest.
+`docs/proteussdk-projects.md` defines the proposed manifest and scene model.
+
+Scenes use a Godot-inspired parent/child node tree, with Proteus-owned types
+and serialization. Initial root choices are empty `Node`, `Node2D`, `Node3D`,
+and `Control` (UI). Child nodes/resources can represent sprites, textures,
+audio players and other engine objects. This is a design direction, not an
+implemented scene editor or a claim of Godot file/API compatibility. Define
+stable ownership, lifecycle, coordinate, serialization and resource-reference
+rules before committing a public scene format. Keep Godot and godot-cpp
+integration downstream of the two alpha gates.
+
+## Engine and rendering direction
+
+Use SDL2 as the default platform layer for video, presentation, input, and audio where the target port implements them. Prefer the port's accelerated renderer and retain software rendering as a fallback. Use the same game testbed to establish a baseline for frame presentation, controller input, PNG, WAV and MP3 playback, JSON parsing, and glTF asset loading. Keep a target and feature matrix with separate compile, link, package, and device results.
+
+Prioritize Linux, Wii U, and PS3 for the renderer path. Follow with the existing Wii, GameCube, Android, Windows, Xbox, and Xbox 360 toolchain work as SDKs and SDL2 ports permit. Evaluate WebAssembly as a separate target with its own browser input, audio, and asset-loading behavior. Keep native GX2 and RSX rendering optional for features beyond SDL_Renderer. The raylib native adapters start with color conversion and clear on a caller-owned target.
+
+Keep SDK and project build services independently usable. Grow the desktop Workbench into ProteusSDK by adding project discovery, Engine-backed asset previews and scene tools, with the build services available to both the editor and CLI. Establish Proteus-native engine types and document their layout, coordinate conventions, serialization, and ownership. Evaluate adapters for Godot types and `godot-cpp` in the downstream Godot integration after both alpha gates pass.
+
+The Workbench UI has separate SDK Manager and Project Manager modes. SDK mode owns SDK detection, toolchain selection, installation guidance, devkitPro package operations, and target portlib management. Project mode owns repository selection, target SDK choice, CMake options, and build actions. Green SDK status means the manifest's expected paths were found; it is not compile or hardware verification. Use `recipes/sdk_manifest.json` as the setup metadata source and `docs/platforms/sdk-management.md` for user guidance.
+
+The future Proteus Engine Editor is a separate product layer built with Proteus Engine. Users create and edit Engine projects independently from target SDK selection; choosing an SDK selects a compile and packaging destination. A Godot project/export-template path remains a downstream integration. Optional pinned `godot-cpp` binding compile smoke tests can be used to assess compiler and ABI compatibility before that integration; they are disabled by default, require a full reviewed commit hash and user-provided source checkout, and do not establish Godot platform/runtime support. Keep `godot-cpp` out of the current runtime and Workbench dependency graph. Godot project loading, platform OS/display/audio/input adapters, export templates, and packaging remain downstream work.
+
+Follow [MILESTONES.md](MILESTONES.md) in order and see the [v1.0 roadmap](docs/roadmap-v1.0.md) for release scope. First close the foundation and toolchain verification gaps, then improve project orchestration and portlib ownership. The Workbench alpha requires reproducible Linux and Wii U build workflows. The runtime alpha requires a Linux reference and a physical Wii U sample, including the GX2 vertical slice. PS3 is the next priority console. ProteusSDK's project browser and native node/scene editor follow the alpha gates; Godot integration remains a separate downstream project.
 
 Use [verification.md](docs/verification.md) for recorded results and [platform status](docs/platforms/status.md) for current support. [AGENTS.md](AGENTS.md) defines engineering constraints and acceptance criteria.

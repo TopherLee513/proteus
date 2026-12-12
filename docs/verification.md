@@ -83,3 +83,67 @@ linked on all three targets after enabling ImGui's
 `IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS` option for cross builds. These probes
 verify compilation, linking, and artifact architecture. Console rendering,
 controller input, packaging, and hardware execution remain unverified.
+
+## Engine rendering layers (2026-12-12)
+
+Built and staged the optional ImGui SDL2 Engine target for Wii, Wii U, and PS3.
+The independent `engine-imgui` consumer linked a PowerPC executable on each
+target and included the new SDL2 software clear and rectangle APIs. The
+independent `native-clear` consumer also linked the installed GX2 adapter on
+Wii U and the installed RSX adapter on PS3. The latter probe references the
+native calls without allocating or presenting a GPU surface.
+The console ImGui builds used a Release profile with C++ optimization disabled
+for the probe. On Linux, all six Engine CTest checks passed and the installed
+`engine-imgui` consumer ran using SDL's dummy video and audio drivers.
+
+The standalone raylib port configured with the PS3 toolchain and built and
+installed a Release archive on Wii U. The installed Wii U archive linked into
+the independent raylib window and rectangle probe. After reconfiguring and
+reinstalling Engine, the same probe linked `proteus_raylib_version` from the
+exported Engine raylib target. The installed archive uses Proteus-prefixed QOI
+symbols and the pkg-config metadata names SDL2 as the private dependency. The
+console checks were compile and link checks.
+
+## SDK Workbench and C++ testbed follow-up (2026-12-12)
+
+The Workbench now reads SDK setup names and links from `recipes/sdk_manifest.json`.
+Synthetic SDK discovery fixtures verified Android NDK toolchain lookup, PS3
+`PS3DEV` priority over `PSL1GHT`, separate `ppu-gcc` and `ppu-g++` detection,
+and nxdk C/C++ compiler reporting. The PS3 toolchain wrapper also switches a
+vendor C++ compiler that incorrectly aliases the C driver to the matching PPU
+C++ compiler. A synthetic CMake toolchain fixture also verified that the PS3
+wrapper corrects a vendor file that points C++ at `ppu-gcc`. The GUI build
+succeeded; five selected manager CTest checks passed. Android was only checked with a synthetic NDK directory; no Android
+compile or link is claimed.
+
+The GUI now separates SDK Manager mode from Project Manager mode, provides
+manifest install/update guidance, highlights discovered SDK toolchains, sorts
+visible file picker entries alphabetically, hides dot entries, and uses a red
+ImGui palette. This is a build check only; interactive GUI behavior was not
+exercised in this session.
+
+The Engine's SDL2 renderer, mixer, raylib SDL bridge, GX2 clear adapter, RSX
+clear adapter, and the game testbed were moved to C++ translation units while
+retaining C ABI headers. The Engine built for Wii, Wii U, and PS3. The C++ game
+testbed, including JSON and glTF parsers, linked for Wii, Wii U, and PS3. The
+PS3 testbed compiles reviewed jsoncpp source with a local compatibility header
+for its older libstdc++ `std::snprintf` declaration; upstream source was not
+modified. PS3 SDL2_mixer and raylib were unavailable in the selected SDK
+prefixes, so those optional checks were omitted.
+
+On Linux, the game testbed selected SDL's software renderer under dummy video
+and audio drivers, loaded a PNG, WAV, MP3, JSON, and glTF fixture, and returned
+failure for malformed JSON and glTF fixtures. The manager's SDK discovery,
+repository, sysroot, and JSON CTests passed. Wii, Wii U, and PS3 results stop at
+compile/link; audio output, controller input, GPU presentation, packaging,
+emulator, and hardware behavior remain unverified.
+
+Opt-in `godot-cpp` binding compile smoke tests are available for Wii, Wii U,
+GameCube, PS3, and Xbox 360 LibXenon when the relevant SDK environment and
+compiler are present at configure time. They require a user-provided source
+checkout and full reviewed commit hash, copy it into the build tree, and compile
+the binding archive with the target compiler. The checks are disabled by
+default and were not run because no reviewed `godot-cpp` checkout/revision was
+provided. They do not test a Godot engine port, platform runtime, rendering,
+export templates, or console packages. Those remain downstream work in
+`PLANS.md`.

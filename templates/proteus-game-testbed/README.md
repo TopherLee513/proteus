@@ -1,6 +1,6 @@
 # Proteus Engine game testbed
 
-This is a small game-shaped project for using the Workbench's Projects tab to
+This is a small game-shaped project for using the Workbench's Projects mode to
 configure and build against Proteus Engine. It uses the SDL2 window/input
 backend and links optional Proteus support targets when the selected Engine
 install contains them.
@@ -71,3 +71,38 @@ Engine configuration fails when the explicit option is enabled.
 
 Cross builds compile and link only. Run the executable on the intended host,
 emulator, or hardware to verify windowing, media, audio, and networking there.
+
+## Media and input probes
+
+The testbed reports the selected SDL renderer. It tries accelerated rendering
+with vsync, accelerated rendering, and then SDL software rendering. A frame
+clear or texture draw error makes the probe fail.
+
+```sh
+./proteus_game_testbed --frames 120 --image /path/to/image.png --sound /path/to/sound.wav
+./proteus_game_testbed --frames 120 --sound /path/to/sound.mp3
+./proteus_game_testbed --frames 120 --json /path/to/config.json --gltf /path/to/model.gltf
+./proteus_game_testbed --frames 300 --require-input
+```
+
+The audio path uses SDL2_mixer. MP3 playback requires that the target mixer
+include an MP3 decoder. Use headphones or the device's audio output when
+checking playback. The input test reports the first key, pointer, touch,
+joystick button, or joystick axis event above the dead zone. The background
+color changes when an event arrives. The program returns failure if
+`--require-input` expires without an event.
+
+Enable the asset parsers with
+`-DPROTEUS_TESTBED_JSONCPP_SOURCE=/path/to/jsoncpp` pointing to a reviewed
+jsoncpp source checkout (the testbed builds its three parser sources for the
+selected target) and
+`-DPROTEUS_TESTBED_CGLTF_INCLUDE=/path/to/headers` containing `cgltf.h`.
+The JSON probe parses the file. The glTF probe parses and validates glTF or GLB,
+including referenced buffers. It reports node and mesh counts. Use reviewed
+test assets with their buffers in the expected relative locations.
+
+For a launcher that supplies no arguments, configure
+`-DPROTEUS_TESTBED_ASSET_DIR=/target/path/to/fixtures`. The program looks for
+`image.png`, `sound.wav`, `config.json`, and `model.gltf` for the features
+included in that build. Set `-DPROTEUS_TESTBED_DEFAULT_SOUND=sound.mp3` to use
+an MP3 fixture. The directory must be accessible on the target filesystem.

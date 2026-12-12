@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.21)
+project(ProteusRaylibPort LANGUAGES C CXX)
+include(GNUInstallDirs)
+set(PROTEUS_RAYLIB_SOURCE "" CACHE PATH "Reviewed upstream raylib 5.5 source")
+if(NOT CMAKE_CROSSCOMPILING OR NOT PROTEUS_PLATFORM)
+  message(FATAL_ERROR "Configure this port with the Proteus cross toolchain and an explicit platform")
+endif()
+if(NOT EXISTS "${PROTEUS_RAYLIB_SOURCE}/src/raylib.h")
+  message(FATAL_ERROR "Set PROTEUS_RAYLIB_SOURCE to a raylib 5.5 source checkout")
+endif()
+
+find_package(SDL2 REQUIRED MODULE)
+set(PLATFORM SDL CACHE STRING "raylib platform" FORCE)
+set(BUILD_EXAMPLES OFF CACHE BOOL "Build raylib examples" FORCE)
+set(CUSTOMIZE_BUILD ON CACHE BOOL "Configure console modules" FORCE)
+set(SUPPORT_MODULE_RAUDIO OFF CACHE BOOL "Desktop miniaudio unavailable on these targets" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build static raylib" FORCE)
+add_subdirectory("${PROTEUS_RAYLIB_SOURCE}" upstream)
+set_property(SOURCE "${PROTEUS_RAYLIB_SOURCE}/src/rtextures.c" TARGET_DIRECTORY raylib
+  APPEND PROPERTY COMPILE_OPTIONS "-include" "${CMAKE_CURRENT_LIST_DIR}/../../../host-deps/raylib/qoi_rename.h")
+install(FILES "${PROTEUS_RAYLIB_SOURCE}/LICENSE" DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/raylib")
+
+# Correct the desktop dependency baked into upstream's generated SDL metadata.
+get_target_property(raylib_build_dir raylib BINARY_DIR)
+set(raylib_pc "${raylib_build_dir}/raylib.pc")
+file(READ "${raylib_pc}" raylib_pc_content)
+string(REGEX REPLACE "Requires\\.private:[^\n]*" "Requires.private: sdl2" raylib_pc_content "${raylib_pc_content}")
+file(WRITE "${raylib_pc}" "${raylib_pc_content}")
+
+# Upstream uses SDL2::SDL2 even when the SDK declares a separate static target.
+foreach(property LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
+  get_target_property(libraries raylib ${property})
+  if(libraries)
+    list(TRANSFORM libraries REPLACE "SDL2::SDL2([>$]|$)" "${SDL2_TARGET}\\1")
+    set_property(TARGET raylib PROPERTY ${property} "${libraries}")
+  endif()
+endforeach()

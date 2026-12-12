@@ -1,0 +1,40 @@
+#ifndef PROTEUS_GFX_CLEAR_H
+#define PROTEUS_GFX_CLEAR_H
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Color is the only clear attachment in this API. */
+#define PROTEUS_GFX_CLEAR_COLOR_BIT UINT32_C(1)
+
+/** Status returned by the native clear adapter. */
+typedef enum ProteusGfxClearResult {
+    PROTEUS_GFX_CLEAR_OK = 0,
+    PROTEUS_GFX_CLEAR_INVALID_ARGUMENT = 1,
+    PROTEUS_GFX_CLEAR_UNSUPPORTED_MASK = 2
+} ProteusGfxClearResult;
+
+/** Clear commands use the caller's already initialized native target. */
+typedef struct ProteusGfxClear {
+    /** Borrowed GX2ColorBuffer* on Wii U or gcmContextData* on PS3. */
+    void *native_target;
+    /** Clear color in normalized RGBA order. Use proteus_gfx_clear_color to set it. */
+    float rgba[4];
+} ProteusGfxClear;
+
+/** Initialize clear state with transparent black and a borrowed target. */
+ProteusGfxClearResult proteus_gfx_clear_init(ProteusGfxClear *state, void *native_target);
+/** Set the clear color. Finite values are clamped to [0, 1]. */
+ProteusGfxClearResult proteus_gfx_clear_color(ProteusGfxClear *state, float r, float g, float b, float a);
+/** Record a clear on the graphics thread. A zero mask is a no-op.
+ * The caller owns target setup, synchronization, and presentation.
+ * On RSX bind an A8R8G8B8 surface before calling this function.
+ */
+ProteusGfxClearResult proteus_gfx_clear(ProteusGfxClear *state, uint32_t mask);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

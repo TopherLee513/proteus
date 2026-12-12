@@ -1,3 +1,7 @@
+get_property(_proteus_raylib_shared_supported GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS)
+if(CMAKE_CROSSCOMPILING AND NOT _proteus_raylib_shared_supported AND NOT DEFINED raylib_USE_STATIC_LIBS)
+  set(raylib_USE_STATIC_LIBS ON)
+endif()
 find_package(raylib CONFIG QUIET NO_MODULE)
 if(TARGET raylib)
   set(raylib_FOUND TRUE)

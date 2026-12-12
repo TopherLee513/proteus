@@ -7,6 +7,14 @@ add_test(NAME sysroot COMMAND sysroot_test)
 add_executable(json_both_test json_both_test.cpp)
 target_link_libraries(json_both_test PRIVATE proteus-core)
 add_test(NAME json_both COMMAND json_both_test)
+add_executable(sdk_discovery_test sdk_discovery_test.cpp)
+target_link_libraries(sdk_discovery_test PRIVATE proteus-core)
+add_test(NAME sdk_discovery COMMAND sdk_discovery_test)
+add_test(NAME ps3_cxx_compiler_override
+  COMMAND ${CMAKE_COMMAND}
+    "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ps3-cxx-fixture"
+    "-DPROTEUS_TOOLCHAIN=${PROJECT_SOURCE_DIR}/cmake/toolchains/Proteus.cmake"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/ps3_cxx_compiler_test.cmake")
 add_test(NAME find_sdl2_target_prefix
   COMMAND ${CMAKE_COMMAND}
     -DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/sdl2-fixture
@@ -19,6 +27,77 @@ add_test(NAME find_sdl2_target_prefix
     -P ${CMAKE_CURRENT_SOURCE_DIR}/find_sdl2_test.cmake)
 add_test(NAME sdl2_sdk_report
   COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/sdl2_sdk_report.cmake)
+
+if(PROTEUS_ENABLE_GODOT_CPP_SMOKE_TESTS)
+  if(NOT IS_DIRECTORY "${PROTEUS_GODOT_CPP_SOURCE}" OR NOT EXISTS "${PROTEUS_GODOT_CPP_SOURCE}/SConstruct")
+    message(FATAL_ERROR "Set PROTEUS_GODOT_CPP_SOURCE to a reviewed, pinned godot-cpp checkout before enabling smoke tests")
+  endif()
+  string(LENGTH "${PROTEUS_GODOT_CPP_REVISION}" _godot_revision_length)
+  if((NOT _godot_revision_length EQUAL 40 AND NOT _godot_revision_length EQUAL 64) OR
+     NOT PROTEUS_GODOT_CPP_REVISION MATCHES "^[0-9a-fA-F]+$")
+    message(FATAL_ERROR "Set PROTEUS_GODOT_CPP_REVISION to the full reviewed commit hash")
+  endif()
+  find_package(Git REQUIRED)
+  execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${PROTEUS_GODOT_CPP_SOURCE}" rev-parse HEAD
+    RESULT_VARIABLE _godot_git_result OUTPUT_VARIABLE _godot_head OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  if(NOT _godot_git_result EQUAL 0 OR NOT _godot_head STREQUAL PROTEUS_GODOT_CPP_REVISION)
+    message(FATAL_ERROR "godot-cpp checkout HEAD does not match PROTEUS_GODOT_CPP_REVISION")
+  endif()
+  find_program(PROTEUS_SCONS_EXECUTABLE NAMES scons REQUIRED)
+  function(proteus_add_godot_cpp_probe platform sdk_root cxx_name ar_name arch)
+    if(NOT sdk_root)
+      message(STATUS "godot-cpp ${platform} compile probe unavailable: SDK root not found")
+      return()
+    endif()
+    string(TOUPPER "${platform}" _key)
+    find_program(_godot_cxx_${_key} NAMES "${cxx_name}" PATHS "${sdk_root}/bin" "${sdk_root}/ppu/bin" "${sdk_root}/usr/bin" NO_DEFAULT_PATH)
+    if(NOT _godot_cxx_${_key})
+      message(STATUS "godot-cpp ${platform} compile probe unavailable: ${cxx_name} not found under ${sdk_root}")
+      return()
+    endif()
+    get_filename_component(_godot_bin "${_godot_cxx_${_key}}" DIRECTORY)
+    find_program(_godot_ar_${_key} NAMES "${ar_name}" PATHS "${_godot_bin}" NO_DEFAULT_PATH)
+    if(NOT _godot_ar_${_key})
+      find_program(_godot_ar_${_key} NAMES ar)
+    endif()
+    find_program(_godot_ranlib_${_key} NAMES ranlib PATHS "${_godot_bin}" NO_DEFAULT_PATH)
+    if(NOT _godot_ranlib_${_key})
+      find_program(_godot_ranlib_${_key} NAMES ranlib)
+    endif()
+    add_test(NAME "godot_cpp_${platform}_compile"
+      COMMAND ${CMAKE_COMMAND}
+        "-DSOURCE=${PROTEUS_GODOT_CPP_SOURCE}"
+        "-DREVISION=${PROTEUS_GODOT_CPP_REVISION}"
+        "-DSTAGING=${CMAKE_CURRENT_BINARY_DIR}/godot-cpp/${platform}"
+        "-DSCONS=${PROTEUS_SCONS_EXECUTABLE}"
+        "-DCXX=${_godot_cxx_${_key}}"
+        "-DAR=${_godot_ar_${_key}}"
+        "-DRANLIB=${_godot_ranlib_${_key}}"
+        "-DPLATFORM=${platform}"
+        "-DARCH=${arch}"
+        "-DJOBS=2"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/godot_cpp_compile.cmake")
+    set_tests_properties("godot_cpp_${platform}_compile" PROPERTIES LABELS "godot-cpp;cross-compile;opt-in")
+  endfunction()
+
+  if(DEFINED ENV{DEVKITPPC})
+    proteus_add_godot_cpp_probe(wii "$ENV{DEVKITPPC}" powerpc-eabi-g++ powerpc-eabi-ar ppc32)
+    proteus_add_godot_cpp_probe(wiiu "$ENV{DEVKITPPC}" powerpc-eabi-g++ powerpc-eabi-ar ppc32)
+    proteus_add_godot_cpp_probe(gamecube "$ENV{DEVKITPPC}" powerpc-eabi-g++ powerpc-eabi-ar ppc32)
+  endif()
+  if(DEFINED ENV{PS3DEV})
+    proteus_add_godot_cpp_probe(ps3 "$ENV{PS3DEV}" powerpc64-ps3-elf-g++ powerpc64-ps3-elf-ar ppc64)
+    if(NOT EXISTS "$ENV{PS3DEV}/ppu/bin/powerpc64-ps3-elf-g++")
+      proteus_add_godot_cpp_probe(ps3 "$ENV{PS3DEV}" ppu-g++ ppu-ar ppc64)
+    endif()
+  endif()
+  if(DEFINED ENV{DEVKITXENON})
+    proteus_add_godot_cpp_probe(xbox360_libxenon "$ENV{DEVKITXENON}" xenon-g++ xenon-ar ppc32)
+  endif()
+else()
+  message(STATUS "godot-cpp console compile checks are disabled; set PROTEUS_ENABLE_GODOT_CPP_SMOKE_TESTS=ON and PROTEUS_GODOT_CPP_SOURCE to register available SDK probes")
+endif()
+
 set(engine_build ${CMAKE_BINARY_DIR}/engine-native)
 add_test(NAME engine-native-configure
   COMMAND ${CMAKE_COMMAND} -S ${PROJECT_SOURCE_DIR}/engine -B ${engine_build}

@@ -16,7 +16,7 @@
 #include <utility>
 extern char **environ;
 namespace proteus::host {
-const std::vector<SDKRecipe>& sdk_catalog(){static const std::vector<SDKRecipe> entries={{"gamecube","devkitPro","https://github.com/devkitPro","gamecube-dev"},{"wii","devkitPro","https://github.com/devkitPro","wii-dev"},{"wiiu","devkitPro","https://github.com/devkitPro","wiiu-dev"},{"switch","devkitPro","https://github.com/devkitPro","switch-dev"},{"3ds","devkitPro","https://github.com/devkitPro","3ds-dev"},{"xbox","nxdk","https://github.com/XboxDev/nxdk.git",""},{"xbox360-libxenon","LibXenon","https://github.com/Free60Project/libxenon.git",""},{"xbox360-xsdk","xsdk","https://github.com/xenosworks/xsdk.git",""},{"ps2","ps2dev","https://github.com/ps2dev/ps2dev.git",""},{"ps3","ps3dev","https://github.com/ps3dev/ps3dev.git",""},{"ps4","OpenOrbis","https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain.git",""},{"psp","pspdev","https://github.com/pspdev/pspdev.git",""},{"vita","VitaSDK","https://github.com/vitasdk/vdpm.git",""},{"dreamcast","KallistiOS","https://github.com/KallistiOS/KallistiOS.git",""},{"android","Android NDK","https://developer.android.com/ndk/downloads",""}};return entries;}
+const std::vector<SDKRecipe>& sdk_catalog(){static const std::vector<SDKRecipe> entries=[](){std::vector<SDKRecipe> out;Json::Value root;std::ifstream in(fs::path(PROTEUS_SOURCE_DIR)/"recipes/sdk_manifest.json");if(!in||!(in>>root)||!root["sdks"].isArray())throw std::runtime_error("Could not load recipes/sdk_manifest.json");for(const auto& e:root["sdks"]){SDKRecipe r;r.platform=e["id"].asString();r.name=e["name"].asString();r.url=e.get("install_url","").asString();r.group=e.get("package_group","").asString();r.install_method=e.get("install_method","").asString();r.update_method=e.get("update_method","").asString();r.community_url=e.get("community_url","").asString();out.push_back(std::move(r));}return out;}();return entries;}
 static void id(const std::string& s){if(s.empty()||s=="."||s==".."||s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-. ")!=std::string::npos) throw std::runtime_error("Invalid identifier: "+s);}
 static std::map<std::string,std::string> envs(const std::string& text){std::map<std::string,std::string> r;std::istringstream in(text);std::string l;while(std::getline(in,l)){if(l.empty())continue;auto n=l.find('=');if(n==0||n==std::string::npos)throw std::runtime_error("Expected NAME=value");r[l.substr(0,n)]=l.substr(n+1);}return r;}
 fs::path expand_path(const std::string& text){
@@ -34,7 +34,7 @@ fs::path project_source(const std::string& text){
 Profile Workspace::discover(Profile p)const{
  auto overrides=envs(p.environment);
  auto get=[&](const char* key){auto it=overrides.find(key);if(it!=overrides.end())return it->second;auto v=std::getenv(key);return std::string(v?v:"");};
- std::vector<fs::path> roots; std::vector<std::string> candidates;
+ std::vector<fs::path> roots; std::vector<std::string> candidates, c_compiler_candidates, cxx_compiler_candidates;
  auto add=[&](fs::path x){if(!x.empty()&&fs::is_directory(x))roots.push_back(fs::absolute(x));};
  auto envroot=[&](const char* key){add(expand_path(get(key)));};
  if(!p.sdk.empty())add(expand_path(p.sdk));
@@ -46,7 +46,7 @@ Profile Workspace::discover(Profile p)const{
   else if(p.platform=="switch")candidates={"cmake/Switch.cmake"};
   else if(p.platform=="3ds")candidates={"cmake/3DS.cmake"};
   else candidates={"cmake/GameCube.cmake","cmake/Platform/GameCube.cmake"};
- }else if(p.platform=="ps3"){envroot("PSL1GHT");envroot("PS3DEV");candidates={"ps3.toolchain.cmake","share/psl1ght/toolchain.cmake","cmake/PS3.cmake","ppu/share/ps3dev.cmake","psl1ght/share/psl1ght/toolchain.cmake"};}
+ }else if(p.platform=="ps3"){envroot("PS3DEV");envroot("PSL1GHT");candidates={"ppu/share/ps3dev/ppu.cmake","ppu/share/ps3dev/ps3.toolchain.cmake","ps3.toolchain.cmake","share/psl1ght/toolchain.cmake","cmake/PS3.cmake","ppu/share/ps3dev.cmake","psl1ght/share/psl1ght/toolchain.cmake"};}
  else if(p.platform=="ps4"){envroot("OO_PS4_TOOLCHAIN");candidates={"cmake/PS4.cmake","toolchain.cmake"};}
  else if(p.platform=="psp"){envroot("PSPDEV");candidates={"psp/share/pspdev.cmake","share/pspdev.cmake"};}
  else if(p.platform=="vita"){envroot("VITASDK");candidates={"share/vita.toolchain.cmake"};}
@@ -57,11 +57,46 @@ Profile Workspace::discover(Profile p)const{
  else if(p.platform=="ps2"){envroot("PS2DEV");envroot("PS2SDK");candidates={"ps2sdk/ps2dev.cmake","share/ps2dev.cmake"};}
  else if(p.platform=="dreamcast"){envroot("KOS_BASE");candidates={"utils/cmake/dreamcast.toolchain.cmake"};}
  else if(p.platform=="windows"){envroot("PROTEUS_WINDOWS_SDK");candidates={"toolchain.cmake"};}
+ // The manifest carries the maintained environment names and vendor toolchain
+ // locations. Platform-specific ordering above remains explicit where SDKs
+ // have multiple roots (notably PS3).
+ try{Json::Value manifest;std::ifstream input(fs::path(PROTEUS_SOURCE_DIR)/"recipes/sdk_manifest.json");if(input&&input>>manifest&&manifest["sdks"].isArray())for(const auto& entry:manifest["sdks"]){if(entry["id"].asString()!=p.platform)continue;for(const auto& key:entry["environment"])envroot(key.asCString());std::vector<std::string> listed;for(const auto& item:entry["toolchains"])listed.push_back(item.asString());for(const auto& item:candidates)listed.push_back(item);candidates=std::move(listed);for(const auto& item:entry["c_compilers"])c_compiler_candidates.push_back(item.asString());for(const auto& item:entry["cxx_compilers"])cxx_compiler_candidates.push_back(item.asString());break;}}catch(const std::exception&){}
  add(sdk_dir(p));
  if(!p.sdk.empty()){auto explicit_root=fs::absolute(expand_path(p.sdk));roots={explicit_root};p.sdk=explicit_root.string();}
  if(!p.toolchain.empty())p.toolchain=fs::absolute(expand_path(p.toolchain)).string();
  if(p.toolchain.empty())for(const auto& r:roots){for(const auto& c:candidates)if(fs::is_regular_file(r/c)){p.toolchain=(r/c).string();if(p.sdk.empty())p.sdk=r.string();break;}if(!p.toolchain.empty())break;}
  if(p.sdk.empty()&&!roots.empty())p.sdk=roots.front().string();
+ p.detected=false;p.toolchain_valid=false;p.c_compiler.clear();p.cxx_compiler.clear();
+ if(!p.toolchain.empty()&&fs::is_regular_file(p.toolchain))p.toolchain_valid=true;
+ auto sdk=expand_path(p.sdk);
+ auto find_exec=[&](std::initializer_list<fs::path> paths){for(const auto& path:paths)if(fs::is_regular_file(path))return fs::absolute(path).string();return std::string{};};
+ auto find_from_roots=[&](const std::vector<std::string>& names){for(const auto& root:roots)for(const auto& name:names){auto path=root/name;if(fs::is_regular_file(path))return fs::absolute(path).string();}for(const auto& name:names){auto path=sdk/name;if(fs::is_regular_file(path))return fs::absolute(path).string();}return std::string{};};
+ auto env_path=[&](const char* key){auto value=get(key);return value.empty()?fs::path{}:expand_path(value);};
+ p.c_compiler=find_from_roots(c_compiler_candidates);p.cxx_compiler=find_from_roots(cxx_compiler_candidates);
+ if(p.platform=="linux"){p.detected=true;p.discovery_status="Native Linux toolchain";}
+ if(p.platform=="ps3"){
+  auto root=env_path("PS3DEV");if(root.empty())root=sdk;if(root.filename()=="psl1ght")root=root.parent_path();auto psl=env_path("PSL1GHT");
+  p.c_compiler=find_exec({root/"ppu/bin/ppu-gcc",root/"ppu/bin/powerpc64-ps3-elf-gcc",root/"bin/ppu-gcc",psl/"bin/ppu-gcc"});
+  p.cxx_compiler=find_exec({root/"ppu/bin/ppu-g++",root/"ppu/bin/powerpc64-ps3-elf-g++",root/"bin/ppu-g++",psl/"bin/ppu-g++"});
+ } else if(p.platform=="xbox"){
+  auto root=env_path("NXDK");if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/clang",root/"bin/i686-w64-mingw32-clang"});p.cxx_compiler=find_exec({root/"bin/clang++",root/"bin/i686-w64-mingw32-clang++"});
+ } else if(p.platform=="xbox360-libxenon"){
+  auto root=env_path("DEVKITXENON");if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/xenon-gcc",root/"usr/bin/xenon-gcc"});p.cxx_compiler=find_exec({root/"bin/xenon-g++",root/"usr/bin/xenon-g++"});
+ } else if(p.platform=="xbox360-xsdk"){
+  auto root=env_path("XSDK_ROOT");if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/xenon-gcc"});p.cxx_compiler=find_exec({root/"bin/xenon-g++"});
+ } else if(p.platform=="android"){
+  auto root=expand_path(p.sdk);if(root.empty())root=env_path("ANDROID_NDK_HOME");if(root.empty())root=env_path("ANDROID_NDK_ROOT");if(root.empty())root=env_path("ANDROID_NDK");
+  p.c_compiler=(p.toolchain_valid?"NDK CMake toolchain selects compiler":"");p.cxx_compiler=p.c_compiler;
+  if(p.toolchain.empty())for(const auto& c:{root/"build/cmake/android.toolchain.cmake"})if(fs::is_regular_file(c)){p.toolchain=fs::absolute(c).string();p.toolchain_valid=true;break;}
+ }
+ if(p.platform=="linux"){p.detected=true;p.discovery_status="Native Linux toolchain";}
+ else if(p.platform=="ps3"||p.platform.rfind("xbox",0)==0)p.detected=p.toolchain_valid&&!p.c_compiler.empty()&&!p.cxx_compiler.empty();
+ else if(p.platform=="android")p.detected=p.toolchain_valid;
+ else p.detected=p.toolchain_valid;
+ if(p.platform=="linux")p.discovery_status="Native Linux toolchain";
+ else if(p.detected)p.discovery_status=p.toolchain_valid?"SDK and CMake toolchain detected":"SDK detected; no CMake toolchain";
+ else if(p.sdk.empty())p.discovery_status="SDK not found";
+ else p.discovery_status=p.toolchain_valid?"Toolchain found; compiler validation pending":"SDK path found; toolchain unavailable";
  return p;
 }
 int run(const Args& a,Log log,const std::map<std::string,std::string>& overrides){
@@ -343,6 +378,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   Args args={"cmake","-S",probe.string(),"-B",(probe/"build").string(),"-DCMAKE_TOOLCHAIN_FILE="+tc.string(),"-DPROTEUS_PLATFORM="+p.platform,"-DPROTEUS_WORKSPACE="+(probe/"overlay").string(),"-DCMAKE_BUILD_TYPE=Release"};
   if(!p.sdk.empty())args.push_back("-DPROTEUS_SDK_ROOT="+p.sdk);
   if(!p.toolchain.empty())args.push_back("-DPROTEUS_SDK_TOOLCHAIN="+p.toolchain);
+  if(p.platform=="android"){args.push_back("-DANDROID_ABI="+j.android_abi);args.push_back("-DANDROID_PLATFORM=android-"+std::to_string(j.android_api));}
   int rc=run(args,log,env);if(!rc)rc=run({"cmake","--build",(probe/"build").string(),"--config","Release","--parallel",std::to_string(std::max(1,j.jobs))},log,env);
   if(!rc){
    std::ifstream artifact(probe / "build" / "probe-artifact-Release.txt");
@@ -431,6 +467,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
    a.push_back("-DPROTEUS_WORKSPACE="+sysroot_root().string());
    if(!p.sdk.empty())a.push_back("-DPROTEUS_SDK_ROOT="+p.sdk);
    if(!p.toolchain.empty())a.push_back("-DPROTEUS_SDK_TOOLCHAIN="+p.toolchain);
+   if(p.platform=="android"){a.push_back("-DANDROID_ABI="+j.android_abi);a.push_back("-DANDROID_PLATFORM=android-"+std::to_string(j.android_api));}
   }
   std::istringstream opts(j.options);
   std::string l;
@@ -438,7 +475,9 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
    if(l.empty())continue;
    bool engine_feature=j.name=="proteus-engine"&&
     (l.rfind("-DPROTEUS_ENGINE_ENABLE_FFMPEG_VIDEO=",0)==0||
-     l.rfind("-DPROTEUS_ENGINE_BUILD_SDL2_TESTS=",0)==0);
+     l.rfind("-DPROTEUS_ENGINE_BUILD_SDL2_TESTS=",0)==0||
+     l.rfind("-DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=",0)==0||
+     l.rfind("-DPROTEUS_ENGINE_IMGUI_SOURCE=",0)==0);
    if(l.rfind("-D",0)!=0||l.find("=")==std::string::npos||
       (l.rfind("-DPROTEUS_",0)==0&&!engine_feature)||l.rfind("-DCMAKE_",0)==0)
     throw std::runtime_error("Options must be project -DNAME=value entries; only the listed Proteus Engine feature switches are accepted for proteus-engine");

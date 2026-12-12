@@ -1,0 +1,77 @@
+# Console rendering layers
+
+| Engine target | Interface | Scope |
+| --- | --- | --- |
+| `Proteus::proteus-raylib-sdl2` | `proteus/raylib_sdl2.h` | SDL2 window, events, color clear, solid rectangles and presentation. Prefers the port's accelerated renderer with software fallback. |
+| `Proteus::proteus-imgui-sdl2` | `proteus/imgui_sdl2.h` and `imgui.h` | Dear ImGui context, SDL events, frame lifecycle and draw-list rendering through SDLRenderer2. |
+| `Proteus::proteus-gfx-clear` | `proteus/gfx_clear.h` | GL-style clear-color state and native color clear through GX2 on Wii U or RSX on PS3. |
+| `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
+
+The SDL layers need a target SDL2 port that implements the functions they use.
+Their draw calls use SDLRenderer2, with the platform behavior provided by the
+SDK's SDL2 fork. The native clear adapter takes a borrowed, ready GX2 color
+buffer or RSX context. The RSX caller binds an A8R8G8B8 surface first. Both
+callers own display setup, submission, synchronization, and presentation.
+The native adapter supports color clear only. Depth, stencil, textures, shader
+translation, and geometry are outside this implementation.
+
+## Build the Engine and use it from a separate project
+
+Install the Engine into the matching platform overlay. Set `imgui_src` to a
+reviewed checkout of Dear ImGui v1.91.9b before running these commands.
+
+```sh
+platform=wiiu
+workspace="$PWD/build/console-layers"
+toolchain="$PWD/cmake/toolchains/Proteus.cmake"
+
+cmake -S engine -B "build/engine-layers-$platform" -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DPROTEUS_PLATFORM="$platform" \
+  -DPROTEUS_WORKSPACE="$workspace" -DCMAKE_BUILD_TYPE=Release \
+  -DPROTEUS_ENGINE_IMGUI_SOURCE="$imgui_src" \
+  -DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON
+cmake --build "build/engine-layers-$platform" --parallel 2
+cmake --install "build/engine-layers-$platform"
+
+cmake -S tests/console-render -B "build/imgui-layer-$platform" -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DPROTEUS_PLATFORM="$platform" \
+  -DPROTEUS_WORKSPACE="$workspace" -DCMAKE_BUILD_TYPE=Release -DPROBE=engine-imgui
+cmake --build "build/imgui-layer-$platform" --parallel 2
+```
+
+Use the same procedure for PS3. For Wii or other SDL2 targets, leave the native
+clear option off. Use a separate binary directory with `-DPROBE=native-clear`
+to check native driver linkage on Wii U or PS3. This probe links the driver
+calls without creating display buffers.
+
+An application calls `find_package(ProteusEngine CONFIG REQUIRED)` and links
+only the layers it uses. To render ImGui, initialize SDL and create an SDL
+window and renderer. Pass the window and renderer to
+`proteus_imgui_sdl2_create`, forward SDL events, call
+`proteus_imgui_sdl2_begin`, submit ImGui widgets, call
+`proteus_imgui_sdl2_render`, and present through SDL. Destroy the ImGui
+context before destroying its SDL renderer. The target build includes the
+official SDL2 backends and disables ImGui's desktop shell launcher.
+
+## Build upstream raylib as a console portlib
+
+The standalone recipe takes a reviewed raylib 5.5 source checkout. The recipe
+builds raylib's SDL desktop platform as a static library with audio disabled.
+
+```sh
+cmake -S engine/ports/raylib -B "build/raylib-port-$platform" -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DPROTEUS_PLATFORM="$platform" \
+  -DPROTEUS_WORKSPACE="$workspace" -DCMAKE_BUILD_TYPE=Release \
+  -DPROTEUS_RAYLIB_SOURCE="$raylib_src"
+cmake --build "build/raylib-port-$platform" --parallel 2
+cmake --install "build/raylib-port-$platform"
+```
+
+Reconfigure Engine after installing raylib to enable its optional
+`Proteus::proteus-raylib` target. Use the matching SDL2 static target when
+linking a raylib executable, as shown by the
+[console rendering probes](../tests/console-render/README.md). This
+upstream raylib port still requests an OpenGL context. The software SDL
+helper and native clear adapter are independent entry points. Neither
+implements raylib's OpenGL draw calls. See the
+[verification record](verification.md) for compile and link evidence.

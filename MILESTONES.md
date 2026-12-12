@@ -98,6 +98,21 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Build debug/release templates, matching editor export registrations and native packages.
 - [ ] Verify exported games on physical Wii U and PS3; document limitations.
 
+## M11 — ProteusSDK project model (post-alpha; Proteus-native)
+- [ ] Review and stabilize the versioned `project.proteus` JSON schema and path/security rules.
+- [ ] Implement shared manifest parsing, validation, project discovery, CLI JSON output, and malformed-project diagnostics.
+- [ ] Implement GUI project browser and create/open workflows without mixing SDK Manager operations into project settings.
+- [ ] Define a versioned scene document with lifecycle, ownership, transforms, resource references, and serialization rules.
+- [ ] Load and save an empty `Node` scene, then add `Node2D`, `Node3D`, and `Control` roots.
+- [ ] Add sprite/texture and audio node/resource vertical slices with portable samples and per-target evidence.
+- [ ] Add hierarchy/inspector editing, resource preview, undo/redo, and save/reopen tests.
+
+## M12 — ProteusSDK v1.0 release candidate
+- [ ] Pass both M10 alpha gates and M11 project/scene acceptance checks.
+- [ ] Validate clean install, independent Engine consumer, build-only external CMake project, and portable SDK-selected project workflow.
+- [ ] Publish exact versions, migration policy, licenses, known limitations, reproducible commands, and evidence by verification stage.
+- [ ] Mark unavailable hardware/SDK validation explicitly; do not waive required alpha evidence.
+
 ## Workbench preview checkpoint (0.0.2)
 - [x] Independent POSIX host core and CLI compiled.
 - [x] External native CMake library configure/build/install through CLI verified.
