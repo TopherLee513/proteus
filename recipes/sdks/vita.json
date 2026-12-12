@@ -7,12 +7,9 @@
   "steps": [
     {
       "argv": [
-        "./bootstrap-vitasdk.sh"
-      ]
-    },
-    {
-      "argv": [
-        "./install-all.sh"
+        "./bootstrap-vitasdk.sh",
+        "--install-dir",
+        "${sdk}"
       ]
     }
   ],

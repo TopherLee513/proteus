@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "description": "Initial ProteusSDK CMake build profiles. The Workbench does not consume this file yet.",
+  "profiles": [
+    {
+      "id": "linux",
+      "name": "Linux Desktop",
+      "platform": "linux",
+      "sdk": { "required": false, "environment": [] },
+      "cmake": {
+        "generator": "Ninja",
+        "toolchain": null,
+        "configure_args": [],
+        "configurations": ["Debug", "RelWithDebInfo", "Release"]
+      },
+      "artifact": { "kind": "native-executable-or-library", "packaging": "host" }
+    },
+    {
+      "id": "android",
+      "name": "Android NDK",
+      "platform": "android",
+      "sdk": {
+        "required": true,
+        "environment": ["ANDROID_NDK_HOME", "ANDROID_NDK_ROOT", "ANDROID_NDK"],
+        "toolchain": "${RESOLVED_ANDROID_NDK}/build/cmake/android.toolchain.cmake"
+      },
+      "cmake": {
+        "generator": "Ninja",
+        "toolchain": "${PROTEUS_TOOLCHAIN_FILE}",
+        "configure_args": ["-DPROTEUS_PLATFORM=android", "-DANDROID_ABI=${ANDROID_ABI}", "-DANDROID_PLATFORM=android-${ANDROID_API}"],
+        "configurations": ["Debug", "RelWithDebInfo", "Release"]
+      },
+      "options": { "abis": ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"], "api_minimum": 21 },
+      "artifact": { "kind": "native-library-or-executable", "packaging": "APK/AAB packaging is a separate Gradle/export step" }
+    },
+    {
+      "id": "wiiu",
+      "name": "Wii U (devkitPro / wut)",
+      "platform": "wiiu",
+      "sdk": {
+        "required": true,
+        "environment": ["DEVKITPRO", "DEVKITPPC"],
+        "portlibs": ["${DEVKITPRO}/portlibs/wiiu"]
+      },
+      "cmake": {
+        "generator": "Ninja",
+        "toolchain": "${PROTEUS_TOOLCHAIN_FILE}",
+        "configure_args": ["-DPROTEUS_PLATFORM=wiiu"],
+        "configurations": ["Debug", "Release"]
+      },
+      "artifact": { "kind": "ELF compile/link artifact", "packaging": "RPX/WUHB conversion and package generation are separate, not yet verified" }
+    },
+    {
+      "id": "ps3",
+      "name": "PlayStation 3 (PS3Dev / PSL1GHT)",
+      "platform": "ps3",
+      "sdk": {
+        "required": true,
+        "environment": ["PS3DEV", "PSL1GHT"],
+        "portlibs": ["${PS3DEV}/portlibs/ppu", "${PSL1GHT}/portlibs/ppu"]
+      },
+      "cmake": {
+        "generator": "Ninja",
+        "toolchain": "${PROTEUS_TOOLCHAIN_FILE}",
+        "configure_args": ["-DPROTEUS_PLATFORM=ps3"],
+        "configurations": ["Debug", "Release"]
+      },
+      "artifact": { "kind": "ELF", "packaging": "SELF/PKG packaging is a separate, currently unverified step" }
+    }
+  ]
+}
