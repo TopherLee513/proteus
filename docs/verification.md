@@ -166,3 +166,15 @@ default and were not run because no reviewed `godot-cpp` checkout/revision was
 provided. They do not test a Godot engine port, platform runtime, rendering,
 export templates, or console packages. Those remain downstream work in
 `PLANS.md`.
+
+## SDK Manager tabs and environment aliases (2026-12-12)
+
+SDK Manager controls are now grouped into Select SDK, SDK Install / Updates,
+and a DevkitPro tab shown for DevkitPro platform profiles. The lower output pane
+uses about half of the Workbench content height. SDK discovery now checks
+Android `ANDROID_NDK_ROOT` and `NDK_ROOT`/`NDK_HOME` aliases as well as the
+existing NDK names, and original Xbox supports `NXDK_ROOT`. The focused
+`sdk_discovery_test` fixture passed for `ANDROID_NDK_ROOT` and `NXDK_ROOT`.
+The GUI target rebuilt successfully, and `main.cpp` passed a syntax-only C++
+compile. No Android or Xbox SDK build was attempted; these tests verify path
+discovery only.

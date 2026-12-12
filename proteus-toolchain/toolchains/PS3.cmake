@@ -7,9 +7,11 @@ if(PROTEUS_SDK_ROOT)
   set(ENV{PS3DEV} "${PROTEUS_SDK_ROOT}")
 elseif(DEFINED ENV{PS3DEV} AND NOT "$ENV{PS3DEV}" STREQUAL "")
   set(PS3DEV "$ENV{PS3DEV}")
+elseif(DEFINED ENV{PS3DEV_ROOT} AND NOT "$ENV{PS3DEV_ROOT}" STREQUAL "")
+  set(PS3DEV "$ENV{PS3DEV_ROOT}")
 endif()
 
-proteus_sdk("PS3DEV;PSL1GHT" "ppu/share/ps3dev/ppu.cmake;ppu/share/ps3dev/ps3.toolchain.cmake;ps3.toolchain.cmake;share/psl1ght/toolchain.cmake;cmake/PS3.cmake;ppu/share/ps3dev.cmake;psl1ght/share/psl1ght/toolchain.cmake")
+proteus_sdk("PS3DEV;PS3DEV_ROOT;PSL1GHT;PSL1GHT_ROOT" "ppu/share/ps3dev/ppu.cmake;ppu/share/ps3dev/ps3.toolchain.cmake;ps3.toolchain.cmake;share/psl1ght/toolchain.cmake;cmake/PS3.cmake;ppu/share/ps3dev.cmake;psl1ght/share/psl1ght/toolchain.cmake")
 set(_default_abi powerpc64-ppu)
 
 # Some vendor files derive PS3DEV from their own directory and cache that

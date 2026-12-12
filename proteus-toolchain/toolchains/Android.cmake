@@ -1,4 +1,4 @@
-proteus_sdk("ANDROID_NDK_HOME;ANDROID_NDK_ROOT;ANDROID_NDK" "build/cmake/android.toolchain.cmake")
+proteus_sdk("ANDROID_NDK_ROOT;ANDROID_NDK_HOME;ANDROID_NDK;NDK_ROOT;NDK_HOME" "build/cmake/android.toolchain.cmake")
 if(NOT ANDROID_ABI)
   message(FATAL_ERROR "Set ANDROID_ABI explicitly")
 endif()

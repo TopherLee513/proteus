@@ -34,25 +34,26 @@ fs::path project_source(const std::string& text){
 Profile Workspace::discover(Profile p)const{
  auto overrides=envs(p.environment);
  auto get=[&](const char* key){auto it=overrides.find(key);if(it!=overrides.end())return it->second;auto v=std::getenv(key);return std::string(v?v:"");};
+ auto env_path_any=[&](std::initializer_list<const char*> keys){for(const auto* key:keys){auto value=get(key);if(!value.empty())return expand_path(value);}return fs::path{};};
  std::vector<fs::path> roots; std::vector<std::string> candidates, c_compiler_candidates, cxx_compiler_candidates;
  auto add=[&](fs::path x){if(!x.empty()&&fs::is_directory(x))roots.push_back(fs::absolute(x));};
  auto envroot=[&](const char* key){add(expand_path(get(key)));};
  if(!p.sdk.empty())add(expand_path(p.sdk));
  if(p.platform=="wiiu"||p.platform=="wii"||p.platform=="gamecube"||p.platform=="switch"||p.platform=="3ds"){
-  envroot("DEVKITPRO");auto ppc=expand_path(get("DEVKITPPC"));if(!ppc.empty())add(ppc.parent_path());add("/opt/devkitpro");
+  envroot("DEVKITPRO");envroot("DEVKITPRO_ROOT");auto ppc=expand_path(get("DEVKITPPC"));if(!ppc.empty())add(ppc.parent_path());add("/opt/devkitpro");
   auto arm=expand_path(get("DEVKITARM"));if(!arm.empty())add(arm.parent_path());auto a64=expand_path(get("DEVKITA64"));if(!a64.empty())add(a64.parent_path());
   if(p.platform=="wiiu")candidates={"cmake/WiiU.cmake","wut/share/wut.toolchain.cmake"};
   else if(p.platform=="wii")candidates={"cmake/Wii.cmake","cmake/Platform/Wii.cmake"};
   else if(p.platform=="switch")candidates={"cmake/Switch.cmake"};
   else if(p.platform=="3ds")candidates={"cmake/3DS.cmake"};
   else candidates={"cmake/GameCube.cmake","cmake/Platform/GameCube.cmake"};
- }else if(p.platform=="ps3"){envroot("PS3DEV");envroot("PSL1GHT");candidates={"ppu/share/ps3dev/ppu.cmake","ppu/share/ps3dev/ps3.toolchain.cmake","ps3.toolchain.cmake","share/psl1ght/toolchain.cmake","cmake/PS3.cmake","ppu/share/ps3dev.cmake","psl1ght/share/psl1ght/toolchain.cmake"};}
- else if(p.platform=="ps4"){envroot("OO_PS4_TOOLCHAIN");candidates={"cmake/PS4.cmake","toolchain.cmake"};}
- else if(p.platform=="psp"){envroot("PSPDEV");candidates={"psp/share/pspdev.cmake","share/pspdev.cmake"};}
- else if(p.platform=="vita"){envroot("VITASDK");candidates={"share/vita.toolchain.cmake"};}
- else if(p.platform=="android"){envroot("ANDROID_NDK_HOME");envroot("ANDROID_NDK_ROOT");envroot("ANDROID_NDK");candidates={"build/cmake/android.toolchain.cmake"};}
- else if(p.platform=="xbox"){envroot("NXDK");candidates={"share/toolchain-nxdk.cmake","cmake/toolchain-nxdk.cmake"};}
- else if(p.platform=="xbox360-libxenon"){envroot("DEVKITXENON");add("/opt/xenon");for(auto r:roots)if(fs::is_regular_file(r/"bin/xenon-gcc")||fs::is_regular_file(r/"usr/bin/xenon-gcc")){if(p.sdk.empty())p.sdk=r.string();break;}}
+ }else if(p.platform=="ps3"){envroot("PS3DEV");envroot("PS3DEV_ROOT");envroot("PSL1GHT");envroot("PSL1GHT_ROOT");candidates={"ppu/share/ps3dev/ppu.cmake","ppu/share/ps3dev/ps3.toolchain.cmake","ps3.toolchain.cmake","share/psl1ght/toolchain.cmake","cmake/PS3.cmake","ppu/share/ps3dev.cmake","psl1ght/share/psl1ght/toolchain.cmake"};}
+ else if(p.platform=="ps4"){envroot("OO_PS4_TOOLCHAIN");envroot("OO_PS4_TOOLCHAIN_ROOT");candidates={"cmake/PS4.cmake","toolchain.cmake"};}
+ else if(p.platform=="psp"){envroot("PSPDEV");envroot("PSPDEV_ROOT");candidates={"psp/share/pspdev.cmake","share/pspdev.cmake"};}
+ else if(p.platform=="vita"){envroot("VITASDK");envroot("VITA_SDK");candidates={"share/vita.toolchain.cmake"};}
+ else if(p.platform=="android"){for(const char* key:{"ANDROID_NDK_ROOT","ANDROID_NDK_HOME","ANDROID_NDK","NDK_ROOT","NDK_HOME"})envroot(key);candidates={"build/cmake/android.toolchain.cmake"};}
+ else if(p.platform=="xbox"){envroot("NXDK");envroot("NXDK_ROOT");candidates={"share/toolchain-nxdk.cmake","cmake/toolchain-nxdk.cmake"};}
+ else if(p.platform=="xbox360-libxenon"){envroot("DEVKITXENON");envroot("DEVKITXENON_ROOT");envroot("XENON_ROOT");add("/opt/xenon");for(auto r:roots)if(fs::is_regular_file(r/"bin/xenon-gcc")||fs::is_regular_file(r/"usr/bin/xenon-gcc")){if(p.sdk.empty())p.sdk=r.string();break;}}
  else if(p.platform=="xbox360-xsdk"){envroot("XSDK_ROOT");add("/opt/xsdk");candidates={"cmake/xsdk.cmake"};}
  else if(p.platform=="ps2"){envroot("PS2DEV");envroot("PS2SDK");candidates={"ps2sdk/ps2dev.cmake","share/ps2dev.cmake"};}
  else if(p.platform=="dreamcast"){envroot("KOS_BASE");candidates={"utils/cmake/dreamcast.toolchain.cmake"};}
@@ -79,13 +80,13 @@ Profile Workspace::discover(Profile p)const{
   p.c_compiler=find_exec({root/"ppu/bin/ppu-gcc",root/"ppu/bin/powerpc64-ps3-elf-gcc",root/"bin/ppu-gcc",psl/"bin/ppu-gcc"});
   p.cxx_compiler=find_exec({root/"ppu/bin/ppu-g++",root/"ppu/bin/powerpc64-ps3-elf-g++",root/"bin/ppu-g++",psl/"bin/ppu-g++"});
  } else if(p.platform=="xbox"){
-  auto root=env_path("NXDK");if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/clang",root/"bin/i686-w64-mingw32-clang"});p.cxx_compiler=find_exec({root/"bin/clang++",root/"bin/i686-w64-mingw32-clang++"});
+  auto root=env_path_any({"NXDK","NXDK_ROOT"});if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/clang",root/"bin/i686-w64-mingw32-clang"});p.cxx_compiler=find_exec({root/"bin/clang++",root/"bin/i686-w64-mingw32-clang++"});
  } else if(p.platform=="xbox360-libxenon"){
-  auto root=env_path("DEVKITXENON");if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/xenon-gcc",root/"usr/bin/xenon-gcc"});p.cxx_compiler=find_exec({root/"bin/xenon-g++",root/"usr/bin/xenon-g++"});
+  auto root=env_path_any({"DEVKITXENON","DEVKITXENON_ROOT","XENON_ROOT"});if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/xenon-gcc",root/"usr/bin/xenon-gcc"});p.cxx_compiler=find_exec({root/"bin/xenon-g++",root/"usr/bin/xenon-g++"});
  } else if(p.platform=="xbox360-xsdk"){
   auto root=env_path("XSDK_ROOT");if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/xenon-gcc"});p.cxx_compiler=find_exec({root/"bin/xenon-g++"});
  } else if(p.platform=="android"){
-  auto root=expand_path(p.sdk);if(root.empty())root=env_path("ANDROID_NDK_HOME");if(root.empty())root=env_path("ANDROID_NDK_ROOT");if(root.empty())root=env_path("ANDROID_NDK");
+  auto root=expand_path(p.sdk);if(root.empty())root=env_path_any({"ANDROID_NDK_ROOT","ANDROID_NDK_HOME","ANDROID_NDK","NDK_ROOT","NDK_HOME"});
   p.c_compiler=(p.toolchain_valid?"NDK CMake toolchain selects compiler":"");p.cxx_compiler=p.c_compiler;
   if(p.toolchain.empty())for(const auto& c:{root/"build/cmake/android.toolchain.cmake"})if(fs::is_regular_file(c)){p.toolchain=fs::absolute(c).string();p.toolchain_valid=true;break;}
  }

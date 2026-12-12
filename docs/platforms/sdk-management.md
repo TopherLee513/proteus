@@ -8,6 +8,15 @@ is a discovery result, not proof that the compiler can compile, link, package,
 or run an application. The SDK selection uses green text when discovery finds
 the expected tools and toolchain.
 
+The SDK view is split into **Select SDK**, **SDK Install / Updates**, and (for
+DevkitPro target profiles only) **DevkitPro** tabs. The output pane has its own
+lower area so SDK forms do not consume its height. Android NDK discovery
+accepts `ANDROID_NDK_ROOT`, `ANDROID_NDK_HOME`, `ANDROID_NDK`, `NDK_ROOT`, and
+`NDK_HOME`; it searches each root for `build/cmake/android.toolchain.cmake`.
+Original Xbox discovery accepts both `NXDK` and `NXDK_ROOT`. The SDK detector
+and CMake wrappers also accept SDK-specific aliases such as `DEVKITPRO_ROOT`,
+`PS3DEV_ROOT`, `PSPDEV_ROOT`, and `VITA_SDK` as profile environment overrides.
+
 ## Android
 
 Install Android command-line tools, platform-tools, a platform, CMake, and a
@@ -15,9 +24,9 @@ side-by-side NDK using Android Studio's SDK Manager or Google's `sdkmanager`.
 Use `sdkmanager --list` to choose versions, then install explicit version IDs,
 for example `ndk;<version>`, `cmake;<version>`, and `platforms;android-<api>`.
 This lets each project pin the NDK and CMake versions it needs. Set
-`ANDROID_SDK_ROOT` for Android SDK tools and set `ANDROID_NDK_HOME`,
-`ANDROID_NDK_ROOT`, or `ANDROID_NDK` to the selected NDK directory. Proteus
-locates `build/cmake/android.toolchain.cmake`. Choose an ABI (`arm64-v8a`,
+`ANDROID_SDK_ROOT` for Android SDK tools and set `ANDROID_NDK_ROOT`,
+`ANDROID_NDK_HOME`, `ANDROID_NDK`, `NDK_ROOT`, or `NDK_HOME` to the selected NDK
+directory. Proteus locates `build/cmake/android.toolchain.cmake`. Choose an ABI (`arm64-v8a`,
 `armeabi-v7a`, `x86_64`, or `x86`) and pass it as `ANDROID_ABI`; also choose the
 minimum `ANDROID_PLATFORM` supported by the application. Use a fresh CMake
 binary directory when changing NDK, ABI, or API level. Use `sdkmanager --update`

@@ -1,2 +1,2 @@
-proteus_sdk("VITASDK" "share/vita.toolchain.cmake")
+proteus_sdk("VITASDK;VITA_SDK" "share/vita.toolchain.cmake")
 set(_default_abi arm)
