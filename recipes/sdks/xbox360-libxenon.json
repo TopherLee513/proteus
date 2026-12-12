@@ -1,0 +1,36 @@
+{
+  "id": "xbox360-libxenon",
+  "name": "LibXenon",
+  "url": "https://github.com/Free60Project/libxenon.git",
+  "package_group": "",
+  "method": "reviewed-source",
+  "steps": [
+    {
+      "cwd": "toolchain",
+      "argv": [
+        "./build-xenon-toolchain",
+        "toolchain"
+      ]
+    },
+    {
+      "cwd": "toolchain",
+      "argv": [
+        "./build-xenon-toolchain",
+        "libxenon"
+      ]
+    },
+    {
+      "cwd": "toolchain",
+      "argv": [
+        "./build-xenon-toolchain",
+        "libs"
+      ]
+    }
+  ],
+  "environment": {
+    "PREFIX": "${sdk}",
+    "DEVKITXENON": "${sdk}",
+    "PATH": "${sdk}/bin:${sdk}/usr/bin:${PATH}"
+  },
+  "source_is_sdk": false
+}

@@ -1,0 +1,7 @@
+{
+  "id": "ps2",
+  "name": "ps2dev",
+  "url": "https://github.com/ps2dev/ps2dev.git",
+  "package_group": "",
+  "method": "manual-release-or-source"
+}

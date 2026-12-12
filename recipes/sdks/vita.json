@@ -1,0 +1,24 @@
+{
+  "id": "vita",
+  "name": "VitaSDK",
+  "url": "https://github.com/vitasdk/vdpm.git",
+  "package_group": "",
+  "method": "reviewed-source",
+  "steps": [
+    {
+      "argv": [
+        "./bootstrap-vitasdk.sh"
+      ]
+    },
+    {
+      "argv": [
+        "./install-all.sh"
+      ]
+    }
+  ],
+  "environment": {
+    "VITASDK": "${sdk}",
+    "PATH": "${sdk}/bin:${PATH}"
+  },
+  "source_is_sdk": false
+}

@@ -1,0 +1,7 @@
+{
+  "id": "psp",
+  "name": "pspdev",
+  "url": "https://github.com/pspdev/pspdev.git",
+  "package_group": "",
+  "method": "manual-release-or-source"
+}

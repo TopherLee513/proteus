@@ -1,0 +1,51 @@
+cmake_minimum_required(VERSION 3.21)
+project(ProteusJsonRelease LANGUAGES CXX)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../HostDepsPins.cmake")
+include(ExternalProject)
+
+set(prefix "${CMAKE_INSTALL_PREFIX}")
+set(forward
+  -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+  -DCMAKE_INSTALL_PREFIX=${prefix}
+  -DCMAKE_PREFIX_PATH=${prefix}
+  -DBUILD_SHARED_LIBS=OFF)
+if(CMAKE_TOOLCHAIN_FILE)
+  list(APPEND forward -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE})
+endif()
+foreach(variable PROTEUS_PLATFORM PROTEUS_WORKSPACE PROTEUS_SDK_ROOT PROTEUS_SDK_TOOLCHAIN PROTEUS_PROFILE)
+  if(${variable})
+    list(APPEND forward -D${variable}=${${variable}})
+  endif()
+endforeach()
+
+ExternalProject_Add(jsoncpp
+  GIT_REPOSITORY https://github.com/open-source-parsers/jsoncpp.git
+  GIT_TAG ${PROTEUS_JSONCPP_TAG}
+  GIT_SHALLOW TRUE
+  GIT_SUBMODULES ""
+  GIT_SUBMODULES_RECURSE FALSE
+  UPDATE_DISCONNECTED TRUE
+  CMAKE_ARGS ${forward}
+    -DJSONCPP_WITH_TESTS=OFF
+    -DJSONCPP_WITH_POST_BUILD_UNITTEST=OFF
+    -DJSONCPP_WITH_EXAMPLE=OFF
+    -DBUILD_STATIC_LIBS=ON
+    -DBUILD_OBJECT_LIBS=OFF
+    -DJSONCPP_WITH_CMAKE_PACKAGE=ON
+    -DJSONCPP_WITH_PKGCONFIG_SUPPORT=ON
+  BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --parallel 2
+  INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR>)
+
+ExternalProject_Add(nlohmann_json
+  GIT_REPOSITORY https://github.com/nlohmann/json.git
+  GIT_TAG ${PROTEUS_NLOHMANN_JSON_TAG}
+  GIT_SHALLOW TRUE
+  GIT_SUBMODULES ""
+  GIT_SUBMODULES_RECURSE FALSE
+  UPDATE_DISCONNECTED TRUE
+  CMAKE_ARGS ${forward}
+    -DJSON_BuildTests=OFF
+    -DJSON_Install=ON
+    -DJSON_MultipleHeaders=ON
+  BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --parallel 2
+  INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR>)

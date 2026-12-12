@@ -1,0 +1,42 @@
+#pragma once
+#include <filesystem>
+#include <string>
+#include <vector>
+#include <map>
+#include <functional>
+namespace proteus::host {
+namespace fs=std::filesystem;
+using Args=std::vector<std::string>;
+using Log=std::function<void(const std::string&)>;
+struct Profile { std::string platform="linux", sdk, toolchain, url, revision, kind="git", sha256, environment; };
+struct SDKRecipe { std::string platform, name, url, group; };
+const std::vector<SDKRecipe>& sdk_catalog();
+struct RepoLocation { std::string role, kind, provider, url, revision, path, package; };
+struct PortlibPort { std::string platform; RepoLocation source; };
+struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstream; std::vector<PortlibPort> ports; };
+fs::path portlib_manifest_path();
+std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest);
+struct InstalledPort { std::string name, config; std::size_t files=0, missing=0; };
+struct Project { std::string name="sample", source, config="Release", options; int jobs=2; };
+class Workspace {
+public:
+ fs::path root;
+ explicit Workspace(fs::path path={});
+ Profile load(const std::string& platform) const;
+ Profile discover(Profile) const;
+ void save(const Profile&) const;
+ fs::path sysroot_root() const;
+ fs::path prefix(const Profile&) const;
+ fs::path ensure_sysroot(const Profile&) const;
+ std::vector<std::string> sysroots() const;
+ fs::path build(const Profile&,const Project&) const;
+ std::vector<InstalledPort> installed(const Profile&) const;
+ fs::path sdk_dir(const Profile&) const;
+ fs::path toolchain_file() const;
+ void install_toolchain(Log) const;
+ int execute(const std::string&,const Profile&,const Project&,Log) const;
+};
+fs::path expand_path(const std::string&);
+fs::path project_source(const std::string&);
+int run(const Args&,Log,const std::map<std::string,std::string>& env={});
+}

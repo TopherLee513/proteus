@@ -1,0 +1,700 @@
+{
+  "version": 1,
+  "libraries": [
+    {
+      "id": "sdl2",
+      "name": "SDL2",
+      "license": "Zlib",
+      "summary": "Window, input, audio, and software rendering. Console packages are older forks or patched 2.28 recipes, not the fetched 2.32 host build.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "libsdl",
+        "url": "https://github.com/libsdl-org/SDL.git",
+        "revision": "release-2.32.0"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "gamecube/SDL2",
+          "revision": "2.28.5",
+          "package": "gamecube-sdl2"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "wii/SDL2",
+          "revision": "2.28.5",
+          "package": "wii-sdl2"
+        },
+        {
+          "platform": "wiiu",
+          "role": "fork",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/SDL.git",
+          "revision": "wiiu-sdl2-2.32",
+          "package": "wiiu-sdl2"
+        },
+        {
+          "platform": "switch",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "switch/SDL2",
+          "revision": "2.28.5",
+          "package": "switch-sdl2"
+        },
+        {
+          "platform": "psp",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "pspdev",
+          "url": "https://github.com/pspdev/psp-packages.git",
+          "path": "sdl2",
+          "package": "sdl2"
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "vitasdk",
+          "url": "https://github.com/vitasdk/packages.git",
+          "path": "sdl2",
+          "package": "sdl2"
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "ps3dev",
+          "url": "https://github.com/ps3dev/ps3libraries.git",
+          "path": "scripts/014-sdl2_psl1ght.sh",
+          "package": "sdl2_psl1ght"
+        }
+      ]
+    },
+    {
+      "id": "sdl12",
+      "name": "SDL 1.2",
+      "license": "LGPL-2.1",
+      "summary": "SDL 1.2 remains the 3DS package. It is not a substitute for SDL2.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "libsdl",
+        "url": "https://github.com/libsdl-org/SDL-1.2.git",
+        "revision": "release-1.2.15"
+      },
+      "ports": [
+        {
+          "platform": "3ds",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "3ds/SDL",
+          "revision": "1.2.15",
+          "package": "3ds-sdl"
+        }
+      ]
+    },
+    {
+      "id": "sdl2_image",
+      "name": "SDL2_image",
+      "license": "Zlib",
+      "summary": "Image loading on top of SDL2.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "libsdl",
+        "url": "https://github.com/libsdl-org/SDL_image.git",
+        "revision": "release-2.8.4"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "gamecube/SDL2_image",
+          "package": "gamecube-sdl2_image"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "wii/SDL2_image",
+          "package": "wii-sdl2_image"
+        },
+        {
+          "platform": "switch",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "switch/SDL2_image",
+          "package": "switch-sdl2_image"
+        },
+        {
+          "platform": "psp",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "pspdev",
+          "url": "https://github.com/pspdev/psp-packages.git",
+          "path": "sdl2-image",
+          "package": "sdl2-image"
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "vitasdk",
+          "url": "https://github.com/vitasdk/packages.git",
+          "path": "sdl2_image",
+          "package": "sdl2_image"
+        }
+      ]
+    },
+    {
+      "id": "sdl2_mixer",
+      "name": "SDL2_mixer",
+      "license": "Zlib",
+      "summary": "Audio mixing on top of SDL2.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "libsdl",
+        "url": "https://github.com/libsdl-org/SDL_mixer.git",
+        "revision": "release-2.8.0"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "gamecube/SDL2_mixer",
+          "package": "gamecube-sdl2_mixer"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "wii/SDL2_mixer",
+          "package": "wii-sdl2_mixer"
+        },
+        {
+          "platform": "switch",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "switch/SDL2_mixer",
+          "package": "switch-sdl2_mixer"
+        },
+        {
+          "platform": "psp",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "pspdev",
+          "url": "https://github.com/pspdev/psp-packages.git",
+          "path": "sdl2-mixer",
+          "package": "sdl2-mixer"
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "vitasdk",
+          "url": "https://github.com/vitasdk/packages.git",
+          "path": "sdl2_mixer",
+          "package": "sdl2_mixer"
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "ps3dev",
+          "url": "https://github.com/ps3dev/ps3libraries.git",
+          "path": "scripts/016-SDL2_mixer-2.0.4.sh",
+          "revision": "2.0.4",
+          "package": "SDL2_mixer"
+        }
+      ]
+    },
+    {
+      "id": "sdl2_ttf",
+      "name": "SDL2_ttf",
+      "license": "Zlib",
+      "summary": "TrueType text on top of SDL2.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "libsdl",
+        "url": "https://github.com/libsdl-org/SDL_ttf.git",
+        "revision": "release-2.24.0"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "gamecube/SDL2_ttf",
+          "package": "gamecube-sdl2_ttf"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "wii/SDL2_ttf",
+          "package": "wii-sdl2_ttf"
+        },
+        {
+          "platform": "switch",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "switch/SDL2_ttf",
+          "package": "switch-sdl2_ttf"
+        },
+        {
+          "platform": "psp",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "pspdev",
+          "url": "https://github.com/pspdev/psp-packages.git",
+          "path": "sdl2-ttf",
+          "package": "sdl2-ttf"
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "vitasdk",
+          "url": "https://github.com/vitasdk/packages.git",
+          "path": "sdl2_ttf",
+          "package": "sdl2_ttf"
+        }
+      ]
+    },
+    {
+      "id": "sdl2_net",
+      "name": "SDL2_net",
+      "license": "Zlib",
+      "summary": "Sockets on top of SDL2. GameCube and Wii have no SDL2_net recipe in pacman-packages.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "libsdl",
+        "url": "https://github.com/libsdl-org/SDL_net.git",
+        "revision": "release-2.2.0"
+      },
+      "ports": [
+        {
+          "platform": "switch",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "switch/SDL2_net",
+          "package": "switch-sdl2_net"
+        },
+        {
+          "platform": "psp",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "pspdev",
+          "url": "https://github.com/pspdev/psp-packages.git",
+          "path": "sdl2-net",
+          "package": "sdl2-net"
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "vitasdk",
+          "url": "https://github.com/vitasdk/packages.git",
+          "path": "sdl2_net",
+          "package": "sdl2_net"
+        }
+      ]
+    },
+    {
+      "id": "zlib",
+      "name": "zlib",
+      "license": "Zlib",
+      "summary": "Deflate compression. PowerPC GameCube, Wii, and Wii U builds share the ppc-zlib portlib.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "zlib",
+        "url": "https://github.com/madler/zlib.git",
+        "revision": "v1.3.1"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/zlib",
+          "revision": "1.3.1",
+          "package": "ppc-zlib"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/zlib",
+          "revision": "1.3.1",
+          "package": "ppc-zlib"
+        },
+        {
+          "platform": "wiiu",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/zlib",
+          "revision": "1.3.1",
+          "package": "ppc-zlib"
+        },
+        {
+          "platform": "switch",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "switch/zlib",
+          "revision": "1.3.1",
+          "package": "switch-zlib"
+        },
+        {
+          "platform": "3ds",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "3ds/zlib",
+          "revision": "1.3.1",
+          "package": "3ds-zlib"
+        },
+        {
+          "platform": "psp",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "pspdev",
+          "url": "https://github.com/pspdev/psp-packages.git",
+          "path": "zlib",
+          "package": "zlib"
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "vitasdk",
+          "url": "https://github.com/vitasdk/packages.git",
+          "path": "zlib",
+          "package": "zlib"
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "ps3dev",
+          "url": "https://github.com/ps3dev/ps3libraries.git",
+          "path": "scripts/001-zlib-1.2.13.sh",
+          "revision": "1.2.13",
+          "package": "zlib"
+        }
+      ]
+    },
+    {
+      "id": "libpng",
+      "name": "libpng",
+      "license": "libpng-2.0",
+      "summary": "PNG decode and encode. Depends on zlib.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "pnggroup",
+        "url": "https://github.com/pnggroup/libpng.git",
+        "revision": "v1.6.55"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/libpng",
+          "revision": "1.6.55",
+          "package": "ppc-libpng"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/libpng",
+          "revision": "1.6.55",
+          "package": "ppc-libpng"
+        },
+        {
+          "platform": "wiiu",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/libpng",
+          "revision": "1.6.55",
+          "package": "ppc-libpng"
+        },
+        {
+          "platform": "switch",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "switch/libpng",
+          "revision": "1.6.48",
+          "package": "switch-libpng"
+        },
+        {
+          "platform": "3ds",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "3ds/libpng",
+          "revision": "1.6.53",
+          "package": "3ds-libpng"
+        },
+        {
+          "platform": "psp",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "pspdev",
+          "url": "https://github.com/pspdev/psp-packages.git",
+          "path": "libpng",
+          "package": "libpng"
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "vitasdk",
+          "url": "https://github.com/vitasdk/packages.git",
+          "path": "libpng",
+          "package": "libpng"
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "ps3dev",
+          "url": "https://github.com/ps3dev/ps3libraries.git",
+          "path": "scripts/002-libpng-1.4.4.sh",
+          "revision": "1.4.4",
+          "package": "libpng"
+        }
+      ]
+    },
+    {
+      "id": "libjpeg-turbo",
+      "name": "libjpeg-turbo",
+      "license": "IJG",
+      "summary": "JPEG codec. PowerPC recipes disable SIMD.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "libjpeg-turbo",
+        "url": "https://github.com/libjpeg-turbo/libjpeg-turbo.git",
+        "revision": "3.1.4.1"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/libjpeg-turbo",
+          "revision": "3.1.4.1",
+          "package": "ppc-libjpeg-turbo"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/libjpeg-turbo",
+          "revision": "3.1.4.1",
+          "package": "ppc-libjpeg-turbo"
+        },
+        {
+          "platform": "wiiu",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/libjpeg-turbo",
+          "revision": "3.1.4.1",
+          "package": "ppc-libjpeg-turbo"
+        },
+        {
+          "platform": "switch",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "switch/libjpeg-turbo",
+          "revision": "2.1.2",
+          "package": "switch-libjpeg-turbo"
+        },
+        {
+          "platform": "3ds",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "3ds/libjpeg-turbo",
+          "revision": "3.1.3",
+          "package": "3ds-libjpeg-turbo"
+        },
+        {
+          "platform": "psp",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "pspdev",
+          "url": "https://github.com/pspdev/psp-packages.git",
+          "path": "jpeg",
+          "package": "jpeg"
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "vitasdk",
+          "url": "https://github.com/vitasdk/packages.git",
+          "path": "libjpeg-turbo",
+          "package": "libjpeg-turbo"
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "ps3dev",
+          "url": "https://github.com/ps3dev/ps3libraries.git",
+          "path": "scripts/003-jpeg-8b.sh",
+          "revision": "8b",
+          "package": "jpeg"
+        }
+      ]
+    },
+    {
+      "id": "jsoncpp",
+      "name": "jsoncpp",
+      "license": "MIT",
+      "summary": "C++ JSON library linked by the SDK manager and installed into each platform sysroot. GameCube, Wii, and Wii U share the ppc-jsoncpp portlib. The manager builds upstream 1.9.6; Vita and PSP recipes pin 1.9.8.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "open-source-parsers",
+        "url": "https://github.com/open-source-parsers/jsoncpp.git",
+        "revision": "1.9.6"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/json-cpp",
+          "revision": "1.9.5",
+          "package": "ppc-jsoncpp"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/json-cpp",
+          "revision": "1.9.5",
+          "package": "ppc-jsoncpp"
+        },
+        {
+          "platform": "wiiu",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/json-cpp",
+          "revision": "1.9.5",
+          "package": "ppc-jsoncpp"
+        },
+        {
+          "platform": "psp",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "pspdev",
+          "url": "https://github.com/pspdev/psp-packages.git",
+          "path": "jsoncpp",
+          "revision": "1.9.8",
+          "package": "jsoncpp"
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "vitasdk",
+          "url": "https://github.com/vitasdk/packages.git",
+          "path": "jsoncpp",
+          "revision": "1.9.8",
+          "package": "jsoncpp"
+        }
+      ]
+    },
+    {
+      "id": "nlohmann-json",
+      "name": "nlohmann-json",
+      "license": "MIT",
+      "summary": "Header-only JSON library. The SDK manager uses it to read the portlib manifest. Proteus builds this upstream release into a platform sysroot; no separate console package is recorded.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "nlohmann",
+        "url": "https://github.com/nlohmann/json.git",
+        "revision": "v3.11.3"
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "switch",
+  "name": "devkitPro",
+  "url": "https://github.com/devkitPro",
+  "package_group": "switch-dev",
+  "method": "dkp-pacman"
+}

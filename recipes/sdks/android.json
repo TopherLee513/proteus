@@ -1,0 +1,7 @@
+{
+  "id": "android",
+  "name": "Android NDK",
+  "url": "https://developer.android.com/ndk/downloads",
+  "package_group": "",
+  "method": "manual-release-or-source"
+}

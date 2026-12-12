@@ -1,0 +1,26 @@
+{
+  "id": "xbox",
+  "name": "nxdk",
+  "url": "https://github.com/XboxDev/nxdk.git",
+  "package_group": "",
+  "method": "reviewed-source",
+  "steps": [
+    {
+      "argv": [
+        "git",
+        "submodule",
+        "update",
+        "--init",
+        "--recursive"
+      ]
+    },
+    {
+      "argv": [
+        "make",
+        "-j2"
+      ]
+    }
+  ],
+  "environment": {},
+  "source_is_sdk": true
+}

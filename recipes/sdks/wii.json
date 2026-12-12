@@ -1,0 +1,7 @@
+{
+  "id": "wii",
+  "name": "devkitPro",
+  "url": "https://github.com/devkitPro",
+  "package_group": "wii-dev",
+  "method": "dkp-pacman"
+}

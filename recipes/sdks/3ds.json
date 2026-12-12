@@ -1,0 +1,7 @@
+{
+  "id": "3ds",
+  "name": "devkitPro",
+  "url": "https://github.com/devkitPro",
+  "package_group": "3ds-dev",
+  "method": "dkp-pacman"
+}

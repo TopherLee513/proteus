@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.21)
+project(proteus_sdl2_window LANGUAGES C)
+
+set(PROTEUS_TOOLCHAIN_MODULES "" CACHE PATH
+  "Proteus toolchain modules directory (optional without a Proteus toolchain)")
+if(PROTEUS_TOOLCHAIN_MODULES)
+  list(PREPEND CMAKE_MODULE_PATH "${PROTEUS_TOOLCHAIN_MODULES}")
+endif()
+
+find_package(SDL2 REQUIRED)
+if(TARGET SDL2::SDL2-static AND NOT TARGET SDL2::SDL2)
+  add_library(SDL2::SDL2 INTERFACE IMPORTED)
+  set_property(TARGET SDL2::SDL2 PROPERTY INTERFACE_LINK_LIBRARIES SDL2::SDL2-static)
+endif()
+if(NOT TARGET SDL2::SDL2)
+  message(FATAL_ERROR "SDL2 was found without an SDL2::SDL2 or SDL2::SDL2-static target")
+endif()
+if(NOT SDL2_TARGET)
+  set(SDL2_TARGET SDL2::SDL2)
+endif()
+
+add_executable(proteus_sdl2_window main.c)
+if(TARGET SDL2::SDL2main)
+  target_link_libraries(proteus_sdl2_window PRIVATE SDL2::SDL2main)
+endif()
+target_link_libraries(proteus_sdl2_window PRIVATE ${SDL2_TARGET})
+install(TARGETS proteus_sdl2_window RUNTIME DESTINATION bin)

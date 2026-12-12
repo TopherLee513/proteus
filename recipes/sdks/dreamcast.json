@@ -1,0 +1,7 @@
+{
+  "id": "dreamcast",
+  "name": "KallistiOS",
+  "url": "https://github.com/KallistiOS/KallistiOS.git",
+  "package_group": "",
+  "method": "manual-release-or-source"
+}

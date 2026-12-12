@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://proteus.local/schemas/portlibs.schema.json",
+  "title": "Proteus portlib repository manifest",
+  "type": "object",
+  "required": ["version", "libraries"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "libraries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "upstream"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "license": { "type": "string" },
+          "summary": { "type": "string" },
+          "upstream": { "$ref": "#/$defs/location" },
+          "ports": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                { "$ref": "#/$defs/location" },
+                { "type": "object", "required": ["platform"], "properties": { "platform": { "type": "string" } } }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "location": {
+      "type": "object",
+      "required": ["url"],
+      "properties": {
+        "role": { "enum": ["upstream", "fork", "recipe"] },
+        "kind": { "enum": ["git", "archive"] },
+        "provider": { "type": "string" },
+        "url": { "type": "string" },
+        "revision": { "type": "string" },
+        "path": { "type": "string" },
+        "package": { "type": "string" }
+      }
+    }
+  }
+}

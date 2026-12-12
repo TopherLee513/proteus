@@ -1,0 +1,7 @@
+{
+  "id": "xbox360-xsdk",
+  "name": "xsdk",
+  "url": "https://github.com/xenosworks/xsdk.git",
+  "package_group": "",
+  "method": "manual-release-or-source"
+}

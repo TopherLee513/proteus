@@ -1,0 +1,4 @@
+#define qoi_encode proteus_raylib_qoi_encode
+#define qoi_decode proteus_raylib_qoi_decode
+#define qoi_read proteus_raylib_qoi_read
+#define qoi_write proteus_raylib_qoi_write

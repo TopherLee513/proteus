@@ -1,0 +1,462 @@
+#include "host.hpp"
+#include <json/json.h>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
+#include <cstdlib>
+#include <cerrno>
+#include <cstring>
+#include <unistd.h>
+#include <sys/wait.h>
+#include <spawn.h>
+#include <algorithm>
+#include <chrono>
+#include <iterator>
+#include <utility>
+extern char **environ;
+namespace proteus::host {
+const std::vector<SDKRecipe>& sdk_catalog(){static const std::vector<SDKRecipe> entries={{"gamecube","devkitPro","https://github.com/devkitPro","gamecube-dev"},{"wii","devkitPro","https://github.com/devkitPro","wii-dev"},{"wiiu","devkitPro","https://github.com/devkitPro","wiiu-dev"},{"switch","devkitPro","https://github.com/devkitPro","switch-dev"},{"3ds","devkitPro","https://github.com/devkitPro","3ds-dev"},{"xbox","nxdk","https://github.com/XboxDev/nxdk.git",""},{"xbox360-libxenon","LibXenon","https://github.com/Free60Project/libxenon.git",""},{"xbox360-xsdk","xsdk","https://github.com/xenosworks/xsdk.git",""},{"ps2","ps2dev","https://github.com/ps2dev/ps2dev.git",""},{"ps3","ps3dev","https://github.com/ps3dev/ps3dev.git",""},{"ps4","OpenOrbis","https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain.git",""},{"psp","pspdev","https://github.com/pspdev/pspdev.git",""},{"vita","VitaSDK","https://github.com/vitasdk/vdpm.git",""},{"dreamcast","KallistiOS","https://github.com/KallistiOS/KallistiOS.git",""},{"android","Android NDK","https://developer.android.com/ndk/downloads",""}};return entries;}
+static void id(const std::string& s){if(s.empty()||s=="."||s==".."||s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-. ")!=std::string::npos) throw std::runtime_error("Invalid identifier: "+s);}
+static std::map<std::string,std::string> envs(const std::string& text){std::map<std::string,std::string> r;std::istringstream in(text);std::string l;while(std::getline(in,l)){if(l.empty())continue;auto n=l.find('=');if(n==0||n==std::string::npos)throw std::runtime_error("Expected NAME=value");r[l.substr(0,n)]=l.substr(n+1);}return r;}
+fs::path expand_path(const std::string& text){
+ if(text.empty())return {};
+ if(text=="~"||text.rfind("~/",0)==0){auto h=std::getenv("HOME");if(!h)throw std::runtime_error("HOME missing");return fs::path(h)/(text.size()>1?text.substr(2):"");}
+ return fs::path(text);
+}
+fs::path project_source(const std::string& text){
+ if(text.empty())throw std::runtime_error("Select a project directory");
+ auto path=fs::absolute(expand_path(text));
+ if(path.filename()=="CMakeLists.txt"&&fs::is_regular_file(path))path=path.parent_path();
+ if(!fs::is_directory(path)||!fs::is_regular_file(path/"CMakeLists.txt"))throw std::runtime_error("No CMakeLists.txt in selected directory: "+path.string());
+ return fs::canonical(path);
+}
+Profile Workspace::discover(Profile p)const{
+ auto overrides=envs(p.environment);
+ auto get=[&](const char* key){auto it=overrides.find(key);if(it!=overrides.end())return it->second;auto v=std::getenv(key);return std::string(v?v:"");};
+ std::vector<fs::path> roots; std::vector<std::string> candidates;
+ auto add=[&](fs::path x){if(!x.empty()&&fs::is_directory(x))roots.push_back(fs::absolute(x));};
+ auto envroot=[&](const char* key){add(expand_path(get(key)));};
+ if(!p.sdk.empty())add(expand_path(p.sdk));
+ if(p.platform=="wiiu"||p.platform=="wii"||p.platform=="gamecube"||p.platform=="switch"||p.platform=="3ds"){
+  envroot("DEVKITPRO");auto ppc=expand_path(get("DEVKITPPC"));if(!ppc.empty())add(ppc.parent_path());add("/opt/devkitpro");
+  auto arm=expand_path(get("DEVKITARM"));if(!arm.empty())add(arm.parent_path());auto a64=expand_path(get("DEVKITA64"));if(!a64.empty())add(a64.parent_path());
+  if(p.platform=="wiiu")candidates={"cmake/WiiU.cmake","wut/share/wut.toolchain.cmake"};
+  else if(p.platform=="wii")candidates={"cmake/Wii.cmake","cmake/Platform/Wii.cmake"};
+  else if(p.platform=="switch")candidates={"cmake/Switch.cmake"};
+  else if(p.platform=="3ds")candidates={"cmake/3DS.cmake"};
+  else candidates={"cmake/GameCube.cmake","cmake/Platform/GameCube.cmake"};
+ }else if(p.platform=="ps3"){envroot("PSL1GHT");envroot("PS3DEV");candidates={"ps3.toolchain.cmake","share/psl1ght/toolchain.cmake","cmake/PS3.cmake","ppu/share/ps3dev.cmake","psl1ght/share/psl1ght/toolchain.cmake"};}
+ else if(p.platform=="ps4"){envroot("OO_PS4_TOOLCHAIN");candidates={"cmake/PS4.cmake","toolchain.cmake"};}
+ else if(p.platform=="psp"){envroot("PSPDEV");candidates={"psp/share/pspdev.cmake","share/pspdev.cmake"};}
+ else if(p.platform=="vita"){envroot("VITASDK");candidates={"share/vita.toolchain.cmake"};}
+ else if(p.platform=="android"){envroot("ANDROID_NDK_HOME");envroot("ANDROID_NDK_ROOT");envroot("ANDROID_NDK");candidates={"build/cmake/android.toolchain.cmake"};}
+ else if(p.platform=="xbox"){envroot("NXDK");candidates={"share/toolchain-nxdk.cmake","cmake/toolchain-nxdk.cmake"};}
+ else if(p.platform=="xbox360-libxenon"){envroot("DEVKITXENON");add("/opt/xenon");for(auto r:roots)if(fs::is_regular_file(r/"bin/xenon-gcc")||fs::is_regular_file(r/"usr/bin/xenon-gcc")){if(p.sdk.empty())p.sdk=r.string();break;}}
+ else if(p.platform=="xbox360-xsdk"){envroot("XSDK_ROOT");add("/opt/xsdk");candidates={"cmake/xsdk.cmake"};}
+ else if(p.platform=="ps2"){envroot("PS2DEV");envroot("PS2SDK");candidates={"ps2sdk/ps2dev.cmake","share/ps2dev.cmake"};}
+ else if(p.platform=="dreamcast"){envroot("KOS_BASE");candidates={"utils/cmake/dreamcast.toolchain.cmake"};}
+ else if(p.platform=="windows"){envroot("PROTEUS_WINDOWS_SDK");candidates={"toolchain.cmake"};}
+ add(sdk_dir(p));
+ if(!p.sdk.empty()){auto explicit_root=fs::absolute(expand_path(p.sdk));roots={explicit_root};p.sdk=explicit_root.string();}
+ if(!p.toolchain.empty())p.toolchain=fs::absolute(expand_path(p.toolchain)).string();
+ if(p.toolchain.empty())for(const auto& r:roots){for(const auto& c:candidates)if(fs::is_regular_file(r/c)){p.toolchain=(r/c).string();if(p.sdk.empty())p.sdk=r.string();break;}if(!p.toolchain.empty())break;}
+ if(p.sdk.empty()&&!roots.empty())p.sdk=roots.front().string();
+ return p;
+}
+int run(const Args& a,Log log,const std::map<std::string,std::string>& overrides){
+ if(a.empty())throw std::runtime_error("Empty command");
+ std::ostringstream desc;for(const auto& x:a){std::string shown=x;auto scheme=shown.find("://");if(scheme!=std::string::npos){auto at=shown.find('@',scheme+3);if(at!=std::string::npos)shown.replace(scheme+3,at-(scheme+3),"<redacted>");}desc<<std::quoted(shown)<<' ';}log(desc.str()+"\n");
+ std::map<std::string,std::string> env;for(char** e=environ;*e;++e){std::string s=*e;auto n=s.find('=');if(n!=std::string::npos)env[s.substr(0,n)]=s.substr(n+1);}for(auto& e:overrides)env[e.first]=e.second;
+ std::vector<std::string> es;for(auto& e:env)es.push_back(e.first+"="+e.second);std::vector<char*> ep,ap;for(auto& e:es)ep.push_back(e.data());ep.push_back(nullptr);for(auto& x:a)ap.push_back(const_cast<char*>(x.c_str()));ap.push_back(nullptr);
+ int f[2];if(pipe(f))throw std::runtime_error("pipe failed");posix_spawn_file_actions_t actions;posix_spawn_file_actions_init(&actions);posix_spawn_file_actions_adddup2(&actions,f[1],1);posix_spawn_file_actions_adddup2(&actions,f[1],2);posix_spawn_file_actions_addclose(&actions,f[0]);posix_spawn_file_actions_addclose(&actions,f[1]);pid_t pid;int err=posix_spawnp(&pid,ap[0],&actions,nullptr,ap.data(),ep.data());posix_spawn_file_actions_destroy(&actions);close(f[1]);if(err){close(f[0]);log("Could not launch command: "+std::string(std::strerror(err))+"\n");return 127;}char buf[4096];for(;;){auto n=read(f[0],buf,sizeof buf);if(n>0)log(std::string(buf,n));else if(n<0&&errno==EINTR)continue;else break;}close(f[0]);int status=0;while(waitpid(pid,&status,0)<0){if(errno!=EINTR)return 125;}return WIFEXITED(status)?WEXITSTATUS(status):128+WTERMSIG(status);
+}
+Workspace::Workspace(fs::path p){if(p.empty()){auto h=std::getenv("PROTEUS_WORKSPACE");if(h&&*h)p=h;else {h=std::getenv("HOME");if(!h)throw std::runtime_error("HOME missing");p=fs::path(h)/".local/proteus";}}root=fs::absolute(p);for(auto d:{"config","_build","platforms","sdks","sources","logs","cache"})fs::create_directories(root/d);}
+Profile Workspace::load(const std::string& p)const{id(p);Profile v;v.platform=p;std::ifstream f(root/"config"/(p+".profile"));if(f)f>>std::quoted(v.sdk)>>std::quoted(v.toolchain)>>std::quoted(v.url)>>std::quoted(v.revision)>>std::quoted(v.kind)>>std::quoted(v.sha256)>>std::quoted(v.environment);return discover(v);}
+void Workspace::save(const Profile& p)const{id(p.platform);auto path=root/"config"/(p.platform+".profile");std::ofstream f(path.string()+".tmp");f<<std::quoted(p.sdk)<<' '<<std::quoted(p.toolchain)<<' '<<std::quoted(std::string{})<<' '<<std::quoted(p.revision)<<' '<<std::quoted(p.kind)<<' '<<std::quoted(p.sha256)<<' '<<std::quoted(p.environment);f.close();if(!f)throw std::runtime_error("Profile write failed");fs::rename(path.string()+".tmp",path);}
+fs::path Workspace::sysroot_root() const {
+ if (auto target = std::getenv("PROTEUS_TARGET_ROOT"); target && *target) return fs::absolute(target);
+ return root;
+}
+static fs::path platform_dir(const std::string& platform) {
+ id(platform);
+ if (platform.rfind("xbox360-", 0) == 0) return fs::path("xbox360") / platform.substr(8);
+ return platform;
+}
+fs::path Workspace::prefix(const Profile& p) const { return sysroot_root() / "platforms" / platform_dir(p.platform); }
+fs::path Workspace::ensure_sysroot(const Profile& p) const {
+ auto path = prefix(p);
+ fs::create_directories(path / "include");
+ fs::create_directories(path / "lib" / "pkgconfig");
+ fs::create_directories(path / "share" / "pkgconfig");
+ fs::create_directories(path / "manifests");
+ auto marker = path / ".proteus-sysroot";
+ if (!fs::exists(marker)) {
+  std::ofstream out(marker);
+  out << p.platform << "\ninternal\n";
+  out.close();
+  if (!out) throw std::runtime_error("Could not write " + marker.string());
+ }
+ Json::Value record(Json::objectValue);
+ record["platform"] = p.platform;
+ record["role"] = "internal";
+ Json::Value dependencies(Json::arrayValue);
+ auto add_dependency = [&](const char* id, const char* version) {
+  Json::Value dependency(Json::objectValue);
+  dependency["id"] = id;
+  dependency["version"] = version;
+  dependencies.append(std::move(dependency));
+ };
+ add_dependency("jsoncpp", PROTEUS_JSONCPP_VERSION);
+ add_dependency("nlohmann-json", PROTEUS_NLOHMANN_JSON_VERSION);
+ record["dependencies"] = dependencies;
+ Json::StreamWriterBuilder writer;
+ writer["indentation"] = "  ";
+ auto record_path = path / "manifests" / "dependencies.json";
+ std::ofstream record_out(record_path);
+ record_out << Json::writeString(writer, record);
+ record_out.close();
+ if (!record_out) throw std::runtime_error("Could not write " + record_path.string());
+ return path;
+}
+std::vector<std::string> Workspace::sysroots() const {
+ std::vector<std::string> names;
+ auto base = sysroot_root() / "platforms";
+ if (!fs::is_directory(base)) return names;
+ for (const auto& entry : fs::recursive_directory_iterator(base)) {
+  if (entry.path().filename() != ".proteus-sysroot") continue;
+  std::ifstream in(entry.path());
+  std::string platform;
+  std::getline(in, platform);
+  if (platform.empty()) continue;
+  try { id(platform); } catch (const std::exception&) { continue; }
+  names.push_back(platform);
+ }
+ std::sort(names.begin(), names.end());
+ names.erase(std::unique(names.begin(), names.end()), names.end());
+ return names;
+}
+fs::path Workspace::build(const Profile& p,const Project& j)const{id(p.platform);id(j.name);id(j.config);return root/"_build"/p.platform/j.name/j.config;}
+fs::path Workspace::sdk_dir(const Profile& p)const{id(p.platform);return root/"sdks"/p.platform;}
+fs::path Workspace::toolchain_file() const { return root/"toolchain"/"Proteus.cmake"; }
+static void copy_dir(const fs::path& from, const fs::path& to) {
+  if (!fs::is_directory(from)) throw std::runtime_error("Missing toolchain directory: " + from.string());
+  fs::create_directories(to);
+  for (const auto& entry : fs::recursive_directory_iterator(from)) {
+    const auto dest = to / entry.path().lexically_relative(from);
+    if (entry.is_directory()) fs::create_directories(dest);
+    else if (entry.is_regular_file()) {
+      fs::create_directories(dest.parent_path());
+      fs::copy_file(entry.path(), dest, fs::copy_options::overwrite_existing);
+    }
+  }
+}
+void Workspace::install_toolchain(Log log) const {
+  const fs::path source = PROTEUS_TOOLCHAIN_SOURCE;
+  copy_dir(source/"toolchains", root/"toolchain"/"toolchains");
+  copy_dir(source/"modules", root/"toolchain"/"modules");
+  std::ofstream shim(toolchain_file());
+  shim << "include(\"${CMAKE_CURRENT_LIST_DIR}/toolchains/Proteus.cmake\")\n";
+  shim.close();
+  if (!shim) throw std::runtime_error("Could not write " + toolchain_file().string());
+  log("Installed Proteus.cmake for the project manager: " + toolchain_file().string() + "\n");
+}
+static fs::path compiler_for(const Profile& p) {
+  auto env = envs(p.environment);
+  auto get = [&](const char* key) -> std::string {
+    auto it = env.find(key);
+    if (it != env.end() && !it->second.empty()) return it->second;
+    if (auto value = std::getenv(key)) return value;
+    return {};
+  };
+  fs::path bin;
+  if (p.platform == "wii" || p.platform == "gamecube" || p.platform == "wiiu") {
+    auto ppc = get("DEVKITPPC");
+    if (ppc.empty()) ppc = "/opt/devkitpro/devkitPPC";
+    bin = fs::path(ppc)/"bin"/"powerpc-eabi-gcc";
+  } else if (p.platform == "ps3") {
+    auto root = get("PS3DEV");
+    if (!root.empty()) bin = fs::path(root)/"ppu"/"bin"/"ppu-gcc";
+  } else if (p.platform == "switch") {
+    auto a64 = get("DEVKITA64");
+    if (a64.empty()) a64 = "/opt/devkitpro/devkitA64";
+    bin = fs::path(a64)/"bin"/"aarch64-none-elf-gcc";
+  } else if (p.platform == "3ds") {
+    auto arm = get("DEVKITARM");
+    if (arm.empty()) arm = "/opt/devkitpro/devkitARM";
+    bin = fs::path(arm)/"bin"/"arm-none-eabi-gcc";
+  } else if (p.platform == "psp") {
+    auto root = get("PSPDEV");
+    if (!root.empty()) bin = fs::path(root)/"bin"/"psp-gcc";
+  } else if (p.platform == "vita") {
+    auto root = get("VITASDK");
+    if (!root.empty()) bin = fs::path(root)/"bin"/"arm-vita-eabi-gcc";
+  }
+  return fs::is_regular_file(bin) ? bin : fs::path{};
+}
+static bool compiler_runs(const Profile& p, Log log) {
+  auto compiler = compiler_for(p);
+  if (compiler.empty()) return true;
+  std::string output;
+  int rc = run({compiler.string(), "--version"}, [&](const std::string& chunk){ output += chunk; log(chunk); }, envs(p.environment));
+  if (!rc) return true;
+  if (output.find("GLIBC_") != std::string::npos)
+    log("Compiler cannot start on this host because it needs a newer glibc. The compile was not run.\n");
+  else
+    log("Compiler cannot start on this host. The compile was not run.\n");
+  return false;
+}
+std::vector<InstalledPort> Workspace::installed(const Profile& p) const {
+ std::vector<InstalledPort> out; auto dir=prefix(p)/"manifests"; if(!fs::is_directory(dir))return out;
+ for(const auto& e:fs::directory_iterator(dir)) { if(e.path().extension()!=".port")continue; std::ifstream f(e.path()); InstalledPort x; if(!(f>>std::quoted(x.name)>>std::quoted(x.config)))continue; std::string path; while(f>>std::quoted(path)){++x.files;if(!fs::exists(prefix(p)/path))++x.missing;} out.push_back(x); }
+ std::sort(out.begin(),out.end(),[](const auto& a,const auto& b){return a.name<b.name;});return out;
+}
+int Workspace::execute(const std::string& action,const Profile& input,const Project& j,Log log)const{
+ auto p=discover(input);
+
+ if(action=="sdk-auto-plan"||action=="sdk-auto-install"){
+  auto script=fs::path(PROTEUS_SOURCE_DIR)/"recipes"/"sdk_engine.py";
+  std::string output;int rc=run({"python3",script.string(),p.platform},[&](const std::string& chunk){output+=chunk;});
+  // run logs the command first; parse only the two final resolver lines.
+  std::istringstream lines(output);std::string line,url,hash;while(std::getline(lines,line)){if(line.rfind("https://github.com/",0)==0)url=line;else if(line.size()==64&&line.find_first_not_of("0123456789abcdefABCDEF")==std::string::npos)hash=line;}
+  log(output);if(rc)return rc;if(url.empty()||hash.empty())throw std::runtime_error("Invalid release resolver output");
+  if(action=="sdk-auto-plan")return 0;
+  // Require the exact previewed asset to prevent release changes between approval and install.
+  if(p.url!=url||p.sha256!=hash)throw std::runtime_error("Copy preview URL and SHA256 into SDK fields before confirming automatic installation");
+  p.kind="archive";return execute("sdk-catalog-install",p,j,log);
+ }
+ if(action=="sdk-list"){for(auto& r:sdk_catalog())log(r.platform+" | "+r.name+" | "+r.url+" | "+r.group+"\n");return 0;}
+ if(action=="repos"){
+  auto repos=load_portlib_repos(portlib_manifest_path());
+  log("Portlib manifest: "+portlib_manifest_path().string()+"\n");
+  for(const auto& repo:repos){
+   if(!j.name.empty()&&j.name!="sample"&&repo.id!=j.name&&repo.name!=j.name)continue;
+   log(repo.id+" | "+repo.name+" | "+repo.license+"\n");
+   if(!repo.summary.empty())log("  "+repo.summary+"\n");
+   log("  upstream "+repo.upstream.kind+" "+repo.upstream.url);
+   if(!repo.upstream.revision.empty())log(" revision "+repo.upstream.revision);
+   if(!repo.upstream.path.empty())log(" path "+repo.upstream.path);
+   log("\n");
+   bool saw=false;
+   for(const auto& port:repo.ports){
+    if(!p.platform.empty()&&port.platform!=p.platform)continue;
+    saw=true;
+    const auto& source=port.source;
+    log("  port "+port.platform+" "+source.role+" "+source.provider+" "+source.url);
+    if(!source.path.empty())log(" path "+source.path);
+    if(!source.revision.empty())log(" revision "+source.revision);
+    if(!source.package.empty())log(" package "+source.package);
+    log("\n");
+   }
+   if(!saw&&!p.platform.empty()&&p.platform!="linux")log("  no "+p.platform+" port recorded\n");
+  }
+  log("Manifest lookup does not clone or run recipe scripts.\n");
+  return 0;
+ }
+ if(action=="sdk-catalog-install"||action=="sdk-plan"){
+  for(const auto& r:sdk_catalog())if(r.platform==p.platform){
+   log("Provider: "+r.name+"\nSource: "+r.url+"\n");
+   if(!r.group.empty()){log("Install official package group: "+r.group+"\n");if(action=="sdk-plan")return 0;int available=run({"dkp-pacman","--version"},log);if(available)throw std::runtime_error("Install official devkitPro pacman first: https://github.com/devkitPro/pacman/releases");Project request=j;request.name=r.group;int rc=execute("dkp-install",p,request,log);if(rc)return rc;Profile fresh=p;fresh.sdk.clear();fresh.toolchain.clear();fresh=discover(fresh);rc=execute("sdk-verify",fresh,j,log);if(!rc)save(fresh);return rc;}
+   if(p.kind=="archive") {log("Install checksum-verified archive to "+sdk_dir(p).string()+"\n");if(action=="sdk-plan")return 0;int rc=execute("sdk-install",p,j,log);if(rc)return rc;}
+   else {
+    auto script=fs::path(PROTEUS_SOURCE_DIR)/"recipes"/"source_engine.py";
+    auto src=root/"sources"/(p.platform+"-sdk");
+    int rc=run({"python3",script.string(),action=="sdk-plan"?"plan":"install",p.platform,p.revision,sdk_dir(p).string(),src.string()},log);if(rc||action=="sdk-plan")return rc;
+   }
+   p.sdk=sdk_dir(p).string();p.toolchain.clear();p=discover(p);
+   if(p.kind=="archive"&&p.toolchain.empty()){auto dest=sdk_dir(p);for(const auto& entry:fs::directory_iterator(dest)){if(!entry.is_directory()||entry.is_symlink())continue;auto candidate=p;candidate.sdk=entry.path().string();candidate=discover(candidate);if(!candidate.toolchain.empty()){p=candidate;break;}}}
+   int rc=execute("sdk-verify",p,j,log);if(!rc)save(p);else log("SDK files retained for inspection; profile not saved.\n");return rc;
+  }throw std::runtime_error("No catalog entry");
+ }
+
+ if(action=="sdk-releases"){
+  for(const auto& r:sdk_catalog())if(r.platform==p.platform){
+   auto repo=r.url;const std::string base="https://github.com/";
+   if(repo.rfind(base,0)!=0||repo.find('/',base.size())==std::string::npos)throw std::runtime_error("Provider has no GitHub release repository; consult "+repo);
+   repo=repo.substr(base.size());if(repo.size()>4&&repo.substr(repo.size()-4)==".git")repo.resize(repo.size()-4);
+   log("Release metadata (choose a host-compatible asset and independently verify its SHA256):\n");
+   return run({"curl","--fail","--silent","--show-error","--proto","=https","--header","Accept: application/vnd.github+json","https://api.github.com/repos/"+repo+"/releases?per_page=5"},log);
+  }throw std::runtime_error("No catalog entry");
+ }
+ if(action=="sysroot"){auto path=ensure_sysroot(p);log("Sysroot: "+path.string()+"\nInstall prefix for libraries this manager compiles. Later configures search this prefix. Vendor SDK sysroots stay separate.\n");log("JSON dependencies: jsoncpp "+std::string(PROTEUS_JSONCPP_VERSION)+" and nlohmann-json "+std::string(PROTEUS_NLOHMANN_JSON_VERSION)+"\n");return 0;}
+ if(action=="deps"){
+  auto path=ensure_sysroot(p);
+  std::ifstream input(path/"manifests"/"dependencies.json");
+  if(!input)throw std::runtime_error("Missing sysroot dependency record");
+  std::string text((std::istreambuf_iterator<char>(input)),{});
+  Json::CharReaderBuilder reader;std::string errors;Json::Value root;
+  std::istringstream stream(text);
+  if(!Json::parseFromStream(reader,stream,&root,&errors))throw std::runtime_error("jsoncpp could not read the sysroot record: "+errors);
+  if(!root.isMember("dependencies")||!root["dependencies"].isArray())throw std::runtime_error("sysroot record has no dependencies");
+  log("nlohmann-json reads the portlib manifest. jsoncpp reads this sysroot record.\n");
+  for(const auto& item:root["dependencies"])log(item["id"].asString()+" "+item["version"].asString()+"\n");
+  log("deps-install builds these upstream releases into the platform sysroot. It does not run community package scripts.\n");
+  return 0;
+ }
+ if(action=="deps-install"){
+  auto sys=ensure_sysroot(p);
+  if(p.platform!="linux"&&!compiler_runs(p,log))return 1;
+  auto build_dir=root/"_build"/p.platform/"json-deps"/"Release";
+  Args args={"cmake","-S",(fs::path(PROTEUS_SOURCE_DIR)/"cmake"/"json-release").string(),"-B",build_dir.string(),"-DCMAKE_BUILD_TYPE=Release","-DCMAKE_INSTALL_PREFIX="+sys.string()};
+  if(p.platform!="linux"){
+   install_toolchain(log);
+   auto tc=toolchain_file();
+   log("JSON release uses the installed Proteus toolchain: "+tc.string()+"\n");
+   args.push_back("-DCMAKE_TOOLCHAIN_FILE="+tc.string());
+   args.push_back("-DPROTEUS_PLATFORM="+p.platform);
+   args.push_back("-DPROTEUS_PROFILE="+j.config);
+   args.push_back("-DPROTEUS_WORKSPACE="+sysroot_root().string());
+   if(!p.sdk.empty())args.push_back("-DPROTEUS_SDK_ROOT="+p.sdk);
+   if(!p.toolchain.empty())args.push_back("-DPROTEUS_SDK_TOOLCHAIN="+p.toolchain);
+  }
+  int rc=run(args,log,envs(p.environment));
+  if(!rc)rc=run({"cmake","--build",build_dir.string(),"--parallel",std::to_string(std::max(1,j.jobs))},log,envs(p.environment));
+  if(rc)return rc;
+  if(!fs::is_regular_file(sys/"include"/"nlohmann"/"json.hpp")||!fs::is_regular_file(sys/"lib"/"libjsoncpp.a")){
+   log("JSON release finished without both installed artifacts.\n");
+   return 1;
+  }
+  log("Installed jsoncpp and nlohmann-json into "+sys.string()+"\n");
+  return 0;
+ }
+ if(action=="sysroots"){for(const auto& name:sysroots()){Profile item;item.platform=name;log(name+" "+prefix(item).string()+"\n");}return 0;}
+ if(action=="toolchain-install"){install_toolchain(log);return 0;}
+ if(action=="sdl2-report"){return run({"cmake","-P",(fs::path(PROTEUS_SOURCE_DIR)/"tests"/"sdl2_sdk_report.cmake").string()},log);}
+ if(action=="sdk-verify"){
+  if(p.platform!="linux"&&p.platform!="xbox360-libxenon"&&!fs::is_regular_file(p.toolchain))throw std::runtime_error("SDK toolchain missing");
+  install_toolchain(log);
+  auto tc=toolchain_file();
+  if(!fs::is_regular_file(tc))throw std::runtime_error("Proteus toolchain is not installed for the project manager");
+  if(p.platform!="linux"&&!compiler_runs(p,log))return 1;
+  auto pattern=(root/"cache"/"sdk-probe-XXXXXX").string();std::vector<char> buf(pattern.begin(),pattern.end());buf.push_back(0);
+  if(!mkdtemp(buf.data()))throw std::runtime_error("Cannot create SDK probe directory");
+  fs::path probe(buf.data());log("SDK probe: "+probe.string()+"\n");
+  std::ofstream(probe/"CMakeLists.txt") << R"cmake(cmake_minimum_required(VERSION 3.21)
+project(ProteusSDKProbe LANGUAGES C CXX)
+add_executable(probe main.cpp helper.c)
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
+     CONTENT "$<TARGET_FILE:probe>\n")
+)cmake";
+  std::ofstream(probe/"main.cpp")<<"extern \"C\" int helper(void);\nint main(){return helper();}\n";
+  std::ofstream(probe/"helper.c")<<"int helper(void){return 0;}\n";
+  auto env=envs(p.environment);
+  Args args={"cmake","-S",probe.string(),"-B",(probe/"build").string(),"-DCMAKE_TOOLCHAIN_FILE="+tc.string(),"-DPROTEUS_PLATFORM="+p.platform,"-DPROTEUS_WORKSPACE="+(probe/"overlay").string(),"-DCMAKE_BUILD_TYPE=Release"};
+  if(!p.sdk.empty())args.push_back("-DPROTEUS_SDK_ROOT="+p.sdk);
+  if(!p.toolchain.empty())args.push_back("-DPROTEUS_SDK_TOOLCHAIN="+p.toolchain);
+  int rc=run(args,log,env);if(!rc)rc=run({"cmake","--build",(probe/"build").string(),"--config","Release","--parallel",std::to_string(std::max(1,j.jobs))},log,env);
+  if(!rc){
+   std::ifstream artifact(probe / "build" / "probe-artifact-Release.txt");
+   std::string binary;
+   std::getline(artifact, binary);
+   if(!fs::is_regular_file(binary)) throw std::runtime_error("SDK probe did not produce the expected executable");
+   std::string description;
+    rc=run({"file","-b",binary},[&](const std::string& chunk){description+=chunk;});
+   if(!rc){
+    const std::map<std::string,std::vector<std::string>> architectures={
+     {"wiiu",{"PowerPC"}}, {"wii",{"PowerPC"}}, {"gamecube",{"PowerPC"}},
+     {"ps3",{"PowerPC"}}, {"psp",{"MIPS"}}, {"ps2",{"MIPS"}},
+     {"vita",{"ARM"}}, {"android",{"ARM","aarch64","Intel 80386","x86-64"}},
+     {"xbox360-libxenon",{"PowerPC"}}, {"xbox360-xsdk",{"PowerPC"}},
+     {"linux",{p.sdk.empty()?"x86-64":""}}, {"windows",{"Intel 80386","x86-64"}},
+     {"ps4",{"x86-64"}}, {"xbox",{"Intel 80386","x86-64"}}, {"switch",{"aarch64"}},
+     {"3ds",{"ARM"}}, {"dreamcast",{"SH"}}
+    };
+    auto expected=architectures.find(p.platform);
+    if(expected==architectures.end() || expected->second.front().empty()){
+     log("Cannot validate artifact architecture for this platform; probe rejected.\n");rc=1;
+    } else {
+     bool matches=false;for(const auto& architecture:expected->second) if(description.find(architecture)!=std::string::npos) matches=true;
+     if(!matches){log("SDK probe artifact does not match selected target: "+description);rc=1;}
+    }
+   }
+  }
+  log(rc?"SDK compile/link/target probe failed; files retained.\n":"SDK C/C++ compile/link and target probe passed (not packaging or hardware execution).\n");return rc;
+ }
+
+ if(action=="discover"){log("Platform: "+p.platform+"\nSDK: "+p.sdk+"\nToolchain: "+p.toolchain+"\n");return p.platform=="linux"||fs::is_regular_file(p.toolchain)||(p.platform=="xbox360-libxenon"&&!p.sdk.empty()&&(fs::is_regular_file(fs::path(p.sdk)/"bin/xenon-gcc")||fs::is_regular_file(fs::path(p.sdk)/"usr/bin/xenon-gcc")))?0:1;}
+ if(action=="dkp-bootstrap"){
+  auto file=fs::absolute(expand_path(j.source));if(file.extension()!=".deb"||!fs::is_regular_file(file))throw std::runtime_error("Select a reviewed official devkitPro pacman .deb file");
+  if(p.sha256.size()!=64||p.sha256.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)throw std::runtime_error("Supply independently verified SHA256");
+  std::string output;int rc=run({"sha256sum",file.string()},[&](const std::string& chunk){output+=chunk;log(chunk);});auto expected=p.sha256;std::transform(expected.begin(),expected.end(),expected.begin(),::tolower);if(rc||output.find("\n"+expected+" ")==std::string::npos)throw std::runtime_error("Bootstrap checksum mismatch");
+  return run({"pkexec","/usr/bin/apt-get","install","-y",file.string()},log);
+ }
+ if(action.rfind("dkp-",0)==0){
+  Args a={"dkp-pacman"}; bool privileged=false;
+  if(action=="dkp-installed")a.push_back("-Q");
+  else if(action=="dkp-available")a.push_back("-Sl");
+  else if(action=="dkp-updates")a.push_back("-Qu");
+  else if(action=="dkp-groups")a.push_back("-Sg");
+  else if(action=="dkp-search")a.push_back("-Ss");
+  else if(action=="dkp-files")a.push_back("-Ql");
+  else if(action=="dkp-integrity")a.push_back("-Qk");
+  else if(action=="dkp-info")a.push_back("-Si");
+  else if(action=="dkp-install"){a.push_back("-S");privileged=true;}
+  else if(action=="dkp-remove"){a.push_back("-R");privileged=true;}
+  else if(action=="dkp-update"){a.push_back("-Syu");privileged=true;}
+  else throw std::runtime_error("Unknown dkp action");
+  if(action=="dkp-install"||action=="dkp-remove"||action=="dkp-info"||action=="dkp-search"||action=="dkp-files"||action=="dkp-integrity"){
+   std::istringstream names(j.name);std::string name;a.push_back("--");while(names>>name){id(name);if(name.front()=='-')throw std::runtime_error("Invalid package name");a.push_back(name);}if(a.back()=="--")throw std::runtime_error("Package name required");}
+  if(privileged){a.insert(a.begin(),"pkexec");a.insert(a.begin()+2,"--noconfirm");}
+  return run(a,log);
+ }
+ auto env=envs(p.environment);auto call=[&](Args a){return run(a,log,env);};auto dest=sdk_dir(p);auto b=build(p,j);
+ if(action=="sdk-install"||action=="sdk-update"||action=="source-download"){
+  bool source=action=="source-download";if(source){id(j.name);dest=root/"sources"/j.name;}
+  if(action=="sdk-update"){for(auto& r:sdk_catalog())if(r.platform==p.platform&&!r.group.empty())return execute("dkp-update",p,j,log);if(p.kind!="git"||!fs::is_directory(dest/".git"))throw std::runtime_error("Only managed Git checkouts support in-place update; archives require a new installation");int rc=call({"git","-C",dest.string(),"pull","--ff-only"});return rc;}
+  if(fs::exists(dest))throw std::runtime_error("Destination exists; refusing overwrite");if(p.url.empty()||p.url[0]=='-')throw std::runtime_error("Source URL required");auto stage=fs::path(dest.string()+".partial");if(fs::exists(stage))throw std::runtime_error("Partial download exists; inspect/remove it first");int rc;
+  if(p.kind=="git"){rc=call({"git","clone","--",p.url,stage.string()});if(!rc&&!p.revision.empty())rc=call({"git","-C",stage.string(),"checkout","--detach",p.revision});}
+  else if(p.kind=="archive"){if(p.url.rfind("https://",0)!=0||p.sha256.size()!=64||p.sha256.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)throw std::runtime_error("Archives require HTTPS and SHA256");auto archive=root/"cache"/(p.platform+"-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".download");rc=call({"curl","--fail","--location","--proto","=https","--output",archive.string(),p.url});if(!rc){std::string hash;rc=run({"sha256sum",archive.string()},[&](const std::string& s){hash+=s;log(s);},env);auto expected=p.sha256;std::transform(expected.begin(),expected.end(),expected.begin(),::tolower);if(rc||hash.find(expected+" ")==std::string::npos)throw std::runtime_error("Archive checksum mismatch");fs::create_directories(stage);rc=call({"bsdtar","-xf",archive.string(),"-C",stage.string(),"--no-same-owner","--no-same-permissions"});}}
+  else throw std::runtime_error("Unknown source kind");if(!rc)fs::rename(stage,dest);return rc;
+ }
+ if(action=="engine-build"){install_toolchain(log);Project eng=j;eng.name="proteus-engine";eng.source=PROTEUS_ENGINE_SOURCE;if(p.platform!="linux"&&!compiler_runs(p,log))return 1;int rc=execute("configure",p,eng,log);if(rc)return rc;rc=execute("build",p,eng,log);if(rc)return rc;return execute("install",p,eng,log);}
+ if(action=="configure"){
+  auto source=project_source(j.source);
+  if(p.platform!="linux"&&p.platform!="xbox360-libxenon"&&!fs::is_regular_file(p.toolchain))
+   throw std::runtime_error("No usable SDK CMake toolchain detected for "+p.platform+"; set SDK/toolchain paths");
+  auto sys=ensure_sysroot(p);
+  auto pc=(sys/"lib"/"pkgconfig").string()+":"+(sys/"share"/"pkgconfig").string();
+  auto previous=env.find("PKG_CONFIG_PATH");
+  env["PKG_CONFIG_PATH"]=previous==env.end()||previous->second.empty()?pc:pc+":"+previous->second;
+  log("Platform sysroot: "+sys.string()+"\n");
+  Args a={"cmake","-S",source.string(),"-B",b.string(),"-DCMAKE_BUILD_TYPE="+j.config,"-DCMAKE_INSTALL_PREFIX="+sys.string(),"-DCMAKE_PREFIX_PATH="+sys.string()};
+  if(p.platform=="linux") log("Linux project build uses the native compiler.\n");
+  else {
+   if(!compiler_runs(p,log))return 1;
+   install_toolchain(log);
+   auto tc=toolchain_file();
+   log("Project build uses the installed Proteus toolchain: "+tc.string()+"\n");
+   a.push_back("-DCMAKE_TOOLCHAIN_FILE="+tc.string());
+   a.push_back("-DPROTEUS_PLATFORM="+p.platform);
+   a.push_back("-DPROTEUS_PROFILE="+j.config);
+   a.push_back("-DPROTEUS_WORKSPACE="+sysroot_root().string());
+   if(!p.sdk.empty())a.push_back("-DPROTEUS_SDK_ROOT="+p.sdk);
+   if(!p.toolchain.empty())a.push_back("-DPROTEUS_SDK_TOOLCHAIN="+p.toolchain);
+  }
+  std::istringstream opts(j.options);
+  std::string l;
+  while(std::getline(opts,l)){
+   if(l.empty())continue;
+   bool engine_feature=j.name=="proteus-engine"&&
+    (l.rfind("-DPROTEUS_ENGINE_ENABLE_FFMPEG_VIDEO=",0)==0||
+     l.rfind("-DPROTEUS_ENGINE_BUILD_SDL2_TESTS=",0)==0);
+   if(l.rfind("-D",0)!=0||l.find("=")==std::string::npos||
+      (l.rfind("-DPROTEUS_",0)==0&&!engine_feature)||l.rfind("-DCMAKE_",0)==0)
+    throw std::runtime_error("Options must be project -DNAME=value entries; only the listed Proteus Engine feature switches are accepted for proteus-engine");
+   a.push_back(l);
+  }
+  return call(a);
+ }
+ if(action=="build")return call({"cmake","--build",b.string(),"--parallel",std::to_string(std::max(1,j.jobs))});
+ if(action=="list-installed"){for(const auto& x:installed(p))log(x.name+" ["+x.config+"] "+std::to_string(x.files)+" files, "+std::to_string(x.missing)+" missing\n");return 0;}
+ if(action=="install"){
+  auto sys=ensure_sysroot(p);int rc=call({"cmake","--install",b.string(),"--prefix",sys.string()});if(rc)return rc;
+  std::ifstream in(b/"install_manifest.txt");if(!in)throw std::runtime_error("Install succeeded but CMake manifest missing; not registered");
+  auto base=fs::weakly_canonical(prefix(p));std::vector<fs::path> files;std::string line;
+  while(std::getline(in,line)){if(line.empty())continue;auto rel=fs::weakly_canonical(line).lexically_relative(base);if(rel.empty()||rel.is_absolute()||*rel.begin()=="..")throw std::runtime_error("Install wrote outside prefix; not registered");files.push_back(rel);}
+  if(files.empty())throw std::runtime_error("No installed files to register");
+  auto dir=base/"manifests";fs::create_directories(dir);auto dest=dir/(j.name+".port");auto tmp=dest.string()+".tmp";std::ofstream f(tmp);f<<std::quoted(j.name)<<' '<<std::quoted(j.config)<<'\n';for(auto& path:files)f<<std::quoted(path.generic_string())<<'\n';f.close();if(!f)throw std::runtime_error("Registry write failed");fs::rename(tmp,dest);return 0;
+ }
+ if(action=="clean")return call({"cmake","--build",b.string(),"--target","clean"});
+ throw std::runtime_error("Unknown action: "+action);
+}
+}

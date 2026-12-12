@@ -1,0 +1,189 @@
+# Proteus — implementation milestone checklist
+
+All items start unchecked. Record commit, commands, logs, SDK versions and test evidence per milestone. Missing hardware or SDK means blocked/unverified, not passed. Complete M0 then M1 before building the GUI. Linux is the reference host; Wii U and PS3 are priority console targets. Godot 4.3 work is strictly post-alpha.
+
+## M0 — Initialize repository and CMake foundation
+- [ ] Initialize Git, README, MIT license (confirm owner approval), AGENTS.md and this checklist.
+- [ ] Create cmake/toolchains, cmake/platforms, cmake/modules, cmake/package, include, src, backends, host, recipes, schemas, examples, tests and docs.
+- [ ] Establish root CMakeLists.txt, version, C++17 runtime baseline, independently selectable host/runtime/CLI/GUI/tests/examples.
+- [ ] Create CMakePresets.json for native debug/release and separate target builds; ignore machine-specific CMakeUserPresets.json.
+- [ ] Create minimal real core library, exported Proteus::core target and standalone consumer test.
+- [ ] Add install/export, relocatable package config, CTest, native CI and configurable parallel jobs.
+- [ ] Verify host-only and runtime-only builds without any console SDK; record results and commit.
+
+## M1 — Unified toolchain and platform sysroots
+- [ ] Define versioned platform registry: gamecube, wii, wiiu, ps3, ps4, psp, vita, android, linux, windows (later implementation).
+- [ ] Implement Proteus.cmake dispatcher before project(); require explicit cross target, validate aliases and reject unknown targets.
+- [ ] Implement override precedence, SDK discovery and diagnostics; support custom SDK toolchain paths.
+- [ ] Add GameCube.cmake, Wii.cmake, WiiU.cmake, PS3.cmake, PS4.cmake, PSP.cmake, Vita.cmake, Android.cmake, Linux.cmake, Windows.cmake wrappers; unavailable adapters fail clearly.
+- [ ] Discover SDK-supplied files (including powerpc*.cmake) and include exactly one verified toolchain; preserve SDK compiler, ABI and linker settings.
+- [ ] Implement Linux native reference, then Wii U and PS3 SDK adapters and smoke builds as SDKs become available.
+- [ ] Create workspace/sysroots/<platform>/<abi>/<toolchain-id>/<profile>/usr/{include,lib,share}; separate host tools prefix.
+- [ ] Preserve SDK compiler sysroot; add managed overlay to target package search roots; isolate pkg-config and host tools.
+- [ ] Propagate dispatcher variables through try_compile; test repeated inclusion, paths with spaces and missing SDKs.
+- [ ] Reject build directory reuse across incompatible targets/ABIs; generate resolved toolchain fingerprint.
+- [ ] Test with fake SDK fixtures, native compiler, actual cross compiler and linked executable where available.
+- [ ] Prove host-only sentinel library cannot satisfy cross target find_package/find_library; prove target library can.
+- [ ] Document direct CMake use without Workbench or Runtime; commit verified dispatcher.
+
+## M2 — Generic project and build services
+- [ ] Implement workspace registry, process runner, structured logs, cancellation and artifact tracking.
+- [ ] Import local projects; clone Git, select refs, branch/worktree; explicit authenticated fork action.
+- [ ] Implement CMake configure/build/install/test adapter, preset selection, generator, flags, jobs and command preview.
+- [ ] Support standalone, add_subdirectory, find_package, install/export, FetchContent and ExternalProject workflows; separate native generators.
+- [ ] Add generic Make/Autotools adapters, then Meson/SCons as needed; no engine-specific tooling.
+- [ ] Test arbitrary external CMake project with no runtime linkage, including offline and failed build cases.
+
+## M3 — Portlibs and community rebuilds
+- [ ] Define recipe/catalog/lockfile schemas, dependency DAG, cycle detection, host/target distinction and ABI cache keys.
+- [ ] Discover configurable community catalogs and SDK portlibs metadata; record source, license, revision and availability.
+- [ ] Implement use-existing, rebuild-from-source and custom-patch modes; require approval before executing imported scripts.
+- [ ] Import source recipes, patch series and dependency constraints; pin sources and support offline cache.
+- [ ] Stage installations, validate architecture, publish atomically to managed sysroots; ownership, collision checks, rollback, uninstall and rebuild.
+- [ ] Generate/validate CMake config and pkg-config metadata; never write vendor SDK directories.
+- [ ] Build zlib on Linux and Wii U; link separate consumer; repeat on PS3 when SDK available.
+- [ ] Add SDL2 (2.x), raylib and Dear ImGui recipes; inspect existing community ports before patching.
+- [ ] Attempt console builds; validate linked samples and subsystem support, not just archive creation.
+- [ ] Test dependency invalidation, conflicting packages, failed builds, wrong ABI and reproducibility.
+
+## M4 — Extensible Workbench alpha candidate
+- [ ] Implement Dear ImGui docking host application with SDL2/OpenGL reference backend.
+- [ ] Add SDK, projects, portlibs/catalog, build config, queue, logs, artifacts and settings panels.
+- [ ] Add dependency graph, source/patch diff, renderer lab, deployment profiles and persistent layouts.
+- [ ] Provide extension registry and CLI parity; nonblocking jobs and cancellation.
+- [ ] Demonstrate import-to-build-to-install workflow on Linux and Wii U; preserve reproducible manifests.
+
+## M5 — Portable runtime system services
+- [ ] Define independent core/system/filesystem/input/audio/threading targets and stable C ABI.
+- [ ] Implement lifecycle, timing, memory, logging, files, threads, synchronization, input and audio on Linux and Wii U.
+- [ ] Account for endianness, alignment, cache coherency and limited memory; explicit unsupported features.
+- [ ] Verify native sample with files, controller and audio; prioritize PS3 system backend next.
+
+## M6 — Native graphics abstraction
+- [ ] Define capabilities, resources, pipelines, commands, synchronization and presentation interfaces.
+- [ ] Implement Linux OpenGL reference and GX2 backend; clear, triangle, textured indexed geometry, depth/blend/scissor.
+- [ ] Establish native shader packaging, resource lifetime tests and memory budgets.
+- [ ] Start RSX backend with the same vertical slice; avoid Wii U-specific assumptions in public API.
+
+## M7 — Graphics compatibility
+- [ ] Implement documented OpenGL/GLES subset with explicit unsupported operations.
+- [ ] Implement native Vulkan reference backend where available and portable Vulkan-inspired API.
+- [ ] Evaluate restricted Vulkan-call facade separately; no full Vulkan or GL conformance claims.
+- [ ] Add shader tooling, capability matrix and renderer lab samples.
+
+## M8 — Target-side ImGui
+- [ ] Implement independent Proteus ImGui renderer and input/time integration.
+- [ ] Validate font atlas, texture IDs, indexed draws, clipping, blending and input on Linux and Wii U.
+- [ ] Repeat on RSX when backend ready; no host GUI dependency in target binaries.
+
+## M9 — Platform expansion
+- [ ] Advance PS3 runtime and RSX hardware validation as priority after Wii U.
+- [ ] Add GameCube/Wii GX, PSP GU, Vita GXM, PS4 supported SDK graphics, Android GLES/Vulkan and later Windows.
+- [ ] For each platform record SDK discovery, configure, compile, link, package, emulator and hardware status separately.
+- [ ] Validate portable sample and portlibs; document unsupported features and memory limits.
+- [ ] Allow incomplete additional platforms to remain experimental without blocking unrelated builds.
+
+## M10 — Dual alpha release gate
+- [ ] Runtime: independently installable libraries; Linux and physical Wii U sample with graphics, input, audio, filesystem, threading and ImGui.
+- [ ] Runtime: restricted GL compatibility and native Vulkan reference where available; documented capabilities.
+- [ ] Workbench: GUI and CLI end-to-end local/Git import, SDK selection, community recipe rebuild, dependency resolution, configure/build/cancel and artifact inventory.
+- [ ] Demonstrate separate external CMake consumer without runtime dependency and portable sample with runtime dependency.
+- [ ] Publish exact versions, reproducible instructions, test evidence, known limitations and separate alpha status for both deliverables.
+- [ ] Both alpha gates pass before Godot-specific work; hardware unavailable means blocked.
+
+## Post-alpha — Separate Godot Console initiative
+- [ ] Validate Wii U and PS3 runtime capability before respective engine port.
+- [ ] Create separate Godot 4.3-stable integration; generic SCons adapter and platform OS/display/audio/input adapters.
+- [ ] Headless runtime, PCK loading, GDScript, then 2D and basic 3D rendering.
+- [ ] Build debug/release templates, matching editor export registrations and native packages.
+- [ ] Verify exported games on physical Wii U and PS3; document limitations.
+
+## Workbench preview checkpoint (0.0.2)
+- [x] Independent POSIX host core and CLI compiled.
+- [x] External native CMake library configure/build/install through CLI verified.
+- [x] Native runtime CTest passed.
+- [ ] Verify Git clone/update and archive acquisition, SDK bootstrap recipes, real Wii U/PS3 builds.
+- [ ] Persist projects, add independent port source profiles, package staging/ownership, cancellation, full compiler fingerprint and dependency solver.
+- [ ] Validate target package discovery and ABI isolation with real SDKs.
+
+
+## v0.0.3 — SDL2 target backend and portlibs registry
+- Use SDL2 for portable target lifecycle, window/rendering, input and audio; native graphics backends remain optional. The current backend implements initialization, shutdown and quit polling only. Console presets enable it; bare builds can opt in with `-DPROTEUS_BUILD_SDL2=ON`. Do not inject SDL2 into unrelated projects.
+- Keep host SDL2/ImGui separate. Prefer SDK/community SDL2 ports and preserve platform link dependencies and startup requirements.
+- Install CMake Find modules alongside toolchains. Prefer upstream config packages, then target pkg-config metadata where supported, then rooted header/library lookup. Use CMake built-in FindZLIB, FindPNG, FindJPEG, FindFreetype and FindThreads instead of duplicating them.
+- Track successful Workbench/CLI CMake installs per platform using install_manifest.txt; expose `proteus list-installed PLATFORM` and GUI Installed portlibs. Missing files are reported. Direct external installs are not automatically registered.
+- [ ] Validate real SDL2 ports and static transitive dependencies on Wii U and PS3.
+- [ ] Implement SDL2 window/rendering, input events, audio streaming and filesystem integration.
+- [ ] Add staged installs, collision prevention, version/source fingerprints, dependency graph, adoption of external packages, uninstall and rollback. Current registry is inventory only, not transactional package ownership.
+- [ ] Verify GUI build and hardware packaging. Godot export templates remain post-alpha.
+
+## Workbench build repair (0.0.3a)
+- [x] Separate GUI dependency targets and add build-stage gates.
+- [x] Rebuild independent host CLI.
+
+## v0.0.3b installation and devkitPro policy (supersedes older paths)
+Host presets install to `$HOME/.local`. The manager keeps one sysroot per target platform at `$PROTEUS_WORKSPACE/platforms/<platform>` and uses it as the install prefix for libraries it compiles. Vendor SDK sysroots stay read-only. SDK paths precede Proteus paths. `PROTEUS_TARGET_ROOT` overrides the directory that contains `platforms/` for testing. devkitPro tab provides raw package listings, info, install, remove and full upgrade through dkp-pacman; GUI confirms before pkexec. CLI mutation commands are explicit and noninteractive. No SDK database duplication. Pending: structured package browser, transaction preview, real SDK and GUI verification, privilege policy validation, robust pkg-config isolation.
+
+## v0.0.4 — official ImGui backends
+Host GUI uses SDL2 for windowing/input and official Dear ImGui backends. SDLRenderer2 is the default; OpenGL3 remains optional. Raylib remains an optional Proteus Engine/game backend. Use `cmake --preset host-gui` or `cmake --preset host-gui-opengl`. Build with the matching build preset. Default system SDL2 must be at least 2.0.17 for SDLRenderer2; alternatively configure with `-DPROTEUS_GUI_SYSTEM_SDL2=OFF` to fetch SDL2 release-2.32.0. ImGui is pinned to v1.91.9b; offline source overrides: FETCHCONTENT_SOURCE_DIR_IMGUI and FETCHCONTENT_SOURCE_DIR_SDL2. Host install prefix remains ~/.local; target root remains /opt/proteus.
+- [ ] Compile and run both GUI renderer configurations with real dependencies.
+- [ ] Validate GUI SDK and package manager operations.
+
+
+## v0.0.4a — SDK discovery and project import
+
+- Shared host discovery checks DEVKITPRO, DEVKITPPC, PS3DEV, PSL1GHT, NXDK, PSPDEV, VITASDK, OO_PS4_TOOLCHAIN and Android NDK variables. Explicit paths take precedence; candidate files must exist. Xbox uses the original Xbox nxdk wrapper, not Xbox 360.
+- `proteus discover wiiu` reports detected paths; GUI Detect SDK rescans. Saved paths remain overrides.
+- Project selection validates the root CMakeLists.txt (or an explicitly supplied CMakeLists.txt path), expands ~/ and keeps configuration/options separate. No recursive guessing of nested projects.
+- Configure uses the installed Proteus.cmake, out-of-source build directory and target prefix. Both stdout and stderr are captured; GUI reports exit status.
+- Verified native CLI build, synthetic SDK path discovery for Wii U/PS3/Xbox, native external configure/build, missing CMakeLists rejection and intentional configure failure output. GUI and real console SDKs remain unverified. Candidate toolchain locations are hints, not proof of SDK compatibility.
+
+
+## v0.0.5 SDK catalog increment
+
+- Built-in catalog and JSON reference recipes (JSON is not yet interpreted at runtime).
+- CLI: `proteus sdk-list linux`, `proteus sdk-catalog-install wiiu`, `proteus sdk-verify xbox360-libxenon`, `proteus dkp-groups wiiu`, `proteus dkp-search wiiu --name sdl2`.
+- devkitPro group installation requires existing dkp-pacman and pkexec. Other providers require manual upstream setup; existing custom Git/archive acquisition remains available. No automatic execution of downloaded build scripts.
+- Xbox 360 profiles: `xbox360-libxenon`, `xbox360-xsdk`; separate portlib prefixes under `platforms/xbox360/`. These wrappers are experimental; SDL2 disabled in new presets pending ports.
+- Pending: bootstrap installers, release asset selection, executable recipe engine, structured package browser, compiler/linker tests on real SDKs, GUI compilation.
+
+## 0.0.6 increment
+- [x] Catalog installation preview and shared dispatch
+- [x] LibXenon pinned source build command sequence (not tested on real SDK)
+- [x] Verified archive acquisition connected to catalog installation
+- [ ] Automatic devkitPro bootstrap and release resolution
+- [ ] Real compiler/linker smoke tests and transactional rollback
+- [ ] Executable JSON recipes and remaining source providers
+
+## v0.0.7 increment
+- [x] Shared C/C++ compile/link SDK probe with isolated overlay
+- [x] GitHub release metadata retrieval in CLI and GUI
+- [ ] Host-aware asset selection, reviewed checksums and automatic bootstrap
+- [ ] Executable recipes, provider-specific installers and rollback
+- [ ] Console packaging and hardware validation
+- [ ] Full graphical package browser
+
+## v0.0.8
+- [x] JSON-backed GitHub release resolver with Linux host architecture filtering and digest requirement.
+- [x] Shared CLI/GUI preview and exact asset approval.
+- [ ] Official devkitPro bootstrap, full executable recipes, provider-specific installers and rollback.
+- [ ] Live release and console validation.
+
+## v0.0.9 SDK testing preview
+- [x] Executable source recipe engine and pinned revision validation.
+- [x] Source recipe plans for nxdk, VitaSDK, LibXenon (actual builds unverified).
+- [x] Debian local reviewed package bootstrap entry point (actual transaction unverified).
+- [x] GUI repository package filtering and multi-selection; CLI multi-package operations (GUI uncompiled).
+- [x] Native CLI build and C/C++ compile/link probe.
+- [ ] Automatic devkitPro bootstrap download, remaining provider installers, non-GitHub release selection.
+- [ ] Rollback/repair, structured installed/update comparison, dependency transaction previews, official portlibs detection.
+- [ ] Real GUI builds, SDK installs, console cross-compilation and packaging.
+
+## Publication audit (2026-12-11)
+
+- [x] Build both Workbench renderers on Linux and run offscreen startup checks.
+- [x] Install Proteus Engine and link a separate native consumer. Configure, build, and install an external CMake project through the CLI without runtime linkage.
+- [x] Link SDL2 samples for Wii, Wii U, and PS3 using the installed SDKs.
+- [ ] Verify interactive GUI workflows, console packaging, emulator behavior, and physical hardware.
+
+See [verification notes](docs/verification.md) for the commands and scope of these checks. The runtime and Workbench alpha gates remain open.

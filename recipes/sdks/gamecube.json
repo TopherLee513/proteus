@@ -1,0 +1,7 @@
+{
+  "id": "gamecube",
+  "name": "devkitPro",
+  "url": "https://github.com/devkitPro",
+  "package_group": "gamecube-dev",
+  "method": "dkp-pacman"
+}

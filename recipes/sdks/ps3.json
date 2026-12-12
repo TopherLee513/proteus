@@ -1,0 +1,7 @@
+{
+  "id": "ps3",
+  "name": "ps3dev",
+  "url": "https://github.com/ps3dev/ps3dev.git",
+  "package_group": "",
+  "method": "manual-release-or-source"
+}

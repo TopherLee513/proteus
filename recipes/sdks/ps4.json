@@ -1,0 +1,7 @@
+{
+  "id": "ps4",
+  "name": "OpenOrbis",
+  "url": "https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain.git",
+  "package_group": "",
+  "method": "manual-release-or-source"
+}

@@ -1,0 +1,12 @@
+build/
+_build/
+_app/
+workspace/
+_workspace/
+CMakeUserPresets.json
+_deps/
+imgui.ini
+*.log
+__pycache__/
+*.pyc
+/grok-resume.txt

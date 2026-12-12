@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.21)
+project(Proteus VERSION 0.0.9 LANGUAGES C CXX)
+# The manager is the root project. Its release build uses the native compiler.
+# Proteus.cmake is installed for this manager to configure other projects.
+if(CMAKE_TOOLCHAIN_FILE MATCHES "(^|/)Proteus\\.cmake$")
+  message(FATAL_ERROR "The Proteus manager is a native host build. Install Proteus.cmake into the manager workspace and use it when the manager builds a project.")
+endif()
+if(CMAKE_CROSSCOMPILING)
+  message(FATAL_ERROR "The Proteus manager requires a native build")
+endif()
+option(PROTEUS_BUILD_CLI "Build the proteus CLI" ON)
+option(PROTEUS_BUILD_GUI "Build proteus-gui" OFF)
+option(PROTEUS_BUILD_TESTS "Build manager tests" ON)
+add_subdirectory(manager)
+if(PROTEUS_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
