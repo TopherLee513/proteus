@@ -72,11 +72,9 @@ and a 64-bit big-endian PowerPC ELF on PS3.
 
 Upstream raylib 5.5 with `PLATFORM=SDL` failed with audio enabled on all three
 SDKs. Its miniaudio code requires `dlfcn.h` and pthread interfaces unavailable
-in these SDK builds. The audio-disabled build linked a window and rectangle
-probe on all three targets. On PS3, the link used a staged archive with
-`rtextures.c` compiled at `-O0` and the other objects reused from the Release
-build. A full optimized PS3 raylib build remains unverified. The SDL desktop
-renderer still requests an OpenGL context, which requires target validation.
+in these SDK builds. The audio-disabled Release build linked a window and
+rectangle probe on all three targets. The SDL desktop renderer still requests
+an OpenGL context, which requires target validation.
 
 Dear ImGui v1.91.9b compiled with its official SDL2 platform and SDLRenderer2
 backends on all three targets. The initial executable links failed because
