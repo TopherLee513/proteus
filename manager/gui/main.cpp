@@ -121,6 +121,8 @@ int main() {
     std::string requestedMainTab = "Editor";
     std::string* browseTarget = nullptr;
     bool folder = true;
+    bool browsePopupRequested = false;
+    bool browsePopupOpen = false;
     bool selectTabOnce = true;
     bool selectMainTabOnce = true;
     bool showDebug = false;
@@ -265,6 +267,8 @@ int main() {
                     browseTarget = &projectFolder;
                     folder = true;
                     browse = projectRoot.string();
+                    browsePopupRequested = true;
+                    browsePopupOpen = true;
                 }
                 if (ImGui::MenuItem("Save Project Metadata") && projectLoaded) {
                     try { save_project_metadata(projectRoot, metadata); status = "Project metadata saved"; }
@@ -574,6 +578,8 @@ int main() {
                         browseTarget = &projectFolder;
                         folder = true;
                         browse = projectRoot.string();
+                        browsePopupRequested = true;
+                        browsePopupOpen = true;
                     }
                     ImGui::EndChild();
                 }
@@ -773,6 +779,8 @@ int main() {
                 const auto path = expand_path(value);
                 std::error_code error;
                 browse = fs::is_directory(path, error) ? path.string() : workspace.root.string();
+                browsePopupRequested = true;
+                browsePopupOpen = true;
             }
         };
 
@@ -1006,62 +1014,6 @@ int main() {
         ImGui::EndDisabled();
         ImGui::EndChild();
 
-        if (browseTarget) {
-            ImGui::OpenPopup("Browse path");
-            if (ImGui::BeginPopupModal("Browse path", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-                edit("Directory", browse);
-                if (ImGui::Button("Parent")) browse = fs::path(browse).parent_path().string();
-                ImGui::BeginChild("entries", ImVec2(700, 320), true);
-                std::error_code error;
-                std::vector<fs::directory_entry> entries;
-                const auto directory = expand_path(browse);
-                if (fs::is_directory(directory, error)) {
-                    for (fs::directory_iterator it(directory, error), end; !error && it != end; it.increment(error)) {
-                        const auto name = it->path().filename().string();
-                        if (name.empty() || name.front() == '.') continue;
-                        entries.push_back(*it);
-                    }
-                }
-                std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
-                    auto a = left.path().filename().string(), b = right.path().filename().string();
-                    std::transform(a.begin(), a.end(), a.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                    std::transform(b.begin(), b.end(), b.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                    return a < b;
-                });
-                for (const auto& entry : entries) {
-                    const auto path = entry.path();
-                    std::error_code entryError;
-                    const bool directoryEntry = entry.is_directory(entryError);
-                    if (!directoryEntry && folder) continue;
-                    const auto label = path.filename().string() + (directoryEntry ? "/" : "");
-                    if (ImGui::Selectable(label.c_str())) {
-                        if (directoryEntry) browse = path.string();
-                        else { *browseTarget = path.string(); browseTarget = nullptr; ImGui::CloseCurrentPopup(); break; }
-                    }
-                }
-                ImGui::EndChild();
-                if (folder && ImGui::Button("Select directory")) {
-                    try {
-                        if (browseTarget == &profile.sdk) { profile.toolchain.clear(); verifiedProfile.clear(); }
-                        if (browseTarget == &projectFolder) {
-                            const auto selected = fs::absolute(expand_path(browse)).lexically_normal();
-                            openProject(selected);
-                            requestMainTab("Editor");
-                        } else if (browseTarget == &project.source) {
-                            project.source = project_source(browse).string();
-                            project.name = fs::path(project.source).filename().string();
-                            append("Project: " + project.source + "\n");
-                        } else *browseTarget = fs::absolute(expand_path(browse)).string();
-                        browseTarget = nullptr;
-                        ImGui::CloseCurrentPopup();
-                    } catch (const std::exception& error) { append(std::string(error.what()) + "\n"); }
-                }
-                ImGui::SameLine();
-                if (ImGui::Button("Cancel")) { browseTarget = nullptr; ImGui::CloseCurrentPopup(); }
-                ImGui::EndPopup();
-            }
-        }
-
         ImGui::Separator();
         ImGui::TextUnformatted(showDebug ? "Debug options and output" : "Build and SDK output");
         ImGui::BeginChild("log", ImVec2(0, 0), true, ImGuiWindowFlags_HorizontalScrollbar);
@@ -1081,6 +1033,100 @@ int main() {
         }
         ImGui::EndChild();
         ImGui::End();
+        }
+
+        // Keep the shared path picker in the frame-level UI path so requests from
+        // Project Setup, the editor menu, and SDK settings are handled immediately.
+        if (browsePopupRequested || browsePopupOpen) {
+            const ImGuiViewport* viewport = ImGui::GetMainViewport();
+            ImGui::SetNextWindowPos(viewport->WorkPos, ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImVec2(1.f, 1.f), ImGuiCond_Always);
+            ImGui::Begin("##ProteusPathPickerHost", nullptr,
+                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBackground |
+                ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBringToFrontOnFocus);
+            if (browsePopupRequested) {
+                ImGui::OpenPopup("Browse path");
+                browsePopupRequested = false;
+            }
+            const ImVec2 maxPickerSize(std::max(1.f, viewport->WorkSize.x - 32.f),
+                std::max(1.f, viewport->WorkSize.y - 48.f));
+            ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
+                viewport->WorkPos.y + viewport->WorkSize.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+            ImGui::SetNextWindowSize(ImVec2(std::min(760.f, maxPickerSize.x), std::min(540.f, maxPickerSize.y)), ImGuiCond_Appearing);
+            ImGui::SetNextWindowSizeConstraints(ImVec2(std::min(360.f, maxPickerSize.x),
+                std::min(240.f, maxPickerSize.y)), maxPickerSize);
+            if (ImGui::BeginPopupModal("Browse path")) {
+                edit("Directory", browse);
+                if (ImGui::Button("Parent")) browse = fs::path(browse).parent_path().string();
+                ImGui::SameLine();
+                ImGui::TextDisabled(folder ? "Choose a folder" : "Choose a file");
+                const ImVec2 pickerSize = ImGui::GetContentRegionAvail();
+                ImGui::BeginChild("entries", ImVec2(0, std::max(100.f, pickerSize.y - ImGui::GetFrameHeightWithSpacing() * 2.f)), true);
+                std::error_code error;
+                std::vector<fs::directory_entry> entries;
+                const auto directory = expand_path(browse);
+                if (fs::is_directory(directory, error)) {
+                    for (fs::directory_iterator it(directory, error), end; !error && it != end; it.increment(error)) {
+                        const auto name = it->path().filename().string();
+                        if (name.empty() || name.front() == '.') continue;
+                        entries.push_back(*it);
+                    }
+                }
+                std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
+                    auto a = left.path().filename().string(), b = right.path().filename().string();
+                    std::transform(a.begin(), a.end(), a.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                    std::transform(b.begin(), b.end(), b.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                    return a == b ? left.path().filename().string() < right.path().filename().string() : a < b;
+                });
+                for (const auto& entry : entries) {
+                    const auto path = entry.path();
+                    std::error_code entryError;
+                    const bool directoryEntry = entry.is_directory(entryError);
+                    if (!directoryEntry && folder) continue;
+                    const auto label = path.filename().string() + (directoryEntry ? "/" : "");
+                    if (ImGui::Selectable(label.c_str())) {
+                        if (directoryEntry) browse = path.string();
+                        else {
+                            *browseTarget = path.string();
+                            browseTarget = nullptr;
+                            browsePopupOpen = false;
+                            ImGui::CloseCurrentPopup();
+                            break;
+                        }
+                    }
+                }
+                ImGui::EndChild();
+                if (folder && ImGui::Button("Select directory")) {
+                    try {
+                        if (browseTarget == &profile.sdk) { profile.toolchain.clear(); verifiedProfile.clear(); }
+                        if (browseTarget == &projectFolder) {
+                            const auto selected = fs::absolute(expand_path(browse)).lexically_normal();
+                            openProject(selected);
+                            requestMainTab("Editor");
+                        } else if (browseTarget == &project.source) {
+                            project.source = project_source(browse).string();
+                            project.name = fs::path(project.source).filename().string();
+                            append("Project: " + project.source + "\n");
+                        } else *browseTarget = fs::absolute(expand_path(browse)).string();
+                        browseTarget = nullptr;
+                        browsePopupOpen = false;
+                        ImGui::CloseCurrentPopup();
+                    } catch (const std::exception& error) { append(std::string(error.what()) + "\n"); }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel")) {
+                    browseTarget = nullptr;
+                    browsePopupOpen = false;
+                    ImGui::CloseCurrentPopup();
+                }
+                ImGui::EndPopup();
+            } else if (!ImGui::IsPopupOpen("Browse path")) {
+                // Escape and popup shutdown must not leave a stale target to reopen.
+                browseTarget = nullptr;
+                browsePopupOpen = false;
+            }
+            ImGui::End();
         }
         backend.present();
     }
