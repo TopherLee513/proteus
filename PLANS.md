@@ -23,7 +23,7 @@ That file is versioned JSON metadata, not a build script. `proteus --init`
 creates the initial project scaffold in an empty current directory, and
 `proteus-gui` opens a metadata form when the current folder has no manifest.
 The Editor is a distinct workspace with dockable Project Files, Scene Tree,
-Viewport, Inspector, and Output windows. Project and Build Settings open as
+Viewport, Node Inspector, and Output windows. Project and Build Settings open as
 separate windows. Output can be hidden to give the central viewport more room;
 panels can be moved, resized, docked, and tabbed. The viewport is not yet a
 running game preview. Layout is stored in the Proteus workspace; machine SDK
@@ -55,7 +55,7 @@ types and document their layout, coordinate conventions, serialization, and
 ownership. Evaluate adapters for Godot types and `godot-cpp` in the downstream
 Godot integration after both alpha gates pass.
 
-The Workbench UI groups SDK detection and toolchain selection under SDK Manager tabs, with an Engine tab for project settings, portlib inventory, and Proteus Engine builds. The Engine tab starts with the bundled game testbed and can build/install Engine before configuring and building that sample. SDK installation guidance and DevkitPro package operations stay in their own tabs. Green status means the selected profile passed its C/C++ compile, link, and target-architecture probe; it does not mean package, emulator, or hardware validation passed. Use `recipes/sdk_manifest.json` as the setup metadata source and `docs/platforms/sdk-management.md` for user guidance.
+The Project Editor is the primary screen. Its target picker is restricted to Linux, Wii, Wii U, and PS3, the targets with recorded compile/link evidence. Its **Project** menu builds the Engine, project, or both; an inline **Build Engine** button appears until the Engine package is installed for the selected target. **Managers → SDK Manager** opens the secondary SDK workspace, with SDK discovery/selection and install/update operations. **Managers → Portlibs** opens a separate package inventory/catalog screen. Portlib source recipe builds remain unavailable until the Manager has a safe staged build service. Green status means the selected profile passed its C/C++ compile, link, and target-architecture probe; it does not mean package, emulator, or hardware validation passed. Use `recipes/sdk_manifest.json` as the setup metadata source and `docs/platforms/sdk-management.md` for user guidance.
 
 Initial ProteusSDK target-build templates live in `templates/proteussdk/build_profiles.json` for Linux, Android, Wii U, and PS3. They capture SDK requirements, CMake dispatcher arguments, configurations, and artifact/packaging boundaries; they are not yet consumed by the Workbench. Keep project identity portable and resolve machine paths from selected SDK profiles. Godot Editor export templates for Wii U/PS3 remain downstream of the alpha gate.
 

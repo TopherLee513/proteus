@@ -2,6 +2,7 @@
 #include "project.hpp"
 #include "backend.hpp"
 #include "imgui.h"
+#include "imgui_internal.h"
 
 #include <algorithm>
 #include <array>
@@ -9,6 +10,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <future>
 #include <mutex>
 #include <sstream>
@@ -76,6 +78,18 @@ std::string project_build_name(const fs::path& root) {
     while (!name.empty() && name.back() == '-') name.pop_back();
     return name.empty() ? "proteus-project" : name;
 }
+
+const std::array<const char*, 4>& editor_targets() {
+    static const std::array<const char*, 4> targets{{"linux", "wii", "wiiu", "ps3"}};
+    return targets;
+}
+
+bool engine_installed(const Workspace& workspace, const Profile& profile) {
+    const auto prefix = workspace.prefix(profile);
+    return fs::is_regular_file(prefix / "include/proteus/core.h") &&
+        fs::is_regular_file(prefix / "lib/libproteus-engine.a") &&
+        fs::is_regular_file(prefix / "lib/cmake/ProteusEngine/ProteusEngineConfig.cmake");
+}
 }
 
 int main() {
@@ -106,6 +120,8 @@ int main() {
     bool showOutput = true;
     bool showProjectSettings = false;
     bool showBuildSettings = false;
+    std::vector<PortlibRepo> portlibCatalog;
+    std::string portlibCatalogError;
     std::mutex logMutex;
     std::future<int> task;
 
@@ -146,6 +162,8 @@ int main() {
         }
     };
     openProject(projectRoot);
+    try { portlibCatalog = load_portlib_repos(portlib_manifest_path()); }
+    catch (const std::exception& error) { portlibCatalogError = error.what(); }
     auto launch = [&](std::string action) {
         if (task.valid()) return;
         runningAction = action;
@@ -175,10 +193,12 @@ int main() {
         return 1;
     }
     const fs::path layoutPath = workspace.root / "config" / "editor-layout.ini";
+    const fs::path editorLayoutMarker = workspace.root / "config" / "editor-layout-v1";
     std::error_code layoutError;
     fs::create_directories(layoutPath.parent_path(), layoutError);
     const std::string layoutFilename = layoutPath.string();
     ImGui::GetIO().IniFilename = layoutError ? nullptr : layoutFilename.c_str();
+    bool editorLayoutInitialized = fs::is_regular_file(layoutPath) && fs::is_regular_file(editorLayoutMarker);
     red_theme();
 
     while (backend.frame()) {
@@ -197,6 +217,7 @@ int main() {
 
         const bool compilerVerified = verifiedProfile == profile_key(profile) && !verifiedProfile.empty();
         const bool hasConfiguredRoot = profile.detected || !profile.sdk.empty() || !profile.toolchain.empty();
+        const bool engineInstalled = engine_installed(workspace, profile);
         if (selectedTab == "DevkitPro" && profile.platform != "wiiu" && profile.platform != "wii" &&
             profile.platform != "gamecube" && profile.platform != "switch" && profile.platform != "3ds") {
             requestTab("Select SDK");
@@ -219,10 +240,7 @@ int main() {
             }
             if (ImGui::BeginMenu("Managers")) {
                 if (ImGui::MenuItem("SDK Manager")) requestMainTab("SDK Manager");
-                if (ImGui::MenuItem("Portlibs Manager")) {
-                    requestMainTab("SDK Manager");
-                    requestTab("Engine");
-                }
+                if (ImGui::MenuItem("Portlibs")) requestMainTab("Portlibs");
                 ImGui::Separator();
                 if (ImGui::MenuItem("Select SDK")) { requestMainTab("SDK Manager"); requestTab("Select SDK"); }
                 if (ImGui::MenuItem("SDK Install / Updates")) { requestMainTab("SDK Manager"); requestTab("SDK Install / Updates"); }
@@ -238,18 +256,18 @@ int main() {
                 if (ImGui::MenuItem("Project Settings…", nullptr, showProjectSettings, projectLoaded)) showProjectSettings = true;
                 if (ImGui::MenuItem("Build Settings…", nullptr, showBuildSettings, projectLoaded)) showBuildSettings = true;
                 ImGui::Separator();
-                if (ImGui::MenuItem("Configure CMake")) launch("configure");
-                if (ImGui::MenuItem("Build project")) launch("build");
-                if (ImGui::MenuItem("Install project")) launch("install");
-                if (ImGui::MenuItem("Clean project build")) launch("clean");
-                if (ImGui::MenuItem("Build Proteus Engine")) launch("engine-build");
-                if (ImGui::MenuItem("Build Engine + Project")) launch("engine-project-build");
+                if (ImGui::MenuItem("Configure Project", nullptr, false, projectLoaded && engineInstalled)) launch("configure");
+                if (ImGui::MenuItem("Build Project", nullptr, false, projectLoaded && engineInstalled)) launch("build");
+                if (ImGui::MenuItem("Install Project", nullptr, false, projectLoaded && engineInstalled)) launch("install");
+                if (ImGui::MenuItem("Clean Project Build", nullptr, false, projectLoaded)) launch("clean");
+                if (ImGui::MenuItem("Build Engine")) launch("engine-build");
+                if (ImGui::MenuItem("Build Engine + Project", nullptr, false, projectLoaded)) launch("engine-project-build");
                 ImGui::EndMenu();
             }
             if (mainTab == "Editor" && ImGui::BeginMenu("Window")) {
                 ImGui::MenuItem("Project Files", nullptr, &showProjectFiles);
                 ImGui::MenuItem("Scene Tree", nullptr, &showSceneTree);
-                ImGui::MenuItem("Inspector", nullptr, &showInspector);
+                ImGui::MenuItem("Node Inspector", nullptr, &showInspector);
                 ImGui::MenuItem("Output", nullptr, &showOutput);
                 ImGui::EndMenu();
             }
@@ -280,7 +298,29 @@ int main() {
         }
 
         if (mainTab == "Editor") {
-            ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
+            const ImGuiID dockspaceId = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
+            if (projectLoaded && !editorLayoutInitialized) {
+                const ImVec2 workSize = ImGui::GetMainViewport()->WorkSize;
+                ImGui::DockBuilderRemoveNode(dockspaceId);
+                ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
+                ImGui::DockBuilderSetNodeSize(dockspaceId, workSize);
+                ImGuiID leftId = 0, centerAndRightId = 0;
+                ImGui::DockBuilderSplitNode(dockspaceId, ImGuiDir_Left, .21f, &leftId, &centerAndRightId);
+                ImGuiID rightId = 0, centerId = 0;
+                ImGui::DockBuilderSplitNode(centerAndRightId, ImGuiDir_Right, .23f, &rightId, &centerId);
+                ImGuiID outputId = 0, viewportId = 0;
+                ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Down, .24f, &outputId, &viewportId);
+                ImGuiID sceneTreeId = 0, projectFilesId = 0;
+                ImGui::DockBuilderSplitNode(leftId, ImGuiDir_Down, .34f, &sceneTreeId, &projectFilesId);
+                ImGui::DockBuilderDockWindow("Project Files", projectFilesId);
+                ImGui::DockBuilderDockWindow("Scene Tree", sceneTreeId);
+                ImGui::DockBuilderDockWindow("Viewport", viewportId);
+                ImGui::DockBuilderDockWindow("Node Inspector", rightId);
+                ImGui::DockBuilderDockWindow("Output", outputId);
+                ImGui::DockBuilderFinish(dockspaceId);
+                std::ofstream(editorLayoutMarker) << "default dock layout created\n";
+                editorLayoutInitialized = true;
+            }
             const auto placeWindow = [](const char* name, ImVec2 position, ImVec2 size) {
                 ImGui::SetNextWindowPos(position, ImGuiCond_FirstUseEver);
                 ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
@@ -378,6 +418,27 @@ int main() {
                     const ImVec4 healthColor = compilerVerified ? ImVec4(.30f, .88f, .46f, 1.f)
                         : (hasConfiguredRoot ? ImVec4(1.f, .68f, .24f, 1.f) : ImVec4(.88f, .40f, .34f, 1.f));
                     ImGui::TextColored(healthColor, "%s: %s", profile.platform.c_str(), compilerVerified ? "Compiler verified" : (hasConfiguredRoot ? "SDK set · verify compiler" : "SDK not configured"));
+                    ImGui::SameLine();
+                    if (ImGui::BeginCombo("Target SDK", profile.platform.c_str())) {
+                        for (const auto* id : editor_targets()) {
+                            auto candidate = profile.platform == id ? profile : workspace.load(id);
+                            const char* statusText = candidate.platform == "linux" ? "native" :
+                                (candidate.detected ? "SDK detected" : "SDK unavailable");
+                            const std::string label = std::string(id) + " · " + statusText;
+                            ImGui::PushStyleColor(ImGuiCol_Text, candidate.platform == "linux" || candidate.detected
+                                ? ImVec4(.55f, .90f, .60f, 1.f) : ImVec4(.78f, .65f, .58f, 1.f));
+                            if (ImGui::Selectable(label.c_str(), profile.platform == id) && profile.platform != id) {
+                                profile = std::move(candidate);
+                                verifiedProfile.clear();
+                            }
+                            ImGui::PopStyleColor();
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Previously compile/link verified target; local status: %s", candidate.discovery_status.c_str());
+                        }
+                        ImGui::EndCombo();
+                    }
+                    ImGui::SameLine();
+                    if (engineInstalled) ImGui::TextColored(ImVec4(.48f, .88f, .56f, 1.f), "Engine installed");
+                    else if (ImGui::Button("Build Engine")) launch("engine-build");
                     ImGui::Separator();
                     ImGui::BeginChild("scene-preview", ImVec2(0, 0), true);
                     ImGui::SetCursorPos(ImVec2(18, 18));
@@ -386,24 +447,13 @@ int main() {
                 }
                 ImGui::End();
 
-                placeWindow("Inspector", ImVec2(865, 34), ImVec2(230, 510));
+                placeWindow("Node Inspector", ImVec2(865, 34), ImVec2(230, 510));
                 if (showInspector) {
-                    if (ImGui::Begin("Inspector", &showInspector)) {
-                        ImGui::TextUnformatted("Project Properties");
-                        edit("Title", metadata.title);
-                        edit("Description", metadata.description, true);
-                        edit("Version", metadata.version);
-                        edit("Author", metadata.author);
-                        edit("License", metadata.license);
-                        if (ImGui::BeginCombo("Type", metadata.project_type.c_str())) {
-                            for (const char* type : {"game", "application", "library"})
-                                if (ImGui::Selectable(type, metadata.project_type == type)) metadata.project_type = type;
-                            ImGui::EndCombo();
-                        }
+                    if (ImGui::Begin("Node Inspector", &showInspector)) {
+                        ImGui::TextDisabled("No scene node selected");
+                        ImGui::TextWrapped("Select a node in the Scene Tree to inspect its properties. Node editing is not implemented yet.");
                         ImGui::Separator();
-                        ImGui::Text("Engine: %s %s", metadata.engine.c_str(), metadata.engine_version.c_str());
-                        ImGui::Text("Language: %s", metadata.language.c_str());
-                        ImGui::TextWrapped("Target SDK: %s", profile.platform.c_str());
+                        ImGui::TextWrapped("Project: %s", metadata.title.c_str());
                         if (!selectedFile.empty()) ImGui::TextWrapped("Selected: %s", selectedFile.c_str());
                         if (ImGui::Button("Project Settings…")) showProjectSettings = true;
                     }
@@ -486,7 +536,7 @@ int main() {
             }
         };
 
-        const float settingsHeight = ImGui::GetContentRegionAvail().y * (mainTab == "Editor" ? .62f : .53f);
+        const float settingsHeight = ImGui::GetContentRegionAvail().y * .70f;
         ImGui::BeginChild("settings-pane", ImVec2(0, settingsHeight), true);
         ImGui::BeginDisabled(task.valid());
         const ImVec4 healthColor = compilerVerified ? ImVec4(.30f, .88f, .46f, 1.f)
@@ -619,9 +669,6 @@ int main() {
                 ImGui::SameLine(); if (ImGui::Button("Groups")) launch("dkp-groups");
                 ImGui::SameLine(); if (ImGui::Button("Search")) launch("dkp-search");
                 if (ImGui::Button("Install package(s)")) pending = "dkp-install";
-                ImGui::SameLine(); if (ImGui::Button("Install portlibs")) pending = "dkp-install";
-                ImGui::SameLine(); if (ImGui::Button("Update portlibs")) pending = "dkp-update";
-                if (ImGui::Button("List portlib recipes")) launch("repos");
                 if (!pending.empty()) {
                     ImGui::Separator(); ImGui::TextWrapped("Review this DevkitPro package transaction before continuing.");
                     if (ImGui::Button("Confirm package operation")) { launch(pending); pending.clear(); }
@@ -630,65 +677,85 @@ int main() {
                 ImGui::EndTabItem();
             }
 
-            if (ImGui::BeginTabItem("Engine", nullptr, flagsFor("Engine"))) {
-                selectedTab = "Engine";
-                ImGui::TextUnformatted("Proteus Engine and portlib builds");
-                ImGui::TextWrapped("The selected SDK is the target for this sample. A green compiler status means the C/C++ compile, link, and architecture probe passed for the current SDK profile.");
-                ImGui::TextColored(healthColor, "%s · %s", profile.platform.c_str(), healthText);
-                if (ImGui::SmallButton("Select SDK…")) requestTab("Select SDK");
-                ImGui::SameLine();
-                if (ImGui::SmallButton("Verify compiler")) launch("sdk-verify");
-                ImGui::Separator();
-                edit("Project ID", project.name);
-                pathField("CMake project directory", project.source, true);
-                if (ImGui::Button("Use Proteus sample")) {
-                    project.name = "proteus-game-testbed";
-                    project.source = PROTEUS_TESTBED_SOURCE_DIR;
-                    project.options.clear();
-                }
-                ImGui::SameLine();
-                if (ImGui::Button("Validate project")) {
-                    try {
-                        project.source = project_source(project.source).string();
-                        append("Project: " + project.source + "\n");
-                    } catch (const std::exception& error) { append(std::string(error.what()) + "\n"); }
-                }
-                if (ImGui::BeginCombo("Configuration", project.config.c_str())) {
-                    for (const char* config : {"Debug", "Release", "RelWithDebInfo", "MinSizeRel"})
-                        if (ImGui::Selectable(config, project.config == config)) project.config = config;
-                    ImGui::EndCombo();
-                }
-                if (profile.platform == "android") {
-                    if (ImGui::BeginCombo("Android ABI", project.android_abi.c_str())) {
-                        for (const char* abi : {"arm64-v8a", "armeabi-v7a", "x86_64", "x86"})
-                            if (ImGui::Selectable(abi, project.android_abi == abi)) project.android_abi = abi;
-                        ImGui::EndCombo();
-                    }
-                    ImGui::InputInt("Android API level", &project.android_api);
-                    project.android_api = std::max(21, project.android_api);
-                }
-                edit("CMake options (-DNAME=value per line)", project.options, true);
-                ImGui::InputInt("Parallel jobs", &project.jobs);
-                project.jobs = std::max(1, project.jobs);
-                ImGui::TextWrapped("Build directory: %s", workspace.build(profile, project).c_str());
-                ImGui::TextWrapped("Target prefix: %s", workspace.prefix(profile).c_str());
-                if (ImGui::Button("Configure sample")) launch("configure");
-                ImGui::SameLine(); if (ImGui::Button("Build sample")) launch("build");
-                ImGui::SameLine(); if (ImGui::Button("Install sample")) launch("install");
-                ImGui::SameLine(); if (ImGui::Button("Clean sample")) launch("clean");
-                if (ImGui::Button("Build Proteus Engine")) launch("engine-build");
-                ImGui::SameLine();
-                if (ImGui::Button("Build Engine + sample")) launch("engine-sample-build");
-                ImGui::Separator();
-                ImGui::TextUnformatted("Portlib inventory and catalog");
-                ImGui::TextWrapped("Existing SDK portlibs are discovered by the toolchain. Generic recipe rebuilding and managed package transactions are still in progress.");
-                if (ImGui::Button("List installed portlibs")) launch("list-installed");
-                ImGui::SameLine(); if (ImGui::Button("List portlib recipes")) launch("repos");
-                ImGui::EndTabItem();
-            }
             ImGui::EndTabBar();
             selectTabOnce = false;
         }
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Portlibs", nullptr, mainFlags("Portlibs"))) {
+                mainTab = "Portlibs";
+                ImGui::TextUnformatted("Portlibs for Proteus Engine");
+                ImGui::SameLine();
+                ImGui::TextColored(healthColor, "%s · %s", profile.platform.c_str(), healthText);
+                ImGui::TextWrapped("SDK portlibs are discovered as read-only dependencies. Proteus-managed builds use the separate platform prefix.");
+                ImGui::TextWrapped("SDK root: %s", profile.sdk.empty() ? "(not detected)" : profile.sdk.c_str());
+                ImGui::TextWrapped("Proteus prefix: %s", workspace.prefix(profile).string().c_str());
+
+                const auto sdkRoot = expand_path(profile.sdk);
+                fs::path vendorPortlibs;
+                if (profile.platform == "wii" || profile.platform == "wiiu")
+                    vendorPortlibs = sdkRoot / "portlibs" / profile.platform;
+                else if (profile.platform == "ps3") vendorPortlibs = sdkRoot / "portlibs/ppu";
+                if (!vendorPortlibs.empty() && fs::is_directory(vendorPortlibs))
+                    ImGui::TextWrapped("SDK portlibs (read-only): %s", vendorPortlibs.string().c_str());
+
+                ImGui::Separator();
+                ImGui::TextUnformatted("Installed Proteus packages");
+                const auto installed = workspace.installed(profile);
+                if (installed.empty()) ImGui::TextDisabled("No Proteus-managed packages are registered for this target.");
+                else {
+                    if (ImGui::BeginTable("installed-portlibs", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
+                        ImGui::TableSetupColumn("Package");
+                        ImGui::TableSetupColumn("Configuration");
+                        ImGui::TableSetupColumn("Files");
+                        ImGui::TableSetupColumn("Missing");
+                        ImGui::TableHeadersRow();
+                        for (const auto& item : installed) {
+                            ImGui::TableNextRow();
+                            ImGui::TableSetColumnIndex(0); ImGui::TextUnformatted(item.name.c_str());
+                            ImGui::TableSetColumnIndex(1); ImGui::TextUnformatted(item.config.c_str());
+                            ImGui::TableSetColumnIndex(2); ImGui::Text("%zu", item.files);
+                            ImGui::TableSetColumnIndex(3); ImGui::TextColored(item.missing ? ImVec4(1.f, .45f, .35f, 1.f) : ImVec4(.55f, .90f, .60f, 1.f), "%zu", item.missing);
+                        }
+                        ImGui::EndTable();
+                    }
+                }
+                if (ImGui::Button("Refresh Installed Packages")) launch("list-installed");
+                ImGui::SameLine();
+                if (ImGui::Button("Show Recipe Catalog")) launch("repos");
+
+                ImGui::Separator();
+                ImGui::TextUnformatted("Portlib recipe catalog");
+                if (!portlibCatalogError.empty()) ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "%s", portlibCatalogError.c_str());
+                for (const auto& repo : portlibCatalog) {
+                    bool supportsTarget = repo.ports.empty();
+                    for (const auto& port : repo.ports) supportsTarget = supportsTarget || port.platform == profile.platform;
+                    if (!supportsTarget) continue;
+                    ImGui::BulletText("%s · %s", repo.name.c_str(), repo.license.c_str());
+                    if (!repo.summary.empty()) ImGui::SameLine(), ImGui::TextDisabled("%s", repo.summary.c_str());
+                }
+                ImGui::BeginDisabled();
+                ImGui::Button("Build Selected Portlib");
+                ImGui::EndDisabled();
+                ImGui::SameLine();
+                ImGui::TextDisabled("Recipe build/staging is not implemented yet.");
+
+                const auto sdkRecipe = std::find_if(sdk_catalog().begin(), sdk_catalog().end(), [&](const SDKRecipe& item) {
+                    return item.platform == profile.platform && !item.group.empty();
+                });
+                if (sdkRecipe != sdk_catalog().end()) {
+                    ImGui::Separator();
+                    ImGui::Text("DevkitPro group: %s", sdkRecipe->group.c_str());
+                    edit("DevkitPro portlib package names", package);
+                    if (ImGui::Button("Install DevkitPro Portlibs")) pending = "dkp-install";
+                    ImGui::SameLine();
+                    if (ImGui::Button("Update DevkitPro Portlibs")) pending = "dkp-update";
+                    if (!pending.empty()) {
+                        ImGui::TextWrapped("Review the selected package transaction before continuing.");
+                        if (ImGui::Button("Confirm Portlibs operation")) { launch(pending); pending.clear(); }
+                        ImGui::SameLine(); if (ImGui::Button("Cancel Portlibs operation")) pending.clear();
+                    }
+                }
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();

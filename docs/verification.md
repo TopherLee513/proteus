@@ -22,6 +22,31 @@ Linux build and focused verification for the initial Editor project workflow:
   have not been interactively exercised. The generated scene remains data only;
   Wii U and PS3 builds of this new starter have not been verified.
 
+## Editor workspace and PS3/Xbox compiler follow-up (2026-12-13)
+
+- The primary Editor view now uses a separate workspace with Project Files,
+  Scene Tree, Viewport, Node Inspector, and Output panels. The secondary Managers
+  workspace has separate SDK Manager and Portlibs tabs. Portlib recipe builds
+  remain unavailable because the staged recipe build service is not implemented.
+- The Editor target picker is intentionally limited to Linux, Wii, Wii U, and
+  PS3, the targets with recorded compile/link probes. The menu has Build Engine,
+  Build Project, and Build Engine + Project; an inline Build Engine button is
+  shown when the selected target's Engine package is absent.
+- Dear ImGui's public docking API is confirmed in the fetched `v1.91.9b-docking`
+  source. The GUI rebuild did not complete in this environment, so the layout
+  and docking interaction still require a successful build and manual check.
+- The focused PS3 C++ compiler override fixture passed. A real PS3 `sdk-verify`
+  using PS3Dev PPU GCC 7.2.0 compiled and linked the C/C++ probe and identified
+  the target architecture. This verifies the local SDK/toolchain probe, not
+  packaging or hardware.
+- NXDK discovery now recognizes the SDK's `nxdk-cc` and `nxdk-cxx` wrappers and
+  its vendor toolchain's `NXDK_DIR` requirement. The synthetic toolchain fixture
+  passed. A real probe with only `NXDK` set correctly compiled its C test source
+  to an object. The link step failed because `lld` is absent from the host PATH
+  (`nxdk-link: lld: not found`), before the probe reached C++ compilation.
+  Xbox is therefore excluded from the Editor's known-working target list. No
+  Xbox executable link or hardware support is claimed.
+
 ## 0.0.2
 Native CLI compiled; external static C library configured, built and installed into a temporary workspace. Local Git clone and fast-forward update (already up to date) succeeded. GUI dependencies unavailable due to DNS/network restrictions; GUI not compiled. No console hardware or SDK tests.
 
