@@ -18,7 +18,16 @@
 #include <utility>
 extern char **environ;
 namespace proteus::host {
-const std::vector<SDKRecipe>& sdk_catalog(){static const std::vector<SDKRecipe> entries=[](){std::vector<SDKRecipe> out;Json::Value root;std::ifstream in(fs::path(PROTEUS_SOURCE_DIR)/"recipes/sdk_manifest.json");if(!in||!(in>>root)||!root["sdks"].isArray())throw std::runtime_error("Could not load recipes/sdk_manifest.json");for(const auto& e:root["sdks"]){SDKRecipe r;r.platform=e["id"].asString();r.name=e["name"].asString();r.url=e.get("install_url","").asString();r.group=e.get("package_group","").asString();r.install_method=e.get("install_method","").asString();r.update_method=e.get("update_method","").asString();r.community_url=e.get("community_url","").asString();out.push_back(std::move(r));}return out;}();return entries;}
+fs::path proteus_data_dir(){
+ auto usable=[](const fs::path& path){return fs::is_regular_file(path/"recipes/sdk_manifest.json")&&fs::is_directory(path/"engine")&&fs::is_directory(path/"proteus-toolchain");};
+ if(const char* override_path=std::getenv("PROTEUS_DATA_DIR");override_path&&*override_path){auto path=fs::absolute(expand_path(override_path));if(!usable(path))throw std::runtime_error("PROTEUS_DATA_DIR does not contain Proteus resources: "+path.string());return path;}
+ std::error_code error;const auto executable=fs::read_symlink("/proc/self/exe",error);
+ if(!error){auto installed=executable.parent_path().parent_path()/"share/proteus";if(usable(installed))return fs::canonical(installed);}
+ if(usable(PROTEUS_INSTALL_DATA_DIR))return fs::path(PROTEUS_INSTALL_DATA_DIR);
+ if(usable(PROTEUS_SOURCE_DIR))return fs::path(PROTEUS_SOURCE_DIR);
+ throw std::runtime_error("Proteus resource files were not found. Set PROTEUS_DATA_DIR to the installed share/proteus directory.");
+}
+const std::vector<SDKRecipe>& sdk_catalog(){static const std::vector<SDKRecipe> entries=[](){std::vector<SDKRecipe> out;Json::Value root;std::ifstream in(proteus_data_dir()/"recipes/sdk_manifest.json");if(!in||!(in>>root)||!root["sdks"].isArray())throw std::runtime_error("Could not load recipes/sdk_manifest.json");for(const auto& e:root["sdks"]){SDKRecipe r;r.platform=e["id"].asString();r.name=e["name"].asString();r.url=e.get("install_url","").asString();r.group=e.get("package_group","").asString();r.install_method=e.get("install_method","").asString();r.update_method=e.get("update_method","").asString();r.community_url=e.get("community_url","").asString();out.push_back(std::move(r));}return out;}();return entries;}
 static void id(const std::string& s){if(s.empty()||s=="."||s==".."||s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-. ")!=std::string::npos) throw std::runtime_error("Invalid identifier: "+s);}
 static std::map<std::string,std::string> envs(const std::string& text){std::map<std::string,std::string> r;std::istringstream in(text);std::string l;while(std::getline(in,l)){if(l.empty())continue;auto n=l.find('=');if(n==0||n==std::string::npos)throw std::runtime_error("Expected NAME=value");r[l.substr(0,n)]=l.substr(n+1);}return r;}
 fs::path expand_path(const std::string& text){
@@ -63,7 +72,7 @@ Profile Workspace::discover(Profile p)const{
  // The manifest carries the maintained environment names and vendor toolchain
  // locations. Platform-specific ordering above remains explicit where SDKs
  // have multiple roots (notably PS3).
- try{Json::Value manifest;std::ifstream input(fs::path(PROTEUS_SOURCE_DIR)/"recipes/sdk_manifest.json");if(input&&input>>manifest&&manifest["sdks"].isArray())for(const auto& entry:manifest["sdks"]){if(entry["id"].asString()!=p.platform)continue;for(const auto& key:entry["environment"])envroot(key.asCString());std::vector<std::string> listed;for(const auto& item:entry["toolchains"])listed.push_back(item.asString());for(const auto& item:candidates)listed.push_back(item);candidates=std::move(listed);for(const auto& item:entry["c_compilers"])c_compiler_candidates.push_back(item.asString());for(const auto& item:entry["cxx_compilers"])cxx_compiler_candidates.push_back(item.asString());break;}}catch(const std::exception&){}
+ try{Json::Value manifest;std::ifstream input(proteus_data_dir()/"recipes/sdk_manifest.json");if(input&&input>>manifest&&manifest["sdks"].isArray())for(const auto& entry:manifest["sdks"]){if(entry["id"].asString()!=p.platform)continue;for(const auto& key:entry["environment"])envroot(key.asCString());std::vector<std::string> listed;for(const auto& item:entry["toolchains"])listed.push_back(item.asString());for(const auto& item:candidates)listed.push_back(item);candidates=std::move(listed);for(const auto& item:entry["c_compilers"])c_compiler_candidates.push_back(item.asString());for(const auto& item:entry["cxx_compilers"])cxx_compiler_candidates.push_back(item.asString());break;}}catch(const std::exception&){}
  add(sdk_dir(p));
  if(!p.sdk.empty()){auto explicit_root=fs::absolute(expand_path(p.sdk));roots={explicit_root};p.sdk=explicit_root.string();}
  if(!p.toolchain.empty())p.toolchain=fs::absolute(expand_path(p.toolchain)).string();
@@ -192,7 +201,7 @@ static void copy_dir(const fs::path& from, const fs::path& to) {
   }
 }
 void Workspace::install_toolchain(Log log) const {
-  const fs::path source = PROTEUS_TOOLCHAIN_SOURCE;
+  const fs::path source = proteus_data_dir() / "proteus-toolchain";
   copy_dir(source/"toolchains", root/"toolchain"/"toolchains");
   copy_dir(source/"modules", root/"toolchain"/"modules");
   std::ofstream shim(toolchain_file());
@@ -255,7 +264,7 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
  auto p=discover(input);
 
  if(action=="sdk-auto-plan"||action=="sdk-auto-install"){
-  auto script=fs::path(PROTEUS_SOURCE_DIR)/"recipes"/"sdk_engine.py";
+  auto script=proteus_data_dir()/"recipes"/"sdk_engine.py";
   std::string output;int rc=run({"python3",script.string(),p.platform},[&](const std::string& chunk){output+=chunk;});
   // run logs the command first; parse only the two final resolver lines.
   std::istringstream lines(output);std::string line,url,hash;while(std::getline(lines,line)){if(line.rfind("https://github.com/",0)==0)url=line;else if(line.size()==64&&line.find_first_not_of("0123456789abcdefABCDEF")==std::string::npos)hash=line;}
@@ -299,7 +308,7 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
    if(!r.group.empty()){log("Install official package group: "+r.group+"\n");if(action=="sdk-plan")return 0;int available=run({"dkp-pacman","--version"},log);if(available)throw std::runtime_error("Install official devkitPro pacman first: https://github.com/devkitPro/pacman/releases");Project request=j;request.name=r.group;int rc=execute("dkp-install",p,request,log);if(rc)return rc;Profile fresh=p;fresh.sdk.clear();fresh.toolchain.clear();fresh=discover(fresh);rc=execute("sdk-verify",fresh,j,log);if(!rc)save(fresh);return rc;}
    if(p.kind=="archive") {log("Install checksum-verified archive to "+sdk_dir(p).string()+"\n");if(action=="sdk-plan")return 0;int rc=execute("sdk-install",p,j,log);if(rc)return rc;}
    else {
-    auto script=fs::path(PROTEUS_SOURCE_DIR)/"recipes"/"source_engine.py";
+    auto script=proteus_data_dir()/"recipes"/"source_engine.py";
     auto src=root/"sources"/(p.platform+"-sdk");
     int rc=run({"python3",script.string(),action=="sdk-plan"?"plan":"install",p.platform,p.revision,sdk_dir(p).string(),src.string()},log);if(rc||action=="sdk-plan")return rc;
    }
@@ -337,7 +346,7 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   auto sys=ensure_sysroot(p);
   if(p.platform!="linux"&&!compiler_runs(p,log))return 1;
   auto build_dir=root/"_build"/p.platform/"json-deps"/"Release";
-  Args args={"cmake","-S",(fs::path(PROTEUS_SOURCE_DIR)/"cmake"/"json-release").string(),"-B",build_dir.string(),"-DCMAKE_BUILD_TYPE=Release","-DCMAKE_INSTALL_PREFIX="+sys.string()};
+  Args args={"cmake","-S",(proteus_data_dir()/"cmake"/"json-release").string(),"-B",build_dir.string(),"-DCMAKE_BUILD_TYPE=Release","-DCMAKE_INSTALL_PREFIX="+sys.string()};
   if(p.platform!="linux"){
    install_toolchain(log);
    auto tc=toolchain_file();
@@ -361,7 +370,7 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
  }
  if(action=="sysroots"){for(const auto& name:sysroots()){Profile item;item.platform=name;log(name+" "+prefix(item).string()+"\n");}return 0;}
  if(action=="toolchain-install"){install_toolchain(log);return 0;}
- if(action=="sdl2-report"){return run({"cmake","-P",(fs::path(PROTEUS_SOURCE_DIR)/"tests"/"sdl2_sdk_report.cmake").string()},log);}
+ if(action=="sdl2-report"){return run({"cmake","-P",(proteus_data_dir()/"tests"/"sdl2_sdk_report.cmake").string()},log);}
  if(action=="sdk-verify"){
   if(p.platform!="linux"&&p.platform!="xbox360-libxenon"&&!fs::is_regular_file(p.toolchain))throw std::runtime_error("SDK toolchain missing");
   install_toolchain(log);
@@ -453,7 +462,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
  }
  if(action=="engine-build"||action=="engine-sample-build"||action=="engine-project-build"){
   install_toolchain(log);
-  Project eng=j;eng.name="proteus-engine";eng.source=PROTEUS_ENGINE_SOURCE;
+  Project eng=j;eng.name="proteus-engine";eng.source=(proteus_data_dir()/"engine").string();
   if(action!="engine-build")eng.options.clear();
   if(p.platform!="linux"&&!compiler_runs(p,log))return 1;
   int rc=execute("configure",p,eng,log);if(rc)return rc;
@@ -462,7 +471,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   Project application=j;
   if(action=="engine-sample-build"){
    application.name="proteus-game-testbed";
-   application.source=(fs::path(PROTEUS_SOURCE_DIR)/"templates"/"proteus-game-testbed").string();
+   application.source=(proteus_data_dir()/"templates"/"proteus-game-testbed").string();
   }else{
    application.source=project_source(j.source).string();
    log("Proteus Engine installed; configuring the selected Proteus project.\n");
@@ -481,6 +490,10 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   env["PKG_CONFIG_PATH"]=previous==env.end()||previous->second.empty()?pc:pc+":"+previous->second;
   log("Platform sysroot: "+sys.string()+"\n");
   Args a={"cmake","-S",source.string(),"-B",b.string(),"-DCMAKE_BUILD_TYPE="+j.config,"-DCMAKE_INSTALL_PREFIX="+sys.string(),"-DCMAKE_PREFIX_PATH="+sys.string()};
+  if(j.name=="proteus-engine"&&fs::weakly_canonical(source)==fs::weakly_canonical(proteus_data_dir()/"engine")){
+   a.push_back("-DPROTEUS_HOST_PREFIX="+(root/"cache/host-deps").string());
+   a.push_back("-DPROTEUS_HOST_DEPS_BUILD="+(root/"cache/host-deps-build").string());
+  }
   if(p.platform=="linux") log("Linux project build uses the native compiler.\n");
   else {
    if(!compiler_runs(p,log))return 1;
@@ -510,6 +523,16 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
    a.push_back(l);
   }
   return call(a);
+ }
+ if(action=="run"){
+  if(p.platform!="linux")throw std::runtime_error("Run Project is available only for the native Linux target; build and export console applications for their launcher.");
+  int rc=execute("configure",p,j,log);if(rc)return rc;
+  rc=execute("build",p,j,log);if(rc)return rc;
+  auto executable=b/"proteus_app";
+  if(!fs::is_regular_file(executable))executable=b/j.config/"proteus_app";
+  if(!fs::is_regular_file(executable))throw std::runtime_error("Build succeeded, but the Proteus application target 'proteus_app' was not found. Set the project CMake target to proteus_app.");
+  log("Launching native Linux application: "+executable.string()+"\n");
+  return run({executable.string()},log,env);
  }
  if(action=="build")return call({"cmake","--build",b.string(),"--parallel",std::to_string(std::max(1,j.jobs))});
  if(action=="list-installed"){for(const auto& x:installed(p))log(x.name+" ["+x.config+"] "+std::to_string(x.files)+" files, "+std::to_string(x.missing)+" missing\n");return 0;}

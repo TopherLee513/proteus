@@ -30,7 +30,7 @@ fs::path portlib_manifest_path() {
   if (const char* override_path = std::getenv("PROTEUS_PORTLIB_MANIFEST")) {
     if (*override_path) return expand_path(override_path);
   }
-  return fs::path(PROTEUS_SOURCE_DIR) / "recipes" / "portlibs.json";
+  return proteus_data_dir() / "recipes" / "portlibs.json";
 }
 std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest) {
   std::ifstream input(manifest);

@@ -265,7 +265,7 @@ void initialize_project(const fs::path& input_root, const ProjectMetadata& metad
         fs::create_directories(root / "src");
         fs::create_directories(root / "assets");
         fs::create_directories(root / "scenes");
-        const fs::path sample_assets = fs::path(PROTEUS_SOURCE_DIR) / "templates" / "proteus-game-testbed" / "assets";
+        const fs::path sample_assets = proteus_data_dir() / "templates" / "proteus-game-testbed" / "assets";
         if (!fs::is_directory(sample_assets))
             throw std::runtime_error("Proteus sample asset directory is missing: " + sample_assets.string());
         fs::copy(sample_assets, root / "assets", fs::copy_options::recursive);

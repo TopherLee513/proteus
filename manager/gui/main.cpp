@@ -218,6 +218,7 @@ int main() {
         }
 
         const bool compilerVerified = verifiedProfile == profile_key(profile) && !verifiedProfile.empty();
+        const bool taskBusy = task.valid();
         const bool hasConfiguredRoot = profile.detected || !profile.sdk.empty() || !profile.toolchain.empty();
         const bool engineInstalled = engine_installed(workspace, profile);
         if (selectedTab == "DevkitPro" && profile.platform != "wiiu" && profile.platform != "wii" &&
@@ -258,13 +259,15 @@ int main() {
                 if (ImGui::MenuItem("Project Settings…", nullptr, showProjectSettings, projectLoaded)) showProjectSettings = true;
                 if (ImGui::MenuItem("Build Settings…", nullptr, showBuildSettings, projectLoaded)) showBuildSettings = true;
                 ImGui::Separator();
-                if (ImGui::MenuItem("Configure Project", nullptr, false, projectLoaded && engineInstalled)) launch("configure");
-                if (ImGui::MenuItem("Build Project", nullptr, false, projectLoaded && engineInstalled)) launch("build");
-                if (ImGui::MenuItem("Install Project", nullptr, false, projectLoaded && engineInstalled)) launch("install");
-                if (ImGui::MenuItem("Export Project…", nullptr, showExportDialog, projectLoaded)) showExportDialog = true;
-                if (ImGui::MenuItem("Clean Project Build", nullptr, false, projectLoaded)) launch("clean");
-                if (ImGui::MenuItem("Build Engine")) launch("engine-build");
-                if (ImGui::MenuItem("Build Engine + Project", nullptr, false, projectLoaded)) launch("engine-project-build");
+                if (ImGui::MenuItem("Configure Project", nullptr, false, !taskBusy && projectLoaded && engineInstalled)) launch("configure");
+                if (ImGui::MenuItem("Build Project", nullptr, false, !taskBusy && projectLoaded && engineInstalled)) launch("build");
+                if (ImGui::MenuItem("Build and Run (Linux)", nullptr, false, !taskBusy && projectLoaded && engineInstalled && profile.platform == "linux")) launch("run");
+                if (ImGui::MenuItem("Stage Project to Proteus Prefix…", nullptr, false, !taskBusy && projectLoaded && engineInstalled)) launch("install");
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Stages project install files into this target's Proteus workspace prefix; it does not install a console package.");
+                if (ImGui::MenuItem("Export Project…", nullptr, showExportDialog, !taskBusy && projectLoaded)) showExportDialog = true;
+                if (ImGui::MenuItem("Clean Project Build", nullptr, false, !taskBusy && projectLoaded)) launch("clean");
+                if (ImGui::MenuItem("Build Engine", nullptr, false, !taskBusy)) launch("engine-build");
+                if (ImGui::MenuItem("Build Engine + Project", nullptr, false, !taskBusy && projectLoaded)) launch("engine-project-build");
                 ImGui::EndMenu();
             }
             if (mainTab == "Editor" && ImGui::BeginMenu("Window")) {
@@ -488,6 +491,7 @@ int main() {
                         : (hasConfiguredRoot ? ImVec4(1.f, .68f, .24f, 1.f) : ImVec4(.88f, .40f, .34f, 1.f));
                     ImGui::TextColored(healthColor, "%s: %s", profile.platform.c_str(), compilerVerified ? "Compiler verified" : (hasConfiguredRoot ? "SDK set · verify compiler" : "SDK not configured"));
                     ImGui::SameLine();
+                    ImGui::BeginDisabled(taskBusy);
                     if (ImGui::BeginCombo("Target SDK", profile.platform.c_str())) {
                         for (const auto* id : editor_targets()) {
                             auto candidate = profile.platform == id ? profile : workspace.load(id);
@@ -505,9 +509,30 @@ int main() {
                         }
                         ImGui::EndCombo();
                     }
+                    ImGui::EndDisabled();
                     ImGui::SameLine();
                     if (engineInstalled) ImGui::TextColored(ImVec4(.48f, .88f, .56f, 1.f), "Engine installed");
-                    else if (ImGui::Button("Build Engine")) launch("engine-build");
+                    else {
+                        ImGui::BeginDisabled(taskBusy);
+                        if (ImGui::Button("Build Engine")) launch("engine-build");
+                        ImGui::EndDisabled();
+                    }
+                    ImGui::Separator();
+                    if (taskBusy) {
+                        ImGui::TextColored(ImVec4(1.f, .72f, .30f, 1.f), "Working: %s", runningAction.c_str());
+                        ImGui::SameLine();
+                        ImGui::TextDisabled("Use Output below for progress and diagnostics.");
+                    }
+                    ImGui::BeginDisabled(taskBusy || !projectLoaded || !engineInstalled);
+                    if (ImGui::Button("Build Project")) launch("build");
+                    if (profile.platform == "linux") {
+                        ImGui::SameLine();
+                        if (ImGui::Button("Build & Run")) launch("run");
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Export…")) showExportDialog = true;
+                    ImGui::EndDisabled();
+                    if (profile.platform != "linux") ImGui::TextDisabled("Console builds are exported for launch on the target device.");
                     ImGui::Separator();
                     ImGui::BeginChild("scene-preview", ImVec2(0, 0), true);
                     ImGui::SetCursorPos(ImVec2(18, 18));
@@ -636,6 +661,7 @@ int main() {
                     for (const auto& item : sdk_catalog()) values.push_back(item.platform);
                     return values;
                 }();
+                ImGui::BeginDisabled(taskBusy);
                 if (ImGui::BeginCombo("Target SDK", profile.platform.c_str())) {
                     for (const auto& id : ids) {
                         auto candidate = workspace.load(id);
@@ -655,6 +681,7 @@ int main() {
                     }
                     ImGui::EndCombo();
                 }
+                ImGui::EndDisabled();
 
                 const std::string oldSdk = profile.sdk;
                 pathField("SDK root", profile.sdk, true);

@@ -37,6 +37,8 @@ public:
  int execute(const std::string&,const Profile&,const Project&,Log) const;
 };
 fs::path expand_path(const std::string&);
+/** Locate installed Proteus resources, honoring PROTEUS_DATA_DIR and source builds. */
+fs::path proteus_data_dir();
 fs::path project_source(const std::string&);
 int run(const Args&,Log,const std::map<std::string,std::string>& env={});
 }

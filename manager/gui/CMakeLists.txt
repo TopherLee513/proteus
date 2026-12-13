@@ -32,8 +32,6 @@ else()
 endif()
 add_executable(proteus-gui main.cpp backend.cpp)
 target_link_libraries(proteus-gui PRIVATE proteus-core imgui::imgui ${gui_sdl})
-target_compile_definitions(proteus-gui PRIVATE
-  "PROTEUS_TESTBED_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}/templates/proteus-game-testbed\"")
 if(gui_renderer_define)
   target_compile_definitions(proteus-gui PRIVATE ${gui_renderer_define})
 endif()

@@ -18,7 +18,7 @@ void usage(std::ostream& output) {
         "      --export-format homebrew]\n\n"
         "Project initialization requires the current directory to be empty. It creates\n"
         "proteus.project, sample assets, and an SDL2 windowed CMake app linked to Proteus Engine.\n"
-        "Build actions include configure, build, install, clean, engine-build, and\n"
+        "Build actions include configure, build, run (native Linux), install, clean, engine-build, and\n"
         "engine-project-build. Use 'proteus ACTION PLATFORM' for SDK and build services.\n"
         "Console exports: export-homebrew and export-ps3-pkg.\n";
 }

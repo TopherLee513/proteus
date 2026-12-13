@@ -1,6 +1,7 @@
 if(NOT UNIX)
   message(FATAL_ERROR "Proteus manager currently requires POSIX")
 endif()
+include(GNUInstallDirs)
 find_package(Threads REQUIRED)
 include("${CMAKE_SOURCE_DIR}/cmake/EnsureHostDeps.cmake")
 include("${CMAKE_SOURCE_DIR}/cmake/HostDepsPins.cmake")
@@ -27,11 +28,23 @@ target_compile_definitions(proteus-core PUBLIC
 target_compile_definitions(proteus-core PRIVATE
   "PROTEUS_ENGINE_VERSION=\"${PROJECT_VERSION}\""
   "PROTEUS_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
-  "PROTEUS_TOOLCHAIN_SOURCE=\"${CMAKE_SOURCE_DIR}/proteus-toolchain\""
-  "PROTEUS_ENGINE_SOURCE=\"${CMAKE_SOURCE_DIR}/engine\"")
-include(GNUInstallDirs)
+  "PROTEUS_INSTALL_DATA_DIR=\"${CMAKE_INSTALL_FULL_DATADIR}/proteus\"")
 install(TARGETS proteus-core ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(FILES core/host.hpp core/project.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/proteus)
+install(DIRECTORY
+  "${CMAKE_SOURCE_DIR}/cmake"
+  "${CMAKE_SOURCE_DIR}/engine"
+  "${CMAKE_SOURCE_DIR}/host-deps"
+  "${CMAKE_SOURCE_DIR}/proteus-toolchain"
+  "${CMAKE_SOURCE_DIR}/recipes"
+  "${CMAKE_SOURCE_DIR}/schemas"
+  "${CMAKE_SOURCE_DIR}/templates"
+  "${CMAKE_SOURCE_DIR}/tests"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/proteus"
+  PATTERN ".git" EXCLUDE
+  PATTERN "build" EXCLUDE
+  PATTERN "CMakeFiles" EXCLUDE
+  PATTERN "_build" EXCLUDE)
 if(PROTEUS_BUILD_CLI)
   add_subdirectory(cli)
 endif()
