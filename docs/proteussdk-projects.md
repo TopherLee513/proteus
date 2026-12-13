@@ -1,17 +1,27 @@
 # ProteusSDK projects and scenes
 
-This document records the proposed project model for ProteusSDK. The project
-browser, manifest parser, scene format, and node editor are not implemented
-yet. The format below is an initial contract for implementation review, not a
-claim of Godot project compatibility.
+This document records the current ProteusSDK project bootstrap and the next
+editor milestones. The manifest parser, CLI initializer, project creation
+screen, and initial Editor tab are implemented as an early preview. A full
+project browser, scene loader, viewport renderer, and node editor are not
+implemented. Similar workflows are inspired by Godot; this is not a claim of
+Godot project, scene, or API compatibility.
 
 ## Project discovery
 
-A project is a directory with a `project.proteus` JSON file at its root.
-ProteusSDK scans selected project roots and lists directories whose manifest
-parses and uses a supported `schema_version`. It should show invalid manifests
-with a useful diagnostic instead of silently hiding them. Discovery should be
-bounded to the selected folder and should ignore hidden folders by default.
+A project is a directory with a `proteus.project` JSON file at its root. Running
+`proteus --init` in an empty directory creates the manifest and a small CMake
+C++ application. Launching `proteus-gui` from a directory without a manifest
+opens the project metadata form. A valid manifest opens the Editor tab; an
+invalid one displays its parse/validation diagnostic and offers a metadata
+repair action. The initial Editor shows project files, metadata, a starter
+scene tree, target SDK status, build controls, and logs. Its viewport is a
+placeholder until Proteus scene loading and rendering exist.
+
+The future project browser should scan only user-selected roots and list
+directories with supported manifests. It must show invalid manifests with
+actionable diagnostics rather than silently hiding them. Discovery should be
+bounded to the selected folder and ignore hidden folders by default.
 
 The manifest stores portable project identity and entry points. It must not
 store absolute SDK/compiler paths, credentials, generated build directories,
@@ -19,29 +29,50 @@ or per-user layout state. SDK choice and build options are selected in the
 Workbench and recorded in build provenance; optional local editor state belongs
 in an ignored user file.
 
-## Initial manifest shape
+## Version 1 manifest
 
 ```json
 {
   "schema_version": 1,
   "project": {
-    "name": "Example Game",
-    "engine": "proteus",
-    "engine_version": "0.1.0",
+    "title": "Example Game",
+    "description": "A portable game made with Proteus Engine.",
+    "version": "0.1.0",
+    "author": "",
+    "license": "MIT",
+    "type": "game",
+    "engine": "ProteusEngine",
+    "engine_version": "0.0.9",
+    "language": "C++17",
+    "entry_point": "src/main.cpp",
     "main_scene": "scenes/main.scene.json"
   },
   "assets": {
     "roots": ["assets"]
+  },
+  "build": {
+    "system": "CMake",
+    "target": "proteus_app",
+    "default_configuration": "Release"
   }
 }
 ```
 
-The parser should reject duplicate/invalid required fields and preserve unknown
-fields only when the schema policy explicitly allows forward-compatible
-extensions. Paths are project-relative, normalized, and prevented from
-escaping the project root. Resource IDs should be stable across moves when
-possible; imported/cache artifacts are regenerable and excluded from source
-control unless explicitly requested.
+The reference schema is [`schemas/proteus.project.schema.json`](../schemas/proteus.project.schema.json).
+The parser currently requires schema version 1, required project strings, a
+supported project type, at least one asset root, and relative entry-point,
+scene, and asset paths that do not escape the project root. Machine-specific
+SDK/compiler paths, credentials, generated build directories, and GUI layout
+state do not belong in the manifest. Build profiles are selected separately
+for each target. Unknown-field migration policy remains to be finalized before
+the format is declared stable.
+
+The initializer generates `CMakeLists.txt`, `src/main.cpp`,
+`scenes/main.scene.json`, and an `assets/` directory. The CMake target links
+`Proteus::proteus-engine`; build it with `proteus engine-project-build linux
+--name proteus-app --source <project-root>` after reviewing the generated
+source. The starter scene is only a document scaffold; the runtime does not
+load it yet.
 
 ## Scene and node model
 
@@ -79,15 +110,15 @@ packaging remain downstream of the Proteus Runtime and Workbench alpha gates.
 
 ## Implementation sequence
 
-1. Approve and validate the JSON schema and path rules; add parser tests.
-2. Add project discovery to shared Workbench services and expose it in CLI JSON.
-3. Add a project browser and create/open flow in the GUI; keep SDK operations in
-   SDK Manager mode.
+1. Stabilize manifest compatibility and migration rules; extend parser/path tests.
+2. Add bounded project discovery, CLI JSON output, and project browser.
+3. Add save/reload, creation templates, asset indexing, and build profiles in
+   the Editor while keeping SDK/portlib managers as separate tools.
 4. Add scene document parsing and a runtime-loadable empty `Node` scene.
 5. Add `Node2D`, `Node3D`, and `Control` roots, then sprite/texture and audio
    nodes with portable sample projects.
-6. Add editor inspectors, hierarchy editing, resource previews, undo/redo,
-   save/reopen tests, and target build profiles.
+6. Add rendered scene previews, hierarchy editing, resource inspectors,
+   undo/redo, save/reopen tests, and target build profiles.
 
 Each node/resource type must be tested on Linux first and marked per-target as
 configured, compiled, linked, packaged, emulator-tested, or hardware-tested.

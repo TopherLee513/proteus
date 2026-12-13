@@ -14,7 +14,7 @@ evidence from work that remains.
 | Proteus Toolchain | CMake SDK selection, target compiler environment, dependency search roots | Native and real Wii/Wii U/PS3 configure/link probes recorded in verification docs |
 | SDK Manager | SDK discovery, validation, setup guidance, devkitPro package operations | Environment discovery tests and GUI/CLI build evidence; SDK install transactions remain incomplete |
 | Workbench services | Project configure/build/install, logs, inventory and artifact workflows | Native CMake workflow works; transactional portlib ownership, cancellation, and full source-management parity remain open |
-| ProteusSDK | Project browser, `project.proteus`, scenes and editor | Product direction and initial project-model proposal only; not implemented |
+| ProteusSDK | Project browser, `proteus.project`, scenes and editor | Initial metadata bootstrap and Editor screen compile on Linux; scene runtime, viewport, and interactive validation remain incomplete |
 
 ## What is verified now
 
@@ -30,8 +30,8 @@ These records do not establish console rendering, controller/audio behavior,
 packaging, emulator behavior, or physical hardware support. Wii U GX2 and PS3
 RSX native clear adapters currently link driver calls; they are not a complete
 renderer. SDL2 platform behavior is provided by each SDK's SDL2 port and needs
-device testing. The `project.proteus` browser and node/scene architecture are
-not implemented.
+device testing. The first `proteus.project` Editor shell is now present; the
+project browser, scene runtime, and viewport remain incomplete.
 
 ## Milestones to v1.0
 
@@ -73,7 +73,7 @@ Do not skip the alpha gate to start Godot-specific integration.
 
 ### V4 — ProteusSDK project foundation
 
-- Finalize `project.proteus` JSON schema, compatibility policy, path security,
+- Finalize `proteus.project` JSON schema, compatibility policy, path security,
   project-relative assets, and ignore rules.
 - Shared project discovery/parser and CLI JSON output, then GUI project browser
   listing valid projects and showing manifest diagnostics.

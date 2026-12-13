@@ -16,7 +16,7 @@ elseif(TARGET JsonCpp::JsonCpp)
 else()
   message(FATAL_ERROR "Fetched jsoncpp has no static target")
 endif()
-add_library(proteus-core STATIC core/host.cpp core/repos.cpp)
+add_library(proteus-core STATIC core/host.cpp core/repos.cpp core/project.cpp)
 add_library(Proteus::manager ALIAS proteus-core)
 target_compile_features(proteus-core PUBLIC cxx_std_17)
 target_include_directories(proteus-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core)
@@ -25,12 +25,13 @@ target_compile_definitions(proteus-core PUBLIC
   "PROTEUS_JSONCPP_VERSION=\"${PROTEUS_JSONCPP_TAG}\""
   "PROTEUS_NLOHMANN_JSON_VERSION=\"${PROTEUS_NLOHMANN_JSON_TAG}\"")
 target_compile_definitions(proteus-core PRIVATE
+  "PROTEUS_ENGINE_VERSION=\"${PROJECT_VERSION}\""
   "PROTEUS_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
   "PROTEUS_TOOLCHAIN_SOURCE=\"${CMAKE_SOURCE_DIR}/proteus-toolchain\""
   "PROTEUS_ENGINE_SOURCE=\"${CMAKE_SOURCE_DIR}/engine\"")
 include(GNUInstallDirs)
 install(TARGETS proteus-core ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(FILES core/host.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/proteus)
+install(FILES core/host.hpp core/project.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/proteus)
 if(PROTEUS_BUILD_CLI)
   add_subdirectory(cli)
 endif()

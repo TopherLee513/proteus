@@ -1,4 +1,92 @@
 #include "host.hpp"
+#include "project.hpp"
+
 #include <iostream>
+#include <stdexcept>
+
 using namespace proteus::host;
-int main(int argc,char** argv){try{if(argc<3){std::cerr<<"Usage: proteus ACTION PLATFORM [--sdk PATH --toolchain FILE --url URL --revision REF --kind git|archive --sha256 HASH --env NAME=value --name NAME --source PATH --config Release --option -DKEY=VALUE --jobs N]\nActions include repos, which lists recipes/portlibs.json for PLATFORM. --name filters that list by library id. sysroot prepares PLATFORM's library prefix. sysroots lists every prepared prefix. deps prints the jsoncpp and nlohmann-json pins. deps-install builds those releases into the platform sysroot.\n";return 2;}Workspace w;auto p=w.load(argv[2]);Project j;for(int i=3;i<argc;i+=2){if(i+1>=argc)throw std::runtime_error("Missing value");std::string k=argv[i],v=argv[i+1];if(k=="--sdk"){p.sdk=v;p.toolchain.clear();}else if(k=="--toolchain")p.toolchain=v;else if(k=="--url")p.url=v;else if(k=="--revision")p.revision=v;else if(k=="--kind")p.kind=v;else if(k=="--sha256")p.sha256=v;else if(k=="--env")p.environment+=v+"\n";else if(k=="--name")j.name=v;else if(k=="--source")j.source=v;else if(k=="--config")j.config=v;else if(k=="--option")j.options+=v+"\n";else if(k=="--jobs")j.jobs=std::stoi(v);else throw std::runtime_error("Unknown option "+k);}std::string a=argv[1];if(a=="save"){w.save(w.discover(p));return 0;}return w.execute(a,p,j,[](auto& s){std::cout<<s<<std::flush;});}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+
+namespace {
+void usage(std::ostream& output) {
+    output <<
+        "Usage:\n"
+        "  proteus --init [--title TEXT] [--description TEXT] [--version X.Y.Z]\n"
+        "                 [--author TEXT] [--license SPDX] [--type game|application|library]\n"
+        "  proteus ACTION PLATFORM [--sdk PATH --toolchain FILE --url URL --revision REF\n"
+        "      --kind git|archive --sha256 HASH --env NAME=value --name NAME\n"
+        "      --source PATH --config Release --option -DKEY=VALUE --jobs N]\n\n"
+        "Project initialization requires the current directory to be empty. It creates\n"
+        "proteus.project and a small CMake application linked to Proteus::proteus-engine.\n"
+        "Build actions include configure, build, install, clean, engine-build, and\n"
+        "engine-project-build. Use 'proteus ACTION PLATFORM' for SDK and build services.\n";
+}
+
+int initialize(int argc, char** argv) {
+    auto metadata = default_project_metadata(fs::current_path());
+    for (int index = 2; index < argc; ++index) {
+        const std::string option = argv[index];
+        if (index + 1 >= argc) throw std::runtime_error("Missing value for " + option);
+        const std::string value = argv[++index];
+        if (option == "--title") metadata.title = value;
+        else if (option == "--description") metadata.description = value;
+        else if (option == "--version") metadata.version = value;
+        else if (option == "--author") metadata.author = value;
+        else if (option == "--license") metadata.license = value;
+        else if (option == "--type") metadata.project_type = value;
+        else throw std::runtime_error("Unknown initialization option: " + option);
+    }
+    const auto root = fs::current_path();
+    initialize_project(root, metadata);
+    std::cout << "Created Proteus project '" << metadata.title << "' in " << root << '\n'
+              << "Manifest: " << (root / "proteus.project") << '\n'
+              << "Build: proteus engine-project-build linux --name proteus-app --source \""
+              << root.string() << "\"\n";
+    return 0;
+}
+}
+
+int main(int argc, char** argv) {
+    try {
+        if (argc == 1 || (argc == 2 && (std::string(argv[1]) == "--help" || std::string(argv[1]) == "-h"))) {
+            usage(std::cout);
+            return argc == 1 ? 2 : 0;
+        }
+        if (std::string(argv[1]) == "--init") return initialize(argc, argv);
+        if (argc < 3) {
+            usage(std::cerr);
+            return 2;
+        }
+
+        Workspace workspace;
+        auto profile = workspace.load(argv[2]);
+        Project project;
+        for (int index = 3; index < argc; index += 2) {
+            if (index + 1 >= argc) throw std::runtime_error("Missing value for " + std::string(argv[index]));
+            const std::string key = argv[index];
+            const std::string value = argv[index + 1];
+            if (key == "--sdk") { profile.sdk = value; profile.toolchain.clear(); }
+            else if (key == "--toolchain") profile.toolchain = value;
+            else if (key == "--url") profile.url = value;
+            else if (key == "--revision") profile.revision = value;
+            else if (key == "--kind") profile.kind = value;
+            else if (key == "--sha256") profile.sha256 = value;
+            else if (key == "--env") profile.environment += value + "\n";
+            else if (key == "--name") project.name = value;
+            else if (key == "--source") project.source = value;
+            else if (key == "--config") project.config = value;
+            else if (key == "--option") project.options += value + "\n";
+            else if (key == "--jobs") project.jobs = std::stoi(value);
+            else throw std::runtime_error("Unknown option " + key);
+        }
+        const std::string action = argv[1];
+        if (action == "save") {
+            workspace.save(workspace.discover(profile));
+            return 0;
+        }
+        return workspace.execute(action, profile, project,
+            [](const std::string& text) { std::cout << text << std::flush; });
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

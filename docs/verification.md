@@ -1,5 +1,26 @@
 # Foundation verification
-Linux GCC 14.2, CMake 3.31.6, Ninja 1.12.1: native configure, build, core CTest, install and independent find_package consumer passed. Mock Wii U SDK selected via DEVKITPRO and configured/built using host compiler; this is not console compilation. No real console SDK or hardware tested. Host GUI/CLI, community portlibs, rendering and audio are not implemented. M0/M1 remain partial. Automatic SDK identity does not fingerprint compiler binaries; specify a versioned PROTEUS_TOOLCHAIN_ID. Candidate SDK filenames are unverified hints. Cross pkg-config and dependency isolation need further tests.
+## Original foundation checkpoint (historical)
+
+The following was the initial M0/M1 verification snapshot. Later dated entries
+and milestone evidence below supersede its GUI/CLI and toolchain status.
+
+Linux GCC 14.2, CMake 3.31.6, Ninja 1.12.1: native configure, build, core CTest, install and independent find_package consumer passed. Mock Wii U SDK selected via DEVKITPRO and configured/built using host compiler; this is not console compilation. No real console SDK or hardware tested. Host GUI/CLI, community portlibs, rendering and audio were not implemented at this checkpoint. Automatic SDK identity did not fingerprint compiler binaries; specify a versioned PROTEUS_TOOLCHAIN_ID. Candidate SDK filenames were unverified hints. Cross pkg-config and dependency isolation needed further tests.
+
+## ProteusSDK Editor bootstrap preview
+
+Linux build and focused verification for the initial Editor project workflow:
+
+- Configured the Workbench with CLI, GUI, and tests enabled using Ninja; built
+  `proteus`, `proteus-gui`, and `project_manifest_test` successfully.
+- `project_manifest_test` passed. It exercises empty-directory initialization,
+  manifest metadata round-trip, CMake starter linkage, non-empty-directory
+  rejection, and project-relative path traversal rejection.
+- In an empty temporary directory, `proteus --init` created a titled starter
+  project. `engine-project-build linux` configured, built, and installed the
+  generated Proteus Engine consumer successfully.
+- The GUI target compiled, but the Editor setup and loaded-project workflows
+  have not been interactively exercised. The generated scene remains data only;
+  Wii U and PS3 builds of this new starter have not been verified.
 
 ## 0.0.2
 Native CLI compiled; external static C library configured, built and installed into a temporary workspace. Local Git clone and fast-forward update (already up to date) succeeded. GUI dependencies unavailable due to DNS/network restrictions; GUI not compiled. No console hardware or SDK tests.
