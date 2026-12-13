@@ -4,8 +4,8 @@
 for Linux, Android, Wii U, and PS3. These profiles describe CMake settings and
 SDK discovery inputs. The Workbench does not yet read this JSON; they are
 reviewable templates for the upcoming ProteusSDK project workflow, not working
-GUI presets. The manager's existing Project mode and CLI remain the current
-build entry points.
+GUI presets. The Workbench Engine tab and CLI are the current project build
+entry points; the Engine tab defaults to the Proteus game testbed.
 
 Profiles are selected per build and kept outside the portable
 `project.proteus` identity and scene metadata. A project can therefore select

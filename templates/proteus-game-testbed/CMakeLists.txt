@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.21)
 project(proteus_game_testbed LANGUAGES C CXX)
 
 find_package(ProteusEngine CONFIG REQUIRED)
+if(NOT TARGET Proteus::proteus-engine)
+  message(FATAL_ERROR "ProteusEngine was installed without Proteus::proteus-engine")
+endif()
 if(NOT TARGET Proteus::proteus-sdl2)
   message(FATAL_ERROR "ProteusEngine was installed without the SDL2 support target")
 endif()
@@ -59,7 +62,7 @@ if(TARGET SDL2::SDL2main)
   target_link_libraries(proteus_game_testbed PRIVATE SDL2::SDL2main)
 endif()
 target_link_libraries(proteus_game_testbed PRIVATE
-  Proteus::proteus-sdl2 ${SDL2_TARGET})
+  Proteus::proteus-engine Proteus::proteus-sdl2 ${SDL2_TARGET})
 
 foreach(_feature image mixer net ttf)
   if(TARGET Proteus::proteus-sdl2-${_feature})

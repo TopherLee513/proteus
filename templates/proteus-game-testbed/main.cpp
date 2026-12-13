@@ -1,4 +1,5 @@
 #include <SDL.h>
+#include <proteus/core.h>
 #include <proteus/sdl2.h>
 #include <proteus/sdl2_compat.h>
 #include <proteus/image.h>
@@ -75,6 +76,7 @@ int proteus_testbed_gltf(const char *path);
 #endif
 
 int main(int argc, char **argv) {
+    printf("Proteus Engine %s\n", proteus_version());
     Options options{};
     SDL_Window *window = nullptr;
     SDL_Renderer *renderer = nullptr;

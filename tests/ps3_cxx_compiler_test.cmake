@@ -1,3 +1,7 @@
+if(NOT TEST_ROOT OR NOT PROTEUS_TOOLCHAIN)
+  message(FATAL_ERROR "TEST_ROOT and PROTEUS_TOOLCHAIN are required")
+endif()
+file(REMOVE_RECURSE "${TEST_ROOT}")
 set(_sdk "${TEST_ROOT}/sdk")
 set(_project "${TEST_ROOT}/project")
 file(MAKE_DIRECTORY "${_sdk}/ppu/bin" "${_sdk}/ppu/share/ps3dev" "${_project}")

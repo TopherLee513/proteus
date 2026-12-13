@@ -178,3 +178,38 @@ existing NDK names, and original Xbox supports `NXDK_ROOT`. The focused
 The GUI target rebuilt successfully, and `main.cpp` passed a syntax-only C++
 compile. No Android or Xbox SDK build was attempted; these tests verify path
 discovery only.
+
+## Engine tab, SDK verification status, and Debug output (2026-12-12)
+
+The Workbench now uses one SDK Manager tab bar with Select SDK, SDK Install /
+Updates, conditional DevkitPro, and Engine. Tab selection from menus is applied
+once so the programmatic selection flag does not override a user's tab click on
+every frame. The Engine tab owns project path, configuration, Android ABI,
+CMake options, jobs, and build actions; it defaults to
+`templates/proteus-game-testbed`. SDK status distinguishes configured paths
+from a passing SDK compile/link/architecture probe. The Debug menu can show
+diagnostics and a separate debug log. The sample now directly links the Engine
+core and prints its runtime version.
+
+`engine-sample-build` installs Proteus Engine, then configures, builds, and
+installs the sample for the selected profile. The GUI target was rebuilt after
+these changes. The combined workflow passed on Linux, Wii U, Wii, and PS3 using
+isolated `/tmp/proteus-engine-*-smoke` workspaces. Each run compiled and
+installed Engine and then compiled, linked, and installed
+`proteus_game_testbed`. The Wii U and Wii builds used devkitPPC 16.2.0 from
+`/opt/devkitpro`; PS3 used GCC 7.2.0 from `/home/topher/bin/ps3dev`. Separate
+`sdk-verify` C/C++ compile, link, and target-architecture probes passed for
+Wii U, Wii, and PS3. No target binaries were run, packaged, or hardware-tested.
+
+The Wii and Wii U SDK `SDL2_image` package configs warn that they request a
+shared library on a static-only target; CMake selected static and the builds
+completed. PS3's vendor toolchain warns about its old CMake minimum version;
+PS3 SDL2_mixer, SDL2_net, and raylib were unavailable, but the sample linked
+with those optional features disabled. Generic recipe-based portlib rebuilding
+is still unimplemented; the Engine tab currently lists installed portlibs and
+available recipes, while DevkitPro package operations remain separate.
+
+The full Workbench CTest run passed 10 of 11 tests; the PS3 C++ compiler fixture
+failed because it reused a build tree with a stale toolchain fingerprint. The
+fixture now removes only its generated test root before setup, and its focused
+CTest rerun passed (1/1). The full suite was not rerun after this fixture fix.
