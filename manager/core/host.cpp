@@ -447,7 +447,8 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
  }
  if(action=="engine-build"||action=="engine-sample-build"){
   install_toolchain(log);
-  Project eng=j;eng.name="proteus-engine";eng.source=PROTEUS_ENGINE_SOURCE;eng.options.clear();
+  Project eng=j;eng.name="proteus-engine";eng.source=PROTEUS_ENGINE_SOURCE;
+  if(action=="engine-sample-build")eng.options.clear();
   if(p.platform!="linux"&&!compiler_runs(p,log))return 1;
   int rc=execute("configure",p,eng,log);if(rc)return rc;
   rc=execute("build",p,eng,log);if(rc)return rc;

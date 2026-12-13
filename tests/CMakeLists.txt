@@ -10,11 +10,21 @@ add_test(NAME json_both COMMAND json_both_test)
 add_executable(sdk_discovery_test sdk_discovery_test.cpp)
 target_link_libraries(sdk_discovery_test PRIVATE proteus-core)
 add_test(NAME sdk_discovery COMMAND sdk_discovery_test)
+add_executable(project_pipeline_test project_pipeline_test.cpp)
+target_link_libraries(project_pipeline_test PRIVATE proteus-core)
+add_test(NAME external_cmake_pipeline COMMAND project_pipeline_test)
 add_test(NAME ps3_cxx_compiler_override
   COMMAND ${CMAKE_COMMAND}
     "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/ps3-cxx-fixture"
     "-DPROTEUS_TOOLCHAIN=${PROJECT_SOURCE_DIR}/cmake/toolchains/Proteus.cmake"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/ps3_cxx_compiler_test.cmake")
+add_test(NAME toolchain_paths_and_idempotence
+  COMMAND ${CMAKE_COMMAND}
+    "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/toolchain-paths-fixture"
+    "-DPROTEUS_TOOLCHAIN=${PROJECT_SOURCE_DIR}/cmake/toolchains/Proteus.cmake"
+    "-DC_COMPILER=${CMAKE_C_COMPILER}"
+    "-DCXX_COMPILER=${CMAKE_CXX_COMPILER}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/toolchain_paths_test.cmake")
 add_test(NAME sdk_portlib_root_order
   COMMAND ${CMAKE_COMMAND}
     "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/portlib-roots-fixture"

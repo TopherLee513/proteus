@@ -1,0 +1,102 @@
+if(NOT TEST_ROOT OR NOT PROTEUS_TOOLCHAIN OR NOT C_COMPILER OR NOT CXX_COMPILER)
+  message(FATAL_ERROR "TEST_ROOT, PROTEUS_TOOLCHAIN, C_COMPILER, and CXX_COMPILER are required")
+endif()
+
+file(REMOVE_RECURSE "${TEST_ROOT}")
+set(_sdk "${TEST_ROOT}/fake sdk with spaces")
+set(_workspace "${TEST_ROOT}/workspace with spaces")
+set(_project "${TEST_ROOT}/project with spaces")
+set(_host_prefix "${TEST_ROOT}/host sentinel prefix")
+set(_vendor_toolchain "${_sdk}/cmake/vendor WiiU toolchain.cmake")
+file(MAKE_DIRECTORY "${_sdk}/cmake" "${_sdk}/portlibs/wiiu/lib/cmake/TargetFixture"
+  "${_project}" "${_host_prefix}/lib/cmake/HostOnlyFixture")
+file(WRITE "${_sdk}/portlibs/wiiu/lib/libproteus_target_fixture.a" "target sentinel")
+file(WRITE "${_host_prefix}/lib/libproteus_host_only.a" "host sentinel")
+file(WRITE "${_sdk}/portlibs/wiiu/lib/cmake/TargetFixture/TargetFixtureConfig.cmake"
+  "set(TargetFixture_FOUND TRUE)\n")
+file(WRITE "${_host_prefix}/lib/cmake/HostOnlyFixture/HostOnlyFixtureConfig.cmake"
+  "set(HostOnlyFixture_FOUND TRUE)\n")
+file(WRITE "${_vendor_toolchain}"
+  "set(CMAKE_SYSTEM_NAME Generic)\n"
+  "set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)\n"
+  "set(CMAKE_C_COMPILER \"${C_COMPILER}\" CACHE FILEPATH \"\" FORCE)\n"
+  "set(CMAKE_CXX_COMPILER \"${CXX_COMPILER}\" CACHE FILEPATH \"\" FORCE)\n")
+file(WRITE "${_project}/fixture.cpp" "int proteus_toolchain_path_fixture() { return 7; }\n")
+file(WRITE "${_project}/CMakeLists.txt" [=[
+cmake_minimum_required(VERSION 3.21)
+project(ProteusToolchainPathFixture LANGUAGES C CXX)
+if(NOT PROTEUS_SDK_ROOT STREQUAL EXPECTED_SDK)
+  message(FATAL_ERROR "SDK root was changed: '${PROTEUS_SDK_ROOT}'")
+endif()
+if(NOT PROTEUS_SDK_TOOLCHAIN STREQUAL EXPECTED_VENDOR_TOOLCHAIN)
+  message(FATAL_ERROR "Vendor toolchain path was changed: '${PROTEUS_SDK_TOOLCHAIN}'")
+endif()
+if(NOT PROTEUS_WORKSPACE STREQUAL EXPECTED_WORKSPACE)
+  message(FATAL_ERROR "Workspace path was changed: '${PROTEUS_WORKSPACE}'")
+endif()
+if(NOT CMAKE_FIND_ROOT_PATH_MODE_LIBRARY STREQUAL "ONLY")
+  message(FATAL_ERROR "Cross build does not isolate target library lookup")
+endif()
+set(CMAKE_LIBRARY_PATH "${EXPECTED_HOST_PREFIX}/lib")
+list(APPEND CMAKE_PREFIX_PATH "${EXPECTED_HOST_PREFIX}")
+find_library(_target_fixture NAMES proteus_target_fixture)
+if(NOT _target_fixture STREQUAL "${EXPECTED_SDK}/portlibs/wiiu/lib/libproteus_target_fixture.a")
+  message(FATAL_ERROR "Target portlib lookup failed or selected the wrong path: '${_target_fixture}'")
+endif()
+find_library(_host_only NAMES proteus_host_only)
+if(_host_only)
+  message(FATAL_ERROR "Host sentinel leaked into cross target lookup: '${_host_only}'")
+endif()
+find_package(TargetFixture REQUIRED CONFIG)
+if(NOT TargetFixture_DIR STREQUAL "${EXPECTED_SDK}/portlibs/wiiu/lib/cmake/TargetFixture")
+  message(FATAL_ERROR "Target package lookup selected the wrong root: '${TargetFixture_DIR}'")
+endif()
+find_package(HostOnlyFixture QUIET CONFIG)
+if(HostOnlyFixture_FOUND)
+  message(FATAL_ERROR "Host-only package sentinel leaked into cross target lookup: '${HostOnlyFixture_DIR}'")
+endif()
+include("${CMAKE_TOOLCHAIN_FILE}")
+add_library(toolchain_path_fixture STATIC fixture.cpp)
+]=])
+
+set(_build "${TEST_ROOT}/build with spaces")
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  -S "${_project}" -B "${_build}"
+  "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"
+  -DPROTEUS_PLATFORM=wiiu
+  "-DPROTEUS_SDK_ROOT=${_sdk}"
+  "-DPROTEUS_SDK_TOOLCHAIN=${_vendor_toolchain}"
+  "-DPROTEUS_WORKSPACE=${_workspace}"
+  "-DEXPECTED_HOST_PREFIX=${_host_prefix}"
+  "-DEXPECTED_SDK=${_sdk}"
+  "-DEXPECTED_VENDOR_TOOLCHAIN=${_vendor_toolchain}"
+  "-DEXPECTED_WORKSPACE=${_workspace}"
+  RESULT_VARIABLE _result OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
+if(NOT _result EQUAL 0)
+  message(FATAL_ERROR "Dispatcher failed with paths containing spaces or repeated inclusion\n${_stdout}\n${_stderr}")
+endif()
+
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${_build}" --parallel 2
+  RESULT_VARIABLE _build_result OUTPUT_VARIABLE _build_stdout ERROR_VARIABLE _build_stderr)
+if(NOT _build_result EQUAL 0)
+  message(FATAL_ERROR "Fake SDK consumer failed to build\n${_build_stdout}\n${_build_stderr}")
+endif()
+if(NOT EXISTS "${_build}/libtoolchain_path_fixture.a")
+  message(FATAL_ERROR "Expected static fixture library was not produced under the spaced build path")
+endif()
+
+set(_missing_root "${TEST_ROOT}/missing sdk")
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  -S "${_project}" -B "${TEST_ROOT}/missing-sdk-build"
+  "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"
+  -DPROTEUS_PLATFORM=wiiu
+  "-DPROTEUS_SDK_ROOT=${_missing_root}"
+  "-DPROTEUS_WORKSPACE=${_workspace}"
+  RESULT_VARIABLE _missing_result OUTPUT_VARIABLE _missing_stdout ERROR_VARIABLE _missing_stderr)
+if(_missing_result EQUAL 0)
+  message(FATAL_ERROR "Dispatcher accepted an SDK root without a vendor toolchain")
+endif()
+string(CONCAT _missing_output "${_missing_stdout}" "${_missing_stderr}")
+if(NOT _missing_output MATCHES "No SDK toolchain for wiiu")
+  message(FATAL_ERROR "Missing SDK failure was not explicit\n${_missing_output}")
+endif()
