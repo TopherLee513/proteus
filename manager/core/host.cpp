@@ -445,19 +445,25 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   else if(p.kind=="archive"){if(p.url.rfind("https://",0)!=0||p.sha256.size()!=64||p.sha256.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)throw std::runtime_error("Archives require HTTPS and SHA256");auto archive=root/"cache"/(p.platform+"-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".download");rc=call({"curl","--fail","--location","--proto","=https","--output",archive.string(),p.url});if(!rc){std::string hash;rc=run({"sha256sum",archive.string()},[&](const std::string& s){hash+=s;log(s);},env);auto expected=p.sha256;std::transform(expected.begin(),expected.end(),expected.begin(),::tolower);if(rc||hash.find(expected+" ")==std::string::npos)throw std::runtime_error("Archive checksum mismatch");fs::create_directories(stage);rc=call({"bsdtar","-xf",archive.string(),"-C",stage.string(),"--no-same-owner","--no-same-permissions"});}}
   else throw std::runtime_error("Unknown source kind");if(!rc)fs::rename(stage,dest);return rc;
  }
- if(action=="engine-build"||action=="engine-sample-build"){
+ if(action=="engine-build"||action=="engine-sample-build"||action=="engine-project-build"){
   install_toolchain(log);
   Project eng=j;eng.name="proteus-engine";eng.source=PROTEUS_ENGINE_SOURCE;
-  if(action=="engine-sample-build")eng.options.clear();
+  if(action!="engine-build")eng.options.clear();
   if(p.platform!="linux"&&!compiler_runs(p,log))return 1;
   int rc=execute("configure",p,eng,log);if(rc)return rc;
   rc=execute("build",p,eng,log);if(rc)return rc;
   rc=execute("install",p,eng,log);if(rc||action=="engine-build")return rc;
-  Project sample=j;sample.name="proteus-game-testbed";sample.source=(fs::path(PROTEUS_SOURCE_DIR)/"templates"/"proteus-game-testbed").string();
-  log("Proteus Engine installed; configuring the Proteus Engine game testbed.\n");
-  rc=execute("configure",p,sample,log);if(rc)return rc;
-  rc=execute("build",p,sample,log);if(rc)return rc;
-  return execute("install",p,sample,log);
+  Project application=j;
+  if(action=="engine-sample-build"){
+   application.name="proteus-game-testbed";
+   application.source=(fs::path(PROTEUS_SOURCE_DIR)/"templates"/"proteus-game-testbed").string();
+  }else{
+   application.source=project_source(j.source).string();
+   log("Proteus Engine installed; configuring the selected Proteus project.\n");
+  }
+  rc=execute("configure",p,application,log);if(rc)return rc;
+  rc=execute("build",p,application,log);if(rc)return rc;
+  return execute("install",p,application,log);
  }
  if(action=="configure"){
   auto source=project_source(j.source);

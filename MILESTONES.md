@@ -98,8 +98,8 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Build debug/release templates, matching editor export registrations and native packages.
 - [ ] Verify exported games on physical Wii U and PS3; document limitations.
 
-## M11 — ProteusSDK project model (post-alpha; Proteus-native)
-- [ ] Review and stabilize the versioned `project.proteus` JSON schema and path/security rules.
+## M11 — ProteusSDK project model (full scene editor remains post-alpha; Proteus-native)
+- [ ] Review and stabilize the versioned `proteus.project` JSON schema, compatibility policy, and path/security rules.
 - [ ] Implement shared manifest parsing, validation, project discovery, CLI JSON output, and malformed-project diagnostics.
 - [ ] Implement GUI project browser and create/open workflows without mixing SDK Manager operations into project settings.
 - [ ] Define a versioned scene document with lifecycle, ownership, transforms, resource references, and serialization rules.
@@ -112,6 +112,19 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Validate clean install, independent Engine consumer, build-only external CMake project, and portable SDK-selected project workflow.
 - [ ] Publish exact versions, migration policy, licenses, known limitations, reproducible commands, and evidence by verification stage.
 - [ ] Mark unavailable hardware/SDK validation explicitly; do not waive required alpha evidence.
+
+## M13 — ProteusSDK Editor bootstrap preview (owner-directed early slice)
+This initial project/editor shell is allowed before alpha by explicit project
+direction. It does not waive M10, begin Godot integration, or claim scene
+runtime support.
+- [x] Add schema version 1 `proteus.project` metadata and safe empty-directory initialization with manifest round-trip tests.
+- [x] Generate a CMake C++ starter application that links `Proteus::proteus-engine`; build and install it through the shared Linux Engine/project pipeline.
+- [x] Add the initial Editor tab, metadata form, manifest loading, project file list, scene-tree scaffold, build actions, and explicit viewport limitation; host GUI target compiles.
+- [x] Document component milestones and Godot MIT/third-party notice boundaries.
+- [ ] Exercise the Editor project wizard and loaded-project screen interactively; verify save/reload and malformed-manifest repair.
+- [ ] Verify the generated starter on Wii U and PS3, with compile/link status separate from packaging and hardware.
+- [ ] Add bounded project discovery/browser, asset indexing, and per-project build-profile persistence.
+- [ ] Implement scene parsing/loading and an actual Editor viewport only after runtime scene/render interfaces are defined.
 
 ## Workbench preview checkpoint (0.0.2)
 - [x] Independent POSIX host core and CLI compiled.

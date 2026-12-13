@@ -1,0 +1,73 @@
+#include "project.hpp"
+
+#include <chrono>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+
+using namespace proteus::host;
+
+namespace {
+void require(bool condition, const std::string& message) {
+    if (!condition) throw std::runtime_error(message);
+}
+}
+
+int main() {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto root = fs::temp_directory_path() / ("proteus project manifest " + std::to_string(stamp));
+    try {
+        fs::create_directories(root / "new project");
+        auto metadata = default_project_metadata(root / "new project");
+        metadata.title = "Portable Sample";
+        metadata.description = "A test app for the Proteus Engine.";
+        metadata.author = "Proteus Test";
+        initialize_project(root / "new project", metadata);
+
+        const auto projectRoot = root / "new project";
+        for (const auto& relative : {"proteus.project", "CMakeLists.txt", "src/main.cpp",
+                                     "assets", "scenes/main.scene.json"})
+            require(fs::exists(projectRoot / relative), "Missing generated project file: " + std::string(relative));
+        auto loaded = load_project_metadata(projectRoot);
+        require(loaded.title == metadata.title, "Project title did not round-trip");
+        require(loaded.description == metadata.description, "Project description did not round-trip");
+        require(loaded.author == metadata.author, "Project author did not round-trip");
+        require(loaded.engine == "ProteusEngine", "Engine identity was not recorded");
+        require(!loaded.engine_version.empty(), "Engine version was not recorded");
+
+        std::ifstream cmake(projectRoot / "CMakeLists.txt");
+        const std::string cmakeText((std::istreambuf_iterator<char>(cmake)), std::istreambuf_iterator<char>());
+        require(cmakeText.find("Proteus::proteus-engine") != std::string::npos,
+            "Generated CMake app does not link Proteus Engine");
+
+        loaded.title = "Renamed Sample";
+        save_project_metadata(projectRoot, loaded);
+        require(load_project_metadata(projectRoot).title == "Renamed Sample", "Manifest save did not persist changes");
+
+        fs::create_directories(root / "not empty");
+        std::ofstream(root / "not empty" / "keep.txt") << "preserve";
+        bool rejected = false;
+        try { initialize_project(root / "not empty", default_project_metadata(root / "not empty")); }
+        catch (const std::runtime_error&) { rejected = true; }
+        require(rejected, "Project initialization accepted a non-empty directory");
+        require(fs::is_regular_file(root / "not empty" / "keep.txt"), "Non-empty directory contents changed");
+
+        fs::create_directories(root / "unsafe");
+        auto unsafe = default_project_metadata(root / "unsafe");
+        unsafe.main_scene = "../outside.scene.json";
+        rejected = false;
+        try { initialize_project(root / "unsafe", unsafe); }
+        catch (const std::runtime_error&) { rejected = true; }
+        require(rejected, "Project initialization accepted a path outside the project root");
+        require(fs::is_empty(root / "unsafe"), "Invalid project metadata created files");
+
+        fs::remove_all(root);
+        std::cout << "Proteus project manifest round-trip and safe initialization passed\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::error_code ignored;
+        fs::remove_all(root, ignored);
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

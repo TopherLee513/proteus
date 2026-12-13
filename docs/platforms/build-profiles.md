@@ -3,12 +3,13 @@
 `templates/proteussdk/build_profiles.json` defines initial profile templates
 for Linux, Android, Wii U, and PS3. These profiles describe CMake settings and
 SDK discovery inputs. The Workbench does not yet read this JSON; they are
-reviewable templates for the upcoming ProteusSDK project workflow, not working
-GUI presets. The Workbench Engine tab and CLI are the current project build
-entry points; the Engine tab defaults to the Proteus game testbed.
+reviewable templates for the ProteusSDK project workflow, not working GUI
+presets. The Workbench Editor can load `proteus.project` and start a project
+build; the Engine tab remains the Engine and portlib build entry point, with
+the Proteus game testbed as its sample.
 
 Profiles are selected per build and kept outside the portable
-`project.proteus` identity and scene metadata. A project can therefore select
+`proteus.project` identity and scene metadata. A project can therefore select
 different SDK profiles without embedding machine-specific SDK paths. The
 Workbench should resolve variables, show the exact configure command, validate
 SDK/toolchain presence, use a fresh build directory for each ABI/toolchain, and
