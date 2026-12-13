@@ -213,3 +213,14 @@ The full Workbench CTest run passed 10 of 11 tests; the PS3 C++ compiler fixture
 failed because it reused a build tree with a stale toolchain fingerprint. The
 fixture now removes only its generated test root before setup, and its focused
 CTest rerun passed (1/1). The full suite was not rerun after this fixture fix.
+
+On feature branch `codex/m1-toolchain-build-audit`, the new
+`toolchain_paths_and_idempotence` CTest passed. It configures and builds a fake
+Wii U consumer with SDK, vendor toolchain, workspace, project, and build paths
+containing spaces; includes the dispatcher twice; and checks the missing SDK
+diagnostic. It also proves target `find_library` and `find_package` results
+come from the SDK portlib prefix while host-only sentinel artifacts are not
+selected. The new `external_cmake_pipeline` CTest also passed: it configures,
+builds, and installs a local CMake library without Engine linkage or network
+fetching, then checks that an intentional compile error returns a failure and
+compiler output through the shared process runner.

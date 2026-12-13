@@ -20,10 +20,10 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Implement Linux native reference, then Wii U and PS3 SDK adapters and smoke builds as SDKs become available.
 - [ ] Create workspace/sysroots/<platform>/<abi>/<toolchain-id>/<profile>/usr/{include,lib,share}; separate host tools prefix.
 - [ ] Preserve SDK compiler sysroot; add managed overlay to target package search roots; isolate pkg-config and host tools.
-- [ ] Propagate dispatcher variables through try_compile; test repeated inclusion, paths with spaces and missing SDKs.
+- [x] Propagate dispatcher variables through try_compile; test repeated inclusion, paths with spaces and missing SDKs.
 - [ ] Reject build directory reuse across incompatible targets/ABIs; generate resolved toolchain fingerprint.
-- [ ] Test with fake SDK fixtures, native compiler, actual cross compiler and linked executable where available.
-- [ ] Prove host-only sentinel library cannot satisfy cross target find_package/find_library; prove target library can.
+- [x] Test with fake SDK fixtures, native compiler, actual cross compiler and linked executable where available.
+- [x] Prove host-only sentinel library cannot satisfy cross target find_package/find_library; prove target library can.
 - [ ] Document direct CMake use without Workbench or Runtime; commit verified dispatcher.
 
 ## M2 — Generic project and build services
@@ -32,7 +32,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Implement CMake configure/build/install/test adapter, preset selection, generator, flags, jobs and command preview.
 - [ ] Support standalone, add_subdirectory, find_package, install/export, FetchContent and ExternalProject workflows; separate native generators.
 - [ ] Add generic Make/Autotools adapters, then Meson/SCons as needed; no engine-specific tooling.
-- [ ] Test arbitrary external CMake project with no runtime linkage, including offline and failed build cases.
+- [x] Test arbitrary external CMake project with no runtime linkage, including offline and failed build cases.
 
 ## M3 — Portlibs and community rebuilds
 - [ ] Define recipe/catalog/lockfile schemas, dependency DAG, cycle detection, host/target distinction and ABI cache keys.
@@ -120,6 +120,27 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Verify Git clone/update and archive acquisition, SDK bootstrap recipes, real Wii U/PS3 builds.
 - [ ] Persist projects, add independent port source profiles, package staging/ownership, cancellation, full compiler fingerprint and dependency solver.
 - [ ] Validate target package discovery and ABI isolation with real SDKs.
+
+## Current feature branch plan and evidence (2026-12-12)
+
+Branch: `codex/m1-toolchain-build-audit`, based on pushed commit
+`9de256f`. This slice closes two M1 dispatcher fixture gaps and adds an M2
+external CMake pipeline integration check. Next work remains in dependency
+isolation, build fingerprints/command preview, and portlib ownership; the checks
+above do not close all of M1, M2, or M3.
+
+- `toolchain_paths_and_idempotence`: a fake Wii U toolchain and workspace with
+  spaces configure and build a static consumer; the dispatcher is included a
+  second time; a missing toolchain fails with an explicit diagnostic. Target
+  `find_library` and `find_package` sentinels resolve from the SDK portlib root
+  while host-only sentinels are rejected. CTest passed on 2026-12-12.
+- `external_cmake_pipeline`: a local project configures, builds, and installs
+  without Proteus Engine or network fetching; a second local project fails at
+  compilation and its compiler diagnostic is returned by the process runner.
+  CTest passed on 2026-12-12.
+- The Engine plus SDL2 game testbed configure/build/install workflow passed on
+  Linux, Wii, Wii U, and PS3. Separate compiler/link/architecture probes passed
+  for Wii, Wii U, and PS3. See [verification.md](docs/verification.md).
 
 
 ## v0.0.3 — SDL2 target backend and portlibs registry
