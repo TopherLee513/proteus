@@ -31,6 +31,9 @@ void red_theme() {
     ImGui::StyleColorsDark();
     auto& style = ImGui::GetStyle();
     auto& colors = style.Colors;
+    colors[ImGuiCol_WindowBg] = ImVec4(.075f, .078f, .086f, 1.f);
+    colors[ImGuiCol_ChildBg] = ImVec4(.060f, .063f, .070f, 1.f);
+    colors[ImGuiCol_PopupBg] = ImVec4(.095f, .080f, .085f, .98f);
     colors[ImGuiCol_Border] = ImVec4(.55f, .13f, .16f, .72f);
     colors[ImGuiCol_BorderShadow] = ImVec4(.08f, .02f, .02f, .25f);
     colors[ImGuiCol_CheckMark] = ImVec4(1.f, .30f, .24f, 1.f);
@@ -42,10 +45,18 @@ void red_theme() {
     colors[ImGuiCol_Header] = ImVec4(.36f, .09f, .11f, 1.f);
     colors[ImGuiCol_HeaderHovered] = ImVec4(.57f, .14f, .15f, 1.f);
     colors[ImGuiCol_HeaderActive] = ImVec4(.72f, .17f, .16f, 1.f);
+    colors[ImGuiCol_Separator] = ImVec4(.34f, .12f, .14f, .8f);
+    colors[ImGuiCol_SeparatorHovered] = ImVec4(.72f, .20f, .19f, 1.f);
+    colors[ImGuiCol_SeparatorActive] = ImVec4(.92f, .26f, .22f, 1.f);
     colors[ImGuiCol_Tab] = ImVec4(.26f, .07f, .08f, 1.f);
     colors[ImGuiCol_TabHovered] = ImVec4(.68f, .15f, .16f, 1.f);
     colors[ImGuiCol_TabActive] = ImVec4(.45f, .11f, .12f, 1.f);
+    colors[ImGuiCol_TabUnfocused] = ImVec4(.17f, .06f, .07f, 1.f);
+    colors[ImGuiCol_TabUnfocusedActive] = ImVec4(.31f, .09f, .10f, 1.f);
     colors[ImGuiCol_TitleBgActive] = ImVec4(.32f, .07f, .08f, 1.f);
+    style.WindowPadding = ImVec2(10.f, 9.f);
+    style.FramePadding = ImVec2(7.f, 5.f);
+    style.ItemSpacing = ImVec2(8.f, 7.f);
     style.WindowRounding = 5.f;
     style.FrameRounding = 3.f;
     style.ScrollbarRounding = 4.f;
@@ -89,6 +100,12 @@ int main() {
     bool selectTabOnce = true;
     bool selectMainTabOnce = true;
     bool showDebug = false;
+    bool showProjectFiles = true;
+    bool showSceneTree = true;
+    bool showInspector = true;
+    bool showOutput = true;
+    bool showProjectSettings = false;
+    bool showBuildSettings = false;
     std::mutex logMutex;
     std::future<int> task;
 
@@ -107,6 +124,7 @@ int main() {
         selectTabOnce = true;
     };
     auto requestMainTab = [&](const char* tab) {
+        mainTab = tab;
         requestedMainTab = tab;
         selectMainTabOnce = true;
     };
@@ -156,6 +174,11 @@ int main() {
         std::fprintf(stderr, "GUI initialization failed: %s\n", SDL_GetError());
         return 1;
     }
+    const fs::path layoutPath = workspace.root / "config" / "editor-layout.ini";
+    std::error_code layoutError;
+    fs::create_directories(layoutPath.parent_path(), layoutError);
+    const std::string layoutFilename = layoutPath.string();
+    ImGui::GetIO().IniFilename = layoutError ? nullptr : layoutFilename.c_str();
     red_theme();
 
     while (backend.frame()) {
@@ -212,7 +235,8 @@ int main() {
             }
             if (ImGui::BeginMenu("Project")) {
                 if (ImGui::MenuItem("Project Editor")) requestMainTab("Editor");
-                if (ImGui::MenuItem("Project Settings")) requestMainTab("Editor");
+                if (ImGui::MenuItem("Project Settings…", nullptr, showProjectSettings, projectLoaded)) showProjectSettings = true;
+                if (ImGui::MenuItem("Build Settings…", nullptr, showBuildSettings, projectLoaded)) showBuildSettings = true;
                 ImGui::Separator();
                 if (ImGui::MenuItem("Configure CMake")) launch("configure");
                 if (ImGui::MenuItem("Build project")) launch("build");
@@ -220,6 +244,13 @@ int main() {
                 if (ImGui::MenuItem("Clean project build")) launch("clean");
                 if (ImGui::MenuItem("Build Proteus Engine")) launch("engine-build");
                 if (ImGui::MenuItem("Build Engine + Project")) launch("engine-project-build");
+                ImGui::EndMenu();
+            }
+            if (mainTab == "Editor" && ImGui::BeginMenu("Window")) {
+                ImGui::MenuItem("Project Files", nullptr, &showProjectFiles);
+                ImGui::MenuItem("Scene Tree", nullptr, &showSceneTree);
+                ImGui::MenuItem("Inspector", nullptr, &showInspector);
+                ImGui::MenuItem("Output", nullptr, &showOutput);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Debug")) {
@@ -248,6 +279,194 @@ int main() {
             ImGui::EndMainMenuBar();
         }
 
+        if (mainTab == "Editor") {
+            ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
+            const auto placeWindow = [](const char* name, ImVec2 position, ImVec2 size) {
+                ImGui::SetNextWindowPos(position, ImGuiCond_FirstUseEver);
+                ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
+            };
+
+            if (!projectLoaded) {
+                placeWindow("Project Setup", ImVec2(70, 70), ImVec2(640, 520));
+                if (ImGui::Begin("Project Setup")) {
+                    ImGui::TextUnformatted("Create or repair a Proteus project");
+                    ImGui::TextWrapped("ProteusSDK opens the current folder when it contains proteus.project.");
+                    ImGui::TextWrapped("Project folder: %s", projectRoot.string().c_str());
+                    if (!projectError.empty()) ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "%s", projectError.c_str());
+                    else if (!manifestExists) {
+                        std::error_code error;
+                        const bool empty = fs::is_empty(projectRoot, error) && !error;
+                        ImGui::TextColored(empty ? ImVec4(.36f, .85f, .48f, 1.f) : ImVec4(1.f, .68f, .24f, 1.f),
+                            empty ? "Empty directory ready for initialization" : "Directory is not empty; initialization will not overwrite it");
+                    }
+                    edit("Project Title", metadata.title);
+                    edit("Description", metadata.description, true);
+                    edit("Version", metadata.version);
+                    edit("Author", metadata.author);
+                    edit("License", metadata.license);
+                    if (ImGui::BeginCombo("Project Type", metadata.project_type.c_str())) {
+                        for (const char* type : {"game", "application", "library"})
+                            if (ImGui::Selectable(type, metadata.project_type == type)) metadata.project_type = type;
+                        ImGui::EndCombo();
+                    }
+                    ImGui::TextWrapped("Engine: %s %s · C++17 · CMake", metadata.engine.c_str(), metadata.engine_version.c_str());
+                    if (ImGui::Button(manifestExists ? "Repair and Save Manifest" : "Create Proteus Project")) {
+                        try {
+                            if (manifestExists) save_project_metadata(projectRoot, metadata);
+                            else initialize_project(projectRoot, metadata);
+                            openProject(projectRoot);
+                            append("Proteus project ready: " + (projectRoot / "proteus.project").string() + "\n");
+                            status = "Project ready";
+                        } catch (const std::exception& error) {
+                            projectError = error.what();
+                            append(std::string("Project creation failed: ") + error.what() + "\n");
+                        }
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Choose Project Folder…")) {
+                        browseTarget = &projectFolder;
+                        folder = true;
+                        browse = projectRoot.string();
+                    }
+                }
+                ImGui::End();
+            } else {
+                placeWindow("Project Files", ImVec2(0, 34), ImVec2(245, 390));
+                if (showProjectFiles) {
+                    if (ImGui::Begin("Project Files", &showProjectFiles)) {
+                        ImGui::TextWrapped("%s", projectRoot.string().c_str());
+                        ImGui::Separator();
+                        std::vector<fs::directory_entry> entries;
+                        std::error_code error;
+                        for (fs::directory_iterator it(projectRoot, error), end; !error && it != end; it.increment(error)) {
+                            const auto name = it->path().filename().string();
+                            if (name.empty() || name.front() == '.') continue;
+                            entries.push_back(*it);
+                        }
+                        std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
+                            return left.path().filename().string() < right.path().filename().string();
+                        });
+                        for (const auto& entry : entries) {
+                            const auto name = entry.path().filename().string();
+                            std::error_code entryError;
+                            const auto label = name + (entry.is_directory(entryError) ? "/" : "");
+                            if (ImGui::Selectable(label.c_str(), selectedFile == name)) selectedFile = name;
+                        }
+                    }
+                    ImGui::End();
+                }
+
+                placeWindow("Scene Tree", ImVec2(0, 430), ImVec2(245, 220));
+                if (showSceneTree) {
+                    if (ImGui::Begin("Scene Tree", &showSceneTree)) {
+                        ImGui::TextWrapped("Main scene: %s", metadata.main_scene.c_str());
+                        ImGui::Separator();
+                        ImGui::BulletText("Root  [%s]", "Node");
+                        ImGui::Indent();
+                        ImGui::TextDisabled("No child nodes yet");
+                        ImGui::Unindent();
+                        ImGui::Spacing();
+                        ImGui::TextDisabled("Scene editing is not implemented yet.");
+                    }
+                    ImGui::End();
+                }
+
+                placeWindow("Viewport", ImVec2(255, 34), ImVec2(600, 510));
+                if (ImGui::Begin("Viewport")) {
+                    ImGui::TextWrapped("%s · v%s · %s", metadata.title.c_str(), metadata.version.c_str(), metadata.project_type.c_str());
+                    ImGui::SameLine();
+                    const ImVec4 healthColor = compilerVerified ? ImVec4(.30f, .88f, .46f, 1.f)
+                        : (hasConfiguredRoot ? ImVec4(1.f, .68f, .24f, 1.f) : ImVec4(.88f, .40f, .34f, 1.f));
+                    ImGui::TextColored(healthColor, "%s: %s", profile.platform.c_str(), compilerVerified ? "Compiler verified" : (hasConfiguredRoot ? "SDK set · verify compiler" : "SDK not configured"));
+                    ImGui::Separator();
+                    ImGui::BeginChild("scene-preview", ImVec2(0, 0), true);
+                    ImGui::SetCursorPos(ImVec2(18, 18));
+                    ImGui::TextWrapped("Scene preview will appear here. The starter scene is scaffolding; runtime scene loading and rendering are not implemented yet.");
+                    ImGui::EndChild();
+                }
+                ImGui::End();
+
+                placeWindow("Inspector", ImVec2(865, 34), ImVec2(230, 510));
+                if (showInspector) {
+                    if (ImGui::Begin("Inspector", &showInspector)) {
+                        ImGui::TextUnformatted("Project Properties");
+                        edit("Title", metadata.title);
+                        edit("Description", metadata.description, true);
+                        edit("Version", metadata.version);
+                        edit("Author", metadata.author);
+                        edit("License", metadata.license);
+                        if (ImGui::BeginCombo("Type", metadata.project_type.c_str())) {
+                            for (const char* type : {"game", "application", "library"})
+                                if (ImGui::Selectable(type, metadata.project_type == type)) metadata.project_type = type;
+                            ImGui::EndCombo();
+                        }
+                        ImGui::Separator();
+                        ImGui::Text("Engine: %s %s", metadata.engine.c_str(), metadata.engine_version.c_str());
+                        ImGui::Text("Language: %s", metadata.language.c_str());
+                        ImGui::TextWrapped("Target SDK: %s", profile.platform.c_str());
+                        if (!selectedFile.empty()) ImGui::TextWrapped("Selected: %s", selectedFile.c_str());
+                        if (ImGui::Button("Project Settings…")) showProjectSettings = true;
+                    }
+                    ImGui::End();
+                }
+
+                placeWindow("Output", ImVec2(255, 555), ImVec2(600, 180));
+                if (showOutput) {
+                    if (ImGui::Begin("Output", &showOutput)) {
+                        ImGui::TextUnformatted(showDebug ? "Debug options and output" : "Build output");
+                        ImGui::SameLine();
+                        ImGui::TextDisabled("%s · %s", status.c_str(), profile.platform.c_str());
+                        ImGui::Separator();
+                        ImGui::BeginChild("editor-output-log", ImVec2(0, 0), false, ImGuiWindowFlags_HorizontalScrollbar);
+                        std::lock_guard<std::mutex> lock(logMutex);
+                        ImGui::TextUnformatted(showDebug ? debugLog.c_str() : log.c_str());
+                        if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 20) ImGui::SetScrollHereY(1.f);
+                        ImGui::EndChild();
+                    }
+                    ImGui::End();
+                }
+
+                if (showProjectSettings) {
+                    ImGui::SetNextWindowSize(ImVec2(560, 430), ImGuiCond_FirstUseEver);
+                    if (ImGui::Begin("Project Settings", &showProjectSettings)) {
+                        edit("Title", metadata.title);
+                        edit("Description", metadata.description, true);
+                        edit("Version", metadata.version);
+                        edit("Author", metadata.author);
+                        edit("License", metadata.license);
+                        if (ImGui::BeginCombo("Project Type", metadata.project_type.c_str())) {
+                            for (const char* type : {"game", "application", "library"})
+                                if (ImGui::Selectable(type, metadata.project_type == type)) metadata.project_type = type;
+                            ImGui::EndCombo();
+                        }
+                        if (ImGui::Button("Save Settings")) {
+                            try { save_project_metadata(projectRoot, metadata); status = "Project settings saved"; showProjectSettings = false; }
+                            catch (const std::exception& error) { projectError = error.what(); status = error.what(); }
+                        }
+                        ImGui::SameLine(); if (ImGui::Button("Close")) showProjectSettings = false;
+                    }
+                    ImGui::End();
+                }
+                if (showBuildSettings) {
+                    ImGui::SetNextWindowSize(ImVec2(560, 390), ImGuiCond_FirstUseEver);
+                    if (ImGui::Begin("Build Settings", &showBuildSettings)) {
+                        ImGui::TextWrapped("These settings apply to the current editor session. Project-local target profiles and persistence are planned.");
+                        if (ImGui::BeginCombo("Configuration", project.config.c_str())) {
+                            for (const char* config : {"Debug", "Release", "RelWithDebInfo", "MinSizeRel"})
+                                if (ImGui::Selectable(config, project.config == config)) project.config = config;
+                            ImGui::EndCombo();
+                        }
+                        ImGui::InputInt("Parallel jobs", &project.jobs);
+                        project.jobs = std::max(1, project.jobs);
+                        edit("CMake options (-DNAME=value per line)", project.options, true);
+                        ImGui::TextWrapped("Target SDK: %s", profile.platform.c_str());
+                        if (ImGui::Button("Close Build Settings")) showBuildSettings = false;
+                    }
+                    ImGui::End();
+                }
+
+            }
+        } else {
         ImGui::SetNextWindowPos(ImVec2(0, ImGui::GetFrameHeight()));
         ImGui::SetNextWindowSize(ImVec2(ImGui::GetIO().DisplaySize.x,
             ImGui::GetIO().DisplaySize.y - ImGui::GetFrameHeight()));
@@ -280,126 +499,6 @@ int main() {
                 return selectMainTabOnce && requestedMainTab == tab
                     ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
             };
-            if (ImGui::BeginTabItem("Editor", nullptr, mainFlags("Editor"))) {
-                mainTab = "Editor";
-                if (!projectLoaded) {
-                    ImGui::TextUnformatted("Create or repair a Proteus project");
-                    ImGui::TextWrapped("ProteusSDK opens the current folder as a project when it contains proteus.project.");
-                    ImGui::TextWrapped("Project folder: %s", projectRoot.string().c_str());
-                    if (!projectError.empty()) {
-                        ImGui::TextColored(ImVec4(1.f, .45f, .35f, 1.f), "Manifest diagnostic: %s", projectError.c_str());
-                    } else if (!manifestExists) {
-                        std::error_code error;
-                        const bool empty = fs::is_empty(projectRoot, error) && !error;
-                        ImGui::TextColored(empty ? ImVec4(.36f, .85f, .48f, 1.f) : ImVec4(1.f, .68f, .24f, 1.f),
-                            empty ? "Empty directory ready for project initialization" : "Folder contains files; initialization will refuse to overwrite them");
-                    }
-                    edit("Project Title", metadata.title);
-                    edit("Description", metadata.description, true);
-                    edit("Version", metadata.version);
-                    edit("Author", metadata.author);
-                    edit("License (SPDX identifier or expression)", metadata.license);
-                    if (ImGui::BeginCombo("Project Type", metadata.project_type.c_str())) {
-                        for (const char* type : {"game", "application", "library"})
-                            if (ImGui::Selectable(type, metadata.project_type == type)) metadata.project_type = type;
-                        ImGui::EndCombo();
-                    }
-                    ImGui::TextWrapped("Engine: %s %s · C++17 · CMake", metadata.engine.c_str(), metadata.engine_version.c_str());
-                    if (ImGui::Button(manifestExists ? "Repair and Save Manifest" : "Create Proteus Project")) {
-                        try {
-                            if (manifestExists) save_project_metadata(projectRoot, metadata);
-                            else initialize_project(projectRoot, metadata);
-                            openProject(projectRoot);
-                            append("Proteus project ready: " + (projectRoot / "proteus.project").string() + "\n");
-                            status = "Project ready";
-                        } catch (const std::exception& error) {
-                            projectError = error.what();
-                            append(std::string("Project creation failed: ") + error.what() + "\n");
-                        }
-                    }
-                    ImGui::SameLine();
-                    if (ImGui::Button("Choose Project Folder…")) {
-                        browseTarget = &projectFolder;
-                        folder = true;
-                        browse = projectRoot.string();
-                    }
-                } else {
-                    ImGui::Text("%s  ·  v%s  ·  %s", metadata.title.c_str(), metadata.version.c_str(), metadata.project_type.c_str());
-                    ImGui::SameLine();
-                    ImGui::TextColored(healthColor, "%s: %s", profile.platform.c_str(), healthText);
-                    if (ImGui::Button("Save Metadata")) {
-                        try { save_project_metadata(projectRoot, metadata); status = "Project metadata saved"; }
-                        catch (const std::exception& error) { projectError = error.what(); status = error.what(); }
-                    }
-                    ImGui::SameLine(); if (ImGui::Button("Build Engine")) launch("engine-build");
-                    ImGui::SameLine(); if (ImGui::Button("Configure")) launch("configure");
-                    ImGui::SameLine(); if (ImGui::Button("Build")) launch("build");
-                    ImGui::SameLine(); if (ImGui::Button("Install")) launch("install");
-                    ImGui::SameLine(); if (ImGui::Button("Build Engine + Project")) launch("engine-project-build");
-                    ImGui::SameLine(); if (ImGui::Button("Clean")) launch("clean");
-
-                    const float totalWidth = ImGui::GetContentRegionAvail().x;
-                    ImGui::BeginChild("project-files", ImVec2(totalWidth * .22f, 0), true);
-                    ImGui::TextUnformatted("Project");
-                    ImGui::TextWrapped("%s", projectRoot.string().c_str());
-                    ImGui::Separator();
-                    std::vector<fs::directory_entry> entries;
-                    std::error_code error;
-                    for (fs::directory_iterator it(projectRoot, error), end; !error && it != end; it.increment(error)) {
-                        const auto name = it->path().filename().string();
-                        if (name.empty() || name.front() == '.') continue;
-                        entries.push_back(*it);
-                    }
-                    std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
-                        return left.path().filename().string() < right.path().filename().string();
-                    });
-                    for (const auto& entry : entries) {
-                        const auto name = entry.path().filename().string();
-                        std::error_code entryError;
-                        const auto label = name + (entry.is_directory(entryError) ? "/" : "");
-                        if (ImGui::Selectable(label.c_str(), selectedFile == name)) selectedFile = name;
-                    }
-                    ImGui::EndChild();
-                    ImGui::SameLine();
-                    ImGui::BeginChild("project-viewport", ImVec2(totalWidth * .48f, 0), true);
-                    ImGui::TextUnformatted("Proteus Editor");
-                    ImGui::TextWrapped("Main scene: %s", metadata.main_scene.c_str());
-                    ImGui::Separator();
-                    ImGui::TextUnformatted("Scene Tree");
-                    ImGui::BulletText("Root  [%s]", "Node");
-                    ImGui::Indent();
-                    ImGui::TextDisabled("No child nodes yet");
-                    ImGui::Unindent();
-                    ImGui::Separator();
-                    ImGui::TextUnformatted("Viewport");
-                    ImGui::BeginChild("scene-preview", ImVec2(0, -32), true);
-                    ImGui::SetCursorPos(ImVec2(18, 18));
-                    ImGui::TextWrapped("Scene preview will appear here. The starter scene and node document are scaffolding; runtime scene loading and rendering are not implemented yet.");
-                    ImGui::EndChild();
-                    ImGui::EndChild();
-                    ImGui::SameLine();
-                    ImGui::BeginChild("project-inspector", ImVec2(0, 0), true);
-                    ImGui::TextUnformatted("Project Inspector");
-                    edit("Title", metadata.title);
-                    edit("Description", metadata.description, true);
-                    edit("Version", metadata.version);
-                    edit("Author", metadata.author);
-                    edit("License", metadata.license);
-                    if (ImGui::BeginCombo("Type", metadata.project_type.c_str())) {
-                        for (const char* type : {"game", "application", "library"})
-                            if (ImGui::Selectable(type, metadata.project_type == type)) metadata.project_type = type;
-                        ImGui::EndCombo();
-                    }
-                    ImGui::Separator();
-                    ImGui::Text("Engine: %s %s", metadata.engine.c_str(), metadata.engine_version.c_str());
-                    ImGui::Text("Language: %s", metadata.language.c_str());
-                    ImGui::TextWrapped("SDK: %s · %s", profile.platform.c_str(), healthText);
-                    if (!selectedFile.empty()) ImGui::TextWrapped("Selected: %s", selectedFile.c_str());
-                    ImGui::EndChild();
-                }
-                ImGui::EndTabItem();
-            }
-
             if (ImGui::BeginTabItem("SDK Manager", nullptr, mainFlags("SDK Manager"))) {
                 mainTab = "SDK Manager";
                 ImGui::TextUnformatted("SDK Manager");
@@ -673,6 +772,7 @@ int main() {
         }
         ImGui::EndChild();
         ImGui::End();
+        }
         backend.present();
     }
     if (task.valid()) task.wait();

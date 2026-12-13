@@ -2,8 +2,8 @@
 
 This document records the current ProteusSDK project bootstrap and the next
 editor milestones. The manifest parser, CLI initializer, project creation
-screen, and initial Editor tab are implemented as an early preview. A full
-project browser, scene loader, viewport renderer, and node editor are not
+screen, and initial dockable Editor workspace are implemented as an early
+preview. A full project browser, scene loader, viewport renderer, and node editor are not
 implemented. Similar workflows are inspired by Godot; this is not a claim of
 Godot project, scene, or API compatibility.
 
@@ -12,11 +12,15 @@ Godot project, scene, or API compatibility.
 A project is a directory with a `proteus.project` JSON file at its root. Running
 `proteus --init` in an empty directory creates the manifest and a small CMake
 C++ application. Launching `proteus-gui` from a directory without a manifest
-opens the project metadata form. A valid manifest opens the Editor tab; an
+opens the project metadata form. A valid manifest opens the Editor workspace; an
 invalid one displays its parse/validation diagnostic and offers a metadata
 repair action. The initial Editor shows project files, metadata, a starter
 scene tree, target SDK status, build controls, and logs. Its viewport is a
-placeholder until Proteus scene loading and rendering exist.
+placeholder until Proteus scene loading and rendering exist. The Editor
+windows can be moved, resized, docked, tabbed, and hidden from the Window menu;
+the Output window can be closed to reclaim its space. Project Settings and
+Build Settings open in separate windows. Dock layout is stored under the
+Proteus workspace and is not part of the portable project manifest.
 
 The future project browser should scan only user-selected roots and list
 directories with supported manifests. It must show invalid manifests with

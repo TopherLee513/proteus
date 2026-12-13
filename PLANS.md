@@ -22,10 +22,12 @@ An editor project is a directory containing `proteus.project` at its root.
 That file is versioned JSON metadata, not a build script. `proteus --init`
 creates the initial project scaffold in an empty current directory, and
 `proteus-gui` opens a metadata form when the current folder has no manifest.
-The current Editor tab reads valid project metadata and exposes the project
-tree, metadata, scene-tree scaffold, build actions, and output. The viewport is
-not yet a running game preview. Machine-specific SDK paths, credentials, build
-directories, and transient editor state do not belong in the shared manifest.
+The Editor is a distinct workspace with dockable Project Files, Scene Tree,
+Viewport, Inspector, and Output windows. Project and Build Settings open as
+separate windows. Output can be hidden to give the central viewport more room;
+panels can be moved, resized, docked, and tabbed. The viewport is not yet a
+running game preview. Layout is stored in the Proteus workspace; machine SDK
+paths, credentials, and build directories do not belong in the shared manifest.
 `docs/proteussdk-projects.md` defines the current version 1 manifest and the
 remaining scene model work.
 
