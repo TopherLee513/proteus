@@ -130,9 +130,12 @@ int main() {
     bool showOutput = true;
     bool showProjectSettings = false;
     bool showBuildSettings = false;
-    bool showExportDialog = false;
+    bool showBuildExportPopup = false;
+    bool requestCacheConfirmation = false;
     bool restoreDefaultLayout = false;
     std::string exportMode = "Homebrew / launcher folder";
+    std::string exportTarget = "linux";
+    std::string cacheProjectName, cacheTargetLabel, cacheTargetPlatform = "linux";
     std::vector<PortlibRepo> portlibCatalog;
     std::string portlibCatalogError;
     std::mutex logMutex;
@@ -177,14 +180,18 @@ int main() {
     openProject(projectRoot);
     try { portlibCatalog = load_portlib_repos(portlib_manifest_path()); }
     catch (const std::exception& error) { portlibCatalogError = error.what(); }
-    auto launch = [&](std::string action) {
+    auto launch = [&](std::string action, std::string targetPlatform = {}, std::string buildName = {}) {
         if (task.valid()) return;
+        Profile operationProfile = targetPlatform.empty() || targetPlatform == profile.platform
+            ? profile : workspace.load(targetPlatform);
+        Project operationProject = project;
+        if (!buildName.empty()) operationProject.name = buildName;
         runningAction = action;
-        const auto verifyKey = profile_key(profile);
+        const auto verifyKey = profile_key(operationProfile);
         status = action;
-        appendDebug("Starting action: " + action + "\nTarget: " + profile.platform + "\n");
-        task = std::async(std::launch::async, [&, action, selectedProfile = profile,
-                                               selectedProject = project, selectedPackage = package] {
+        appendDebug("Starting action: " + action + "\nTarget: " + operationProfile.platform + "\n");
+        task = std::async(std::launch::async, [&, action, selectedProfile = std::move(operationProfile),
+                                               selectedProject = std::move(operationProject), selectedPackage = package] {
             try {
                 auto request = selectedProject;
                 if (action.rfind("dkp-", 0) == 0) request.name = selectedPackage;
@@ -285,13 +292,28 @@ int main() {
                 if (ImGui::MenuItem("Build Settings…", nullptr, showBuildSettings, projectLoaded)) showBuildSettings = true;
                 ImGui::Separator();
                 if (ImGui::MenuItem("Configure Project", nullptr, false, !taskBusy && projectLoaded && engineInstalled)) launch("configure");
+                if (ImGui::MenuItem("Build Engine", nullptr, false, !taskBusy)) launch("engine-build");
+                if (ImGui::MenuItem("Clear Engine CMake Cache…", nullptr, false, !taskBusy)) {
+                    cacheProjectName = "proteus-engine";
+                    cacheTargetLabel = "Proteus Engine";
+                    cacheTargetPlatform = profile.platform;
+                    requestCacheConfirmation = true;
+                }
                 if (ImGui::MenuItem("Build Project", nullptr, false, !taskBusy && projectLoaded && engineInstalled)) launch("build");
+                if (ImGui::MenuItem("Clear Project CMake Cache…", nullptr, false, !taskBusy && projectLoaded)) {
+                    cacheProjectName = project.name;
+                    cacheTargetLabel = metadata.title;
+                    cacheTargetPlatform = profile.platform;
+                    requestCacheConfirmation = true;
+                }
                 if (ImGui::MenuItem("Build and Run (Linux)", nullptr, false, !taskBusy && projectLoaded && engineInstalled && profile.platform == "linux")) launch("run");
                 if (ImGui::MenuItem("Stage Project to Proteus Prefix…", nullptr, false, !taskBusy && projectLoaded && engineInstalled)) launch("install");
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("Stages project install files into this target's Proteus workspace prefix; it does not install a console package.");
-                if (ImGui::MenuItem("Export Project…", nullptr, showExportDialog, !taskBusy && projectLoaded)) showExportDialog = true;
+                if (ImGui::MenuItem("Build and Export…", nullptr, showBuildExportPopup, !taskBusy && projectLoaded)) {
+                    exportTarget = profile.platform;
+                    showBuildExportPopup = true;
+                }
                 if (ImGui::MenuItem("Clean Project Build", nullptr, false, !taskBusy && projectLoaded)) launch("clean");
-                if (ImGui::MenuItem("Build Engine", nullptr, false, !taskBusy)) launch("engine-build");
                 if (ImGui::MenuItem("Build Engine + Project", nullptr, false, !taskBusy && projectLoaded)) launch("engine-project-build");
                 ImGui::EndMenu();
             }
@@ -331,70 +353,141 @@ int main() {
             ImGui::EndMainMenuBar();
         }
 
-        if (showExportDialog) {
-            ImGui::SetNextWindowSize(ImVec2(610, 420), ImGuiCond_FirstUseEver);
-            if (ImGui::Begin("Export Project", &showExportDialog)) {
-                ImGui::Text("%s", metadata.title.c_str());
-                ImGui::TextDisabled("Target SDK: %s", profile.platform.c_str());
-                ImGui::Separator();
-                if (ImGui::BeginCombo("Export type", exportMode.c_str())) {
-                    for (const char* mode : {"Homebrew / launcher folder", "Installable package"})
-                        if (ImGui::Selectable(mode, exportMode == mode)) exportMode = mode;
-                    ImGui::EndCombo();
-                }
-                if (exportMode == "Homebrew / launcher folder") {
-                    if (profile.platform == "wii" || profile.platform == "gamecube") {
-                        ImGui::TextWrapped("Builds the project, converts its ELF to boot.dol, and writes an apps/<project> folder with meta.xml, icon.png, assets, and scenes for a homebrew launcher.");
-                    } else if (profile.platform == "wiiu") {
-                        ImGui::TextWrapped("Builds the project and creates a wiiu/apps/<project> Homebrew Launcher folder with metadata, icon, assets, and scenes. The starter also requests WUT RPX output; when present, Proteus emits an Aroma WUHB bundle.");
-                    } else if (profile.platform == "ps3") {
-                        ImGui::TextWrapped("Builds the project and wraps the ELF as a PS3 SELF with assets. This is a homebrew build folder, not an XMB installable PKG.");
-                    } else {
-                        ImGui::TextWrapped("Homebrew folder export is currently available for Wii, GameCube, Wii U, and PS3 profiles.");
-                    }
-                    ImGui::TextWrapped("Launcher icons are generated from assets/icon.png, falling back to assets/mascot.png. ImageMagick convert is used for platform-specific icon sizing.");
-                    const bool supported = profile.platform == "wii" || profile.platform == "gamecube" ||
-                        profile.platform == "wiiu" || profile.platform == "ps3";
-                    const bool enabled = supported && projectLoaded && engineInstalled && !task.valid();
-                    if (!engineInstalled) ImGui::TextDisabled("Build and install the Proteus Engine for this target first.");
-                    if (!enabled) ImGui::BeginDisabled();
-                    if (ImGui::Button("Build and Export Homebrew", ImVec2(-1, 0))) {
-                        try {
-                            save_project_metadata(projectRoot, metadata);
-                            project.export_format = "homebrew";
-                            launch("export-homebrew");
-                            showExportDialog = false;
-                        } catch (const std::exception& error) { status = error.what(); }
-                    }
-                    if (!enabled) ImGui::EndDisabled();
-                } else {
-                    ImGui::TextWrapped("Installable formats require platform-specific package metadata, signing or title tools. Proteus will not label a launcher folder as an installed console package.");
-                    if (profile.platform == "wii") ImGui::BulletText("Wii WAD: unavailable; no WAD packager is configured. Homebrew DOL folder export is available.");
-                    else if (profile.platform == "wiiu") ImGui::BulletText("Wii U WUP: unavailable; title packaging/signing tools are not configured. WUHB is emitted as a homebrew menu bundle when the build produces RPX.");
-                    else if (profile.platform == "ps3") {
-                        ImGui::TextWrapped("PS3 homebrew PKG builds an EBOOT.BIN, PARAM.SFO, and icon package for homebrew package installers. This does not use retail signing keys.");
-                        edit("PS3 application ID (9 uppercase letters/digits)", metadata.application_id);
-                        const bool enabled = projectLoaded && engineInstalled && !task.valid();
-                        if (!enabled) ImGui::BeginDisabled();
-                        if (ImGui::Button("Build and Export PS3 PKG", ImVec2(-1, 0))) {
-                            try {
-                                save_project_metadata(projectRoot, metadata);
-                                launch("export-ps3-pkg");
-                                showExportDialog = false;
-                            } catch (const std::exception& error) { status = error.what(); }
-                        }
-                        if (!enabled) ImGui::EndDisabled();
-                        ImGui::BulletText("Needs make_self_npdrm, pkg.py, sfo.py, package_finalize, and Python 2 in the selected PS3DEV SDK.");
-                    }
-                    else ImGui::BulletText("No installable package adapter is configured for this target.");
-                    if (profile.platform != "ps3")
-                        ImGui::TextDisabled("Installable package export will become available when the required SDK packaging tools are configured.");
-                }
-                ImGui::Separator();
-                ImGui::TextWrapped("Export output is written under %s/exports/<project>/<target>.", workspace.root.string().c_str());
-                if (ImGui::Button("Close")) showExportDialog = false;
+        if (requestCacheConfirmation) {
+            ImGui::OpenPopup("Clear CMake Cache?");
+            requestCacheConfirmation = false;
+        }
+        if (ImGui::BeginPopupModal("Clear CMake Cache?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Clear the CMake cache and generated build files for %s on %s? The next build will configure and compile it again.",
+                cacheTargetLabel.c_str(), cacheTargetPlatform.c_str());
+            ImGui::TextDisabled("Project source, installed Engine files, and SDK files are preserved.");
+            ImGui::Separator();
+            ImGui::BeginDisabled(taskBusy);
+            if (ImGui::Button("Clear Cache and Build Files", ImVec2(-1, 0))) {
+                launch("clear-cache", cacheTargetPlatform, cacheProjectName);
+                ImGui::CloseCurrentPopup();
             }
-            ImGui::End();
+            ImGui::EndDisabled();
+            if (ImGui::Button("Cancel", ImVec2(-1, 0))) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+
+        if (showBuildExportPopup) {
+            ImGui::OpenPopup("Build and Export");
+            showBuildExportPopup = false;
+        }
+        const ImGuiViewport* exportViewport = ImGui::GetMainViewport();
+        ImGui::SetNextWindowSize(ImVec2(std::min(720.f, exportViewport->WorkSize.x * .92f),
+                                        std::min(620.f, exportViewport->WorkSize.y * .92f)),
+                                 ImGuiCond_Appearing);
+        if (ImGui::BeginPopupModal("Build and Export", nullptr, ImGuiWindowFlags_None)) {
+            ImGui::Text("%s", metadata.title.c_str());
+            ImGui::TextDisabled("Project: %s", projectRoot.string().c_str());
+            ImGui::SetNextItemWidth(-1);
+            if (ImGui::BeginCombo("Target SDK", exportTarget.c_str())) {
+                for (const auto* id : editor_targets()) {
+                    auto candidate = profile.platform == id ? profile : workspace.load(id);
+                    const bool ready = candidate.platform == "linux" || candidate.detected;
+                    const std::string label = std::string(id) + (ready ? "  · ready" : "  · SDK unavailable");
+                    ImGui::PushStyleColor(ImGuiCol_Text, ready ? ImVec4(.55f, .90f, .60f, 1.f)
+                                                               : ImVec4(.72f, .68f, .67f, 1.f));
+                    if (ImGui::Selectable(label.c_str(), exportTarget == id)) exportTarget = id;
+                    ImGui::PopStyleColor();
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", candidate.discovery_status.c_str());
+                }
+                ImGui::EndCombo();
+            }
+            const Profile exportProfile = exportTarget == profile.platform ? profile : workspace.load(exportTarget);
+            const bool exportSdkReady = exportProfile.platform == "linux" || exportProfile.detected;
+            const bool exportEngineInstalled = engine_installed(workspace, exportProfile);
+            ImGui::TextDisabled("Engine: %s", exportEngineInstalled ? "installed for this target" : "not installed for this target");
+            ImGui::Separator();
+            ImGui::BeginChild("build-export-content", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 2.f), false);
+
+            ImGui::TextUnformatted("Build");
+            ImGui::BeginDisabled(taskBusy || !exportSdkReady);
+            if (ImGui::Button("Build Engine", ImVec2(-1, 0))) launch("engine-build", exportTarget);
+            if (ImGui::Button("Clear Engine CMake Cache…", ImVec2(-1, 0))) {
+                cacheProjectName = "proteus-engine";
+                cacheTargetLabel = "Proteus Engine";
+                cacheTargetPlatform = exportTarget;
+                requestCacheConfirmation = true;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::BeginDisabled(!projectLoaded || !exportEngineInstalled);
+            if (ImGui::Button("Build Project", ImVec2(-1, 0))) launch("build", exportTarget);
+            ImGui::EndDisabled();
+            if (ImGui::Button("Clear Project CMake Cache…", ImVec2(-1, 0))) {
+                cacheProjectName = project.name;
+                cacheTargetLabel = metadata.title;
+                cacheTargetPlatform = exportTarget;
+                requestCacheConfirmation = true;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::BeginDisabled(!projectLoaded);
+            if (ImGui::Button("Build Engine + Project", ImVec2(-1, 0))) launch("engine-project-build", exportTarget);
+            ImGui::EndDisabled();
+            if (exportProfile.platform == "linux" && projectLoaded && exportEngineInstalled && !taskBusy) {
+                if (ImGui::Button("Build and Run", ImVec2(-1, 0))) launch("run", exportTarget);
+            }
+            ImGui::EndDisabled();
+
+            ImGui::Separator();
+            ImGui::TextUnformatted("Export");
+            ImGui::SetNextItemWidth(-1);
+            if (ImGui::BeginCombo("Export format", exportMode.c_str())) {
+                for (const char* mode : {"Homebrew / launcher folder", "Installable package"})
+                    if (ImGui::Selectable(mode, exportMode == mode)) exportMode = mode;
+                ImGui::EndCombo();
+            }
+            if (exportMode == "Homebrew / launcher folder") {
+                const bool supported = exportProfile.platform == "wii" || exportProfile.platform == "gamecube" ||
+                    exportProfile.platform == "wiiu" || exportProfile.platform == "ps3";
+                if (exportProfile.platform == "wii" || exportProfile.platform == "gamecube")
+                    ImGui::TextWrapped("Creates a Homebrew Launcher folder with boot.dol, metadata, icon, and project assets.");
+                else if (exportProfile.platform == "wiiu")
+                    ImGui::TextWrapped("Creates a Homebrew Launcher folder and WUHB bundle when WUT RPX output is available.");
+                else if (exportProfile.platform == "ps3")
+                    ImGui::TextWrapped("Creates a PS3 SELF homebrew folder. Use Installable package for a homebrew PKG.");
+                else
+                    ImGui::TextWrapped("Homebrew folder export is available for Wii, GameCube, Wii U, and PS3.");
+                const bool enabled = supported && projectLoaded && exportEngineInstalled && exportSdkReady && !taskBusy;
+                ImGui::BeginDisabled(!enabled);
+                if (ImGui::Button("Build and Export Homebrew", ImVec2(-1, 0))) {
+                    try {
+                        save_project_metadata(projectRoot, metadata);
+                        project.export_format = "homebrew";
+                        launch("export-homebrew", exportTarget);
+                        ImGui::CloseCurrentPopup();
+                    } catch (const std::exception& error) { status = error.what(); }
+                }
+                ImGui::EndDisabled();
+            } else if (exportProfile.platform == "ps3") {
+                ImGui::TextWrapped("Builds an EBOOT.BIN, PARAM.SFO, and homebrew PKG. Retail signing keys are not used.");
+                ImGui::SetNextItemWidth(-1);
+                edit("PS3 application ID", metadata.application_id);
+                const bool enabled = projectLoaded && exportEngineInstalled && exportSdkReady && !taskBusy;
+                ImGui::BeginDisabled(!enabled);
+                if (ImGui::Button("Build and Export PS3 PKG", ImVec2(-1, 0))) {
+                    try {
+                        save_project_metadata(projectRoot, metadata);
+                        launch("export-ps3-pkg", exportTarget);
+                        ImGui::CloseCurrentPopup();
+                    } catch (const std::exception& error) { status = error.what(); }
+                }
+                ImGui::EndDisabled();
+                ImGui::TextDisabled("Requires make_self_npdrm, pkg.py, sfo.py, package_finalize, and Python 2 in PS3DEV.");
+            } else if (exportProfile.platform == "wii") {
+                ImGui::TextWrapped("Wii WAD packaging is unavailable. Homebrew DOL folder export is supported.");
+            } else if (exportProfile.platform == "wiiu") {
+                ImGui::TextWrapped("Wii U WUP packaging is unavailable. Homebrew WUHB export is supported when WUT produces an RPX.");
+            } else {
+                ImGui::TextWrapped("No installable package adapter is available for this SDK.");
+            }
+            ImGui::TextWrapped("Output: %s/exports/<project>/<target>", workspace.root.string().c_str());
+            ImGui::EndChild();
+            if (ImGui::Button("Close", ImVec2(-1, 0))) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
         }
 
         if (mainTab == "Editor") {
@@ -430,8 +523,16 @@ int main() {
             };
 
             if (!projectLoaded) {
-                placeWindow("Project Setup", ImVec2(70, 70), ImVec2(640, 520));
-                if (ImGui::Begin("Project Setup")) {
+                const ImGuiViewport* viewport = ImGui::GetMainViewport();
+                ImGui::SetNextWindowPos(viewport->WorkPos, ImGuiCond_Always);
+                ImGui::SetNextWindowSize(viewport->WorkSize, ImGuiCond_Always);
+                const auto setupFlags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                    ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking;
+                if (ImGui::Begin("Project Setup", nullptr, setupFlags)) {
+                    const ImVec2 contentSize = ImGui::GetContentRegionAvail();
+                    const float panelWidth = std::max(1.f, std::min(760.f, contentSize.x - 32.f));
+                    ImGui::SetCursorPosX(std::max(0.f, (contentSize.x - panelWidth) * .5f));
+                    ImGui::BeginChild("project-setup-form", ImVec2(panelWidth, contentSize.y), true);
                     ImGui::TextUnformatted("Create or repair a Proteus project");
                     ImGui::TextWrapped("ProteusSDK opens the current folder when it contains proteus.project.");
                     ImGui::TextWrapped("Project folder: %s", projectRoot.string().c_str());
@@ -456,7 +557,7 @@ int main() {
                     std::error_code directoryError;
                     const bool directoryEmpty = fs::is_empty(projectRoot, directoryError) && !directoryError;
                     ImGui::BeginDisabled(!manifestExists && !directoryEmpty);
-                    if (ImGui::Button(manifestExists ? "Repair and Save Manifest" : "Create Proteus Project")) {
+                    if (ImGui::Button(manifestExists ? "Repair and Save Manifest" : "Create Proteus Project", ImVec2(-1, 0))) {
                         try {
                             if (manifestExists) save_project_metadata(projectRoot, metadata);
                             else initialize_project(projectRoot, metadata);
@@ -469,12 +570,12 @@ int main() {
                         }
                     }
                     ImGui::EndDisabled();
-                    ImGui::SameLine();
-                    if (ImGui::Button("Choose Project Folder…")) {
+                    if (ImGui::Button("Choose Project Folder…", ImVec2(-1, 0))) {
                         browseTarget = &projectFolder;
                         folder = true;
                         browse = projectRoot.string();
                     }
+                    ImGui::EndChild();
                 }
                 ImGui::End();
             } else {
@@ -571,7 +672,10 @@ int main() {
                         if (ImGui::Button("Build & Run")) launch("run");
                     }
                     ImGui::SameLine();
-                    if (ImGui::Button("Export…")) showExportDialog = true;
+                    if (ImGui::Button("Build & Export…")) {
+                        exportTarget = profile.platform;
+                        showBuildExportPopup = true;
+                    }
                     ImGui::EndDisabled();
                     if (profile.platform != "linux") ImGui::TextDisabled("Console builds are exported for launch on the target device.");
                     ImGui::Separator();

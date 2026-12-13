@@ -450,6 +450,12 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   return run(a,log);
  }
  auto env=envs(p.environment);auto call=[&](Args a){return run(a,log,env);};auto dest=sdk_dir(p);auto b=build(p,j);
+ if(action=="clear-cache"){
+  if(!fs::exists(b)){log("No CMake build directory exists for "+j.name+" on "+p.platform+".\n");return 0;}
+  const auto removed=fs::remove_all(b);
+  log("Removed "+std::to_string(removed)+" generated build files and the CMake cache for "+j.name+" on "+p.platform+".\n");
+  return 0;
+ }
  if(action=="export-homebrew")return export_homebrew(*this,p,j,log);
  if(action=="export-ps3-pkg")return export_ps3_package(*this,p,j,log);
  if(action=="sdk-install"||action=="sdk-update"||action=="source-download"){

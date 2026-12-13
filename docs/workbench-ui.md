@@ -13,6 +13,14 @@
 - Project initialization is disabled for non-empty folders, so the user sees
   the existing warning without triggering a failed write. The file panel keeps
   the full path in a tooltip, and sorts names case-insensitively.
+- The new-project form fills the available editor work area and centers a
+  bounded-width, scrollable form.
+- **Build and Export** is a dedicated modal with independent target SDK
+  selection. Its combos and action buttons use the full content width to avoid
+  clipping long platform labels and actions.
+- Engine and project cache clearing are separate confirmed actions. Clearing
+  removes that target's generated build directory; it preserves project source,
+  installed Engine files, and SDK installations.
 
 Dear ImGui stores dock positions and window state in its settings file. Its
 maintainer recommends checking whether the dock node exists before building a
