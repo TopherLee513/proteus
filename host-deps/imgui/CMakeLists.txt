@@ -14,7 +14,7 @@ target_include_directories(imgui PUBLIC
 target_link_libraries(imgui PUBLIC SDL2::SDL2 OpenGL::GL ${CMAKE_DL_LIBS})
 target_compile_features(imgui PUBLIC cxx_std_11)
 install(TARGETS imgui EXPORT imguiTargets ARCHIVE DESTINATION lib)
-install(FILES imgui.h imconfig.h DESTINATION include/imgui)
+install(FILES imgui.h imgui_internal.h imconfig.h DESTINATION include/imgui)
 install(FILES
   backends/imgui_impl_sdl2.h
   backends/imgui_impl_opengl3.h

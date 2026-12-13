@@ -4,9 +4,10 @@
 for Linux, Android, Wii U, and PS3. These profiles describe CMake settings and
 SDK discovery inputs. The Workbench does not yet read this JSON; they are
 reviewable templates for the ProteusSDK project workflow, not working GUI
-presets. The Workbench Editor can load `proteus.project` and start a project
-build; the Engine tab remains the Engine and portlib build entry point, with
-the Proteus game testbed as its sample.
+presets. The Project Editor loads `proteus.project` and provides Engine,
+project, and combined build actions. SDK Manager and Portlibs open as separate
+screens under Managers. The Engine sample remains available from the CLI and
+as a project-build fixture.
 
 Profiles are selected per build and kept outside the portable
 `proteus.project` identity and scene metadata. A project can therefore select

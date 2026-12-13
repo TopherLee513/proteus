@@ -128,10 +128,19 @@ runtime support.
 
 ## M14 — Dockable Proteus Editor workspace
 - [x] Separate the Editor workspace from the SDK Manager screen.
-- [x] Enable docking, independent resizable Editor panels, and a hideable Output panel; store ImGui layout under the Proteus workspace.
+- [x] Enable docking, independently resizable Editor panels, and a hideable Output panel; store ImGui layout under the Proteus workspace.
+- [x] Create the initial layout with Project Files and Scene Tree on the left, Viewport/Output in the center, and Inspector on the right; preserve subsequent user layout edits.
 - [x] Add separate Project Settings and session Build Settings windows.
 - [x] Pin the host GUI to Dear ImGui's matching docking tag.
+- [x] Limit the Editor target picker to Linux, Wii, Wii U, and PS3 based on existing compile/link evidence.
+- [x] Split the secondary Managers workspace into SDK Manager and Portlibs tabs.
 - [ ] Compile the GUI against the updated pinned dependency and interactively verify docking, output collapse/restore, dialog behavior, and layout persistence.
+- [ ] Enable the Portlibs build button only after staged source builds and package ownership are implemented.
+
+## M15 — PS3 and Xbox compiler probes
+- [x] Re-run the PS3 C++ path regression fixture and a real PS3 C/C++ configure/build/link/architecture probe.
+- [x] Detect NXDK's `nxdk-cc`/`nxdk-cxx` wrappers and set `NXDK_DIR` for its vendor toolchain; add a synthetic toolchain fixture.
+- [ ] Install or provide LLVM LLD on the host and repeat NXDK's executable link probe. Current host has `clang` but no `lld`, so original Xbox remains unavailable in the known-working Editor target list.
 
 ## Workbench preview checkpoint (0.0.2)
 - [x] Independent POSIX host core and CLI compiled.

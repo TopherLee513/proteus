@@ -52,7 +52,7 @@ Profile Workspace::discover(Profile p)const{
  else if(p.platform=="psp"){envroot("PSPDEV");envroot("PSPDEV_ROOT");candidates={"psp/share/pspdev.cmake","share/pspdev.cmake"};}
  else if(p.platform=="vita"){envroot("VITASDK");envroot("VITA_SDK");candidates={"share/vita.toolchain.cmake"};}
  else if(p.platform=="android"){for(const char* key:{"ANDROID_NDK_ROOT","ANDROID_NDK_HOME","ANDROID_NDK","NDK_ROOT","NDK_HOME"})envroot(key);candidates={"build/cmake/android.toolchain.cmake"};}
- else if(p.platform=="xbox"){envroot("NXDK");envroot("NXDK_ROOT");candidates={"share/toolchain-nxdk.cmake","cmake/toolchain-nxdk.cmake"};}
+ else if(p.platform=="xbox"){envroot("NXDK_DIR");envroot("NXDK");envroot("NXDK_ROOT");candidates={"share/toolchain-nxdk.cmake","cmake/toolchain-nxdk.cmake"};}
  else if(p.platform=="xbox360-libxenon"){envroot("DEVKITXENON");envroot("DEVKITXENON_ROOT");envroot("XENON_ROOT");add("/opt/xenon");for(auto r:roots)if(fs::is_regular_file(r/"bin/xenon-gcc")||fs::is_regular_file(r/"usr/bin/xenon-gcc")){if(p.sdk.empty())p.sdk=r.string();break;}}
  else if(p.platform=="xbox360-xsdk"){envroot("XSDK_ROOT");add("/opt/xsdk");candidates={"cmake/xsdk.cmake"};}
  else if(p.platform=="ps2"){envroot("PS2DEV");envroot("PS2SDK");candidates={"ps2sdk/ps2dev.cmake","share/ps2dev.cmake"};}
@@ -80,7 +80,9 @@ Profile Workspace::discover(Profile p)const{
   p.c_compiler=find_exec({root/"ppu/bin/ppu-gcc",root/"ppu/bin/powerpc64-ps3-elf-gcc",root/"bin/ppu-gcc",psl/"bin/ppu-gcc"});
   p.cxx_compiler=find_exec({root/"ppu/bin/ppu-g++",root/"ppu/bin/powerpc64-ps3-elf-g++",root/"bin/ppu-g++",psl/"bin/ppu-g++"});
  } else if(p.platform=="xbox"){
-  auto root=env_path_any({"NXDK","NXDK_ROOT"});if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/clang",root/"bin/i686-w64-mingw32-clang"});p.cxx_compiler=find_exec({root/"bin/clang++",root/"bin/i686-w64-mingw32-clang++"});
+  auto root=env_path_any({"NXDK_DIR","NXDK","NXDK_ROOT"});if(root.empty())root=sdk;
+  p.c_compiler=find_exec({root/"bin/nxdk-cc",root/"bin/clang",root/"bin/i686-w64-mingw32-clang"});
+  p.cxx_compiler=find_exec({root/"bin/nxdk-cxx",root/"bin/clang++",root/"bin/i686-w64-mingw32-clang++"});
  } else if(p.platform=="xbox360-libxenon"){
   auto root=env_path_any({"DEVKITXENON","DEVKITXENON_ROOT","XENON_ROOT"});if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/xenon-gcc",root/"usr/bin/xenon-gcc"});p.cxx_compiler=find_exec({root/"bin/xenon-g++",root/"usr/bin/xenon-g++"});
  } else if(p.platform=="xbox360-xsdk"){

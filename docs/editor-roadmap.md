@@ -2,8 +2,9 @@
 
 This roadmap tracks the early ProteusSDK Editor shell and the product layers it
 connects. `feature/editor-screen` implemented project metadata/bootstrap and
-the initial Editor UI. The active `feature/editor-docking` slice separates the
-Editor workspace and adds rearrangeable panels and settings windows. This
+the initial Editor UI. `feature/editor-workspace-ux` makes the Project Editor
+the primary workspace and adds the dockable layout, curated target picker,
+separate manager screens, and project build actions. This
 preview does not waive the
 Runtime or Workbench alpha gates, establish scene-rendering support, or begin
 Godot integration.
@@ -19,21 +20,29 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 | Proteus Toolchain | Select compiler/SDK, isolate target dependencies, configure target build and packaging profile | Existing CMake dispatcher supports Linux, Wii, Wii U, and PS3 evidence. The Editor selects a Workbench SDK profile but does not yet persist project export profiles. |
 | Proteus Manager | Shared manifest, project, SDK, portlib, process, build, and artifact services for CLI and GUI | `proteus --init`, manifest load/save/validation, and `engine-project-build` are implemented. Discovery/browser, structured project JSON output, and transactional source portlib builds remain open. |
 | Portlibs Manager | Resolve target SDK packages and Proteus-managed recipes | SDK-native roots and inventory exist. Generic recipe planning/build/install is incomplete; the Editor links to existing inventory/catalog operations without claiming recipe builds. |
-| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | Initial project wizard and Editor tab are implemented and compiled. Interactive verification and actual scene previews remain open. |
+| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | Initial project wizard and dockable workspace are implemented; changed C++ passes syntax checks. Full GUI build, interactive validation, and scene previews remain open. |
 
-## E1.5 — Dockable Editor workspace (current)
+## E1.5 — Dockable Editor workspace (implemented; manual interaction check open)
 
 - Make the project Editor a workspace separate from SDK Manager.
 - Enable Dear ImGui docking using a pinned upstream docking tag; users can move,
-  resize, dock, and tab the Project Files, Scene Tree, Viewport, Inspector, and
+  resize, dock, and tab the Project Files, Scene Tree, Viewport, Node Inspector, and
   Output windows.
 - Close Output to reclaim its dock area for the Viewport and restore it from
   **Window → Output**. Persist layout in the Proteus workspace, not the project.
 - Add Project and Build Settings windows and retain SDK Manager as a separate
   screen under Managers.
+- Restrict the Editor target picker to Linux, Wii, Wii U, and PS3, which have
+  recorded compile/link probe evidence. SDK discovery alone does not add a
+  target to this short list.
+- Put SDK Manager and Portlibs on separate tabs in the secondary manager screen.
+- Show **Build Engine** only while the selected target lacks the installed
+  Engine package; keep Build Engine, Build Project, and Build Engine + Project
+  in the Project menu.
 - Acceptance: GUI compiles against the pinned docking dependency, settings
   dialogs open independently, and the layout persists after restart. Interactive
-  docking and resize behavior still needs a manual GUI check.
+  docking and resize behavior still needs a manual GUI check. Recipe-driven
+  portlib builds remain blocked on the Manager's staged build service.
 
 ## Delivery milestones
 
@@ -112,9 +121,9 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 
 ## Branch and merge sequence
 
-The project/bootstrap vertical slice is merged from `feature/editor-screen`
-into `dev-beta`. The active dockable workspace slice is on
-`feature/editor-docking`; merge it after the GUI build and docs review. Future
+The project/bootstrap and docking foundation are merged into `dev-beta`. The
+current Editor/SDK/Portlibs workflow refinement is on
+`feature/editor-workspace-ux`; merge it after the GUI build and docs review. Future
 component branches should be based on the updated
 `dev-beta` and merged one at a time in this order:
 
