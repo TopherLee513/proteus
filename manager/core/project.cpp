@@ -3,8 +3,11 @@
 #include <json/json.h>
 
 #include <algorithm>
+#include <cstdint>
+#include <iomanip>
 #include <fstream>
 #include <regex>
+#include <sstream>
 #include <stdexcept>
 
 namespace proteus::host {
@@ -27,6 +30,8 @@ void validate_relative_path(const std::string& value, const char* field) {
 void validate(const ProjectMetadata& metadata) {
     if (metadata.schema_version != 1) throw std::runtime_error("Unsupported Proteus project schema version");
     if (metadata.title.empty()) throw std::runtime_error("Project title is required");
+    if (!std::regex_match(metadata.application_id, std::regex("[A-Z0-9]{9}")))
+        throw std::runtime_error("Project application_id must contain 9 uppercase letters or digits");
     static const std::regex semantic_version(
         R"(^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$)");
     if (!std::regex_match(metadata.version, semantic_version))
@@ -52,6 +57,7 @@ Json::Value to_json(const ProjectMetadata& metadata) {
     project["type"] = metadata.project_type;
     project["engine"] = metadata.engine;
     project["engine_version"] = metadata.engine_version;
+    project["application_id"] = metadata.application_id;
     project["language"] = metadata.language;
     project["entry_point"] = metadata.entry_point;
     project["main_scene"] = metadata.main_scene;
@@ -80,6 +86,12 @@ ProjectMetadata default_project_metadata(const fs::path& project_root) {
     metadata.title = project_root.filename().string();
     if (metadata.title.empty()) metadata.title = "Proteus Project";
     metadata.engine_version = PROTEUS_ENGINE_VERSION;
+    std::uint32_t hash = 2166136261u;
+    for (const unsigned char c : metadata.title) hash = (hash ^ c) * 16777619u;
+    std::ostringstream applicationId;
+    applicationId << 'P' << std::uppercase << std::hex << std::setw(8)
+                  << std::setfill('0') << hash;
+    metadata.application_id = applicationId.str();
     return metadata;
 }
 
@@ -106,6 +118,8 @@ ProjectMetadata load_project_metadata(const fs::path& project_root) {
     metadata.project_type = required_string(project, "type");
     metadata.engine = required_string(project, "engine");
     metadata.engine_version = required_string(project, "engine_version");
+    metadata.application_id = project.isMember("application_id")
+        ? required_string(project, "application_id") : default_project_metadata(project_root).application_id;
     metadata.language = required_string(project, "language");
     metadata.entry_point = required_string(project, "entry_point");
     metadata.main_scene = required_string(project, "main_scene");
@@ -167,6 +181,11 @@ void initialize_project(const fs::path& input_root, const ProjectMetadata& metad
         "target_compile_features(proteus_app PRIVATE cxx_std_17)\n"
         "if(TARGET SDL2::SDL2main)\n"
         "  target_link_libraries(proteus_app PRIVATE SDL2::SDL2main)\n"
+        "endif()\n"
+        "if(PROTEUS_PLATFORM STREQUAL \"wiiu\")\n"
+        "  if(COMMAND wut_create_rpx)\n"
+        "    wut_create_rpx(proteus_app)\n"
+        "  endif()\n"
         "endif()\n"
         "target_link_libraries(proteus_app PRIVATE Proteus::proteus-engine Proteus::proteus-sdl2 ${SDL2_TARGET})\n"
         "if(TARGET Proteus::proteus-sdl2-image)\n"

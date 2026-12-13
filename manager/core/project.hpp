@@ -15,6 +15,7 @@ struct ProjectMetadata {
     std::string project_type = "game";
     std::string engine = "ProteusEngine";
     std::string engine_version;
+    std::string application_id;
     std::string language = "C++17";
     std::string entry_point = "src/main.cpp";
     std::string main_scene = "scenes/main.scene.json";

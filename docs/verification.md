@@ -79,6 +79,26 @@ Linux build and focused verification for the initial Editor project workflow:
   need emulator or hardware runs. The sample scene JSON is descriptive; a Node
   scene loader and general scene-to-executable exporter are not implemented.
 
+## Project Export and console package artifacts (2026-12-13)
+
+- Added Project → Export Project with separate homebrew/launcher and installable
+  package choices. The GUI and CLI use the same export service. The generated
+  starter includes WUT's `wut_create_rpx(proteus_app)` helper for Wii U builds.
+- `export-homebrew wii` built the generated starter, converted its ELF with
+  devkitPro `elf2dol`, and staged `boot.dol`, `meta.xml`, a 128x48 icon, assets,
+  and scenes under `exports/<project>/wii/apps/<project>`.
+- `export-homebrew wiiu` built the starter as ELF and RPX, staged its Homebrew
+  Launcher folder with a 128x128 icon, and used devkitPro `wuhbtool` to produce
+  a WUHB containing the RPX, icon, and project assets.
+- `export-homebrew ps3` built a standalone SELF and icon. `export-ps3-pkg` used
+  PSL1GHT `make_self_npdrm`, `sfo.py`, `pkg.py`, and `package_finalize` to
+  produce a 3.0 MiB homebrew PKG. The SDK packager expects its input directory
+  argument to end in `/`; Proteus supplies that form.
+- Host GUI and CLI targets compile successfully. The GUI was not opened
+  interactively. DOL, WUHB, SELF, and PKG artifacts were generated, but none
+  was installed or executed on a console or emulator. Wii WAD and Wii U WUP
+  generation remain unavailable; artifact creation is not device validation.
+
 ## 0.0.2
 Native CLI compiled; external static C library configured, built and installed into a temporary workspace. Local Git clone and fast-forward update (already up to date) succeeded. GUI dependencies unavailable due to DNS/network restrictions; GUI not compiled. No console hardware or SDK tests.
 

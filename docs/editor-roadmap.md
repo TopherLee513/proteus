@@ -36,6 +36,9 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
   recorded compile/link probe evidence. SDK discovery alone does not add a
   target to this short list.
 - Put SDK Manager and Portlibs on separate tabs in the secondary manager screen.
+- Add Project → Export Project with separate launcher/homebrew and installable
+  package flows. Current adapters produce Wii DOL folders, Wii U HBL/WUHB
+  outputs, and PS3 SELF/PKG artifacts; WAD and WUP adapters remain open work.
 - Show **Build Engine** only while the selected target lacks the installed
   Engine package; keep Build Engine, Build Project, and Build Engine + Project
   in the Project menu.

@@ -1,4 +1,6 @@
 #include "host.hpp"
+#include "project.hpp"
+#include "export.hpp"
 #include <json/json.h>
 #include <fstream>
 #include <iomanip>
@@ -439,6 +441,8 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   return run(a,log);
  }
  auto env=envs(p.environment);auto call=[&](Args a){return run(a,log,env);};auto dest=sdk_dir(p);auto b=build(p,j);
+ if(action=="export-homebrew")return export_homebrew(*this,p,j,log);
+ if(action=="export-ps3-pkg")return export_ps3_package(*this,p,j,log);
  if(action=="sdk-install"||action=="sdk-update"||action=="source-download"){
   bool source=action=="source-download";if(source){id(j.name);dest=root/"sources"/j.name;}
   if(action=="sdk-update"){for(auto& r:sdk_catalog())if(r.platform==p.platform&&!r.group.empty())return execute("dkp-update",p,j,log);if(p.kind!="git"||!fs::is_directory(dest/".git"))throw std::runtime_error("Only managed Git checkouts support in-place update; archives require a new installation");int rc=call({"git","-C",dest.string(),"pull","--ff-only"});return rc;}

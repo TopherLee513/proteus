@@ -120,6 +120,8 @@ int main() {
     bool showOutput = true;
     bool showProjectSettings = false;
     bool showBuildSettings = false;
+    bool showExportDialog = false;
+    std::string exportMode = "Homebrew / launcher folder";
     std::vector<PortlibRepo> portlibCatalog;
     std::string portlibCatalogError;
     std::mutex logMutex;
@@ -259,6 +261,7 @@ int main() {
                 if (ImGui::MenuItem("Configure Project", nullptr, false, projectLoaded && engineInstalled)) launch("configure");
                 if (ImGui::MenuItem("Build Project", nullptr, false, projectLoaded && engineInstalled)) launch("build");
                 if (ImGui::MenuItem("Install Project", nullptr, false, projectLoaded && engineInstalled)) launch("install");
+                if (ImGui::MenuItem("Export Project…", nullptr, showExportDialog, projectLoaded)) showExportDialog = true;
                 if (ImGui::MenuItem("Clean Project Build", nullptr, false, projectLoaded)) launch("clean");
                 if (ImGui::MenuItem("Build Engine")) launch("engine-build");
                 if (ImGui::MenuItem("Build Engine + Project", nullptr, false, projectLoaded)) launch("engine-project-build");
@@ -295,6 +298,72 @@ int main() {
             ImGui::SameLine(ImGui::GetWindowWidth() - 300);
             ImGui::TextDisabled("%s | %s", projectLoaded ? metadata.title.c_str() : "New Project", status.c_str());
             ImGui::EndMainMenuBar();
+        }
+
+        if (showExportDialog) {
+            ImGui::SetNextWindowSize(ImVec2(610, 420), ImGuiCond_FirstUseEver);
+            if (ImGui::Begin("Export Project", &showExportDialog)) {
+                ImGui::Text("%s", metadata.title.c_str());
+                ImGui::TextDisabled("Target SDK: %s", profile.platform.c_str());
+                ImGui::Separator();
+                if (ImGui::BeginCombo("Export type", exportMode.c_str())) {
+                    for (const char* mode : {"Homebrew / launcher folder", "Installable package"})
+                        if (ImGui::Selectable(mode, exportMode == mode)) exportMode = mode;
+                    ImGui::EndCombo();
+                }
+                if (exportMode == "Homebrew / launcher folder") {
+                    if (profile.platform == "wii" || profile.platform == "gamecube") {
+                        ImGui::TextWrapped("Builds the project, converts its ELF to boot.dol, and writes an apps/<project> folder with meta.xml, icon.png, assets, and scenes for a homebrew launcher.");
+                    } else if (profile.platform == "wiiu") {
+                        ImGui::TextWrapped("Builds the project and creates a wiiu/apps/<project> Homebrew Launcher folder with metadata, icon, assets, and scenes. The starter also requests WUT RPX output; when present, Proteus emits an Aroma WUHB bundle.");
+                    } else if (profile.platform == "ps3") {
+                        ImGui::TextWrapped("Builds the project and wraps the ELF as a PS3 SELF with assets. This is a homebrew build folder, not an XMB installable PKG.");
+                    } else {
+                        ImGui::TextWrapped("Homebrew folder export is currently available for Wii, GameCube, Wii U, and PS3 profiles.");
+                    }
+                    ImGui::TextWrapped("Launcher icons are generated from assets/icon.png, falling back to assets/mascot.png. ImageMagick convert is used for platform-specific icon sizing.");
+                    const bool supported = profile.platform == "wii" || profile.platform == "gamecube" ||
+                        profile.platform == "wiiu" || profile.platform == "ps3";
+                    const bool enabled = supported && projectLoaded && engineInstalled && !task.valid();
+                    if (!engineInstalled) ImGui::TextDisabled("Build and install the Proteus Engine for this target first.");
+                    if (!enabled) ImGui::BeginDisabled();
+                    if (ImGui::Button("Build and Export Homebrew", ImVec2(-1, 0))) {
+                        try {
+                            save_project_metadata(projectRoot, metadata);
+                            project.export_format = "homebrew";
+                            launch("export-homebrew");
+                            showExportDialog = false;
+                        } catch (const std::exception& error) { status = error.what(); }
+                    }
+                    if (!enabled) ImGui::EndDisabled();
+                } else {
+                    ImGui::TextWrapped("Installable formats require platform-specific package metadata, signing or title tools. Proteus will not label a launcher folder as an installed console package.");
+                    if (profile.platform == "wii") ImGui::BulletText("Wii WAD: unavailable; no WAD packager is configured. Homebrew DOL folder export is available.");
+                    else if (profile.platform == "wiiu") ImGui::BulletText("Wii U WUP: unavailable; title packaging/signing tools are not configured. WUHB is emitted as a homebrew menu bundle when the build produces RPX.");
+                    else if (profile.platform == "ps3") {
+                        ImGui::TextWrapped("PS3 homebrew PKG builds an EBOOT.BIN, PARAM.SFO, and icon package for homebrew package installers. This does not use retail signing keys.");
+                        edit("PS3 application ID (9 uppercase letters/digits)", metadata.application_id);
+                        const bool enabled = projectLoaded && engineInstalled && !task.valid();
+                        if (!enabled) ImGui::BeginDisabled();
+                        if (ImGui::Button("Build and Export PS3 PKG", ImVec2(-1, 0))) {
+                            try {
+                                save_project_metadata(projectRoot, metadata);
+                                launch("export-ps3-pkg");
+                                showExportDialog = false;
+                            } catch (const std::exception& error) { status = error.what(); }
+                        }
+                        if (!enabled) ImGui::EndDisabled();
+                        ImGui::BulletText("Needs make_self_npdrm, pkg.py, sfo.py, package_finalize, and Python 2 in the selected PS3DEV SDK.");
+                    }
+                    else ImGui::BulletText("No installable package adapter is configured for this target.");
+                    if (profile.platform != "ps3")
+                        ImGui::TextDisabled("Installable package export will become available when the required SDK packaging tools are configured.");
+                }
+                ImGui::Separator();
+                ImGui::TextWrapped("Export output is written under %s/exports/<project>/<target>.", workspace.root.string().c_str());
+                if (ImGui::Button("Close")) showExportDialog = false;
+            }
+            ImGui::End();
         }
 
         if (mainTab == "Editor") {
@@ -483,6 +552,7 @@ int main() {
                         edit("Description", metadata.description, true);
                         edit("Version", metadata.version);
                         edit("Author", metadata.author);
+                        edit("Console application ID (9 uppercase letters/digits)", metadata.application_id);
                         edit("License", metadata.license);
                         if (ImGui::BeginCombo("Project Type", metadata.project_type.c_str())) {
                             for (const char* type : {"game", "application", "library"})

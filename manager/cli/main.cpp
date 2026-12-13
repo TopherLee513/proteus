@@ -14,11 +14,13 @@ void usage(std::ostream& output) {
         "                 [--author TEXT] [--license SPDX] [--type game|application|library]\n"
         "  proteus ACTION PLATFORM [--sdk PATH --toolchain FILE --url URL --revision REF\n"
         "      --kind git|archive --sha256 HASH --env NAME=value --name NAME\n"
-        "      --source PATH --config Release --option -DKEY=VALUE --jobs N]\n\n"
+        "      --source PATH --config Release --option -DKEY=VALUE --jobs N\n"
+        "      --export-format homebrew]\n\n"
         "Project initialization requires the current directory to be empty. It creates\n"
         "proteus.project, sample assets, and an SDL2 windowed CMake app linked to Proteus Engine.\n"
         "Build actions include configure, build, install, clean, engine-build, and\n"
-        "engine-project-build. Use 'proteus ACTION PLATFORM' for SDK and build services.\n";
+        "engine-project-build. Use 'proteus ACTION PLATFORM' for SDK and build services.\n"
+        "Console exports: export-homebrew and export-ps3-pkg.\n";
 }
 
 int initialize(int argc, char** argv) {
@@ -76,6 +78,7 @@ int main(int argc, char** argv) {
             else if (key == "--config") project.config = value;
             else if (key == "--option") project.options += value + "\n";
             else if (key == "--jobs") project.jobs = std::stoi(value);
+            else if (key == "--export-format") project.export_format = value;
             else throw std::runtime_error("Unknown option " + key);
         }
         const std::string action = argv[1];

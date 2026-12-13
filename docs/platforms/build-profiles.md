@@ -20,8 +20,24 @@ record the resolved compiler, SDK revision, portlib paths and output artifact.
 | --- | --- | --- | --- |
 | Linux | Host compiler; no SDK | Native CMake configure | Native executable/library; packaging belongs to host workflow |
 | Android | NDK variables; ABI and API selected per build | Proteus dispatcher includes the NDK's CMake toolchain | Native library/executable; APK/AAB packaging requires a Gradle/export step |
-| Wii U | `DEVKITPRO`, `DEVKITPPC`; prefer `DEVKITPRO/portlibs/wiiu` | Proteus dispatcher includes devkitPro/wut toolchain | ELF compile/link artifact; RPX/WUHB conversion and packaging remain separate and unverified |
-| PS3 | `PS3DEV`, `PSL1GHT`; prefer PPU portlibs | Proteus dispatcher includes PS3Dev toolchain | PPU ELF compile artifact; SELF/PKG packaging remains separate and unverified |
+| Wii U | `DEVKITPRO`, `DEVKITPPC`; prefer `DEVKITPRO/portlibs/wiiu` | Proteus dispatcher includes devkitPro/wut toolchain | Homebrew Launcher folder; starter requests WUT RPX generation for optional WUHB bundle; WUP install packages remain separate |
+| PS3 | `PS3DEV`, `PSL1GHT`; prefer PPU portlibs | Proteus dispatcher includes PS3Dev toolchain | ELF can be exported as a SELF folder or homebrew PKG when PSL1GHT package tools and Python 2 are installed |
+
+The Editor's **Project → Export Project…** screen offers homebrew/launcher
+folders separately from installable packages. Wii and GameCube exports use
+`elf2dol` to create an `apps/<project>/boot.dol` folder. Wii U exports create a
+Homebrew Launcher folder with `app.elf`; the generated starter asks WUT for an
+RPX too and exports an Aroma WUHB bundle when WUT produces it. PS3 exports can
+use PSL1GHT's `make_self` for a standalone SELF folder or `make_self_npdrm`,
+`sfo.py`, `pkg.py`, and `package_finalize` to produce a homebrew PKG with an
+XMB icon, when those tools and Python 2 are present. These are homebrew
+workflows; Proteus does not make retail-signed packages. A PS3 project sets its
+9-character application ID in Project Settings.
+
+Wii installable WAD and Wii U installable WUP outputs are currently unavailable
+because the required package adapters and validation are not implemented.
+Exports include project assets and scenes. Hardware installation and launcher
+execution still need device validation. See [console export formats](console-exports.md).
 
 Android should pin NDK, CMake, platform/API level, and ABI per reproducible
 profile. Console profiles should record the SDK source commit or release, C and

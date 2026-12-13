@@ -17,7 +17,7 @@ struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstre
 fs::path portlib_manifest_path();
 std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest);
 struct InstalledPort { std::string name, config; std::size_t files=0, missing=0; };
-struct Project { std::string name="sample", source, config="Release", options, android_abi="arm64-v8a"; int android_api=24, jobs=2; };
+struct Project { std::string name="sample", source, config="Release", options, android_abi="arm64-v8a", export_format; int android_api=24, jobs=2; };
 class Workspace {
 public:
  fs::path root;

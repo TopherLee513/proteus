@@ -148,6 +148,14 @@ runtime support.
 - [x] Make the game testbed default run load and display image/font data, play WAV through SDL2_mixer or queued SDL2 audio, and report JSON/glTF data when their parsers are enabled.
 - [x] Make `proteus --init` generate a windowed Engine/SDL2 CMake app, copy the sample assets, and install assets/scenes beside the executable.
 - [x] Run native dummy-driver sample checks and link the testbed and generated `--init` project for Wii, Wii U, and PS3; run the generated project smoke app on Linux.
+
+## M17 — Project export menu and homebrew packaging
+- [x] Add a Project → Export Project screen that distinguishes launcher/homebrew output from installable package output.
+- [x] Implement Wii DOL and Wii U ELF/RPX Homebrew Launcher folders, metadata, icons, assets, scenes, and WUHB output.
+- [x] Implement PS3 SELF and PSL1GHT homebrew PKG workflows using selected SDK tools and the project application ID.
+- [x] Build DOL, WUHB, SELF, and PKG artifacts; their emulator/device install and launch checks remain pending.
+- [ ] Add validated Wii WAD and Wii U WUP installers.
+- [ ] Discover arbitrary CMake executable targets and export artifacts beyond the starter and bundled testbed.
 - [ ] Run the sample on each console in an emulator or on hardware; scene data is not yet parsed into Engine Node objects.
 
 ## Workbench preview checkpoint (0.0.2)
