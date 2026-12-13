@@ -9,9 +9,11 @@
 #include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <future>
+#include <iterator>
 #include <mutex>
 #include <sstream>
 
@@ -79,6 +81,14 @@ std::string project_build_name(const fs::path& root) {
     return name.empty() ? "proteus-project" : name;
 }
 
+std::string folded_name(const fs::path& path) {
+    auto name = path.filename().string();
+    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return name;
+}
+
 const std::array<const char*, 4>& editor_targets() {
     static const std::array<const char*, 4> targets{{"linux", "wii", "wiiu", "ps3"}};
     return targets;
@@ -121,6 +131,7 @@ int main() {
     bool showProjectSettings = false;
     bool showBuildSettings = false;
     bool showExportDialog = false;
+    bool restoreDefaultLayout = false;
     std::string exportMode = "Homebrew / launcher folder";
     std::vector<PortlibRepo> portlibCatalog;
     std::string portlibCatalogError;
@@ -194,13 +205,27 @@ int main() {
         std::fprintf(stderr, "GUI initialization failed: %s\n", SDL_GetError());
         return 1;
     }
-    const fs::path layoutPath = workspace.root / "config" / "editor-layout.ini";
-    const fs::path editorLayoutMarker = workspace.root / "config" / "editor-layout-v1";
+    fs::path userConfigRoot;
+    if (const char* xdg = std::getenv("XDG_CONFIG_HOME"); xdg && *xdg && fs::path(xdg).is_absolute())
+        userConfigRoot = xdg;
+    else if (const char* home = std::getenv("HOME"); home && *home)
+        userConfigRoot = fs::path(home) / ".config";
+    else
+        userConfigRoot = workspace.root / "config";
+    const fs::path layoutPath = userConfigRoot / "proteus" / "editor.ini";
+    const fs::path legacyLayoutPath = workspace.root / "config" / "editor-layout.ini";
+    const fs::path legacyLayoutMarker = workspace.root / "config" / "editor-layout-v1";
     std::error_code layoutError;
     fs::create_directories(layoutPath.parent_path(), layoutError);
+    if (!layoutError && !fs::exists(layoutPath) && fs::is_regular_file(legacyLayoutPath))
+        fs::copy_file(legacyLayoutPath, layoutPath, fs::copy_options::none, layoutError);
+    if (!layoutError && fs::is_regular_file(legacyLayoutMarker)) {
+        std::ifstream marker(legacyLayoutMarker);
+        const std::string contents((std::istreambuf_iterator<char>(marker)), std::istreambuf_iterator<char>());
+        if (contents == "default dock layout created\n") fs::remove(legacyLayoutMarker, layoutError);
+    }
     const std::string layoutFilename = layoutPath.string();
     ImGui::GetIO().IniFilename = layoutError ? nullptr : layoutFilename.c_str();
-    bool editorLayoutInitialized = fs::is_regular_file(layoutPath) && fs::is_regular_file(editorLayoutMarker);
     red_theme();
 
     while (backend.frame()) {
@@ -275,6 +300,9 @@ int main() {
                 ImGui::MenuItem("Scene Tree", nullptr, &showSceneTree);
                 ImGui::MenuItem("Node Inspector", nullptr, &showInspector);
                 ImGui::MenuItem("Output", nullptr, &showOutput);
+                ImGui::Separator();
+                if (ImGui::MenuItem("Restore Default Layout", nullptr, false, projectLoaded && !taskBusy))
+                    restoreDefaultLayout = true;
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Debug")) {
@@ -370,28 +398,31 @@ int main() {
         }
 
         if (mainTab == "Editor") {
-            const ImGuiID dockspaceId = ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
-            if (projectLoaded && !editorLayoutInitialized) {
-                const ImVec2 workSize = ImGui::GetMainViewport()->WorkSize;
-                ImGui::DockBuilderRemoveNode(dockspaceId);
-                ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
-                ImGui::DockBuilderSetNodeSize(dockspaceId, workSize);
-                ImGuiID leftId = 0, centerAndRightId = 0;
-                ImGui::DockBuilderSplitNode(dockspaceId, ImGuiDir_Left, .21f, &leftId, &centerAndRightId);
-                ImGuiID rightId = 0, centerId = 0;
-                ImGui::DockBuilderSplitNode(centerAndRightId, ImGuiDir_Right, .23f, &rightId, &centerId);
-                ImGuiID outputId = 0, viewportId = 0;
-                ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Down, .24f, &outputId, &viewportId);
-                ImGuiID sceneTreeId = 0, projectFilesId = 0;
-                ImGui::DockBuilderSplitNode(leftId, ImGuiDir_Down, .34f, &sceneTreeId, &projectFilesId);
-                ImGui::DockBuilderDockWindow("Project Files", projectFilesId);
-                ImGui::DockBuilderDockWindow("Scene Tree", sceneTreeId);
-                ImGui::DockBuilderDockWindow("Viewport", viewportId);
-                ImGui::DockBuilderDockWindow("Node Inspector", rightId);
-                ImGui::DockBuilderDockWindow("Output", outputId);
-                ImGui::DockBuilderFinish(dockspaceId);
-                std::ofstream(editorLayoutMarker) << "default dock layout created\n";
-                editorLayoutInitialized = true;
+            if (projectLoaded) {
+                const ImGuiID dockspaceId = ImHashStr("ProteusEditorDockspaceV2");
+                const bool buildDefaultLayout = restoreDefaultLayout || ImGui::DockBuilderGetNode(dockspaceId) == nullptr;
+                if (buildDefaultLayout) {
+                    ImGui::DockBuilderRemoveNode(dockspaceId);
+                    ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
+                    const ImVec2 workSize = ImGui::GetMainViewport()->WorkSize;
+                    ImGui::DockBuilderSetNodeSize(dockspaceId, workSize);
+                    ImGuiID leftId = 0, centerAndRightId = 0;
+                    ImGui::DockBuilderSplitNode(dockspaceId, ImGuiDir_Left, .21f, &leftId, &centerAndRightId);
+                    ImGuiID rightId = 0, centerId = 0;
+                    ImGui::DockBuilderSplitNode(centerAndRightId, ImGuiDir_Right, .23f, &rightId, &centerId);
+                    ImGuiID outputId = 0, viewportId = 0;
+                    ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Down, .24f, &outputId, &viewportId);
+                    ImGuiID sceneTreeId = 0, projectFilesId = 0;
+                    ImGui::DockBuilderSplitNode(leftId, ImGuiDir_Down, .34f, &sceneTreeId, &projectFilesId);
+                    ImGui::DockBuilderDockWindow("Project Files", projectFilesId);
+                    ImGui::DockBuilderDockWindow("Scene Tree", sceneTreeId);
+                    ImGui::DockBuilderDockWindow("Viewport", viewportId);
+                    ImGui::DockBuilderDockWindow("Node Inspector", rightId);
+                    ImGui::DockBuilderDockWindow("Output", outputId);
+                    ImGui::DockBuilderFinish(dockspaceId);
+                    restoreDefaultLayout = false;
+                }
+                ImGui::DockSpaceOverViewport(dockspaceId, ImGui::GetMainViewport());
             }
             const auto placeWindow = [](const char* name, ImVec2 position, ImVec2 size) {
                 ImGui::SetNextWindowPos(position, ImGuiCond_FirstUseEver);
@@ -422,6 +453,9 @@ int main() {
                         ImGui::EndCombo();
                     }
                     ImGui::TextWrapped("Engine: %s %s · C++17 · CMake", metadata.engine.c_str(), metadata.engine_version.c_str());
+                    std::error_code directoryError;
+                    const bool directoryEmpty = fs::is_empty(projectRoot, directoryError) && !directoryError;
+                    ImGui::BeginDisabled(!manifestExists && !directoryEmpty);
                     if (ImGui::Button(manifestExists ? "Repair and Save Manifest" : "Create Proteus Project")) {
                         try {
                             if (manifestExists) save_project_metadata(projectRoot, metadata);
@@ -434,6 +468,7 @@ int main() {
                             append(std::string("Project creation failed: ") + error.what() + "\n");
                         }
                     }
+                    ImGui::EndDisabled();
                     ImGui::SameLine();
                     if (ImGui::Button("Choose Project Folder…")) {
                         browseTarget = &projectFolder;
@@ -446,7 +481,9 @@ int main() {
                 placeWindow("Project Files", ImVec2(0, 34), ImVec2(245, 390));
                 if (showProjectFiles) {
                     if (ImGui::Begin("Project Files", &showProjectFiles)) {
-                        ImGui::TextWrapped("%s", projectRoot.string().c_str());
+                        const auto rootName = projectRoot.filename().string();
+                        ImGui::TextDisabled("%s", rootName.empty() ? projectRoot.string().c_str() : rootName.c_str());
+                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", projectRoot.string().c_str());
                         ImGui::Separator();
                         std::vector<fs::directory_entry> entries;
                         std::error_code error;
@@ -456,7 +493,11 @@ int main() {
                             entries.push_back(*it);
                         }
                         std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
-                            return left.path().filename().string() < right.path().filename().string();
+                            const auto leftName = folded_name(left.path());
+                            const auto rightName = folded_name(right.path());
+                            return leftName == rightName
+                                ? left.path().filename().string() < right.path().filename().string()
+                                : leftName < rightName;
                         });
                         for (const auto& entry : entries) {
                             const auto name = entry.path().filename().string();
