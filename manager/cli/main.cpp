@@ -16,7 +16,7 @@ void usage(std::ostream& output) {
         "      --kind git|archive --sha256 HASH --env NAME=value --name NAME\n"
         "      --source PATH --config Release --option -DKEY=VALUE --jobs N]\n\n"
         "Project initialization requires the current directory to be empty. It creates\n"
-        "proteus.project and a small CMake application linked to Proteus::proteus-engine.\n"
+        "proteus.project, sample assets, and an SDL2 windowed CMake app linked to Proteus Engine.\n"
         "Build actions include configure, build, install, clean, engine-build, and\n"
         "engine-project-build. Use 'proteus ACTION PLATFORM' for SDK and build services.\n";
 }

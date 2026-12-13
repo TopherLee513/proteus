@@ -28,6 +28,10 @@ int main() {
         for (const auto& relative : {"proteus.project", "CMakeLists.txt", "src/main.cpp",
                                      "assets", "scenes/main.scene.json"})
             require(fs::exists(projectRoot / relative), "Missing generated project file: " + std::string(relative));
+        for (const auto& relative : {"assets/mascot.png", "assets/sound.wav",
+                                     "assets/DejaVuSans.ttf", "assets/config.json",
+                                     "assets/model.gltf"})
+            require(fs::is_regular_file(projectRoot / relative), "Missing bundled sample asset: " + std::string(relative));
         auto loaded = load_project_metadata(projectRoot);
         require(loaded.title == metadata.title, "Project title did not round-trip");
         require(loaded.description == metadata.description, "Project description did not round-trip");
@@ -39,6 +43,21 @@ int main() {
         const std::string cmakeText((std::istreambuf_iterator<char>(cmake)), std::istreambuf_iterator<char>());
         require(cmakeText.find("Proteus::proteus-engine") != std::string::npos,
             "Generated CMake app does not link Proteus Engine");
+        require(cmakeText.find("Proteus::proteus-sdl2") != std::string::npos,
+            "Generated CMake app does not link the Proteus SDL2 layer");
+        require(cmakeText.find("SDL2::SDL2main") != std::string::npos,
+            "Generated CMake app does not use the SDK SDL2 main shim when available");
+        require(cmakeText.find("${SDL2_TARGET}") != std::string::npos,
+            "Generated CMake app does not use the SDK's selected SDL2 link target");
+        std::ifstream source(projectRoot / "src/main.cpp");
+        const std::string sourceText((std::istreambuf_iterator<char>(source)), std::istreambuf_iterator<char>());
+        require(sourceText.find("SDL_CreateWindow") != std::string::npos &&
+                sourceText.find("proteus_sdl2_create_renderer") != std::string::npos,
+            "Generated app does not create its default SDL2 window and renderer");
+        require(sourceText.find("--frames") != std::string::npos &&
+                sourceText.find("PROTEUS_SAMPLE_HAS_IMAGE") != std::string::npos &&
+                sourceText.find("PROTEUS_SAMPLE_HAS_TTF") != std::string::npos,
+            "Generated app is missing finite smoke-run or optional asset rendering paths");
 
         loaded.title = "Renamed Sample";
         save_project_metadata(projectRoot, loaded);

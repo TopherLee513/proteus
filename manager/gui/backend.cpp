@@ -1,4 +1,5 @@
 #include "backend.hpp"
+#include "proteus_icon.hpp"
 #include "imgui.h"
 #include "imgui_impl_sdl2.h"
 #ifdef PROTEUS_GUI_OPENGL
@@ -21,6 +22,7 @@ bool GuiBackend::init(){
 #endif
  window=SDL_CreateWindow("Proteus Editor",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1280,820,flags);
  if(!window)return false;
+ proteus_set_window_icon(window);
 #ifdef PROTEUS_GUI_OPENGL
  context=SDL_GL_CreateContext(window); if(!context)return false;
  if(SDL_GL_MakeCurrent(window,context)!=0)return false;

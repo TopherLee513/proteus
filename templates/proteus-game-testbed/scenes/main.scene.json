@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "root": {
+    "type": "Node",
+    "name": "Proteus Sample",
+    "children": [
+      { "type": "Window", "name": "SDL2 Window", "backend": "Proteus::proteus-sdl2" },
+      { "type": "Sprite2D", "name": "Mascot", "resource": "assets/mascot.png" },
+      { "type": "AudioStreamPlayer", "name": "Sample Music", "resource": "assets/sound.wav" },
+      { "type": "Label", "name": "Platform and Engine", "font": "assets/DejaVuSans.ttf" }
+    ]
+  }
+}

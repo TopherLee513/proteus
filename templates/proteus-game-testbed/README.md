@@ -38,17 +38,23 @@ configure and omitted from this testbed.
 
 ## Run checks
 
-Run the executable without arguments for a window and input check, or supply
-your own image and WAV files for the optional media checks.
+Run the executable without arguments for the bundled sample scene: an SDL2
+window, input events, the Proteus mascot PNG, sample WAV audio, and platform /
+Engine text when the selected Engine build has SDL2_image and SDL2_ttf. Audio
+uses SDL2_mixer when present and falls back to SDL2 queued WAV playback, so the
+WAV probe does not require an MP3 decoder. Build output and installation carry
+`assets/` and `scenes/` beside the executable.
 
 ```sh
 ./_build/game-linux/proteus_game_testbed \
-  --image assets/sample.png --sound assets/sample.wav \
+  --image assets/mascot.png --sound assets/sound.wav --font assets/DejaVuSans.ttf \
   --connect 127.0.0.1 12345 --frames 120
 ```
 
-The window opens through SDL2, loads an image through SDL2_image and displays
-it when the SDL2 port provides a renderer, plays a WAV through SDL2_mixer, and
+The window opens through the Proteus SDL2 renderer bridge, which tries the
+platform's accelerated renderer before software fallback. It loads an image
+through SDL2_image and displays it, plays a WAV through SDL2_mixer or SDL2's
+queued audio API, renders platform and Engine information with SDL2_ttf, and
 opens then closes a TCP connection through SDL2_net. A TCP connect attempt may
 block according to the target OS network timeout. Escape or a close event
 exits the window.
@@ -81,12 +87,13 @@ clear or texture draw error makes the probe fail.
 ```sh
 ./proteus_game_testbed --frames 120 --image /path/to/image.png --sound /path/to/sound.wav
 ./proteus_game_testbed --frames 120 --sound /path/to/sound.mp3
+./proteus_game_testbed --sample --frames 120
 ./proteus_game_testbed --frames 120 --json /path/to/config.json --gltf /path/to/model.gltf
 ./proteus_game_testbed --frames 300 --require-input
 ```
 
-The audio path uses SDL2_mixer. MP3 playback requires that the target mixer
-include an MP3 decoder. Use headphones or the device's audio output when
+The WAV path works through SDL2 audio or SDL2_mixer. MP3 playback requires that
+the target mixer include an MP3 decoder. Use headphones or the device's audio when
 checking playback. The input test reports the first key, pointer, touch,
 joystick button, or joystick axis event above the dead zone. The background
 color changes when an event arrives. The program returns failure if
@@ -101,8 +108,10 @@ The JSON probe parses the file. The glTF probe parses and validates glTF or GLB,
 including referenced buffers. It reports node and mesh counts. Use reviewed
 test assets with their buffers in the expected relative locations.
 
-For a launcher that supplies no arguments, configure
-`-DPROTEUS_TESTBED_ASSET_DIR=/target/path/to/fixtures`. The program looks for
-`image.png`, `sound.wav`, `config.json`, and `model.gltf` for the features
-included in that build. Set `-DPROTEUS_TESTBED_DEFAULT_SOUND=sound.mp3` to use
-an MP3 fixture. The directory must be accessible on the target filesystem.
+The `--sample` switch loads the bundled fixtures while allowing finite frame
+counts for smoke runs. The bundled fixtures in `assets/` include the mascot PNG, original PCM WAV
+melody, DejaVu Sans font and license, sample JSON, and a glTF 2.0 indexed
+triangle with embedded data. The editable logo wordmark is in `assets/brand/`.
+`scenes/main.scene.json` lists the sample node resources; scene parsing and a
+general Node runtime are not implemented yet. To use a different target data
+directory, configure `-DPROTEUS_TESTBED_ASSET_DIR=/target/path/to/fixtures`.

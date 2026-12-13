@@ -47,6 +47,38 @@ Linux build and focused verification for the initial Editor project workflow:
   Xbox is therefore excluded from the Editor's known-working target list. No
   Xbox executable link or hardware support is claimed.
 
+## Sample package, project starter, and embedded icon (2026-12-13)
+
+- Added an original Proteus mascot PNG, editable SVG wordmark, short original
+  PCM WAV melody, DejaVu Sans font with its upstream license, JSON fixture, and
+  glTF 2.0 triangle with embedded buffer data. The GUI pixel icon is compiled
+  into its C++ source and the `proteus-gui` target builds successfully.
+- `project_manifest_test` passed with checks for the copied assets, SDL2 engine
+  targets, and generated window/renderer source. An actual `proteus --init`
+  project configured and built against the installed Linux Engine package, then
+  its executable created and closed an SDL2 dummy-driver window with `--frames`.
+  The same generated project compiled and linked for Wii, Wii U, and PS3.
+- `proteus_game_testbed --sample --frames 20` passed on Linux with SDL dummy
+  video/audio drivers. It loaded and rendered the 1254x1254 PNG, rasterized
+  platform/Engine text from the bundled font, played the WAV, parsed the JSON
+  and glTF fixtures, and used SDL's software renderer.
+- The asset-bundled testbed configured, compiled, linked, and copied assets for
+  Wii (32-bit big-endian PowerPC ELF), Wii U (32-bit big-endian PowerPC ELF),
+  and PS3 (64-bit big-endian PowerPC ELF). No target binary was executed.
+- The generated starter also linked for Wii and Wii U as 32-bit big-endian
+  PowerPC ELFs and for PS3 as a 64-bit big-endian PowerPC ELF. This check caught
+  and fixed missing `SDL2main` startup linkage on Wii/Wii U and direct use of
+  PS3's advertised-but-missing shared SDL2 library instead of the static target
+  selected by Proteus. The executables were not run on target.
+- The Wii SDL2_ttf package metadata omitted Brotli used by its shared PPC
+  FreeType archive; the Proteus find module now adds the dependency from the
+  corresponding devkitPro PPC portlib root. PS3's FreeType similarly needed
+  zlib, also added from the selected PS3 portlib root. The PS3 profile lacks
+  SDL2_mixer, so its sample compiles the direct SDL2 queued-WAV path instead.
+- Target image/font/audio behavior, controller input, and visual quality still
+  need emulator or hardware runs. The sample scene JSON is descriptive; a Node
+  scene loader and general scene-to-executable exporter are not implemented.
+
 ## 0.0.2
 Native CLI compiled; external static C library configured, built and installed into a temporary workspace. Local Git clone and fast-forward update (already up to date) succeeded. GUI dependencies unavailable due to DNS/network restrictions; GUI not compiled. No console hardware or SDK tests.
 

@@ -19,12 +19,10 @@ add_executable(proteus_game_testbed main.cpp)
 target_compile_features(proteus_game_testbed PRIVATE cxx_std_17)
 set(PROTEUS_TESTBED_JSONCPP_SOURCE "" CACHE PATH "Reviewed jsoncpp source checkout for target JSON validation")
 set(PROTEUS_TESTBED_CGLTF_INCLUDE "" CACHE PATH "Reviewed directory containing cgltf.h")
-set(PROTEUS_TESTBED_ASSET_DIR "" CACHE STRING "Target filesystem directory for no-argument launches")
-set(PROTEUS_TESTBED_DEFAULT_SOUND "sound.wav" CACHE STRING "Audio fixture filename for no-argument launches")
+set(PROTEUS_TESTBED_ASSET_DIR "" CACHE STRING "Optional explicit asset directory; defaults to assets next to the executable")
 if(PROTEUS_TESTBED_ASSET_DIR)
   target_compile_definitions(proteus_game_testbed PRIVATE
-    PROTEUS_TESTBED_ASSET_DIR="${PROTEUS_TESTBED_ASSET_DIR}"
-    PROTEUS_TESTBED_DEFAULT_SOUND="${PROTEUS_TESTBED_DEFAULT_SOUND}")
+    PROTEUS_TESTBED_ASSET_DIR="${PROTEUS_TESTBED_ASSET_DIR}")
 endif()
 if(PROTEUS_TESTBED_JSONCPP_SOURCE)
   foreach(_source src/lib_json/json_reader.cpp src/lib_json/json_value.cpp src/lib_json/json_writer.cpp)
@@ -81,4 +79,11 @@ else()
   target_compile_definitions(proteus_game_testbed PRIVATE PROTEUS_TESTBED_HAS_VIDEO=0)
 endif()
 
+add_custom_command(TARGET proteus_game_testbed POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:proteus_game_testbed>/assets"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CMAKE_CURRENT_SOURCE_DIR}/scenes" "$<TARGET_FILE_DIR:proteus_game_testbed>/scenes")
 install(TARGETS proteus_game_testbed RUNTIME DESTINATION bin)
+install(DIRECTORY assets/ DESTINATION bin/assets)
+install(DIRECTORY scenes/ DESTINATION bin/scenes)

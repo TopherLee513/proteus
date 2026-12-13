@@ -1,0 +1,17 @@
+{
+  "title": "Proteus Engine Sample",
+  "engine": "Proteus Engine",
+  "sample_version": 1,
+  "features": [
+    "SDL2 window",
+    "renderer",
+    "input",
+    "PNG image",
+    "WAV audio",
+    "TTF font",
+    "JSON",
+    "glTF 2.0"
+  ],
+  "platform_probe": "SDL_GetPlatform",
+  "render_backend_probe": "SDL_GetRendererInfo"
+}

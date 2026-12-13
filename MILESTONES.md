@@ -118,11 +118,11 @@ This initial project/editor shell is allowed before alpha by explicit project
 direction. It does not waive M10, begin Godot integration, or claim scene
 runtime support.
 - [x] Add schema version 1 `proteus.project` metadata and safe empty-directory initialization with manifest round-trip tests.
-- [x] Generate a CMake C++ starter application that links `Proteus::proteus-engine`; build and install it through the shared Linux Engine/project pipeline.
+- [x] Generate a CMake C++ starter that links `Proteus::proteus-engine` and the SDL2 support layer, creates a window/renderer, and copies sample assets; targeted initialization test passed.
 - [x] Add the initial Editor screen, metadata form, manifest loading, project file list, scene-tree scaffold, build actions, and explicit viewport limitation; the initial host GUI target compiled before docking support.
 - [x] Document component milestones and Godot MIT/third-party notice boundaries.
 - [ ] Exercise the Editor project wizard and loaded-project screen interactively; verify save/reload and malformed-manifest repair.
-- [ ] Verify the generated starter on Wii U and PS3, with compile/link status separate from packaging and hardware.
+- [x] Verify the generated starter compiles and links on Wii, Wii U, and PS3; packaging, emulator, and hardware status remain separate.
 - [ ] Add bounded project discovery/browser, asset indexing, and per-project build-profile persistence.
 - [ ] Implement scene parsing/loading and an actual Editor viewport only after runtime scene/render interfaces are defined.
 
@@ -134,13 +134,21 @@ runtime support.
 - [x] Pin the host GUI to Dear ImGui's matching docking tag.
 - [x] Limit the Editor target picker to Linux, Wii, Wii U, and PS3 based on existing compile/link evidence.
 - [x] Split the secondary Managers workspace into SDK Manager and Portlibs tabs.
-- [ ] Compile the GUI against the updated pinned dependency and interactively verify docking, output collapse/restore, dialog behavior, and layout persistence.
+- [x] Compile the GUI against the updated pinned dependency.
+- [ ] Interactively verify docking, output collapse/restore, dialog behavior, and layout persistence.
 - [ ] Enable the Portlibs build button only after staged source builds and package ownership are implemented.
 
 ## M15 — PS3 and Xbox compiler probes
 - [x] Re-run the PS3 C++ path regression fixture and a real PS3 C/C++ configure/build/link/architecture probe.
 - [x] Detect NXDK's `nxdk-cc`/`nxdk-cxx` wrappers and set `NXDK_DIR` for its vendor toolchain; add a synthetic toolchain fixture.
 - [ ] Install or provide LLVM LLD on the host and repeat NXDK's executable link probe. Current host has `clang` but no `lld`, so original Xbox remains unavailable in the known-working Editor target list.
+
+## M16 — Sample assets and default SDL2 project
+- [x] Add original Proteus mascot/logo assets, an embedded GUI pixel icon, PCM WAV music, licensed font data, JSON and glTF fixtures, and a descriptive sample scene.
+- [x] Make the game testbed default run load and display image/font data, play WAV through SDL2_mixer or queued SDL2 audio, and report JSON/glTF data when their parsers are enabled.
+- [x] Make `proteus --init` generate a windowed Engine/SDL2 CMake app, copy the sample assets, and install assets/scenes beside the executable.
+- [x] Run native dummy-driver sample checks and link the testbed and generated `--init` project for Wii, Wii U, and PS3; run the generated project smoke app on Linux.
+- [ ] Run the sample on each console in an emulator or on hardware; scene data is not yet parsed into Engine Node objects.
 
 ## Workbench preview checkpoint (0.0.2)
 - [x] Independent POSIX host core and CLI compiled.

@@ -31,6 +31,15 @@ paths, credentials, and build directories do not belong in the shared manifest.
 `docs/proteussdk-projects.md` defines the current version 1 manifest and the
 remaining scene model work.
 
+The default `proteus --init` scaffold now links `Proteus::proteus-sdl2` and
+creates a window/renderer executable, copies the sample asset bundle, and
+installs assets beside the executable. The game testbed bundles an original
+mascot PNG, PCM WAV, DejaVu Sans font plus license, JSON, and glTF fixtures.
+Image/font/audio paths use the installed Engine support modules where present;
+native SDL2 WAV playback remains available without SDL2_mixer. The scene JSON
+documents intended node/resource relationships, but scene parsing and runtime
+Node instantiation are still future work.
+
 Scenes use a Godot-inspired parent/child node tree, with Proteus-owned types
 and serialization. Initial root choices are empty `Node`, `Node2D`, `Node3D`,
 and `Control` (UI). Child nodes/resources can represent sprites, textures,

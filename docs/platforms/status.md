@@ -2,10 +2,10 @@
 
 | Target | Current evidence |
 | --- | --- |
-| Linux | Reference host. Native Workbench and Engine builds and tests, both Workbench renderers, and an independent installed Engine consumer. |
-| Wii U | devkitPPC GCC 16.2.0 and SDL2 2.32.10. Engine and the Proteus game testbed configured, compiled, linked, and installed from the Workbench pipeline; the testbed consumed `Proteus::proteus-engine`. The C/C++ compiler/link/architecture probe passed. |
-| Wii | devkitPPC GCC 16.2.0 and SDL2 2.28.5. Engine and the Proteus game testbed configured, compiled, linked, and installed from the Workbench pipeline. The C/C++ compiler/link/architecture probe passed. |
-| PS3 | PS3Dev PPU GCC 7.2.0 and SDL2 2.0.22. Engine and the Proteus game testbed configured, compiled, linked, and installed from the Workbench pipeline. The C/C++ compiler/link/architecture probe passed. SDL2_mixer, SDL2_net, and raylib are unavailable in the selected portlib prefix. |
+| Linux | Reference host. Native Workbench and Engine builds and tests, both Workbench renderers, an independent Engine consumer, and dummy-driver sample execution covering PNG, WAV, TTF, JSON, glTF, and SDL software rendering. |
+| Wii U | devkitPPC GCC 16.2.0 and SDL2 2.32.10. Engine, game testbed, and generated `proteus --init` windowed project configured/compiled/linked; the testbed includes image, mixer, and TTF support. Console execution is unverified. |
+| Wii | devkitPPC GCC 16.2.0 and SDL2 2.28.5. Engine, game testbed, and generated `proteus --init` windowed project configured/compiled/linked. The testbed includes image, mixer, and TTF support; the SDK's FreeType Brotli dependency is handled by the Proteus find module. Console execution is unverified. |
+| PS3 | PS3Dev PPU GCC 7.2.0 and SDL2 2.0.22. Engine, game testbed, and generated `proteus --init` windowed project configured/compiled/linked. The testbed includes image/TTF; the sample WAV uses queued SDL2 audio because SDL2_mixer is unavailable. Console execution is unverified. |
 | GameCube, Switch, 3DS, PSP, Vita, PS2, PS4, Dreamcast, Xbox, Xbox 360, Android, Windows | Experimental wrappers. Target compilation and linking are unverified in the publication audit. |
 
 The console entries have no verified packaging, emulator, or physical hardware results. SDK detection and library inventory are reported separately from compiler and linker results. See the [verification record](../verification.md) for details.
