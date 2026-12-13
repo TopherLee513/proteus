@@ -119,12 +119,19 @@ direction. It does not waive M10, begin Godot integration, or claim scene
 runtime support.
 - [x] Add schema version 1 `proteus.project` metadata and safe empty-directory initialization with manifest round-trip tests.
 - [x] Generate a CMake C++ starter application that links `Proteus::proteus-engine`; build and install it through the shared Linux Engine/project pipeline.
-- [x] Add the initial Editor tab, metadata form, manifest loading, project file list, scene-tree scaffold, build actions, and explicit viewport limitation; host GUI target compiles.
+- [x] Add the initial Editor screen, metadata form, manifest loading, project file list, scene-tree scaffold, build actions, and explicit viewport limitation; the initial host GUI target compiled before docking support.
 - [x] Document component milestones and Godot MIT/third-party notice boundaries.
 - [ ] Exercise the Editor project wizard and loaded-project screen interactively; verify save/reload and malformed-manifest repair.
 - [ ] Verify the generated starter on Wii U and PS3, with compile/link status separate from packaging and hardware.
 - [ ] Add bounded project discovery/browser, asset indexing, and per-project build-profile persistence.
 - [ ] Implement scene parsing/loading and an actual Editor viewport only after runtime scene/render interfaces are defined.
+
+## M14 — Dockable Proteus Editor workspace
+- [x] Separate the Editor workspace from the SDK Manager screen.
+- [x] Enable docking, independent resizable Editor panels, and a hideable Output panel; store ImGui layout under the Proteus workspace.
+- [x] Add separate Project Settings and session Build Settings windows.
+- [x] Pin the host GUI to Dear ImGui's matching docking tag.
+- [ ] Compile the GUI against the updated pinned dependency and interactively verify docking, output collapse/restore, dialog behavior, and layout persistence.
 
 ## Workbench preview checkpoint (0.0.2)
 - [x] Independent POSIX host core and CLI compiled.
@@ -174,7 +181,7 @@ above do not close all of M1, M2, or M3.
 Host presets install to `$HOME/.local`. The manager keeps one sysroot per target platform at `$PROTEUS_WORKSPACE/platforms/<platform>` and uses it as the install prefix for libraries it compiles. Vendor SDK sysroots stay read-only. SDK paths precede Proteus paths. `PROTEUS_TARGET_ROOT` overrides the directory that contains `platforms/` for testing. devkitPro tab provides raw package listings, info, install, remove and full upgrade through dkp-pacman; GUI confirms before pkexec. CLI mutation commands are explicit and noninteractive. No SDK database duplication. Pending: structured package browser, transaction preview, real SDK and GUI verification, privilege policy validation, robust pkg-config isolation.
 
 ## v0.0.4 — official ImGui backends
-Host GUI uses SDL2 for windowing/input and official Dear ImGui backends. SDLRenderer2 is the default; OpenGL3 remains optional. Raylib remains an optional Proteus Engine/game backend. Use `cmake --preset host-gui` or `cmake --preset host-gui-opengl`. Build with the matching build preset. Default system SDL2 must be at least 2.0.17 for SDLRenderer2; alternatively configure with `-DPROTEUS_GUI_SYSTEM_SDL2=OFF` to fetch SDL2 release-2.32.0. ImGui is pinned to v1.91.9b; offline source overrides: FETCHCONTENT_SOURCE_DIR_IMGUI and FETCHCONTENT_SOURCE_DIR_SDL2. Host install prefix remains ~/.local; target root remains /opt/proteus.
+Host GUI uses SDL2 for windowing/input and official Dear ImGui backends. SDLRenderer2 is the default; OpenGL3 remains optional. Raylib remains an optional Proteus Engine/game backend. Use `cmake --preset host-gui` or `cmake --preset host-gui-opengl`. Build with the matching build preset. Default system SDL2 must be at least 2.0.17 for SDLRenderer2; alternatively configure with `-DPROTEUS_GUI_SYSTEM_SDL2=OFF` to fetch SDL2 release-2.32.0. ImGui is pinned to `v1.91.9b-docking` for Editor panels; offline source overrides: FETCHCONTENT_SOURCE_DIR_IMGUI and FETCHCONTENT_SOURCE_DIR_SDL2. Host install prefix remains ~/.local; target root remains /opt/proteus.
 - [ ] Compile and run both GUI renderer configurations with real dependencies.
 - [ ] Validate GUI SDK and package manager operations.
 

@@ -19,7 +19,7 @@ bool GuiBackend::init(){
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3);
  SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
 #endif
- window=SDL_CreateWindow("Proteus Workbench",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1100,760,flags);
+ window=SDL_CreateWindow("Proteus Editor",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1280,820,flags);
  if(!window)return false;
 #ifdef PROTEUS_GUI_OPENGL
  context=SDL_GL_CreateContext(window); if(!context)return false;
@@ -31,6 +31,7 @@ bool GuiBackend::init(){
  if(!renderer)return false;
 #endif
  IMGUI_CHECKVERSION(); ImGui::CreateContext(); imgui=true; ImGui::StyleColorsDark();
+ ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 #ifdef PROTEUS_GUI_OPENGL
  platform=ImGui_ImplSDL2_InitForOpenGL(window,context);
  if(platform)render=ImGui_ImplOpenGL3_Init("#version 330");
