@@ -16,6 +16,26 @@ typedef enum ProteusGfxClearResult {
     PROTEUS_GFX_CLEAR_UNSUPPORTED_MASK = 2
 } ProteusGfxClearResult;
 
+/** Native backend compiled into this Engine package. */
+typedef uint32_t ProteusGfxBackend;
+#define PROTEUS_GFX_BACKEND_GX UINT32_C(1)
+#define PROTEUS_GFX_BACKEND_GX2 UINT32_C(2)
+#define PROTEUS_GFX_BACKEND_RSX UINT32_C(3)
+
+/** Features reported by the current native adapter. */
+#define PROTEUS_GFX_FEATURE_COLOR_CLEAR UINT32_C(1)
+
+/** Capabilities reported by the selected native clear adapter. */
+typedef struct ProteusGfxCapabilities {
+    ProteusGfxBackend backend;
+    uint32_t features;
+} ProteusGfxCapabilities;
+
+/** Write the backend and implemented features of this Engine package.
+ * Current GX, GX2, and RSX adapters report color clear only.
+ */
+ProteusGfxClearResult proteus_gfx_get_capabilities(ProteusGfxCapabilities *capabilities);
+
 /** Clear commands use the caller's already initialized native target.
  * GX accepts an initialized XFB as native_target and copies the EFB to it,
  * applying the requested clear color. GX2 accepts a GX2ColorBuffer*. RSX

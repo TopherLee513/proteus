@@ -293,8 +293,10 @@ independent `native-clear` consumer linked for all three and produced
 32-bit big-endian PowerPC ELF executables. With PS3Dev PPU GCC 7.2.0, the
 Engine built with RSX enabled and the independent consumer linked as a
 64-bit big-endian PowerPC ELF. The consumer calls the adapter with a null
-target to exercise the error path; no GPU target is allocated. Reproduce the
-four SDK compile/link checks with:
+target to exercise the error path. It also calls the capability query and
+checks the expected backend and color-clear bit if run. Only compile/link was
+performed here, so those values do not have target-runtime evidence. Reproduce
+the four SDK compile/link checks with:
 
 ```sh
 set -e

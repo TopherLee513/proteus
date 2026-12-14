@@ -13,7 +13,10 @@ SDK's SDL2 fork. The native clear adapter takes a borrowed, ready GX XFB, GX2
 color buffer, or RSX context. GX copies the current EFB into the supplied XFB
 as part of its clear operation. The RSX caller binds an A8R8G8B8 surface first.
 Callers own display setup, submission, synchronization, and presentation.
-The native adapter supports color clear only. Depth, stencil, textures, shader
+`proteus_gfx_get_capabilities()` reports which native backend was compiled and
+the currently implemented `PROTEUS_GFX_FEATURE_COLOR_CLEAR` bit. It does not
+report geometry or other unsupported features as available. The native adapter
+supports color clear only. Depth, stencil, textures, shader
 translation, and geometry are outside this implementation.
 
 ## Build the Engine and use it from a separate project
