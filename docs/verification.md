@@ -324,8 +324,48 @@ available static package and the Engine/consumer links completed. PS3's vendor
 toolchain also emits a CMake minimum-version deprecation warning. These are
 SDK/package warnings, not rendering validation. No target executable was run;
 clear output, scanout, synchronization, packaging, emulator behavior, and
-hardware output remain unverified. Triangle drawing, geometry, textures,
-depth, blending, and presentation are still open M6 work.
+hardware output remain unverified. Depth, blending, native GPU geometry, and
+presentation on GX/GX2/RSX are still open M6 work.
+
+## SDL2 indexed 2D and projected 3D geometry (2026-12-14)
+
+The Engine exports `Proteus::proteus-gfx-sdl2` and a C ABI for colored or
+textured indexed 2D triangles plus MVP-transformed 3D triangles. The 3D path
+sorts by average clip-space depth and submits through SDL_RenderGeometry; it
+does not provide a depth buffer, geometric clipping, or perspective-correct
+interpolation. On Linux, `gfx_sdl2_geometry` draws into SDL's software renderer
+and checks colored 2D pixels, a textured triangle, projected 3D pixels,
+back-to-front ordering, and invalid indices. It passed. The full Engine CTest
+run in this build tree passed 7/7 after all geometry, texture, ordering, and
+validation cases were added.
+
+The Engine library and independent geometry consumer compiled and linked for
+GameCube, Wii, Wii U, and PS3 using the SDKs and SDL2 ports recorded above.
+Artifacts were 32-bit big-endian PowerPC ELFs for Nintendo targets and a
+64-bit big-endian PowerPC ELF for PS3. Those cross builds verify SDL_RenderGeometry
+headers and link integration only. No console binary was executed, so
+accelerated renderer support and visible output are not established. Reproduce
+the console compile/link check with:
+
+```sh
+set -e
+for platform in gamecube wii wiiu ps3; do
+  workspace="$PWD/build/gfx-geometry-workspace-$platform"
+  cmake -S engine -B "build/gfx-geometry-engine-$platform" -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+    -DPROTEUS_PLATFORM="$platform" -DPROTEUS_WORKSPACE="$workspace" \
+    -DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=OFF \
+    -DPROTEUS_ENGINE_BUILD_TESTS=OFF -DPROTEUS_ENGINE_BUILD_EXAMPLES=OFF \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build "build/gfx-geometry-engine-$platform" --parallel 2
+  cmake --install "build/gfx-geometry-engine-$platform" --prefix "$workspace/platforms/$platform"
+  cmake -S tests/console-render -B "build/gfx-geometry-probe-$platform" -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+    -DPROTEUS_PLATFORM="$platform" -DPROTEUS_WORKSPACE="$workspace" \
+    -DPROBE=geometry -DCMAKE_BUILD_TYPE=Release
+  cmake --build "build/gfx-geometry-probe-$platform" --parallel 2
+done
+```
 
 ## Engine tab, SDK verification status, and Debug output (2026-12-12)
 

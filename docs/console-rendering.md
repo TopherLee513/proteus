@@ -3,6 +3,7 @@
 | Engine target | Interface | Scope |
 | --- | --- | --- |
 | `Proteus::proteus-raylib-sdl2` | `proteus/raylib_sdl2.h` | SDL2 window, events, color clear, solid rectangles and presentation. Prefers the port's accelerated renderer with software fallback. |
+| `Proteus::proteus-gfx-sdl2` | `proteus/gfx_sdl2.h` | RGBA8 texture create/update/destroy, indexed colored/textured 2D triangles, and MVP-transformed 3D triangles submitted to SDL_Renderer. 3D uses painter sorting, without a depth buffer or geometric clipping. |
 | `Proteus::proteus-imgui-sdl2` | `proteus/imgui_sdl2.h` and `imgui.h` | Dear ImGui context, SDL events, frame lifecycle and draw-list rendering through SDLRenderer2. |
 | `Proteus::proteus-gfx-clear` | `proteus/gfx_clear.h` | Clear-color state and native color clear through GX on Wii/GameCube, GX2 on Wii U, or RSX on PS3. |
 | `Proteus::proteus-raylib-gx` / `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
@@ -15,9 +16,17 @@ as part of its clear operation. The RSX caller binds an A8R8G8B8 surface first.
 Callers own display setup, submission, synchronization, and presentation.
 `proteus_gfx_get_capabilities()` reports which native backend was compiled and
 the currently implemented `PROTEUS_GFX_FEATURE_COLOR_CLEAR` bit. It does not
-report geometry or other unsupported features as available. The native adapter
-supports color clear only. Depth, stencil, textures, shader
-translation, and geometry are outside this implementation.
+report geometry or other unsupported features as available. The native
+GX/GX2/RSX adapter supports color clear only. Depth, stencil, shader
+translation, and native GPU geometry are outside this implementation.
+
+The SDL2 geometry target uses `SDL_RenderGeometry` (SDL 2.0.18 or newer). The
+2D path supports indexed colored or textured triangles. The initial 3D path
+transforms positions and UVs by a column-major MVP, rejects triangles outside
+the near/far range or crossing the camera plane, and sorts remaining triangles
+back-to-front. This is a portability fallback for simple meshes; intersecting
+geometry, correct depth testing, perspective-correct interpolation, lighting,
+skinning, and shader pipelines require native backends and are not implemented.
 
 ## Build the Engine and use it from a separate project
 

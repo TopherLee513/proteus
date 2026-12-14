@@ -2,7 +2,7 @@
 
 | API or backend | Preview status |
 | --- | --- |
-| SDL2 | Runtime lifecycle and SDL2-backed samples. Linux tests use SDL's dummy drivers for headless checks. Samples link against the installed Wii, Wii U, and PS3 forks. Console rendering and window behavior require target execution. |
+| SDL2 | Runtime lifecycle and SDL2-backed samples. Linux tests use SDL's dummy drivers for headless checks. The Engine's indexed 2D and painter-order 3D geometry bridge pixel-tests on Linux and compile/links against GameCube, Wii, Wii U, and PS3 SDL2 forks. Console rendering and window behavior require target execution. |
 | raylib | Optional runtime integration. The native dependency bundle builds raylib against SDL2. Console support depends on the installed target port. |
 | Dear ImGui | The standalone SDL2 and SDLRenderer2 probe links on Wii, Wii U, and PS3 with ImGui's desktop shell launcher disabled. Target rendering and input remain unverified. |
 | OpenGL3 | Available as a Workbench renderer on Linux. A GL-style color-clear API is available for native console targets. |

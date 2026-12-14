@@ -29,8 +29,10 @@ The opt-in `godot-cpp` binding compile test is available but was not run.
 These records do not establish console rendering, controller/audio behavior,
 packaging, emulator behavior, or physical hardware support. GX, GX2, and RSX
 native clear adapters compile and link on their selected SDKs; they are not a
-complete renderer. SDL2 platform behavior is provided by each SDK's SDL2 port
-and needs device testing. The first `proteus.project` Editor shell is now
+complete renderer. The SDL2 geometry layer pixel-tests basic 2D triangles and
+a painter-order 3D path on Linux and compile/links on console SDL ports; it has
+no depth buffer or hardware validation. SDL2 platform behavior is provided by
+each SDK's SDL2 port and needs device testing. The first `proteus.project` Editor shell is now
 present; the project browser, scene runtime, and viewport remain incomplete.
 
 ## Milestones to v1.0
