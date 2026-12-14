@@ -61,6 +61,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 
 ## M6 — Native graphics abstraction
 - [ ] Define capabilities, resources, pipelines, commands, synchronization and presentation interfaces.
+- [x] Add caller-owned color-clear adapters for GX (Wii/GameCube), GX2, and RSX; compile/link evidence is tracked per SDK, with presentation still caller-owned.
 - [ ] Implement Linux OpenGL reference and GX2 backend; clear, triangle, textured indexed geometry, depth/blend/scissor.
 - [ ] Establish native shader packaging, resource lifetime tests and memory budgets.
 - [ ] Start RSX backend with the same vertical slice; avoid Wii U-specific assumptions in public API.

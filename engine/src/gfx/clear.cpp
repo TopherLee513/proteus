@@ -2,7 +2,9 @@
 #include <cmath>
 #include <cstdint>
 
-#if defined(PROTEUS_GFX_GX2)
+#if defined(PROTEUS_GFX_GX)
+#include <ogc/gx.h>
+#elif defined(PROTEUS_GFX_GX2)
 #include <gx2/clear.h>
 #elif defined(PROTEUS_GFX_RSX)
 #include <rsx/rsx.h>
@@ -32,7 +34,7 @@ ProteusGfxClearResult proteus_gfx_clear_color(ProteusGfxClear *state, float r, f
     return PROTEUS_GFX_CLEAR_OK;
 }
 
-#if defined(PROTEUS_GFX_RSX)
+#if defined(PROTEUS_GFX_GX) || defined(PROTEUS_GFX_RSX)
 static uint32_t color_byte(float channel) {
     return (uint32_t)(clamp_color(channel) * 255.0f + 0.5f);
 }
@@ -45,7 +47,12 @@ ProteusGfxClearResult proteus_gfx_clear(ProteusGfxClear *state, uint32_t mask) {
     const float *rgba = state->rgba;
     if (!std::isfinite(rgba[0]) || !std::isfinite(rgba[1]) || !std::isfinite(rgba[2]) || !std::isfinite(rgba[3]))
         return PROTEUS_GFX_CLEAR_INVALID_ARGUMENT;
-#if defined(PROTEUS_GFX_GX2)
+#if defined(PROTEUS_GFX_GX)
+    const GXColor color = {static_cast<u8>(color_byte(rgba[0])), static_cast<u8>(color_byte(rgba[1])),
+                           static_cast<u8>(color_byte(rgba[2])), static_cast<u8>(color_byte(rgba[3]))};
+    GX_SetCopyClear(color, GX_MAX_Z24);
+    GX_CopyDisp(state->native_target, GX_TRUE);
+#elif defined(PROTEUS_GFX_GX2)
     GX2ClearColor(static_cast<GX2ColorBuffer *>(state->native_target), clamp_color(rgba[0]), clamp_color(rgba[1]),
                   clamp_color(rgba[2]), clamp_color(rgba[3]));
 #elif defined(PROTEUS_GFX_RSX)

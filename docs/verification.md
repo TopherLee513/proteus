@@ -277,6 +277,54 @@ The GUI target rebuilt successfully, and `main.cpp` passed a syntax-only C++
 compile. No Android or Xbox SDK build was attempted; these tests verify path
 discovery only.
 
+## Native GX, GX2, and RSX clear adapters (2026-12-13)
+
+The native clear adapter now has a libogc GX path for Wii and GameCube. It
+accepts a caller-initialized external framebuffer (XFB), sets the GX copy-clear
+color, and records `GX_CopyDisp` to copy the current EFB into that XFB. Wii U
+continues to use `GX2ClearColor` on a caller-owned GX2 color buffer. PS3 uses
+`rsxSetClearColor` and `rsxClearSurface` on a caller-bound A8R8G8B8 surface.
+The public header keeps SDK types out of the C ABI and documents the borrowed
+target and caller-owned display lifecycle.
+
+With devkitPro devkitPPC GCC 16.2.0, the Engine configured and built with
+`PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` for GameCube, Wii, and Wii U. An
+independent `native-clear` consumer linked for all three and produced
+32-bit big-endian PowerPC ELF executables. With PS3Dev PPU GCC 7.2.0, the
+Engine built with RSX enabled and the independent consumer linked as a
+64-bit big-endian PowerPC ELF. The consumer calls the adapter with a null
+target to exercise the error path; no GPU target is allocated. Reproduce the
+four SDK compile/link checks with:
+
+```sh
+set -e
+for platform in gamecube wii wiiu ps3; do
+  workspace="$PWD/build/gfx-workspace-$platform"
+  cmake -S engine -B "build/gfx-engine-$platform" -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+    -DPROTEUS_PLATFORM="$platform" -DPROTEUS_WORKSPACE="$workspace" \
+    -DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON \
+    -DPROTEUS_ENGINE_BUILD_TESTS=OFF -DPROTEUS_ENGINE_BUILD_EXAMPLES=OFF \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build "build/gfx-engine-$platform" --parallel 2
+  cmake --install "build/gfx-engine-$platform" --prefix "$workspace/platforms/$platform"
+  cmake -S tests/console-render -B "build/gfx-probe-$platform" -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+    -DPROTEUS_PLATFORM="$platform" -DPROTEUS_WORKSPACE="$workspace" \
+    -DPROBE=native-clear -DCMAKE_BUILD_TYPE=Release
+  cmake --build "build/gfx-probe-$platform" --parallel 2
+done
+```
+
+The GameCube, Wii, and Wii U SDK SDL2_image package files emit a developer warning because
+they request a shared library on a static-only target; CMake selected the
+available static package and the Engine/consumer links completed. PS3's vendor
+toolchain also emits a CMake minimum-version deprecation warning. These are
+SDK/package warnings, not rendering validation. No target executable was run;
+clear output, scanout, synchronization, packaging, emulator behavior, and
+hardware output remain unverified. Triangle drawing, geometry, textures,
+depth, blending, and presentation are still open M6 work.
+
 ## Engine tab, SDK verification status, and Debug output (2026-12-12)
 
 The Workbench now uses one SDK Manager tab bar with Select SDK, SDK Install /

@@ -27,11 +27,11 @@ exercise PNG/WAV/MP3 loading and JSON/glTF parsing, including malformed input.
 The opt-in `godot-cpp` binding compile test is available but was not run.
 
 These records do not establish console rendering, controller/audio behavior,
-packaging, emulator behavior, or physical hardware support. Wii U GX2 and PS3
-RSX native clear adapters currently link driver calls; they are not a complete
-renderer. SDL2 platform behavior is provided by each SDK's SDL2 port and needs
-device testing. The first `proteus.project` Editor shell is now present; the
-project browser, scene runtime, and viewport remain incomplete.
+packaging, emulator behavior, or physical hardware support. GX, GX2, and RSX
+native clear adapters compile and link on their selected SDKs; they are not a
+complete renderer. SDL2 platform behavior is provided by each SDK's SDL2 port
+and needs device testing. The first `proteus.project` Editor shell is now
+present; the project browser, scene runtime, and viewport remain incomplete.
 
 ## Milestones to v1.0
 

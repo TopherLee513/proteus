@@ -4,14 +4,15 @@
 | --- | --- | --- |
 | `Proteus::proteus-raylib-sdl2` | `proteus/raylib_sdl2.h` | SDL2 window, events, color clear, solid rectangles and presentation. Prefers the port's accelerated renderer with software fallback. |
 | `Proteus::proteus-imgui-sdl2` | `proteus/imgui_sdl2.h` and `imgui.h` | Dear ImGui context, SDL events, frame lifecycle and draw-list rendering through SDLRenderer2. |
-| `Proteus::proteus-gfx-clear` | `proteus/gfx_clear.h` | GL-style clear-color state and native color clear through GX2 on Wii U or RSX on PS3. |
-| `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
+| `Proteus::proteus-gfx-clear` | `proteus/gfx_clear.h` | Clear-color state and native color clear through GX on Wii/GameCube, GX2 on Wii U, or RSX on PS3. |
+| `Proteus::proteus-raylib-gx` / `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
 
 The SDL layers need a target SDL2 port that implements the functions they use.
 Their draw calls use SDLRenderer2, with the platform behavior provided by the
-SDK's SDL2 fork. The native clear adapter takes a borrowed, ready GX2 color
-buffer or RSX context. The RSX caller binds an A8R8G8B8 surface first. Both
-callers own display setup, submission, synchronization, and presentation.
+SDK's SDL2 fork. The native clear adapter takes a borrowed, ready GX XFB, GX2
+color buffer, or RSX context. GX copies the current EFB into the supplied XFB
+as part of its clear operation. The RSX caller binds an A8R8G8B8 surface first.
+Callers own display setup, submission, synchronization, and presentation.
 The native adapter supports color clear only. Depth, stencil, textures, shader
 translation, and geometry are outside this implementation.
 

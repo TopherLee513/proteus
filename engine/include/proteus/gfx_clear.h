@@ -16,9 +16,13 @@ typedef enum ProteusGfxClearResult {
     PROTEUS_GFX_CLEAR_UNSUPPORTED_MASK = 2
 } ProteusGfxClearResult;
 
-/** Clear commands use the caller's already initialized native target. */
+/** Clear commands use the caller's already initialized native target.
+ * GX accepts an initialized XFB as native_target and copies the EFB to it,
+ * applying the requested clear color. GX2 accepts a GX2ColorBuffer*. RSX
+ * accepts a gcmContextData* with an A8R8G8B8 surface bound by the caller.
+ */
 typedef struct ProteusGfxClear {
-    /** Borrowed GX2ColorBuffer* on Wii U or gcmContextData* on PS3. */
+    /** Borrowed platform target: GX XFB, GX2ColorBuffer*, or RSX context. */
     void *native_target;
     /** Clear color in normalized RGBA order. Use proteus_gfx_clear_color to set it. */
     float rgba[4];
@@ -29,8 +33,9 @@ ProteusGfxClearResult proteus_gfx_clear_init(ProteusGfxClear *state, void *nativ
 /** Set the clear color. Finite values are clamped to [0, 1]. */
 ProteusGfxClearResult proteus_gfx_clear_color(ProteusGfxClear *state, float r, float g, float b, float a);
 /** Record a clear on the graphics thread. A zero mask is a no-op.
- * The caller owns target setup, synchronization, and presentation.
- * On RSX bind an A8R8G8B8 surface before calling this function.
+ * The caller owns GX/GX2/RSX initialization, target setup, synchronization,
+ * and presentation. GX copies the current EFB to the supplied XFB while
+ * applying the clear color. On RSX bind an A8R8G8B8 surface first.
  */
 ProteusGfxClearResult proteus_gfx_clear(ProteusGfxClear *state, uint32_t mask);
 

@@ -53,7 +53,7 @@ integration downstream of the two alpha gates.
 
 Use SDL2 as the default platform layer for video, presentation, input, and audio where the target port implements them. Prefer the port's accelerated renderer and retain software rendering as a fallback. Use the same game testbed to establish a baseline for frame presentation, controller input, PNG, WAV and MP3 playback, JSON parsing, and glTF asset loading. Keep a target and feature matrix with separate compile, link, package, and device results.
 
-Prioritize Linux, Wii U, and PS3 for the renderer path. Follow with the existing Wii, GameCube, Android, Windows, Xbox, and Xbox 360 toolchain work as SDKs and SDL2 ports permit. Evaluate WebAssembly as a separate target with its own browser input, audio, and asset-loading behavior. Keep native GX2 and RSX rendering optional for features beyond SDL_Renderer. The raylib native adapters start with color conversion and clear on a caller-owned target.
+Prioritize Linux, Wii U, and PS3 for the renderer path. Follow with the existing Wii, GameCube, Android, Windows, Xbox, and Xbox 360 toolchain work as SDKs and SDL2 ports permit. Evaluate WebAssembly as a separate target with its own browser input, audio, and asset-loading behavior. Keep native GX, GX2, and RSX rendering optional for features beyond SDL_Renderer. The raylib native adapters start with color conversion and clear on a caller-owned target.
 
 Keep SDK and project build services independently usable. The Editor is becoming
 the main application; SDK Manager and Portlibs Manager are reachable as manager
