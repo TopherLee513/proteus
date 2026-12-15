@@ -667,8 +667,8 @@ manager build and 15-test suite exposed that `find_sdl2_target_prefix` still
 used a minimal SDL header predating the bridge's event/controller API. Replaced
 that inline stub with an isolated test fixture header and static library that
 model the SDL surface consumed by the bridge. The focused test then passed.
-The other 14 checks in that full manager run passed; a complete second manager
-suite run after updating the fixture has not yet been performed.
+After the fixture update, the full manager CTest suite passed 15/15, including
+the target-prefix bridge link and nested native Engine configure/build/test.
 
 ## Platform-scoped scene export filtering
 
