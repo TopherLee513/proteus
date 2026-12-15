@@ -23,6 +23,22 @@ std::unique_ptr<Node> Node::remove_child(Node* child) {
     return result;
 }
 
+Node* Node::find_by_editor_id(const std::string& id) {
+    if (id.empty()) return nullptr;
+    if (editor_id == id) return this;
+    for (const auto& child : children_)
+        if (Node* found = child->find_by_editor_id(id)) return found;
+    return nullptr;
+}
+
+const Node* Node::find_by_editor_id(const std::string& id) const {
+    if (id.empty()) return nullptr;
+    if (editor_id == id) return this;
+    for (const auto& child : children_)
+        if (const Node* found = child->find_by_editor_id(id)) return found;
+    return nullptr;
+}
+
 void Node::process(real_t delta_seconds) {
     for (const auto& component : components_)
         if (component->enabled) component->process(delta_seconds);

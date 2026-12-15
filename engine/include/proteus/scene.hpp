@@ -31,6 +31,11 @@ public:
 
     Node* add_child(std::unique_ptr<Node> child);
     std::unique_ptr<Node> remove_child(Node* child);
+    /** Find this node or a descendant by its serialized scene UUID. Empty IDs
+     * are never matched. Returns nullptr for runtime-created or removed IDs.
+     */
+    Node* find_by_editor_id(const std::string& id);
+    const Node* find_by_editor_id(const std::string& id) const;
     Node* parent() const { return parent_; }
     const std::vector<std::unique_ptr<Node>>& children() const { return children_; }
     virtual const char* class_name() const { return "Node"; }

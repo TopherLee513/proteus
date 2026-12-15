@@ -1502,6 +1502,16 @@ runtime loader accepts legacy nodes without IDs and preserves present IDs in
   rejected by the toolchain fingerprint check, so each result used a fresh
   build directory.
 
+## Runtime node lookup by Editor UUID
+
+`Node::find_by_editor_id()` now resolves a loaded scene node or any descendant
+by its stable UUID, with const and mutable overloads. Empty and unknown IDs
+return null. The runtime JSON test covers root and nested lookup, const access,
+and misses. `scene_json_runtime_load` passes on the native host, and the
+`proteus-scene` library rebuilt for Wii, Wii U, and PS3. This enables callers
+to retain node references across hierarchy reorderings; it does not yet make
+Editor selection persist across reloads or add mutation-safe handles.
+
 ## Wii U GamePad audio route investigation (2026-12-15)
 
 The installed devkitPro WUT headers expose `AXSetVoiceDeviceMix` and device

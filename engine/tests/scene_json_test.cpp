@@ -45,6 +45,16 @@ int main() {
         require(root->editor_id == "00000000-0000-4000-8000-000000000001" &&
                 root->children()[0]->editor_id == "00000000-0000-4000-8000-000000000002",
             "Stable editor node IDs were not preserved by the runtime loader");
+        const auto* root_by_id = root->find_by_editor_id("00000000-0000-4000-8000-000000000001");
+        auto* texture_by_id = root->find_by_editor_id("00000000-0000-4000-8000-000000000002");
+        require(root_by_id == root.get() && texture_by_id == root->children()[0].get(),
+            "Runtime scene UUID lookup did not resolve nested nodes");
+        require(root->find_by_editor_id("") == nullptr &&
+                root->find_by_editor_id("missing") == nullptr,
+            "Runtime scene UUID lookup matched an empty or missing ID");
+        const proteus::Node& const_root = *root;
+        require(const_root.find_by_editor_id("00000000-0000-4000-8000-000000000002") ==
+                root->children()[0].get(), "Const runtime scene UUID lookup failed");
         auto* texture = dynamic_cast<proteus::TextureRect*>(root->children()[0].get());
         require(texture && texture->texture_path == "/project/assets/logo.png" &&
             texture->aspect_mode == proteus::TextureRect::AspectMode::KeepCentered &&
