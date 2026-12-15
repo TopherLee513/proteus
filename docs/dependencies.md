@@ -2,13 +2,16 @@
 
 ## Native host prefix
 
-The manager and native Engine builds share the bundle defined in
+The Editor/Manager and native Engine builds share the bundle defined in
 [`cmake/HostDepsPins.cmake`](../cmake/HostDepsPins.cmake). It includes SDL2 and
 its image, mixer, font and network libraries, SDL2-backed raylib, Dear ImGui,
 jsoncpp and nlohmann-json. The first configure fetches the pinned release tags.
 
 CMake options `PROTEUS_HOST_PREFIX` and `PROTEUS_HOST_DEPS_BUILD` select the
-installed prefix and dependency build directory. Use a matching pair of
+installed prefix and dependency build directory. The default host dependency
+build tree is under `build/_deps/host-deps-build`; optional Engine FetchContent
+sources use `<engine-binary-dir>/_deps`. The GUI's workspace build also keeps
+dependency build files under `cache/_deps`. Use a matching pair of
 directories when changing the native compiler or ABI. An existing complete
 prefix enables offline builds. Use the same prefix for the CLI, GUI and native
 Engine when building all three with the same toolchain.
@@ -53,6 +56,33 @@ Those find modules honor the target root and the toolchain's cross-build search
 modes. The installed SDK/portlib still needs to provide target-architecture
 headers and libraries; discovery does not build or validate the package.
 
+Lua is an optional Engine dependency, disabled by default. Configure with
+`-DPROTEUS_ENGINE_ENABLE_LUA=ON`; CMake fetches the pinned Lua 5.4.9 source
+archive into the Engine build's `_deps` directory, then compiles the modular C
+sources into `Proteus::proteus-lua` for the selected compiler/SDK. The Engine
+installs the static library and Lua headers with its CMake package. The Editor's
+Build Settings checkbox selects this option. Other CMake consumers can link the
+exported target when present. The fetch is hash-verified and the source is not
+executed during configure.
+
+The portlib manifest tracks the same verified source archive for GameCube,
+Wii, Wii U, PS3, and Xbox. The Proteus Lua source archive and C++ consumer
+compiled/linked on the first four. Xbox nxdk compiled the archive and consumer
+object, but cannot link an executable until `lld` is available. PS3's installed
+Lua 5.4.5 archive separately has duplicate object definitions. The
+`tests/console-render` `lua` probe links against the Proteus-built target;
+cross targets must not run the resulting executable on the host. Enabling Lua
+adds the runtime library only: Proteus does not yet implement script loading,
+engine bindings, sandboxing, or an OpenMW-compatible scripting API. On PS3 and
+Xbox, Proteus selects Lua's C89 integer/stdio configuration consistently for
+the archive and its exported consumers.
+
+An OpenMW-inspired design would embed Lua and expose Proteus's own engine APIs,
+lifecycle callbacks, script loading, and sandbox policy. It does not imply
+OpenMW script compatibility: [OpenMW's current scripting docs](https://openmw.readthedocs.io/en/stable/reference/lua-scripting/overview.html)
+describe a Lua 5.1-based language with extensions, while this manifest pins
+Lua 5.4.9.
+
 Proteus supplies `FindFFmpeg.cmake` for FFmpeg builds that do not install a
 CMake package config. It supports `avcodec`, `avformat`, `avutil`, `avdevice`,
 `avfilter`, `swresample`, `swscale`, and `postproc` components. For example:
@@ -69,6 +99,17 @@ zlib, bzip2, lzma, iconv, or platform system libraries; set
 `FFMPEG_EXTRA_LIBRARIES` on the consumer when the selected SDK requires them.
 Finding archives does not prove that their full link closure is available or
 that the target platform supports the requested codecs.
+
+The Engine's static glTF 2.0 importer is enabled by default with
+`PROTEUS_ENGINE_ENABLE_GLTF=ON`. CMake pins cgltf to commit
+`360db1a95480fe102ae9c69b27c5d101167ff5ba` (v1.15), stores the checkout in the
+Engine binary directory's `_deps` cache, and installs cgltf's MIT license
+notice with the Engine. Set `PROTEUS_CGLTF_SOURCE_DIR` to a reviewed v1.15
+checkout for offline builds. Toolchain evaluation itself never fetches it.
+The importer is implemented in C++ around cgltf's parser and unpack helpers;
+the only C-language code comes from the upstream single-header implementation.
+See the testbed's glTF support notes for the imported core feature subset and
+current rendering limits.
 
 Proteus Engine's optional silent SDL video player uses that resolver when
 configured with `-DPROTEUS_ENGINE_ENABLE_FFMPEG_VIDEO=ON`. It requires

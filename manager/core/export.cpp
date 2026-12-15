@@ -2,6 +2,7 @@
 #include "project.hpp"
 
 #include <cctype>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -293,6 +294,128 @@ int export_ps3_package(const Workspace& workspace, const Profile& profile,
     fs::remove_all(staging);
     log("Exported PS3 homebrew installation package: " + packageFinal.string() +
         " (content ID " + contentId + "). Device installation was not tested.\n");
+    return 0;
+}
+
+int export_desktop_folder(const Workspace& workspace, const Profile& profile,
+                          const Project& project, Log log) {
+    if (profile.platform != "linux")
+        throw std::runtime_error("Desktop folder export is currently available for Linux only");
+    if (project.source.empty()) throw std::runtime_error("Select a project before exporting");
+    const auto source = project_source(project.source);
+    auto result = workspace.execute("configure", profile, project, log);
+    if (result) return result;
+    result = workspace.execute("build", profile, project, log);
+    if (result) return result;
+    const auto executable = find_executable(workspace.build(profile, project));
+    auto slug = project.name;
+    for (char& c : slug)
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') c = '-';
+    if (slug.empty()) slug = "proteus-app";
+    const auto package = workspace.root / "exports" / slug / "linux";
+    if (fs::exists(package))
+        throw std::runtime_error("Export already exists; move or remove it before rebuilding: " + package.string());
+    fs::create_directories(package);
+    const auto executable_name = executable.filename();
+    fs::copy_file(executable, package / executable_name);
+    copy_project_content(source, package);
+    if (fs::is_regular_file(source / "proteus.project"))
+        fs::copy_file(source / "proteus.project", package / "proteus.project");
+    std::ofstream readme(package / "README.txt");
+    readme << "Proteus Linux application export\nRun ./" << executable_name.string()
+           << " from this directory. Assets and scenes are packaged alongside it.\n";
+    if (!readme) throw std::runtime_error("Could not write desktop export information");
+    log("Exported Linux application folder: " + package.string() +
+        " (native build; execution on this machine not included in export verification).\n");
+    return 0;
+}
+
+int export_android_apk(const Workspace& workspace, const Profile& profile,
+                       const Project& project, Log log) {
+    if (profile.platform != "android")
+        throw std::runtime_error("Android APK export requires the Android SDK profile");
+    if (project.source.empty()) throw std::runtime_error("Select a project before exporting");
+    const auto metadata = load_project_metadata(project_source(project.source));
+    const auto environment = environment_overrides(profile);
+    const auto value = [&](const char* key) {
+        const auto configured = environment.find(key);
+        if (configured != environment.end()) return configured->second;
+        const char* process = std::getenv(key);
+        return process ? std::string(process) : std::string{};
+    };
+    const auto android_sdk = value("ANDROID_SDK_ROOT").empty()
+        ? value("ANDROID_HOME") : value("ANDROID_SDK_ROOT");
+    if (android_sdk.empty() || !fs::is_directory(android_sdk))
+        throw std::runtime_error("Android SDK root is missing; set ANDROID_SDK_ROOT or ANDROID_HOME");
+    auto ndk_root = profile.sdk;
+    if (ndk_root.empty()) {
+        for (const auto* key : {"ANDROID_NDK_ROOT", "ANDROID_NDK_HOME", "ANDROID_NDK", "NDK_ROOT", "NDK_HOME"}) {
+            if (!value(key).empty()) { ndk_root = value(key); break; }
+        }
+    }
+    if (ndk_root.empty() || !fs::is_regular_file(fs::path(ndk_root) / "build/cmake/android.toolchain.cmake"))
+        throw std::runtime_error("Android NDK CMake toolchain is missing from the selected profile");
+    auto sdl_android_project = value("PROTEUS_SDL2_ANDROID_PROJECT");
+    if (sdl_android_project.empty()) sdl_android_project = value("SDL2_ANDROID_PROJECT");
+    if (sdl_android_project.empty() ||
+        !fs::is_regular_file(fs::path(sdl_android_project) / "app/src/main/java/org/libsdl/app/SDLActivity.java"))
+        throw std::runtime_error("Set PROTEUS_SDL2_ANDROID_PROJECT to the SDL2 android-project directory; SDLActivity.java is required");
+    if (run({"gradle", "--version"}, [](const std::string&) {}, environment))
+        throw std::runtime_error("Android APK export requires Gradle on PATH and a Java 17 runtime");
+
+    Project sample;
+    sample.name = "proteus-game-testbed";
+    sample.config = project.config;
+    sample.jobs = project.jobs;
+    sample.android_abi = project.android_abi;
+    sample.android_api = project.android_api;
+    const auto result = workspace.execute("engine-sample-build", profile, sample, log);
+    if (result) return result;
+
+    std::string slug = project.name;
+    for (char& c : slug)
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') c = '-';
+    if (slug.empty()) slug = "proteus-app";
+    const auto package = workspace.root / "exports" / slug / "android";
+    if (fs::exists(package))
+        throw std::runtime_error("Export already exists; move or remove it before rebuilding: " + package.string());
+    fs::create_directories(package);
+    const auto template_root = proteus_data_dir() / "templates/android-apk";
+    if (!fs::is_regular_file(template_root / "app/build.gradle"))
+        throw std::runtime_error("Proteus Android APK template is incomplete: " + template_root.string());
+    fs::copy(template_root, package / "project", fs::copy_options::recursive);
+    const auto gradle_project = package / "project";
+    std::ofstream local_properties(gradle_project / "local.properties");
+    local_properties << "sdk.dir=" << fs::absolute(android_sdk).string() << "\n"
+                     << "ndk.dir=" << fs::absolute(ndk_root).string() << "\n";
+    if (!local_properties) throw std::runtime_error("Could not write Android local.properties");
+
+    std::string package_id = "org.proteus.";
+    for (const unsigned char c : metadata.application_id)
+        package_id.push_back(static_cast<char>(std::tolower(c)));
+    const auto sample_root = proteus_data_dir() / "templates/proteus-game-testbed";
+    auto gradle_environment = environment;
+    gradle_environment["ANDROID_SDK_ROOT"] = fs::absolute(android_sdk).string();
+    gradle_environment["ANDROID_HOME"] = fs::absolute(android_sdk).string();
+    gradle_environment["ANDROID_NDK_ROOT"] = fs::absolute(ndk_root).string();
+    const auto gradle_result = run({"gradle", "--no-daemon", "--project-dir", gradle_project.string(),
+        ":app:assembleDebug",
+        "-PproteusSampleRoot=" + sample_root.string(),
+        "-PproteusEnginePrefix=" + workspace.prefix(profile, sample.android_abi).string(),
+        "-Psdl2AndroidProject=" + fs::absolute(sdl_android_project).string(),
+        "-PproteusAndroidAbi=" + sample.android_abi,
+        "-PproteusAndroidApi=" + std::to_string(sample.android_api),
+        "-PproteusApplicationId=" + package_id,
+        "-PproteusVersionName=" + metadata.version,
+        "-PproteusAppLabel=" + metadata.title}, log, gradle_environment);
+    if (gradle_result) return gradle_result;
+    const auto built_apk = gradle_project / "app/build/outputs/apk/debug/app-debug.apk";
+    if (!fs::is_regular_file(built_apk))
+        throw std::runtime_error("Gradle reported success but did not produce the expected debug APK");
+    const auto final_apk = package / (slug + ".apk");
+    fs::copy_file(built_apk, final_apk);
+    log("Exported Android debug APK: " + final_apk.string() +
+        " (APK packaged; emulator/device launch not verified).\n");
     return 0;
 }
 

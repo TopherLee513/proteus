@@ -3,12 +3,19 @@
 // and Android backend adapters can map them. These types are not the Godot API.
 #include <cstdint>
 #include <cmath>
+#include <algorithm>
+#include <memory>
 #include <string>
+#include <typeinfo>
+#include <utility>
 #include <vector>
 
 namespace proteus {
 
 using real_t = float;
+using String = std::string;
+using StringName = std::string;
+using NodePath = std::string;
 
 struct Vector2 { real_t x = 0; real_t y = 0; };
 struct Vector2i { int32_t x = 0; int32_t y = 0; };
@@ -17,12 +24,34 @@ struct Vector3i { int32_t x = 0; int32_t y = 0; int32_t z = 0; };
 struct Vector4 { real_t x = 0; real_t y = 0; real_t z = 0; real_t w = 0; };
 struct Vector4i { int32_t x = 0; int32_t y = 0; int32_t z = 0; int32_t w = 0; };
 
+inline constexpr Vector2 make_vector2(real_t x = 0, real_t y = 0) { return {x, y}; }
+inline constexpr Vector3 make_vector3(real_t x = 0, real_t y = 0, real_t z = 0) { return {x, y, z}; }
+inline constexpr Vector4 make_vector4(real_t x = 0, real_t y = 0, real_t z = 0, real_t w = 0) { return {x, y, z, w}; }
+inline constexpr Vector2 operator+(Vector2 a, Vector2 b) { return {a.x + b.x, a.y + b.y}; }
+inline constexpr Vector2 operator-(Vector2 a, Vector2 b) { return {a.x - b.x, a.y - b.y}; }
+inline constexpr Vector2 operator*(Vector2 a, real_t scalar) { return {a.x * scalar, a.y * scalar}; }
+inline constexpr Vector3 operator+(Vector3 a, Vector3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+inline constexpr Vector3 operator-(Vector3 a, Vector3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+inline constexpr Vector3 operator*(Vector3 a, real_t scalar) { return {a.x * scalar, a.y * scalar, a.z * scalar}; }
+
 struct Rect2 { Vector2 position; Vector2 size; };
 struct Rect2i { Vector2i position; Vector2i size; };
 struct AABB { Vector3 position; Vector3 size; };
 struct Plane { Vector3 normal{0, 1, 0}; real_t d = 0; };
 struct Quaternion { real_t x = 0; real_t y = 0; real_t z = 0; real_t w = 1; };
 struct Color { real_t r = 1; real_t g = 1; real_t b = 1; real_t a = 1; };
+
+using PackedByteArray = std::vector<uint8_t>;
+using PackedInt32Array = std::vector<int32_t>;
+using PackedInt64Array = std::vector<int64_t>;
+using PackedFloat32Array = std::vector<real_t>;
+using PackedFloat64Array = std::vector<double>;
+using PackedStringArray = std::vector<String>;
+using PackedVector2Array = std::vector<Vector2>;
+using PackedVector2iArray = std::vector<Vector2i>;
+using PackedVector3Array = std::vector<Vector3>;
+using PackedVector3iArray = std::vector<Vector3i>;
+using PackedVector4Array = std::vector<Vector4>;
 
 // Godot Basis stores three row axes. Identity is the standard basis.
 struct Basis {
@@ -84,7 +113,7 @@ struct Image {
     int32_t depth = 1;
     int32_t mipmaps = 1;
     ImageFormat format = ImageFormat::Rgba8;
-    std::vector<uint8_t> data;
+    PackedByteArray data;
 };
 
 enum class TextureType : uint8_t { Tex2D, Tex2DArray, Cubemap, Tex3D };
@@ -131,15 +160,21 @@ enum class ShaderStage : uint8_t { Vertex, Fragment, Compute };
 struct ShaderSource {
     ShaderStage stage = ShaderStage::Vertex;
     std::string code;
-    std::vector<uint8_t> bytecode;
+    PackedByteArray bytecode;
 };
 
 enum class AudioFormat : uint8_t { Pcm8, Pcm16, Pcm32F };
+enum class AudioOutputRouteKind : uint8_t { Main, ControllerSpeaker, WiiRemoteSpeaker, WiiUGamePad };
+struct AudioOutputRoute {
+    AudioOutputRouteKind kind = AudioOutputRouteKind::Main;
+    uint32_t device_id = 0;
+};
 struct AudioStream {
     int32_t sample_rate = 44100;
     int32_t channels = 2;
     AudioFormat format = AudioFormat::Pcm16;
-    std::vector<uint8_t> frames;
+    PackedByteArray frames;
+    std::string path;
 };
 
 enum class LightType : uint8_t { Directional, Omni, Spot };
@@ -244,12 +279,122 @@ struct AssetHeader {
     ResourceRef source;
 };
 
-using PackedByteArray = std::vector<uint8_t>;
-using PackedInt32Array = std::vector<int32_t>;
-using PackedFloat32Array = std::vector<real_t>;
-using PackedVector2Array = std::vector<Vector2>;
-using PackedVector3Array = std::vector<Vector3>;
+inline real_t length_squared(Vector2 value) { return value.x * value.x + value.y * value.y; }
+inline real_t length(Vector2 value) { return std::sqrt(length_squared(value)); }
+inline Vector2 normalized(Vector2 value) {
+    const real_t magnitude = length(value);
+    return magnitude > 0 ? value * (1.f / magnitude) : Vector2{};
+}
+inline real_t dot(Vector2 a, Vector2 b) { return a.x * b.x + a.y * b.y; }
+inline real_t length_squared(Vector3 value) { return value.x * value.x + value.y * value.y + value.z * value.z; }
+inline real_t length(Vector3 value) { return std::sqrt(length_squared(value)); }
+inline Vector3 normalized(Vector3 value) {
+    const real_t magnitude = length(value);
+    return magnitude > 0 ? value * (1.f / magnitude) : Vector3{};
+}
+inline real_t dot(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline Vector3 cross(Vector3 a, Vector3 b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
 using PackedColorArray = std::vector<Color>;
+
+class Variant;
+using Array = std::vector<Variant>;
+class Dictionary;
+
+/** A small, portable dynamic value for project properties and script bridges.
+ * Arrays and dictionaries use shared value storage; it is not a Godot Variant
+ * ABI and intentionally omits engine-specific object/resource types.
+ */
+class Variant {
+public:
+    enum class Type : uint8_t { Nil, Bool, Integer, Float, String, Vector2, Vector3, Vector4, Array, Dictionary };
+
+    Variant() = default;
+    Variant(bool value);
+    Variant(int value);
+    Variant(int64_t value);
+    Variant(real_t value);
+    Variant(const char* value);
+    Variant(std::string value);
+    Variant(Vector2 value);
+    Variant(Vector3 value);
+    Variant(Vector4 value);
+    Variant(Array value);
+    Variant(Dictionary value);
+
+    Type type() const { return value_ ? value_->type() : Type::Nil; }
+    template<class T> bool is() const { return value_ && value_->type_info() == typeid(T); }
+    template<class T> const T* get_if() const {
+        const auto* holder = dynamic_cast<const Holder<T>*>(value_.get());
+        return holder ? &holder->value : nullptr;
+    }
+    template<class T> T* get_if() {
+        auto* holder = dynamic_cast<Holder<T>*>(value_.get());
+        return holder ? &holder->value : nullptr;
+    }
+    Array* as_array() { return get_if<Array>(); }
+    const Array* as_array() const { return get_if<Array>(); }
+    Dictionary* as_dictionary() { return get_if<Dictionary>(); }
+    const Dictionary* as_dictionary() const { return get_if<Dictionary>(); }
+
+private:
+    struct ValueBase {
+        virtual ~ValueBase() = default;
+        virtual const std::type_info& type_info() const = 0;
+        virtual Type type() const = 0;
+    };
+    template<class T> struct Holder final : ValueBase {
+        explicit Holder(T item, Type kind) : value(std::move(item)), kind(kind) {}
+        const std::type_info& type_info() const override { return typeid(T); }
+        Type type() const override { return kind; }
+        T value;
+        Type kind;
+    };
+    template<class T> void set(T value, Type kind) { value_ = std::make_shared<Holder<T>>(std::move(value), kind); }
+    std::shared_ptr<ValueBase> value_;
+};
+
+inline Variant::Variant(bool value) { set(value, Type::Bool); }
+inline Variant::Variant(int value) { set(static_cast<int64_t>(value), Type::Integer); }
+inline Variant::Variant(int64_t value) { set(value, Type::Integer); }
+inline Variant::Variant(real_t value) { set(value, Type::Float); }
+inline Variant::Variant(const char* value) { set(std::string(value ? value : ""), Type::String); }
+inline Variant::Variant(std::string value) { set(std::move(value), Type::String); }
+inline Variant::Variant(Vector2 value) { set(value, Type::Vector2); }
+inline Variant::Variant(Vector3 value) { set(value, Type::Vector3); }
+inline Variant::Variant(Vector4 value) { set(value, Type::Vector4); }
+inline Variant::Variant(Array value) { set(std::move(value), Type::Array); }
+
+/** Small insertion-ordered string-key dictionary for portable scene properties. */
+class Dictionary {
+public:
+    struct Entry { std::string first; Variant second; };
+    using iterator = std::vector<Entry>::iterator;
+    using const_iterator = std::vector<Entry>::const_iterator;
+    Variant& operator[](const std::string& key) {
+        auto found = find(key);
+        if (found != end()) return found->second;
+        entries_.push_back(Entry{key, Variant{}});
+        return entries_.back().second;
+    }
+    iterator find(const std::string& key) {
+        return std::find_if(entries_.begin(), entries_.end(), [&](const Entry& entry) { return entry.first == key; });
+    }
+    const_iterator find(const std::string& key) const {
+        return std::find_if(entries_.begin(), entries_.end(), [&](const Entry& entry) { return entry.first == key; });
+    }
+    iterator begin() { return entries_.begin(); }
+    iterator end() { return entries_.end(); }
+    const_iterator begin() const { return entries_.begin(); }
+    const_iterator end() const { return entries_.end(); }
+    std::size_t size() const { return entries_.size(); }
+    bool empty() const { return entries_.empty(); }
+private:
+    std::vector<Entry> entries_;
+};
+
+inline Variant::Variant(Dictionary value) { set(std::move(value), Type::Dictionary); }
 
 inline Basis basis_from_quaternion(Quaternion q, Vector3 scale) {
     const real_t length_sq = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;

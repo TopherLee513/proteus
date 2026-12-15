@@ -5,6 +5,16 @@
 #include <proteus/image.h>
 #include <proteus/mixer.h>
 #include <proteus/net.h>
+#if PROTEUS_TESTBED_HAS_UI
+#include <proteus/scene.hpp>
+#include <proteus/ui_sdl2.hpp>
+#endif
+#if PROTEUS_TESTBED_HAS_GLTF_IMPORT
+#include <proteus/gltf_import.hpp>
+#endif
+#if PROTEUS_TESTBED_HAS_GFX3D
+#include <proteus/gfx_sdl2.h>
+#endif
 #if PROTEUS_TESTBED_HAS_TTF
 #include <proteus/ttf.h>
 #endif
@@ -17,6 +27,11 @@
 #include <string.h>
 #include <string>
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <memory>
+#include <sstream>
+#include <vector>
 
 typedef struct Options {
     const char *image;
@@ -26,19 +41,25 @@ typedef struct Options {
     const char *video;
     const char *json;
     const char *gltf;
+    const char *model;
     int require_input;
     int sample;
+    int no_splash;
     int port;
     int frames;
+    int menu;
 } Options;
 
 static void usage(const char *program) {
-    printf("Usage: %s [--sample] [--image png] [--sound wav|mp3] [--font ttf] [--json file] [--gltf file] [--connect host port] [--video file] [--frames count] [--require-input]\n", program);
+    printf("Usage: %s [--sample] [--menu] [--no-splash] [--image png] [--sound wav|mp3] [--font ttf] [--json file] [--gltf file] [--model obj] [--connect host port] [--video file] [--frames count] [--require-input]\n", program);
 }
 
 static std::string sample_asset(const char *name) {
 #ifdef PROTEUS_TESTBED_ASSET_DIR
     return std::string(PROTEUS_TESTBED_ASSET_DIR) + "/" + name;
+#elif defined(__ANDROID__)
+    // SDL's Android RWops resolves paths inside the APK asset bundle.
+    return std::string("assets/") + name;
 #else
     char *base = SDL_GetBasePath();
     std::string path = base ? base : "";
@@ -46,6 +67,184 @@ static std::string sample_asset(const char *name) {
     return path + "assets/" + name;
 #endif
 }
+
+using Matrix4 = std::array<float, 16>;
+
+static Matrix4 multiply(const Matrix4 &a, const Matrix4 &b) {
+    Matrix4 result{};
+    for (int column = 0; column < 4; ++column)
+        for (int row = 0; row < 4; ++row)
+            for (int k = 0; k < 4; ++k)
+                result[column * 4 + row] += a[k * 4 + row] * b[column * 4 + k];
+    return result;
+}
+
+static Matrix4 perspective(float aspect) {
+    constexpr float near_plane = 0.1f;
+    constexpr float far_plane = 50.0f;
+    const float f = 1.0f / std::tan(55.0f * 3.14159265358979323846f / 360.0f);
+    Matrix4 result{};
+    result[0] = f / aspect;
+    result[5] = f;
+    result[10] = (far_plane + near_plane) / (near_plane - far_plane);
+    result[11] = -1.0f;
+    result[14] = (2.0f * far_plane * near_plane) / (near_plane - far_plane);
+    return result;
+}
+
+static Matrix4 sample_cube_transform(float yaw, float pitch, float aspect) {
+    Matrix4 scale{};
+    scale[0] = scale[5] = scale[10] = 0.72f;
+    scale[15] = 1.0f;
+    Matrix4 rotate_y{};
+    rotate_y[0] = rotate_y[10] = std::cos(yaw);
+    rotate_y[2] = -std::sin(yaw);
+    rotate_y[8] = std::sin(yaw);
+    rotate_y[5] = rotate_y[15] = 1.0f;
+    Matrix4 rotate_x{};
+    rotate_x[0] = rotate_x[15] = 1.0f;
+    rotate_x[5] = rotate_x[10] = std::cos(pitch);
+    rotate_x[6] = std::sin(pitch);
+    rotate_x[9] = -std::sin(pitch);
+    Matrix4 translate{};
+    translate[0] = translate[5] = translate[10] = translate[15] = 1.0f;
+    translate[12] = 0.82f;
+    translate[13] = 0.05f;
+    translate[14] = -3.2f;
+    const Matrix4 model = multiply(translate, multiply(rotate_y, multiply(rotate_x, scale)));
+    return multiply(perspective(aspect), model);
+}
+
+static void multiply_color(uint8_t* output, float factor) {
+    const float clamped = std::max(0.0f, std::min(1.0f, factor));
+    *output = static_cast<uint8_t>(clamped * 255.0f + 0.5f);
+}
+
+#if PROTEUS_TESTBED_HAS_GFX3D && PROTEUS_TESTBED_HAS_GLTF_IMPORT
+static Matrix4 matrix_from_gltf(const std::array<float, 16>& source) {
+    Matrix4 result{};
+    std::copy(source.begin(), source.end(), result.begin());
+    return result;
+}
+
+static bool append_gltf_model(const proteus::gltf::Model& model,
+        std::vector<ProteusGfxVertex3D>& vertices, std::vector<uint32_t>& indices) {
+    std::vector<Matrix4> world;
+    world.reserve(model.nodes.size());
+    for (size_t n = 0; n < model.nodes.size(); ++n) {
+        const auto local = matrix_from_gltf(model.nodes[n].local_matrix);
+        if (model.nodes[n].parent >= 0) {
+            const auto parent = static_cast<size_t>(model.nodes[n].parent);
+            if (parent >= world.size()) return false;
+            world.push_back(multiply(world[parent], local));
+        } else world.push_back(local);
+        const int32_t mesh_index = model.nodes[n].mesh;
+        if (mesh_index < 0) continue;
+        if (static_cast<size_t>(mesh_index) >= model.meshes.size()) return false;
+        for (const auto& primitive : model.meshes[static_cast<size_t>(mesh_index)].primitives) {
+            const auto& surface = primitive.surface;
+            if (vertices.size() > UINT32_MAX - surface.positions.size()) return false;
+            const uint32_t first_vertex = static_cast<uint32_t>(vertices.size());
+            const proteus::gltf::MaterialResource* material = nullptr;
+            if (surface.material >= 0 && static_cast<size_t>(surface.material) < model.materials.size())
+                material = &model.materials[static_cast<size_t>(surface.material)];
+            for (size_t i = 0; i < surface.positions.size(); ++i) {
+                const auto& position = surface.positions[i];
+                const auto& transform = world.back();
+                const float x = transform[0] * position.x + transform[4] * position.y + transform[8] * position.z + transform[12];
+                const float y = transform[1] * position.x + transform[5] * position.y + transform[9] * position.z + transform[13];
+                const float z = transform[2] * position.x + transform[6] * position.y + transform[10] * position.z + transform[14];
+                ProteusGfxVertex3D vertex{};
+                vertex.x = x; vertex.y = y; vertex.z = z;
+                if (i < surface.uvs.size()) { vertex.u = surface.uvs[i].x; vertex.v = 1.0f - surface.uvs[i].y; }
+                const auto color = i < surface.colors.size() ? surface.colors[i] : proteus::Color{};
+                const auto base = material ? material->base_color : proteus::Color{};
+                multiply_color(&vertex.rgba[0], color.r * base.r);
+                multiply_color(&vertex.rgba[1], color.g * base.g);
+                multiply_color(&vertex.rgba[2], color.b * base.b);
+                multiply_color(&vertex.rgba[3], color.a * base.a);
+                vertices.push_back(vertex);
+            }
+            for (const auto index : surface.indices) indices.push_back(first_vertex + index);
+        }
+    }
+    return !vertices.empty() && !indices.empty();
+}
+#endif
+
+#if PROTEUS_TESTBED_HAS_GFX3D
+static bool parse_obj_index(const std::string &text, int &value) {
+    if (text.empty()) return false;
+    value = 0;
+    for (const unsigned char c : text) {
+        if (c < '0' || c > '9' || value > 100000000) return false;
+        value = value * 10 + static_cast<int>(c - '0');
+    }
+    return value > 0;
+}
+
+static bool load_obj_mesh(const char *path, std::vector<ProteusGfxVertex3D> &vertices,
+                         std::vector<uint32_t> &indices) {
+    size_t size = 0;
+    auto *raw = static_cast<char *>(SDL_LoadFile(path, &size));
+    if (!raw) return false;
+    const std::string contents(raw, size);
+    SDL_free(raw);
+    std::istringstream input(contents);
+    std::vector<std::array<float, 3>> positions;
+    std::vector<std::array<float, 2>> texcoords;
+    std::string line;
+    while (std::getline(input, line)) {
+        std::istringstream row(line);
+        std::string kind;
+        row >> kind;
+        if (kind == "v") {
+            std::array<float, 3> position{};
+            if (!(row >> position[0] >> position[1] >> position[2])) return false;
+            positions.push_back(position);
+        } else if (kind == "vt") {
+            std::array<float, 2> texcoord{};
+            if (!(row >> texcoord[0] >> texcoord[1])) return false;
+            texcoords.push_back(texcoord);
+        } else if (kind == "f") {
+            std::vector<ProteusGfxVertex3D> face;
+            std::string corner;
+            while (row >> corner && corner[0] != '#') {
+                const auto slash = corner.find('/');
+                const auto second_slash = slash == std::string::npos
+                    ? std::string::npos : corner.find('/', slash + 1);
+                int position_index = 0;
+                int texcoord_index = 0;
+                if (!parse_obj_index(corner.substr(0, slash), position_index)) return false;
+                if (slash != std::string::npos) {
+                    const auto uv_text = corner.substr(slash + 1, second_slash == std::string::npos
+                        ? std::string::npos : second_slash - slash - 1);
+                    if (!uv_text.empty() && !parse_obj_index(uv_text, texcoord_index)) return false;
+                }
+                if (position_index <= 0 || static_cast<size_t>(position_index) > positions.size() ||
+                    texcoord_index < 0 || static_cast<size_t>(texcoord_index) > texcoords.size()) return false;
+                ProteusGfxVertex3D vertex{};
+                const auto &p = positions[static_cast<size_t>(position_index - 1)];
+                vertex.x = p[0]; vertex.y = p[1]; vertex.z = p[2];
+                if (texcoord_index > 0) {
+                    const auto &uv = texcoords[static_cast<size_t>(texcoord_index - 1)];
+                    vertex.u = uv[0]; vertex.v = 1.0f - uv[1];
+                }
+                vertex.rgba[0] = vertex.rgba[1] = vertex.rgba[2] = vertex.rgba[3] = 255;
+                face.push_back(vertex);
+            }
+            if (face.size() < 3) return false;
+            for (size_t i = 1; i + 1 < face.size(); ++i) {
+                for (const auto corner_index : {size_t(0), i, i + 1}) {
+                    indices.push_back(static_cast<uint32_t>(vertices.size()));
+                    vertices.push_back(face[corner_index]);
+                }
+            }
+        }
+    }
+    return !vertices.empty() && !indices.empty();
+}
+#endif
 
 static int parse_options(int argc, char **argv, Options *options) {
     int i;
@@ -57,6 +256,10 @@ static int parse_options(int argc, char **argv, Options *options) {
             return 1;
         } else if (strcmp(argv[i], "--sample") == 0) {
             options->sample = 1;
+        } else if (strcmp(argv[i], "--menu") == 0) {
+            options->menu = 1;
+        } else if (strcmp(argv[i], "--no-splash") == 0) {
+            options->no_splash = 1;
         } else if (strcmp(argv[i], "--image") == 0 && i + 1 < argc) {
             options->image = argv[++i];
         } else if (strcmp(argv[i], "--sound") == 0 && i + 1 < argc) {
@@ -72,6 +275,8 @@ static int parse_options(int argc, char **argv, Options *options) {
             options->json = argv[++i];
         } else if (strcmp(argv[i], "--gltf") == 0 && i + 1 < argc) {
             options->gltf = argv[++i];
+        } else if (strcmp(argv[i], "--model") == 0 && i + 1 < argc) {
+            options->model = argv[++i];
         } else if (strcmp(argv[i], "--require-input") == 0) {
             options->require_input = 1;
         } else if (strcmp(argv[i], "--frames") == 0 && i + 1 < argc) {
@@ -93,21 +298,29 @@ static int parse_options(int argc, char **argv, Options *options) {
 #if PROTEUS_TESTBED_HAS_JSON
 int proteus_testbed_json(const char *path);
 #endif
-#if PROTEUS_TESTBED_HAS_GLTF
-int proteus_testbed_gltf(const char *path);
-#endif
-
 int main(int argc, char **argv) {
     printf("Proteus Engine %s\n", proteus_version());
     Options options{};
     SDL_Window *window = nullptr;
     SDL_Renderer *renderer = nullptr;
     SDL_Texture *image_texture = nullptr;
+    SDL_Texture *gltf_texture = nullptr;
     SDL_Texture *font_texture = nullptr;
+    SDL_Texture *splash_texture = nullptr;
     SDL_Event event;
     SDL_Joystick *joystick = nullptr;
+#if PROTEUS_TESTBED_HAS_GFX3D
+    std::vector<ProteusGfxVertex3D> model_vertices;
+    std::vector<uint32_t> model_indices;
+#endif
+#if PROTEUS_TESTBED_HAS_GLTF_IMPORT
+    proteus::gltf::Model gltf_model;
+#endif
+    float yaw_offset = 0.0f, pitch_offset = 0.0f;
     int observed_input = 0;
     ProteusImage image{0, 0, nullptr};
+    ProteusImage gltf_image{0, 0, nullptr};
+    ProteusImage splash_image{0, 0, nullptr};
     ProteusImage rendered_text{0, 0, nullptr};
     int mixer_open = 0;
     SDL_AudioDeviceID audio_device = 0;
@@ -115,18 +328,37 @@ int main(int argc, char **argv) {
     Uint8 *wav_buffer = nullptr;
     Uint32 wav_length = 0;
     int ttf_open = 0;
+#if PROTEUS_TESTBED_HAS_UI
+    std::unique_ptr<proteus::SceneTree> menu_tree;
+    std::unique_ptr<proteus::Sdl2UiRenderer> ui_renderer;
+    proteus::Button *menu_start = nullptr;
+    proteus::Button *menu_exit = nullptr;
+    bool menu_active = false;
+    int menu_focus = 0;
+#endif
     int network_open = 0;
     int failed = 0;
     int running = 1;
     int frame = 0;
-    std::string default_image_path, default_sound_path, default_font_path;
+    Uint32 splash_end = 0;
+    std::string default_image_path, default_sound_path, default_font_path, default_model_path;
     std::string default_json_path, default_gltf_path;
+    std::string gltf_texture_path;
     int parsed = parse_options(argc, argv, &options);
 
     if (parsed > 0) return 0;
     if (parsed < 0) return 2;
+#if !PROTEUS_TESTBED_HAS_UI
+    if (options.menu) {
+        fprintf(stderr, "Main menu requested, but this Engine install has no proteus-ui-sdl2 target\n");
+        return 1;
+    }
+#endif
 
     printf("Proteus game testbed features: SDL2 window/input");
+#if PROTEUS_TESTBED_HAS_GFX3D
+    printf(", Proteus indexed 3D geometry");
+#endif
 #if PROTEUS_TESTBED_HAS_IMAGE
     printf(", SDL2_image");
 #endif
@@ -150,18 +382,22 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Window/input initialization failed: %s\n", SDL_GetError());
         return 1;
     }
-    if (argc <= 1 || options.sample) {
+    if (argc <= 1 || options.sample || options.menu) {
+#if PROTEUS_TESTBED_HAS_GFX3D && !PROTEUS_TESTBED_HAS_GLTF_IMPORT
+        default_model_path = sample_asset("model.obj");
+        options.model = default_model_path.c_str();
+#endif
 #if PROTEUS_TESTBED_HAS_IMAGE
         default_image_path = sample_asset("mascot.png");
         options.image = default_image_path.c_str();
 #endif
         default_sound_path = sample_asset("sound.wav");
-        options.sound = default_sound_path.c_str();
+        if (!options.menu) options.sound = default_sound_path.c_str();
 #if PROTEUS_TESTBED_HAS_JSON
         default_json_path = sample_asset("config.json");
         options.json = default_json_path.c_str();
 #endif
-#if PROTEUS_TESTBED_HAS_GLTF
+#if PROTEUS_TESTBED_HAS_GLTF_IMPORT
         default_gltf_path = sample_asset("model.gltf");
         options.gltf = default_gltf_path.c_str();
 #endif
@@ -170,6 +406,19 @@ int main(int argc, char **argv) {
         options.font = default_font_path.c_str();
 #endif
     }
+#if PROTEUS_TESTBED_HAS_GFX3D
+    if (options.model) {
+        if (!load_obj_mesh(options.model, model_vertices, model_indices)) {
+            fprintf(stderr, "OBJ model load failed: %s\n", options.model);
+            failed = 1;
+        } else {
+            printf("OBJ model loaded: %s (%lu triangles)\n", options.model,
+                   static_cast<unsigned long>(model_indices.size() / 3));
+        }
+    }
+#else
+    if (options.model) fprintf(stderr, "OBJ rendering unavailable: this Engine install has no SDL2 geometry target\n");
+#endif
     window = SDL_CreateWindow("Proteus Engine Game Testbed",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 800, 480,
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_SHOWN);
@@ -190,6 +439,27 @@ int main(int argc, char **argv) {
         printf("Renderer: %s (%s)\n", renderer_info.name,
                renderer_info.flags & SDL_RENDERER_ACCELERATED ? "reports acceleration" : "software or unreported acceleration");
     printf("Platform: %s | Proteus Engine: %s\n", SDL_GetPlatform(), proteus_version());
+#if PROTEUS_TESTBED_HAS_IMAGE
+    if (!options.no_splash) {
+        const std::string splash_path = sample_asset("icon.png");
+        if (proteus_image_load(splash_path.c_str(), &splash_image) == 0) {
+            splash_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                SDL_TEXTUREACCESS_STATIC, splash_image.width, splash_image.height);
+            if (splash_texture && SDL_UpdateTexture(splash_texture, nullptr, splash_image.rgba,
+                    splash_image.width * 4) == 0 &&
+                SDL_SetTextureBlendMode(splash_texture, SDL_BLENDMODE_BLEND) == 0) {
+                splash_end = SDL_GetTicks() + 1400;
+                printf("Proteus startup splash loaded: %s\n", splash_path.c_str());
+            } else {
+                if (splash_texture) SDL_DestroyTexture(splash_texture);
+                splash_texture = nullptr;
+                fprintf(stderr, "Startup splash texture unavailable: %s\n", SDL_GetError());
+            }
+        } else {
+            fprintf(stderr, "Startup splash image unavailable: %s\n", proteus_image_error());
+        }
+    }
+#endif
     if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) == 0) {
         if (SDL_NumJoysticks() > 0) joystick = SDL_JoystickOpen(0);
     } else {
@@ -203,14 +473,38 @@ int main(int argc, char **argv) {
         failed = 1;
 #endif
     }
+#if PROTEUS_TESTBED_HAS_GLTF_IMPORT
     if (options.gltf) {
-#if PROTEUS_TESTBED_HAS_GLTF
-        failed |= proteus_testbed_gltf(options.gltf);
+        std::string import_error;
+        if (!proteus::gltf::load(options.gltf, gltf_model, import_error)) {
+            fprintf(stderr, "glTF import failed: %s (%s)\n", options.gltf, import_error.c_str());
+            failed = 1;
+        } else {
+            for (const auto& warning : gltf_model.warnings)
+                fprintf(stderr, "glTF import warning: %s\n", warning.c_str());
+#if PROTEUS_TESTBED_HAS_GFX3D
+            if (!append_gltf_model(gltf_model, model_vertices, model_indices)) {
+                fprintf(stderr, "glTF scene has no supported triangle mesh to render\n");
+                failed = 1;
+            } else {
+                printf("glTF imported: %s (%lu nodes, %lu meshes, %lu triangles)\n", options.gltf,
+                    static_cast<unsigned long>(gltf_model.nodes.size()),
+                    static_cast<unsigned long>(gltf_model.meshes.size()),
+                    static_cast<unsigned long>(model_indices.size() / 3));
+            }
+            for (const auto& material : gltf_model.materials) {
+                if (!material.base_color_image.empty()) { gltf_texture_path = material.base_color_image; break; }
+            }
 #else
-        fprintf(stderr, "glTF probe requires PROTEUS_TESTBED_CGLTF_INCLUDE\n");
-        failed = 1;
+            printf("glTF parsed: %s (%lu nodes, %lu meshes; renderer unavailable)\n", options.gltf,
+                static_cast<unsigned long>(gltf_model.nodes.size()),
+                static_cast<unsigned long>(gltf_model.meshes.size()));
 #endif
+        }
     }
+#else
+    if (options.gltf) { fprintf(stderr, "glTF import requires Proteus::proteus-gltf\n"); failed = 1; }
+#endif
 
     if (options.image) {
 #if PROTEUS_TESTBED_HAS_IMAGE
@@ -234,6 +528,26 @@ int main(int argc, char **argv) {
         failed = 1;
 #endif
     }
+
+#if PROTEUS_TESTBED_HAS_GLTF_IMPORT && PROTEUS_TESTBED_HAS_IMAGE
+    if (!gltf_texture_path.empty()) {
+        if (options.image && gltf_texture_path == options.image) {
+            gltf_texture = image_texture;
+        } else if (proteus_image_load(gltf_texture_path.c_str(), &gltf_image) != 0) {
+            fprintf(stderr, "glTF base-color image load failed: %s (%s)\n",
+                    gltf_texture_path.c_str(), proteus_image_error());
+            failed = 1;
+        } else {
+            gltf_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                SDL_TEXTUREACCESS_STATIC, gltf_image.width, gltf_image.height);
+            if (!gltf_texture || SDL_UpdateTexture(gltf_texture, nullptr, gltf_image.rgba,
+                    gltf_image.width * 4) != 0) {
+                fprintf(stderr, "glTF base-color image upload failed: %s\n", SDL_GetError());
+                failed = 1;
+            }
+        }
+    }
+#endif
 
     if (options.font) {
 #if PROTEUS_TESTBED_HAS_TTF
@@ -268,7 +582,7 @@ int main(int argc, char **argv) {
 #endif
     }
 
-    if (options.sound) {
+    if (options.sound && !options.menu) {
         int sound_started = 0;
 #if PROTEUS_TESTBED_HAS_MIXER
         if (proteus_mixer_open(44100, 2, 2048) != 0) {
@@ -345,11 +659,85 @@ int main(int argc, char **argv) {
 #endif
     }
 
+#if PROTEUS_TESTBED_HAS_UI
+    if (options.menu) {
+        auto root = std::make_unique<proteus::Node>("MainMenu");
+        auto logo = std::make_unique<proteus::TextureRect>("ProteusLogo");
+        logo->texture_path = sample_asset("mascot.png");
+        logo->position = proteus::make_vector2(330, 28);
+        logo->size = proteus::make_vector2(140, 140);
+        root->add_child(std::move(logo));
+        auto audio = std::make_unique<proteus::AudioStreamPlayer>("MenuMusic");
+        audio->stream.path = options.sound ? options.sound : sample_asset("sound.wav");
+        audio->autoplay = true;
+        audio->looping = false;
+        proteus::AudioStreamPlayer* menu_audio = audio.get();
+        root->add_child(std::move(audio));
+        auto start = std::make_unique<proteus::Button>("StartButton");
+        start->text = "Start";
+        start->position = proteus::make_vector2(280, 205);
+        start->size = proteus::make_vector2(240, 58);
+        menu_start = start.get();
+        start->pressed = [&]() { menu_active = false; observed_input = 1; };
+        root->add_child(std::move(start));
+        auto exit = std::make_unique<proteus::Button>("ExitButton");
+        exit->text = "Exit";
+        exit->position = proteus::make_vector2(280, 278);
+        exit->size = proteus::make_vector2(240, 58);
+        menu_exit = exit.get();
+        exit->pressed = [&]() { running = 0; observed_input = 1; };
+        root->add_child(std::move(exit));
+        menu_tree = std::make_unique<proteus::SceneTree>(std::move(root));
+        ui_renderer = std::make_unique<proteus::Sdl2UiRenderer>(renderer);
+        std::string ui_error;
+        if (!ui_renderer->set_font(options.font ? options.font : sample_asset("DejaVuSans.ttf"), 24, ui_error)) {
+            fprintf(stderr, "Main menu font setup failed: %s\n", ui_error.c_str());
+            failed = 1;
+        } else {
+            menu_active = true;
+            menu_start->hovered = true;
+            printf("Sample main menu created from Proteus NodeUI, TextureRect, and Button nodes\n");
+            if (menu_audio->autoplay) {
+                if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0 ||
+                    !proteus::play_audio_stream(*menu_audio, ui_error))
+                    fprintf(stderr, "Main menu audio unavailable: %s\n", ui_error.empty() ? SDL_GetError() : ui_error.c_str());
+                else
+                    printf("Main menu WAV audio started\n");
+            }
+        }
+    }
+#endif
+
     while (running) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE))
                 running = 0;
+            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_LEFT) yaw_offset -= 0.12f;
+            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_RIGHT) yaw_offset += 0.12f;
+            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_UP) pitch_offset -= 0.12f;
+            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_DOWN) pitch_offset += 0.12f;
+#if PROTEUS_TESTBED_HAS_UI
+            if (menu_active && event.type == SDL_KEYDOWN &&
+                (event.key.keysym.sym == SDLK_UP || event.key.keysym.sym == SDLK_DOWN)) {
+                menu_focus = 1 - menu_focus;
+                menu_start->hovered = menu_focus == 0;
+                menu_exit->hovered = menu_focus == 1;
+            }
+            if (menu_active && event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_RETURN)
+                (menu_focus == 0 ? menu_start : menu_exit)->pressed();
+            if (menu_active && event.type == SDL_MOUSEBUTTONDOWN)
+                menu_tree->pointer_down(proteus::make_vector2(static_cast<float>(event.button.x), static_cast<float>(event.button.y)));
+            if (menu_active && event.type == SDL_FINGERDOWN) {
+                int width = 800, height = 480;
+                SDL_GetRendererOutputSize(renderer, &width, &height);
+                menu_tree->pointer_down(proteus::make_vector2(event.tfinger.x * width, event.tfinger.y * height));
+            }
+            if (menu_active && event.type == SDL_JOYBUTTONDOWN) {
+                if (event.jbutton.button == 0) (menu_focus == 0 ? menu_start : menu_exit)->pressed();
+                else if (event.jbutton.button == 1) menu_exit->pressed();
+            }
+#endif
             if (event.type == SDL_JOYDEVICEADDED && !joystick)
                 joystick = SDL_JoystickOpen(event.jdevice.which);
             if (event.type == SDL_JOYDEVICEREMOVED && joystick &&
@@ -365,13 +753,50 @@ int main(int argc, char **argv) {
             }
         }
         if (renderer) {
-            if (SDL_SetRenderDrawColor(renderer, 24, observed_input ? 80 : 32, 48, 255) < 0 ||
+#if PROTEUS_TESTBED_HAS_UI
+            if (menu_active && ui_renderer) {
+                if (SDL_SetRenderDrawColor(renderer, 17, 19, 23, 255) < 0 || SDL_RenderClear(renderer) < 0) {
+                    fprintf(stderr, "Main menu clear failed: %s\n", SDL_GetError());
+                    failed = 1;
+                    break;
+                }
+                std::string ui_error;
+                if (!ui_renderer->draw(*menu_tree->root(), ui_error)) {
+                    fprintf(stderr, "Main menu render failed: %s\n", ui_error.c_str());
+                    failed = 1;
+                    break;
+                }
+                SDL_RenderPresent(renderer);
+                ++frame;
+                if (options.frames && frame >= options.frames) running = 0;
+                SDL_Delay(16);
+                continue;
+            }
+#endif
+            const bool showing_splash = splash_texture && SDL_GetTicks() < splash_end;
+            int output_width = 800, output_height = 480;
+            if (showing_splash) SDL_GetRendererOutputSize(renderer, &output_width, &output_height);
+            if (SDL_SetRenderDrawColor(renderer, showing_splash ? 17 : 24,
+                    showing_splash ? 19 : (observed_input ? 80 : 32),
+                    showing_splash ? 23 : 48, 255) < 0 ||
                 SDL_RenderClear(renderer) < 0) {
                 fprintf(stderr, "Frame rendering failed: %s\n", SDL_GetError());
                 failed = 1;
                 break;
             }
-            if (image_texture) {
+            if (showing_splash) {
+                const float scale = std::min(300.0f / splash_image.width,
+                    300.0f / splash_image.height);
+                const int width = static_cast<int>(splash_image.width * scale);
+                const int height = static_cast<int>(splash_image.height * scale);
+                SDL_Rect destination{(output_width - width) / 2,
+                    (output_height - height) / 2 - 14, width, height};
+                if (SDL_RenderCopy(renderer, splash_texture, nullptr, &destination) < 0) {
+                    fprintf(stderr, "Startup splash drawing failed: %s\n", SDL_GetError());
+                    failed = 1;
+                    break;
+                }
+            } else if (image_texture) {
                 const float scale = std::min(256.0f / image.width, 256.0f / image.height);
                 SDL_Rect destination{24, 24, static_cast<int>(image.width * scale),
                                      static_cast<int>(image.height * scale)};
@@ -382,13 +807,33 @@ int main(int argc, char **argv) {
                 }
             }
             if (font_texture) {
-                SDL_Rect destination{24, 310, rendered_text.width, rendered_text.height};
+                SDL_Rect destination = showing_splash
+                    ? SDL_Rect{(output_width - rendered_text.width) / 2, output_height - 50,
+                               rendered_text.width, rendered_text.height}
+                    : SDL_Rect{24, 310, rendered_text.width, rendered_text.height};
                 if (SDL_RenderCopy(renderer, font_texture, nullptr, &destination) < 0) {
                     fprintf(stderr, "Font rendering to window failed: %s\n", SDL_GetError());
                     failed = 1;
                     break;
                 }
             }
+#if PROTEUS_TESTBED_HAS_GFX3D
+            if (!showing_splash && SDL_GetRendererOutputSize(renderer, &output_width, &output_height) == 0 && output_height > 0) {
+                const float elapsed = static_cast<float>(SDL_GetTicks()) / 1000.0f;
+                const Matrix4 mvp = sample_cube_transform(elapsed * 0.7f + yaw_offset,
+                    elapsed * 0.43f + pitch_offset,
+                    static_cast<float>(output_width) / static_cast<float>(output_height));
+                const auto result = proteus_gfx_sdl2_draw_triangles_3d(renderer,
+                    gltf_texture ? gltf_texture : image_texture,
+                    model_vertices.data(), static_cast<uint32_t>(model_vertices.size()),
+                    model_indices.data(), static_cast<uint32_t>(model_indices.size()), mvp.data());
+                if (result != PROTEUS_GFX_SDL2_OK) {
+                    fprintf(stderr, "Sample 3D mesh draw failed (%d): %s\n", static_cast<int>(result), SDL_GetError());
+                    failed = 1;
+                    break;
+                }
+            }
+#endif
             SDL_RenderPresent(renderer);
         }
         ++frame;
@@ -401,11 +846,19 @@ int main(int argc, char **argv) {
         failed = 1;
     }
     if (joystick) SDL_JoystickClose(joystick);
+#if PROTEUS_TESTBED_HAS_UI
+    ui_renderer.reset();
+    if (options.menu) proteus::stop_audio_stream();
+#endif
 
     if (image_texture) SDL_DestroyTexture(image_texture);
+    if (gltf_texture && gltf_texture != image_texture) SDL_DestroyTexture(gltf_texture);
     if (font_texture) SDL_DestroyTexture(font_texture);
+    if (splash_texture) SDL_DestroyTexture(splash_texture);
 #if PROTEUS_TESTBED_HAS_IMAGE
     proteus_image_free(&image);
+    proteus_image_free(&gltf_image);
+    proteus_image_free(&splash_image);
 #endif
 #if PROTEUS_TESTBED_HAS_TTF
     if (ttf_open) proteus_ttf_close();

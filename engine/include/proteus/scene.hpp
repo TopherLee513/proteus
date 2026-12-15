@@ -1,0 +1,164 @@
+#pragma once
+
+#include <proteus/types.hpp>
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace proteus {
+
+/** Base for reusable data/behavior attached to scene nodes. */
+class Component {
+public:
+    virtual ~Component() = default;
+    bool enabled = true;
+    virtual void process(real_t delta_seconds) { (void)delta_seconds; }
+};
+
+/** Godot-inspired parent/child scene node with opt-in component composition. */
+class Node {
+public:
+    explicit Node(std::string name = "Node") : name(std::move(name)) {}
+    virtual ~Node() = default;
+    Node(const Node&) = delete;
+    Node& operator=(const Node&) = delete;
+
+    Node* add_child(std::unique_ptr<Node> child);
+    std::unique_ptr<Node> remove_child(Node* child);
+    Node* parent() const { return parent_; }
+    const std::vector<std::unique_ptr<Node>>& children() const { return children_; }
+    virtual const char* class_name() const { return "Node"; }
+    virtual void process(real_t delta_seconds);
+
+    template<class T, class... Args>
+    T& add_component(Args&&... args) {
+        static_assert(std::is_base_of<Component, T>::value, "T must derive from Component");
+        auto component = std::make_unique<T>(std::forward<Args>(args)...);
+        T& reference = *component;
+        components_.push_back(std::move(component));
+        return reference;
+    }
+    template<class T> T* get_component() {
+        for (auto& component : components_)
+            if (auto* typed = dynamic_cast<T*>(component.get())) return typed;
+        return nullptr;
+    }
+    template<class T> const T* get_component() const {
+        for (const auto& component : components_)
+            if (auto* typed = dynamic_cast<const T*>(component.get())) return typed;
+        return nullptr;
+    }
+
+    std::string name;
+    bool visible = true;
+
+private:
+    Node* parent_ = nullptr;
+    std::vector<std::unique_ptr<Node>> children_;
+    std::vector<std::unique_ptr<Component>> components_;
+};
+
+class Node2D : public Node {
+public:
+    using Node::Node;
+    const char* class_name() const override { return "Node2D"; }
+    Vector2 position{};
+    Vector2 scale{1, 1};
+    real_t rotation = 0;
+};
+
+class Node3D : public Node {
+public:
+    using Node::Node;
+    const char* class_name() const override { return "Node3D"; }
+    Transform3D transform;
+};
+
+/** UI node data. Coordinates and sizes are in logical pixels. */
+class NodeUI : public Node {
+public:
+    using Node::Node;
+    const char* class_name() const override { return "NodeUI"; }
+    Vector2 position{};
+    Vector2 size{};
+    // Normalized Godot-style anchors and pixel offsets, ordered left, top, right, bottom.
+    Vector4 anchors{0, 0, 0, 0};
+    Vector4 offsets{0, 0, 0, 0};
+    Vector2 custom_minimum_size{};
+    bool enabled = true;
+};
+
+class Control : public NodeUI {
+public:
+    using NodeUI::NodeUI;
+    const char* class_name() const override { return "Control"; }
+};
+
+/** Image displayed in a rectangular UI control. */
+class TextureRect : public NodeUI {
+public:
+    using NodeUI::NodeUI;
+    const char* class_name() const override { return "TextureRect"; }
+    std::string texture_path;
+    TextureFilter filter = TextureFilter::Linear;
+    enum class AspectMode : uint8_t { Ignore, Keep, KeepCentered, Cover };
+    AspectMode aspect_mode = AspectMode::Ignore;
+};
+
+/** Focusable/clickable menu control. Input may come from mouse, touch, or pad. */
+class Button : public NodeUI {
+public:
+    using NodeUI::NodeUI;
+    const char* class_name() const override { return "Button"; }
+    std::string text;
+    Color normal_color{0.24f, 0.08f, 0.10f, 1};
+    Color hover_color{0.48f, 0.12f, 0.14f, 1};
+    bool hovered = false;
+    std::function<void()> pressed;
+};
+
+class AudioStreamPlayer : public Node {
+public:
+    using Node::Node;
+    const char* class_name() const override { return "AudioStreamPlayer"; }
+    AudioStream stream;
+    AudioOutputRoute output_route{};
+    bool autoplay = false;
+    bool looping = false;
+    bool play(std::string& error) const;
+};
+
+struct VideoStream {
+    std::string path;
+};
+
+class VideoStreamPlayer : public Node {
+public:
+    using Node::Node;
+    const char* class_name() const override { return "VideoStreamPlayer"; }
+    VideoStream stream;
+    bool autoplay = false;
+    bool play_to_completion(void* sdl_renderer, std::string& error) const;
+};
+
+/** Resolve a UI control's rectangle against its parent's logical rectangle. */
+Rect2 resolve_control_rect(const NodeUI& control, Vector2 parent_position, Vector2 parent_size);
+
+/** Utility for dispatching pointer/touch input against UI buttons in tree order. */
+class SceneTree {
+public:
+    explicit SceneTree(std::unique_ptr<Node> root) : root_(std::move(root)) {}
+    Node* root() const { return root_.get(); }
+    bool pointer_down(Vector2 position);
+    bool pointer_down(Vector2 position, Vector2 viewport_size);
+    void update(real_t delta_seconds);
+
+private:
+    std::unique_ptr<Node> root_;
+};
+
+} // namespace proteus

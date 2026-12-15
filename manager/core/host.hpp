@@ -17,7 +17,7 @@ struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstre
 fs::path portlib_manifest_path();
 std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest);
 struct InstalledPort { std::string name, config; std::size_t files=0, missing=0; };
-struct Project { std::string name="sample", source, config="Release", options, android_abi="arm64-v8a", export_format; int android_api=24, jobs=2; };
+struct Project { std::string name="sample", source, config="Release", options, engine_options, android_abi="arm64-v8a", export_format; int android_api=24, jobs=2; };
 class Workspace {
 public:
  fs::path root;
@@ -26,8 +26,8 @@ public:
  Profile discover(Profile) const;
  void save(const Profile&) const;
  fs::path sysroot_root() const;
- fs::path prefix(const Profile&) const;
- fs::path ensure_sysroot(const Profile&) const;
+ fs::path prefix(const Profile&, const std::string& variant={}) const;
+ fs::path ensure_sysroot(const Profile&, const std::string& variant={}) const;
  std::vector<std::string> sysroots() const;
  fs::path build(const Profile&,const Project&) const;
  std::vector<InstalledPort> installed(const Profile&) const;

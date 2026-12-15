@@ -41,6 +41,9 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Import source recipes, patch series and dependency constraints; pin sources and support offline cache.
 - [ ] Stage installations, validate architecture, publish atomically to managed sysroots; ownership, collision checks, rollback, uninstall and rebuild.
 - [ ] Generate/validate CMake config and pkg-config metadata; never write vendor SDK directories.
+- [ ] Select and document JSON, XML, INI, glTF, image/audio/font, mesh, and archive providers; build or adopt only pinned, license-reviewed target packages.
+- [ ] Record package discovery, configure, compile, linked consumer, runtime parse, and rendered-output status per SDK; keep parsers optional when projects do not use them.
+- [ ] Reject project/export requirements unsupported by the selected target with named missing format, codec, renderer, or shader features; never silently strip content.
 - [ ] Build zlib on Linux and Wii U; link separate consumer; repeat on PS3 when SDK available.
 - [ ] Add SDL2 (2.x), raylib and Dear ImGui recipes; inspect existing community ports before patching.
 - [ ] Attempt console builds; validate linked samples and subsystem support, not just archive creation.
@@ -58,6 +61,10 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Implement lifecycle, timing, memory, logging, files, threads, synchronization, input and audio on Linux and Wii U.
 - [ ] Account for endianness, alignment, cache coherency and limited memory; explicit unsupported features.
 - [ ] Verify native sample with files, controller and audio; prioritize PS3 system backend next.
+- [ ] Stabilize the Proteus-owned Godot-inspired math/value types, `Array`, `Dictionary`, `Variant`, component attachments, and Node2D/Node3D/NodeUI scene tree.
+- [ ] Validate `TextureRect`/`Button` SDL2 UI, WAV `AudioStreamPlayer`, optional MP3, and explicit unavailable `VideoStreamPlayer` behavior on Linux, Wii, Wii U, and PS3.
+- [ ] Load the Editor's bounded scene document in the runtime or generate equivalent build sources; demonstrate a controller-operable main menu without dropping unsupported resources.
+- [x] Establish Lua as an optional SDK/application dependency and add a PS3 target compile/link probe; runtime integration and bindings remain open.
 
 ## M6 — Native graphics abstraction
 - [ ] Define capabilities, resources, pipelines, commands, synchronization and presentation interfaces.
@@ -96,8 +103,12 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 
 ## Post-alpha — Separate Godot Console initiative
 - [ ] Validate Wii U and PS3 runtime capability before respective engine port.
-- [ ] Create separate Godot 4.3-stable integration; generic SCons adapter and platform OS/display/audio/input adapters.
-- [ ] Headless runtime, PCK loading, GDScript, then 2D and basic 3D rendering.
+- [ ] Revisit the Godot 4.3 source pin (now upstream-unsupported) and document whether the integration is a compatibility experiment or moves to a maintained release; do not silently change the baseline.
+- [ ] Create a separate Godot integration repository; implement a generic SCons adapter and compile a reviewed, license-audited Godot build before platform adapters.
+- [ ] Audit candidate modules, dependencies, notices, and source/build constraints file by file; `godot-cpp` alone does not provide the Engine or scene runtime.
+- [ ] Prototype bounded scene/resource import; report unsupported Godot nodes, scripts, formats, and renderer features instead of silently dropping them.
+- [ ] Add platform OS/display/audio/input adapters, headless runtime, PCK loading and GDScript, then limited 2D/basic 3D rendering.
+- [ ] Prototype Godot ShaderLanguage subset to Linux GLSL and Wii U GX2 offline shaders; block general RSX custom shaders until a redistributable, validated compiler exists. Document Wii GX fixed-function material limits.
 - [ ] Build debug/release templates, matching editor export registrations and native packages.
 - [ ] Verify exported games on physical Wii U and PS3; document limitations.
 
@@ -135,7 +146,7 @@ runtime support.
 - [x] Create the initial layout with Project Files and Scene Tree on the left, Viewport/Output in the center, and Inspector on the right; preserve subsequent user layout edits.
 - [x] Add separate Project Settings and session Build Settings windows.
 - [x] Pin the host GUI to Dear ImGui's matching docking tag.
-- [x] Limit the Editor target picker to Linux, Wii, Wii U, and PS3 based on existing compile/link evidence.
+- [x] Limit the Editor target picker to Linux, Android, Wii, Wii U, and PS3; Android APK support is separately gated on Gradle/SDK prerequisites.
 - [x] Split the secondary Managers workspace into SDK Manager and Portlibs tabs.
 - [x] Compile the GUI against the updated pinned dependency.
 - [ ] Interactively verify docking, output collapse/restore, dialog behavior, and layout persistence.
@@ -160,6 +171,46 @@ runtime support.
 - [ ] Add validated Wii WAD and Wii U WUP installers.
 - [ ] Discover arbitrary CMake executable targets and export artifacts beyond the starter and bundled testbed.
 - [ ] Run the sample on each console in an emulator or on hardware; scene data is not yet parsed into Engine Node objects.
+
+## M18 — Engine input, sensors, haptics, and device output
+- [ ] Implement the stable C input API, device/hot-plug registry, action maps, remapping, profile loading, sensor samples, capability reporting, and SDL2/Linux reference backend.
+- [ ] Add virtual-device/replay tests for mappings, dead zones, disconnects, sensor units/transforms/timestamps, player assignment, and output capability errors.
+- [ ] Add Android NDK phone sensors and compare their units/timestamps with SDL controller sensors.
+- [ ] Add native GameCube/Wii WPAD/PAD and Wii U VPAD/KPAD adapters; expose motion, IR, extensions, touch, rumble and battery only where the SDK reports them.
+- [ ] Add PS3 cellPad buttons/pressure/SIXAXIS/rumble; track Move/GEM and camera as separate optional devices.
+- [ ] Build a Controller Lab sample for hot-plug, normalized/raw controls, remapping, sensor visualization, haptics, and capability inspection.
+- [ ] Add Wii Remote speaker effects and the Wii U GamePad's second render/audio output after the base audio and display interfaces exist.
+- [ ] Add distinct Xbox GDK/GameInput, PS4, and PS5 profiles only with available SDK access, licensing review, and platform test evidence; keep nxdk/original Xbox separate.
+- [ ] Validate Bluetooth/generic HID per SDK. Prefer OS/SDK pairing and drivers; SDL mapping files do not implement Bluetooth transports.
+- [ ] Validate devices and output on physical hardware; compile/link evidence alone does not establish pairing, sensor quality, speaker output, or haptics.
+
+See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for platform capability notes and API references.
+
+## M19 — Rendered sample and Android APK export template
+- [x] Extend the Engine sample to load a small Wavefront OBJ mesh and render it as animated, image-textured indexed 3D geometry through the existing SDL2 bridge; document its painter-order limitations.
+- [x] Add a valid `proteus.project` manifest so the sample can be opened directly in the Proteus Editor and sent through its build/export flows.
+- [x] Add a reusable SDL2 Android Gradle project template that builds the sample CMake target as `libmain.so` and stages its assets into the APK.
+- [x] Add Editor export actions for a Linux application folder and a bundled-sample Android debug APK, including ABI/API selection.
+- [x] Rebuild/install the Engine and compile/link the sample for Linux, Wii, Wii U, and PS3; export Linux folder, Wii DOL folder, Wii U Homebrew Launcher folder, and PS3 SELF folder. Runtime/hardware and PS3 PKG validation remain separate.
+- [ ] Verify the Gradle APK build with Android SDK platform 35, the project Android NDK profile, and a matching SDL2 Android source checkout.
+- [ ] Install/launch the APK on an emulator and physical Android device; verify video, texture upload, input, font and WAV output.
+- [x] Add the pinned cgltf 1.15 Engine importer, convert static glTF scene meshes/transforms/material references into Proteus-owned data, and connect the bundled textured fixture to the SDL sample (Linux, Wii, Wii U, and PS3 compile/link verified; runtime rendering remains unchecked).
+- [x] Refresh the Proteus mascot and wordmark, update the embedded Workbench icon and exported launcher icon asset, and add a short SDL2 startup splash to the sample (Linux, Wii, Wii U, and PS3 compile/link verified; display output remains unchecked).
+- [ ] Add a depth-buffered renderer backend; current SDL painter-order drawing does not provide correct general 3D occlusion.
+- [ ] Run the imported fixture visually on Linux, then compile/link and run it per target before marking console or Android glTF support.
+- [ ] Add runtime scene loading, resource lifecycle, audio mixing and platform input APIs before treating the sample as a full engine showcase.
+
+## M20 — Proteus scene document builder (Editor slice; runtime remains gated)
+- [x] Define schema version 1 scene JSON with `Node`, `Node2D`, `Node3D`, and `Control` root choices, a bounded tree, and string node properties.
+- [x] Add validated scene loading and atomic saving to the shared host project service; reject unknown node types and unsafe relative paths.
+- [x] Add Editor Scene → New/Save and a Scene Tree that adds child nodes, selects nodes, and shows name/type in Node Inspector.
+- [ ] Add node move/reparent, stable node IDs, transforms, resource references, undo/redo, and explicit dirty-state recovery.
+- [ ] Add Engine-side scene instantiation, resource ownership/lifecycle, and renderer-backed viewport preview after runtime contracts are defined.
+- [ ] Validate create/save/reopen and malformed-scene diagnostics interactively; run schema and parser checks on the host.
+
+This is a Proteus-owned document/editor workflow inspired by Godot's node and
+scene concepts. It does not import or execute Godot scenes, include Godot code,
+or waive the M10 Runtime and Workbench alpha gates.
 
 ## Workbench preview checkpoint (0.0.2)
 - [x] Independent POSIX host core and CLI compiled.

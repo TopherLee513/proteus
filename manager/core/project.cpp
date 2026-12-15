@@ -3,6 +3,7 @@
 #include <json/json.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <iomanip>
 #include <fstream>
@@ -157,6 +158,146 @@ void save_project_metadata(const fs::path& project_root, const ProjectMetadata& 
     if (error) {
         fs::remove(temporary);
         throw std::runtime_error("Cannot publish project metadata: " + error.message());
+    }
+}
+
+namespace {
+bool scene_node_type(const std::string& type) {
+    static const std::vector<std::string> types{
+        "Node", "Node2D", "Node3D", "Control", "Sprite2D", "MeshInstance3D",
+        "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button",
+        "Camera3D", "DirectionalLight3D"};
+    return std::find(types.begin(), types.end(), type) != types.end();
+}
+
+void validate_scene_node(const SceneNode& node, std::size_t depth, std::size_t& count) {
+    if (depth > 128) throw std::runtime_error("Scene node nesting exceeds 128 levels");
+    if (++count > 10000) throw std::runtime_error("Scene exceeds the 10000-node document limit");
+    if (!scene_node_type(node.type)) throw std::runtime_error("Unsupported scene node type: " + node.type);
+    if (node.name.empty() || node.name.size() > 255)
+        throw std::runtime_error("Scene node names must contain 1 to 255 characters");
+    for (const auto& property : node.properties) {
+        if (property.first.empty() || !(std::isalpha(static_cast<unsigned char>(property.first[0])) || property.first[0] == '_'))
+            throw std::runtime_error("Scene property names must start with a letter or underscore");
+        for (const unsigned char c : property.first)
+            if (!(std::isalnum(c) || c == '_')) throw std::runtime_error("Invalid scene property name: " + property.first);
+        if (property.first == "type" || property.first == "name" || property.first == "children")
+            throw std::runtime_error("Scene property uses a reserved field name: " + property.first);
+    }
+    for (const auto& child : node.children) validate_scene_node(child, depth + 1, count);
+}
+
+SceneNode scene_node_from_json(const Json::Value& value, std::size_t depth, std::size_t& count) {
+    if (depth > 128) throw std::runtime_error("Scene node nesting exceeds 128 levels");
+    if (++count > 10000) throw std::runtime_error("Scene exceeds the 10000-node document limit");
+    if (!value.isObject() || !value["type"].isString() || !value["name"].isString())
+        throw std::runtime_error("Scene node requires string 'type' and 'name' fields");
+    SceneNode node;
+    node.type = value["type"].asString();
+    node.name = value["name"].asString();
+    for (const auto& key : value.getMemberNames()) {
+        if (key == "type" || key == "name" || key == "children") continue;
+        if (!value[key].isString())
+            throw std::runtime_error("Scene node property '" + key + "' must be a string in schema version 1");
+        node.properties.emplace(key, value[key].asString());
+    }
+    if (value.isMember("children")) {
+        if (!value["children"].isArray()) throw std::runtime_error("Scene node children must be an array");
+        for (const auto& child : value["children"])
+            node.children.push_back(scene_node_from_json(child, depth + 1, count));
+    }
+    if (!scene_node_type(node.type)) throw std::runtime_error("Unsupported scene node type: " + node.type);
+    if (node.name.empty() || node.name.size() > 255)
+        throw std::runtime_error("Scene node names must contain 1 to 255 characters");
+    return node;
+}
+
+Json::Value scene_node_to_json(const SceneNode& node) {
+    Json::Value value(Json::objectValue);
+    value["type"] = node.type;
+    value["name"] = node.name;
+    for (const auto& property : node.properties) value[property.first] = property.second;
+    Json::Value children(Json::arrayValue);
+    for (const auto& child : node.children) children.append(scene_node_to_json(child));
+    value["children"] = std::move(children);
+    return value;
+}
+
+fs::path scene_file_path(const fs::path& project_root, const std::string& relative_path) {
+    validate_relative_path(relative_path, "scene path");
+    std::error_code error;
+    const auto root = fs::canonical(project_root, error);
+    if (error || !fs::is_directory(root)) throw std::runtime_error("Scene project root is not a directory");
+    const auto candidate = fs::weakly_canonical(root / fs::path(relative_path), error);
+    if (error) throw std::runtime_error("Cannot resolve scene path: " + error.message());
+    if (candidate == root || candidate.filename().empty())
+        throw std::runtime_error("Scene path must name a file inside the project root");
+    auto rootPart = root.begin();
+    auto pathPart = candidate.begin();
+    for (; rootPart != root.end() && pathPart != candidate.end(); ++rootPart, ++pathPart)
+        if (*rootPart != *pathPart) break;
+    if (rootPart != root.end()) throw std::runtime_error("Scene path resolves outside the project root");
+    return candidate;
+}
+}
+
+SceneDocument load_scene_document(const fs::path& project_root, const std::string& relative_path) {
+    const auto path = scene_file_path(project_root, relative_path);
+    std::ifstream input(path);
+    if (!input) throw std::runtime_error("Cannot open scene document: " + path.string());
+    Json::CharReaderBuilder builder;
+    builder["allowComments"] = false;
+    builder["failIfExtra"] = true;
+    Json::Value value;
+    std::string errors;
+    if (!Json::parseFromStream(builder, input, &value, &errors))
+        throw std::runtime_error("Invalid scene document: " + errors);
+    if (!value.isObject() || !value["schema_version"].isInt() || value["schema_version"].asInt() != 1 ||
+        !value["root"].isObject())
+        throw std::runtime_error("Scene document requires schema_version 1 and a root node");
+    SceneDocument scene;
+    std::size_t count = 0;
+    scene.root = scene_node_from_json(value["root"], 1, count);
+    std::size_t validationCount = 0;
+    validate_scene_node(scene.root, 1, validationCount);
+    if (scene.root.type != "Node" && scene.root.type != "Node2D" &&
+        scene.root.type != "Node3D" && scene.root.type != "Control")
+        throw std::runtime_error("Scene root type must be Node, Node2D, Node3D, or Control");
+    return scene;
+}
+
+void save_scene_document(const fs::path& project_root, const std::string& relative_path,
+                         const SceneDocument& scene) {
+    if (scene.schema_version != 1) throw std::runtime_error("Unsupported Proteus scene schema version");
+    std::size_t count = 0;
+    validate_scene_node(scene.root, 1, count);
+    if (scene.root.type != "Node" && scene.root.type != "Node2D" &&
+        scene.root.type != "Node3D" && scene.root.type != "Control")
+        throw std::runtime_error("Scene root type must be Node, Node2D, Node3D, or Control");
+    const auto destination = scene_file_path(project_root, relative_path);
+    fs::create_directories(destination.parent_path());
+    const auto temporary = fs::path(destination.string() + ".tmp");
+    Json::Value value(Json::objectValue);
+    value["schema_version"] = scene.schema_version;
+    value["root"] = scene_node_to_json(scene.root);
+    Json::StreamWriterBuilder builder;
+    builder["indentation"] = "  ";
+    {
+        std::ofstream output(temporary, std::ios::trunc);
+        if (!output) throw std::runtime_error("Cannot write scene document: " + temporary.string());
+        output << Json::writeString(builder, value) << '\n';
+        output.close();
+        if (!output) {
+            std::error_code ignored;
+            fs::remove(temporary, ignored);
+            throw std::runtime_error("Failed writing scene document: " + temporary.string());
+        }
+    }
+    std::error_code error;
+    fs::rename(temporary, destination, error);
+    if (error) {
+        fs::remove(temporary);
+        throw std::runtime_error("Cannot publish scene document: " + error.message());
     }
 }
 

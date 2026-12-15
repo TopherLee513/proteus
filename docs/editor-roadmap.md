@@ -16,11 +16,11 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 
 | Component | Editor responsibility | Current state |
 | --- | --- | --- |
-| Proteus Engine | Runtime libraries, C ABI, SDL2 services, scene/resource loading, rendering backends | `proteus --init` now generates a windowed SDL2 starter with optional mascot/font rendering. The scene JSON remains descriptive; Engine scene loading and Editor viewport are not implemented. |
+| Proteus Engine | Runtime libraries, C ABI, SDL2 services, scene/resource loading, rendering backends | `proteus --init` now generates a windowed SDL2 starter with optional mascot/font rendering. Engine scene loading/instantiation and Editor viewport rendering are not implemented. |
 | Proteus Toolchain | Select compiler/SDK, isolate target dependencies, configure target build and packaging profile | Existing CMake dispatcher supports Linux, Wii, Wii U, and PS3 evidence. The Editor selects a Workbench SDK profile but does not yet persist project export profiles. |
 | Proteus Manager | Shared manifest, project, SDK, portlib, process, build, and artifact services for CLI and GUI | `proteus --init` copies sample assets and emits a CMake SDL2-window project; manifest load/save/validation and `engine-project-build` are implemented. Discovery/browser, structured project JSON output, and transactional source portlib builds remain open. |
 | Portlibs Manager | Resolve target SDK packages and Proteus-managed recipes | SDK-native roots and inventory exist. Generic recipe planning/build/install is incomplete; the Editor links to existing inventory/catalog operations without claiming recipe builds. |
-| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | Initial project wizard and dockable workspace are implemented; changed C++ passes syntax checks. Full GUI build, interactive validation, and scene previews remain open. |
+| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | Initial project wizard and dockable workspace compile. The Scene Tree edits schema-v1 scene documents; interactive authoring validation and scene previews remain open. |
 
 ## E1.5 — Dockable Editor workspace (implemented; manual interaction check open)
 
@@ -87,7 +87,19 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
   Engine; initialized Proteus project builds independently for Linux, then Wii U
   and PS3 where SDK/dependency availability permits.
 
-### E3 — Engine scene vertical slice (after runtime contracts)
+### E3 — Scene document and builder (Proteus native; Engine runtime follows alpha)
+
+- The host scene document model uses schema version 1 and supports the root
+  choices `Node`, `Node2D`, `Node3D`, and `Control`. The Editor can create/save
+  scenes, add child nodes, rename/change node types, and reopen the tree.
+- This provides the initial project authoring flow. It does not instantiate
+  runtime nodes or show an in-engine preview. Scene schema v1 has no stable IDs,
+  transforms, ownership, signals, or undo/redo; these remain design work.
+- Preserve Godot's useful workflow concepts while keeping Proteus node classes,
+  serialized format, runtime, and assets original. Godot project and scene
+  compatibility remains a separate post-alpha integration question.
+
+### E4 — Engine scene vertical slice (after runtime contracts)
 
 - Specify serialized node ownership/lifecycle, transforms, input, and resource
   rules before stabilizing scene files.
@@ -99,7 +111,7 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 - Acceptance: save/reopen and runtime-load tests on Linux; console evidence only
   when each target backend supports the feature.
 
-### E4 — Portlibs and export profiles
+### E5 — Portlibs and export profiles
 
 - Discover SDK-native packages as read-only dependencies and show their source
   roots and verification status.
@@ -111,7 +123,7 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 - Acceptance: link a consumer against each declared portlib; test architecture,
   provenance, failure cleanup, and target/hardware boundaries.
 
-### E5 — Editor alpha and v1.0
+### E6 — Editor alpha and v1.0
 
 - Keep the Workbench CLI/build services and Runtime alpha gates independently
   measurable; the Editor builds on them but does not replace them.

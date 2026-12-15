@@ -1,0 +1,88 @@
+plugins {
+    id 'com.android.application'
+}
+
+def requiredProperty = { String name ->
+    def value = project.findProperty(name)
+    if (value == null || value.toString().trim().isEmpty()) {
+        throw new GradleException("Pass -P${name}=... when building the Proteus Android template")
+    }
+    return value.toString()
+}
+
+def sampleRoot = file(requiredProperty('proteusSampleRoot'))
+def enginePrefix = file(requiredProperty('proteusEnginePrefix'))
+def sdlAndroidProject = file(requiredProperty('sdl2AndroidProject'))
+def androidAbi = project.findProperty('proteusAndroidAbi') ?: 'arm64-v8a'
+def androidApi = project.findProperty('proteusAndroidApi') ?: '24'
+def packageName = project.findProperty('proteusApplicationId') ?: 'org.proteus.sample'
+def versionNameValue = project.findProperty('proteusVersionName') ?: '0.1.0'
+def appLabel = project.findProperty('proteusAppLabel') ?: 'Proteus Sample'
+
+if (!file("${sdlAndroidProject}/app/src/main/java/org/libsdl/app/SDLActivity.java").isFile()) {
+    throw new GradleException("SDL2 Android Java sources were not found under ${sdlAndroidProject}")
+}
+if (!file("${sampleRoot}/CMakeLists.txt").isFile()) {
+    throw new GradleException("Proteus sample project was not found under ${sampleRoot}")
+}
+if (!file("${enginePrefix}/lib/cmake/ProteusEngine/ProteusEngineConfig.cmake").isFile()) {
+    throw new GradleException("Proteus Engine is not installed under ${enginePrefix}")
+}
+if (fileTree("${enginePrefix}/lib") { include '**/libSDL2.so' }.isEmpty()) {
+    throw new GradleException("The selected ABI Engine prefix must contain shared libSDL2.so for SDLActivity")
+}
+
+android {
+    namespace 'org.proteus.sample'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId packageName
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName versionNameValue
+        resValue 'string', 'app_name', appLabel
+        ndk { abiFilters androidAbi }
+
+        externalNativeBuild {
+            cmake {
+                targets 'proteus_app'
+                arguments "-DCMAKE_PREFIX_PATH=${enginePrefix}",
+                          "-DANDROID_ABI=${androidAbi}",
+                          "-DANDROID_PLATFORM=android-${androidApi}"
+                cppFlags '-std=c++17'
+            }
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDir "${sdlAndroidProject}/app/src/main/java"
+            assets.srcDir "${buildDir}/generated/proteusAssets"
+            jniLibs.srcDir "${buildDir}/generated/proteusJniLibs"
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("${sampleRoot}/CMakeLists.txt")
+            version '3.22.1'
+        }
+    }
+}
+
+tasks.register('stageProteusSampleAssets', Copy) {
+    from("${sampleRoot}/assets") { into 'assets' }
+    from("${sampleRoot}/scenes") { into 'scenes' }
+    into "${buildDir}/generated/proteusAssets"
+}
+tasks.register('stageProteusEngineLibraries', Copy) {
+    from(fileTree("${enginePrefix}/lib") { include '**/*.so' }) {
+        eachFile { it.path = it.name }
+    }
+    into "${buildDir}/generated/proteusJniLibs/${androidAbi}"
+}
+tasks.named('preBuild').configure {
+    dependsOn 'stageProteusSampleAssets', 'stageProteusEngineLibraries'
+}

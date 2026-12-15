@@ -3,7 +3,9 @@
 This is a small game-shaped project for using the Workbench's Projects mode to
 configure and build against Proteus Engine. It uses the SDL2 window/input
 backend and links optional Proteus support targets when the selected Engine
-install contains them.
+install contains them. Open this directory in Proteus Editor to use it as the
+bundled feature sample; `proteus.project` provides the sample's title and
+metadata for desktop, Android, and homebrew export flows.
 
 ## Build the matching Engine first
 
@@ -39,11 +41,39 @@ configure and omitted from this testbed.
 ## Run checks
 
 Run the executable without arguments for the bundled sample scene: an SDL2
-window, input events, the Proteus mascot PNG, sample WAV audio, and platform /
-Engine text when the selected Engine build has SDL2_image and SDL2_ttf. Audio
+window, a brief Proteus Engine mascot startup splash, input events, the mascot
+PNG, sample WAV audio, and platform / Engine text when the selected Engine
+build has SDL2_image and SDL2_ttf. Pass `--no-splash` to skip the startup
+screen. Audio
 uses SDL2_mixer when present and falls back to SDL2 queued WAV playback, so the
 WAV probe does not require an MP3 decoder. Build output and installation carry
 `assets/` and `scenes/` beside the executable.
+
+Use `--menu` to run the C++ main-menu sample built from Proteus `Node`,
+`TextureRect`, `AudioStreamPlayer`, and `Button` nodes. It draws the mascot and
+Start/Exit controls, accepts mouse/touch, keyboard, and generic joystick button
+input, plays the bundled WAV through SDL queued audio, and enters the existing
+engine test scene on Start. This exercises the Proteus SDL2 UI layer; it does
+not yet load the Editor's `.scene.json` document at runtime. Console ports must
+still be checked on their emulator or hardware, and controller mappings vary
+by SDL2 fork.
+
+With the Engine's default `PROTEUS_ENGINE_ENABLE_GLTF=ON` build, the sample
+imports `assets/model.gltf` through `Proteus::proteus-gltf` and renders its
+textured triangle through `Proteus::proteus-gfx-sdl2`; arrow keys rotate it.
+The same importer accepts `.glb`, external or embedded buffers, node hierarchy
+and local transforms, triangle/strip/fan primitives, positions, normals,
+`TEXCOORD_0`, `COLOR_0`, indices, metallic-roughness factors, and external
+base-color image paths. CMake pins cgltf v1.15. For offline builds, set
+`-DPROTEUS_CGLTF_SOURCE_DIR=/path/to/cgltf-v1.15`.
+
+This is a static mesh import slice, not full glTF support. Embedded images,
+PBR shading, alpha modes, animation, skins, morph targets, Draco/meshopt
+decoding, and unknown required extensions are not implemented. Unsupported
+primitive modes are reported and skipped. The SDL 3D projection bridge still
+uses painter-order sorting without depth buffering or clipping; use simple
+non-intersecting geometry until the renderer gains a depth backend. The OBJ
+fixture and limited reader remain available with `--model path/to/model.obj`.
 
 ```sh
 ./_build/game-linux/proteus_game_testbed \
@@ -99,19 +129,19 @@ joystick button, or joystick axis event above the dead zone. The background
 color changes when an event arrives. The program returns failure if
 `--require-input` expires without an event.
 
-Enable the asset parsers with
+Enable the optional JSON probe with
 `-DPROTEUS_TESTBED_JSONCPP_SOURCE=/path/to/jsoncpp` pointing to a reviewed
 jsoncpp source checkout (the testbed builds its three parser sources for the
-selected target) and
-`-DPROTEUS_TESTBED_CGLTF_INCLUDE=/path/to/headers` containing `cgltf.h`.
-The JSON probe parses the file. The glTF probe parses and validates glTF or GLB,
-including referenced buffers. It reports node and mesh counts. Use reviewed
-test assets with their buffers in the expected relative locations.
+selected target). glTF import is provided by the Engine dependency and is
+enabled by default; it parses, validates, imports, and submits the sample's
+mesh through the SDL geometry bridge. External resource URIs must be relative
+and cannot contain parent-directory traversal.
 
 The `--sample` switch loads the bundled fixtures while allowing finite frame
 counts for smoke runs. The bundled fixtures in `assets/` include the mascot PNG, original PCM WAV
-melody, DejaVu Sans font and license, sample JSON, and a glTF 2.0 indexed
-triangle with embedded data. The editable logo wordmark is in `assets/brand/`.
-`scenes/main.scene.json` lists the sample node resources; scene parsing and a
-general Node runtime are not implemented yet. To use a different target data
+melody, DejaVu Sans font and license, sample JSON, and a textured glTF 2.0
+triangle with embedded geometry data and a sibling PNG. The editable logo
+wordmark is in `assets/brand/`. `scenes/main.scene.json` lists the sample node
+resources; Engine scene instantiation and a general Node runtime are not
+implemented yet. To use a different target data
 directory, configure `-DPROTEUS_TESTBED_ASSET_DIR=/target/path/to/fixtures`.

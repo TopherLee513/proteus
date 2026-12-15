@@ -14,13 +14,15 @@ void usage(std::ostream& output) {
         "                 [--author TEXT] [--license SPDX] [--type game|application|library]\n"
         "  proteus ACTION PLATFORM [--sdk PATH --toolchain FILE --url URL --revision REF\n"
         "      --kind git|archive --sha256 HASH --env NAME=value --name NAME\n"
-        "      --source PATH --config Release --option -DKEY=VALUE --jobs N\n"
-        "      --export-format homebrew]\n\n"
+        "      --source PATH --config Release --option -DKEY=VALUE\n"
+        "      --engine-option -DKEY=VALUE --jobs N\n"
+        "      --export-format homebrew --android-abi ABI --android-api API]\n\n"
         "Project initialization requires the current directory to be empty. It creates\n"
         "proteus.project, sample assets, and an SDL2 windowed CMake app linked to Proteus Engine.\n"
         "Build actions include configure, build, run (native Linux), install, clean, engine-build, and\n"
         "engine-project-build. Use 'proteus ACTION PLATFORM' for SDK and build services.\n"
-        "Console exports: export-homebrew and export-ps3-pkg.\n";
+        "Exports: export-homebrew, export-ps3-pkg, export-desktop, and export-android-apk.\n"
+        "Android APK export currently builds the bundled sample template.\n";
 }
 
 int initialize(int argc, char** argv) {
@@ -77,7 +79,10 @@ int main(int argc, char** argv) {
             else if (key == "--source") project.source = value;
             else if (key == "--config") project.config = value;
             else if (key == "--option") project.options += value + "\n";
+            else if (key == "--engine-option") project.engine_options += value + "\n";
             else if (key == "--jobs") project.jobs = std::stoi(value);
+            else if (key == "--android-abi") project.android_abi = value;
+            else if (key == "--android-api") project.android_api = std::stoi(value);
             else if (key == "--export-format") project.export_format = value;
             else throw std::runtime_error("Unknown option " + key);
         }

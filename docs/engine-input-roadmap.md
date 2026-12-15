@@ -1,0 +1,225 @@
+# Engine input, sensors, haptics, and device output roadmap
+
+## Current state
+
+The Engine has `InputBackend` and `AudioBackend` selector enums, but no public
+input API or input backend module. `engine/src/sdl2/backend.cpp` currently
+initializes SDL and polls for quit only. There is no gamepad profile database,
+action map, hot-plug/device registry, sensor API, remapping UI, haptics API, or
+controller-output routing.
+
+The audio C API currently opens one SDL_mixer device and plays one WAV or MP3
+at a time. It has no bus mixer, spatial audio, independent output routes, or
+controller speaker path. Wii U TV/GamePad display presentation is not in the
+Engine graphics API; native GX/GX2/RSX work currently stops before general
+geometry and presentation.
+
+## Design before platform work
+
+Keep gameplay input independent of device protocols. Add a stable C ABI, with
+C++ implementation, for:
+
+- Device discovery, connection changes, stable per-session device IDs, player
+  assignment, device names/types, battery and capability reporting.
+- Raw controls plus standardized controls: buttons, signed/unsigned axes,
+  hats, pressure buttons, touch contacts, and system/guide buttons where the
+  target API exposes them.
+- An action map for gameplay (`move`, `jump`, `confirm`) separate from physical
+  bindings. Support multiple bindings, chords, dead zones, sensitivity curves,
+  inversion, user remaps, and saveable per-device profiles.
+- Timestamped accelerometer, gyroscope, orientation, compass, IR pointer, and
+  touch samples. Report sensor availability and units per device; use a
+  documented Proteus coordinate system and explicit per-backend transforms.
+- Output capabilities and controls: basic rumble, trigger rumble, richer
+  haptics, LEDs, and speaker/audio routing only when the platform reports
+  support. Unsupported features return a specific status.
+
+Preserve raw data and native extensions alongside common controls. Do not
+discard pressure, touch, motion, IR, paddle/extension, or system-button data
+just because the common action map does not use it. Avoid per-frame heap
+allocation; sample or queue events into bounded buffers and handle disconnects
+without invalidating game-owned references.
+
+SDL's GameController mappings are the starting point for button/axis naming,
+not the complete engine input system. SDL supports adding and loading mappings
+for controllers it does not recognize, and SDL2 exposes controller sensor data
+where the selected port implements it. Mapping a device does not add Bluetooth
+pairing, a missing HID driver, or unsupported controller output.
+
+## Platform capability plan
+
+| Platform | Best first input path | Useful native features to preserve | Limits and evidence needed |
+| --- | --- | --- | --- |
+| Linux | SDL2 GameController and mapping database | Hot plug, remapping, rumble, touchpad/sensor support when available | Implement and test the reference API with SDL virtual devices and real USB/Bluetooth controllers. |
+| Android | SDL2 gamepads plus Android NDK sensor adapter | Phone accelerometer, gyro, gravity/rotation vector, gamepad controls | Sensor inventory and event queue are provided by the NDK; phone Bluetooth pairing belongs to Android system settings. Test on physical devices and report each sensor independently. |
+| Wii | libogc WPAD for Wiimotes; PAD for GameCube controllers | Buttons, accelerometer, IR, extensions, MotionPlus, rumble, battery/status; Wii Remote speaker effects | Keep Wiimote protocol behind WPAD. Do not assume arbitrary Bluetooth HID pairing. Test remote revisions, extensions, multiple remotes, sensor bar and speaker on hardware. |
+| Wii U | WUT VPAD for GamePad; KPAD/WPAD for Wiimotes and supported pads | GamePad touch, accelerometer/gyro, rumble, LCD state; Wiimote IR/extensions; separate TV and GamePad presentation/audio | Model the GamePad screen as a second display target and the speakers as an audio route. Compile/link is not proof that both outputs work; test on hardware and an emulator that implements DRC. |
+| PS3 | PSL1GHT `cellPad` | SIXAXIS motion data, pressure-sensitive buttons, sticks/triggers, DualShock 3 rumble; optional Move/GEM and camera | Normal controller pairing is system-owned. SIXAXIS/DUALSHOCK 3 has no integrated speaker. Move/camera is a separately tested optional device backend. |
+| Original Xbox | nxdk SDL2/XID and USB stack | Wired USB Xbox/XID pad input and rumble where the target SDL port exposes it | This is the original Xbox target only. The local nxdk executable link is currently blocked by missing host `lld`; no runtime input claim yet. |
+| Xbox One / Series X\|S | Microsoft GDK GameInput backend | Connected gamepads, sensors and haptic/output features exposed by the selected GameInput API | Separate from nxdk. Requires the GDK target profile and its supported build/deploy environment. Use platform-managed pairing; do not build a private Bluetooth stack into the game. No Proteus target integration or build evidence yet. |
+| PS4 | OpenOrbis `scePad` adapter as a separate experimental/homebrew profile | DualShock 4 buttons, sticks, motion, touch data, light bar, vibration, subject to API support | OpenOrbis is community homebrew tooling, not evidence of licensed retail deployment. Audit its GPL-3.0 license and separate any derived code from MIT runtime modules. Build/link, firmware and hardware evidence are missing. |
+| PS5 | Separate experimental Prospero investigation | Public homebrew SDK work is emerging; DualSense feature coverage must be measured API by API | The public PS5 Payload SDK describes payload and simple-homebrew use. Do not treat this as an official retail SDK or infer adaptive triggers, speaker, mic, or haptics from controller hardware alone. No Proteus backend evidence. |
+
+The normalized gamepad layer should not hide platform-specific devices. Track
+optional device families separately: Wii Balance Board and instrument
+extensions; Wii U GamePad camera/microphone/NFC and Wii U Pro controller; PS3
+PlayStation Move, Eye camera, keyboard/mouse, and Blu-ray remote; PS4 DualShock
+4 touch surface, motion, light bar and speaker; PS5 DualSense touch, motion,
+microphone, speaker and adaptive trigger/haptic effects; Xbox accessibility
+controllers, headsets and (where the target SDK permits it) Kinect-era sensors.
+Each requires its own device/API/capability investigation. A device feature
+should never be inferred from the console family or from an SDL gamepad name.
+
+Wii libogc's `WPADData` includes accelerometer/orientation/IR/extension state,
+and its API exposes `WPAD_ControlSpeaker`, `WPAD_SendStreamData`, pairing,
+rumble and MotionPlus controls. The Wii Remote speaker is suited to short,
+low-fidelity effects; it is not a substitute for the game's main audio mix.
+
+Wii U WUT's `VPADStatus` includes touch and motion data and exposes motor and
+LCD controls. `KPADStatus` covers Wiimote-class motion/pointing input. The
+renderer/audio system must separately route a view and mix to the GamePad; the
+GamePad's screen is not just another SDL window. Start with distinct TV and
+DRC render targets and audio buses, then verify frame pacing, sync, device
+sleep/resume, and output selection on actual hardware.
+
+For modern Xbox, Microsoft documents GameInput as the Xbox One and Series
+controller API, with sensor and haptics support; Xbox One GDK titles use
+GameInput as their input API. SDL mappings can still normalize action names,
+but native GameInput should remain available for capability-specific output.
+
+## Bluetooth and controller profiles
+
+Do not begin with one universal Proteus Bluetooth library. Bluetooth hardware,
+system pairing, HID permissions, supported transports, and app-facing APIs are
+controlled by each SDK. SDL mappings solve control layout only. First use
+platform-native pairing and device APIs; add a transport/HID backend only where
+the SDK explicitly permits it and a target test proves it.
+
+Ship an SDL-compatible base mapping set with clear attribution and add Proteus
+profile metadata for display names, glyphs, control labels, dead zones, and
+known capabilities. Keep user profiles outside Engine binaries. Profiles must
+include VID/PID/version matching where possible, tolerate unknown revisions,
+and allow user remapping. Never identify a device from a friendly name alone.
+
+For console targets, prioritize the controllers the platform SDK already
+supports: Wiimote/GameCube on Wii; Wii U GamePad/Wiimote/Wii U Pro through WUT;
+PS3 pads through `cellPad`; XID USB pads on original Xbox; GameInput devices on
+GDK Xbox. Treat generic USB HID and third-party Bluetooth support as separate
+capabilities for each SDK, not as an automatic consequence of compiling SDL.
+
+## Speaker and secondary-display plan
+
+### Wii U GamePad scene structure
+
+Treat the Wii U GamePad as a second display/audio target, not as another
+full-scene root and not as a normal SDL window. Keep one main `SceneTree` and
+add a Wii U-only `GamePadViewport` node that owns a separate `Control` root for
+the DRC layout. For example, the TV scene can own the main game UI while a
+`GamePadViewport` subtree owns inventory, map, or touch controls. The Wii U
+adapter renders that subtree to the DRC and routes its audio bus to the GamePad.
+
+Mark the node and subtree with a `requires_platform: ["wiiu"]` constraint.
+Wii U builds compile the concrete viewport/audio adapter; other platform
+exports prune that marked subtree before code/resource generation, so the
+GamePad-only nodes and their resources are omitted. The editor should keep the
+nodes visible and label them Wii U-only while a non-Wii-U target is selected.
+Do not silently reinterpret a GamePad viewport as a TV viewport. On other
+platforms the rest of the scene continues to build, with a diagnostic listing
+the omitted subtree.
+
+This structure is the planned scene contract; Proteus does not yet have a
+runtime scene loader, multiple display targets, DRC presentation, or target
+audio buses. It must not be presented as working until the Wii U adapter is
+compiled and verified on hardware.
+
+- **Wii Remote speaker:** add an effect-only controller-output API over WPAD.
+  Encode/stream short PCM effects, limit duration/rate, expose device speaker
+  status, and test with the speaker enabled/disabled. Keep game music and
+  narration on the normal audio backend.
+- **Wii U GamePad screen and speakers:** add a display enumeration/selection
+  API and a second presentation target. Add separate TV and DRC audio buses
+  through the platform audio path. Support touch as pointer input. Mark this
+  vertical slice unverified until screen, audio and input work together on
+  hardware; mock/window tests cannot establish DRC streaming correctness.
+- **Controller speaker scripting:** expose an audio output reference containing
+  a route kind and stable device ID (for example, Wii Remote speaker, Wii U
+  GamePad, or a controller speaker when a native backend reports one). Scripts
+  should hold normal node/resource references and pass the selected output to
+  a one-shot playback call. The mixer reports `unsupported` for an absent
+  route; it must not silently send the effect to TV/master audio. Treat Wii
+  Remote output as short low-rate effects and preserve the regular audio bus for
+  music/voice. Add PS4/DualShock 4 and PC/Android controller speaker routes only
+  after the paired device and OS API expose an actual audio-output capability;
+  a gamepad mapping or Bluetooth connection alone is not sufficient evidence.
+- **PS3:** route game audio through PS3 system outputs. Do not add a
+  DualShock 3/SIXAXIS speaker feature; that controller has no built-in speaker.
+- **DS4/DualSense:** if their backends become available, investigate controller
+  speaker, headset, microphone, touch and haptics as distinct output/input
+  features. Do not promise these through a generic SDL mapping.
+
+## Other engine systems still missing
+
+Input breadth alone will not make Proteus a game engine. The next major
+vertical slices are:
+
+1. A fixed-step frame loop, time scaling, pause/focus lifecycle and event
+   dispatch; deterministic input snapshots and optional input recording/replay.
+2. Scene/node ownership and lifecycle, serialization, transforms, groups,
+   signals/events, resource references, and runtime loading. The current sample
+   scene is descriptive JSON, not a scene runtime.
+3. Resource management: asset registry/import pipeline, asynchronous loading,
+   caches/refcounts, streaming, packaging, and platform path abstraction.
+4. Renderer beyond the tested SDL painter-order geometry: depth, blend/scissor,
+   render targets, shader/material pipeline, meshes, lighting, animation,
+   skeletons and per-platform presentation.
+5. Audio beyond one-at-a-time sample playback: channel mixer, buses, effects,
+   looping/streaming, 3D spatialization, device selection and explicit output
+   routing.
+6. Gameplay services: physics/collision, animation state machines, UI/input
+   focus, localization, save data, networking, platform lifecycle, logging and
+   crash diagnostics.
+7. A Controller Lab sample and Editor panels for device status, profile/remap,
+   sensor visualization, rumble/speaker tests, and truthful capability
+   diagnostics.
+
+Proteus also needs to finish its keyboard, mouse, touch, text-entry and
+accessibility input path. Alternate devices should be remappable through the
+same action-map layer, but screen readers, system overlays, microphones, and
+console accessibility services must stay behind platform APIs and capability
+checks.
+
+## Suggested implementation order
+
+1. Define `proteus/input.h` and the C++ service behind it; test Linux with SDL
+   virtual controllers, hot plug, profile loading, action maps and recorded
+   events.
+2. Add SDL GameController mappings, remap persistence and normalized sensor
+   samples. Add Android NDK sensors as a separate adapter and compare units,
+   timestamps and coordinate transforms.
+3. Add GameCube/Wii native WPAD/PAD, then Wii U VPAD/KPAD. Build a Controller
+   Lab executable that reports raw/common state and tests all advertised output.
+4. Add PS3 `cellPad`, pressure inputs, SIXAXIS and rumble; add Move/GEM only as
+   an opt-in extension after camera and hardware validation.
+5. Add Xbox GDK/GameInput and PS4/PS5 adapters only when corresponding SDK
+   access, licensing, toolchain configuration and hardware or emulator
+   validation are available. Keep original Xbox nxdk as its own target.
+6. Add Wii Remote speaker effects and the Wii U two-display/two-audio-bus slice
+   only after controller state and main audio lifecycles are stable.
+
+For every feature, report separately: SDK/API detected, configured, compiled,
+linked, packaged, emulator-tested and hardware-tested. Keep per-device
+capabilities explicit, and do not advertise hardware features solely because
+the controller itself contains them.
+
+## Primary references
+
+- [SDL2 controller mappings](https://wiki.libsdl.org/SDL2/SDL_GameControllerAddMapping)
+- [SDL2 controller sensor API](https://wiki.libsdl.org/SDL2/SDL_GameControllerGetSensorData)
+- [devkitPro libogc WPAD API](https://github.com/devkitPro/libogc/blob/master/gc/wiiuse/wpad.h)
+- [devkitPro WUT VPAD API](https://github.com/devkitPro/wut/blob/master/include/vpad/input.h)
+- [devkitPro WUT KPAD API](https://github.com/devkitPro/wut/blob/master/include/padscore/kpad.h)
+- [OpenOrbis PS4 Pad API](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/blob/master/docs/MD/PS4%20Libraries/Pad.md)
+- [Microsoft GameInput overview](https://learn.microsoft.com/en-us/gaming/gdk/docs/features/common/input/overviews/input-overview)
+- [Microsoft Gamepad sample for Xbox One, Series, and PC](https://learn.microsoft.com/en-us/samples/microsoft/xbox-gdk-samples/gamepad/)
+- [Android NDK sensor API](https://developer.android.com/ndk/reference/group/sensor)
+- [PS5 Payload SDK scope](https://github.com/PS5Dev/PS5SDK)

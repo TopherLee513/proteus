@@ -1,7 +1,7 @@
 include("${CMAKE_CURRENT_LIST_DIR}/HostDepsPins.cmake")
 get_filename_component(PROTEUS_REPO_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(PROTEUS_HOST_PREFIX "${PROTEUS_REPO_DIR}/build/host-deps" CACHE PATH "Installed fetched host libraries")
-set(PROTEUS_HOST_DEPS_BUILD "${PROTEUS_REPO_DIR}/build/host-deps-build" CACHE PATH "Build tree for fetched host libraries")
+set(PROTEUS_HOST_DEPS_BUILD "${PROTEUS_REPO_DIR}/build/_deps/host-deps-build" CACHE PATH "Build tree for fetched host libraries")
 
 function(proteus_ensure_host_deps)
   if(CMAKE_CROSSCOMPILING)

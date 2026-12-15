@@ -1,15 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img" aria-labelledby="title desc">
   <title id="title">Proteus Engine</title>
-  <desc id="desc">A teal transformation mark beside the Proteus Engine wordmark.</desc>
-  <rect width="960" height="240" rx="28" fill="#0c1b37"/>
-  <g transform="translate(24 20)">
-    <circle cx="100" cy="100" r="88" fill="#102746" stroke="#16c5a5" stroke-width="8"/>
-    <path d="M57 126c-18-30-8-76 25-92 30-15 69-3 79 23 9 23-8 40-29 39-18-1-25-14-20-25 4-9 17-12 25-5-6-19-35-23-52-8-20 18-17 52 3 66 24 17 59 8 70-16 8 38-23 72-61 70-29-2-51-21-57-52 11 19 30 28 47 23 11-3 17-12 15-21-2-8-11-12-18-8-8 4-9 14-3 20-16-1-29-7-39-14z" fill="#20d1ad" stroke="#07162f" stroke-width="8" stroke-linejoin="round"/>
-    <path d="M71 47c10-25 26-34 44-29 11 3 17 12 18 23-13-6-23-4-30 7-8 12-7 26 3 37-21-5-38-18-35-38z" fill="#ff654f" stroke="#07162f" stroke-width="7" stroke-linejoin="round"/>
-    <circle cx="132" cy="78" r="7" fill="#fff1c8"/>
-    <path d="M83 145l18-8 17 8-17 9z" fill="#ff654f" stroke="#07162f" stroke-width="5" stroke-linejoin="round"/>
-  </g>
-  <text x="245" y="112" fill="#f2f6fb" font-family="sans-serif" font-size="67" font-weight="700" letter-spacing="2">PROTEUS</text>
-  <text x="250" y="166" fill="#20d1ad" font-family="sans-serif" font-size="30" font-weight="600" letter-spacing="8">ENGINE</text>
-  <path d="M250 188h575" stroke="#ff654f" stroke-width="4" stroke-linecap="round"/>
+  <desc id="desc">A red-eyed armored serpent emblem and Proteus Engine wordmark.</desc>
+  <rect width="960" height="300" rx="30" fill="#111318"/>
+  <path d="M151 27 255 83v85c0 58-41 94-104 119-63-25-104-61-104-119V83z" fill="#22252b" stroke="#e6e1d9" stroke-width="8" stroke-linejoin="round"/>
+  <path d="m151 38 13 93-13 37-13-37z" fill="#e21d35"/>
+  <path d="m66 91 60 12 25 39-51-15-35 18 19-28zM236 91l-60 12-25 39 51-15 35 18-19-28z" fill="#e21d35" stroke="#111318" stroke-width="6" stroke-linejoin="round"/>
+  <path d="m90 137 34-18 27 15 27-15 34 18-21 61-40 39-40-39z" fill="#e9e5dd" stroke="#111318" stroke-width="8" stroke-linejoin="round"/>
+  <path d="m112 156 30 6-20 13zM190 156l-30 6 20 13z" fill="#e21d35"/>
+  <path d="m132 196 19-9 19 9-19 11z" fill="#272a30"/>
+  <text x="310" y="145" fill="#f1eee8" font-family="sans-serif" font-size="78" font-weight="750" letter-spacing="3">PROTEUS</text>
+  <text x="316" y="205" fill="#e21d35" font-family="sans-serif" font-size="31" font-weight="700" letter-spacing="11">ENGINE</text>
+  <path d="M316 228h555" stroke="#e21d35" stroke-width="4" stroke-linecap="round"/>
 </svg>

@@ -367,6 +367,72 @@ for platform in gamecube wii wiiu ps3; do
 done
 ```
 
+## Optional Lua target dependency probe (2026-12-14)
+
+The Engine now has the opt-in `PROTEUS_ENGINE_ENABLE_LUA` CMake option. It
+fetches the official Lua 5.4.9 archive into the Engine binary directory's
+`_deps` folder, verifies its pinned SHA256, builds the modular upstream C
+sources as `Proteus::proteus-lua`, and exports its public headers. The option
+is off by default. The portlib manifest records the same upstream archive and
+hash so SDK builds can use the pinned source independently of an installed
+Lua package. Host Editor dependency caches also live under `_deps`.
+
+On this Linux host, CMake fetched and verified Lua 5.4.9, compiled and linked
+the `proteus-lua` target, and linked the Engine's C++ Lua runtime test. The
+all eight Engine CTests passed, including `lua_runtime` evaluating
+`return 6 * 7` as 42. The linker reports Lua's upstream `tmpnam` warning from
+`loslib.c`; no Lua test failure resulted. The Workbench GUI target built with
+no pending Ninja work, and its `portlib_repos` CTest passed.
+
+The full Linux Engine build completed with Lua enabled. The Engine installed
+into a staging prefix, and an independent `lua` probe found
+`Proteus::proteus-lua` through `find_package` and linked successfully. Target
+executables are never run on the host.
+
+The GameCube, Wii, and Wii U SDK prefixes have no Lua package, so the pinned
+source was compiled directly with each SDK compiler. The PS3 attempt first hit
+a stale ABI fingerprint in its workspace; repeating it with a fresh binary
+directory and workspace configured and built successfully. A C++ consumer
+compiled and linked against the newly built archive on all four platforms.
+For devkitPPC C++ consumers, the probe defines `__STDC_LIMIT_MACROS` before
+including Lua headers so the SDK limits headers expose `LLONG_MAX`. PS3 uses
+the `LUA_USE_C89` integer selection to work around GCC 7's header mode.
+
+For original Xbox, the normal CMake compiler check cannot link because the
+installed `nxdk-link` script cannot find `lld`. Setting
+`CMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY` allowed a library-only configure.
+Lua 5.4.9 compiled and archived as `liblua.lib`, and the C++ consumer compiled.
+Its executable link failed at the same missing `lld` dependency. `LUA_USE_C89`
+is applied to the nxdk Lua target and consumer to avoid unavailable `_popen`,
+`_pclose`, `_fseeki64`, and `_ftelli64` CRT calls; Lua's `io.popen` remains
+unsupported on this target. This is a compile result, not a linked Xbox
+application result.
+
+PS3's SDK prefix contains Lua 5.4.5 headers and `liblua.a`; CMake's `FindLua`
+found both with the PS3 PPU toolchain. The C++ probe exposed a header
+configuration issue: GCC 7's C++ mode does not define `LLONG_MAX` as this Lua
+configuration expects. Defining `LUA_USE_C89` makes the header compile, and a
+static assertion confirms the PS3 Lua integer remains 64-bit. Compilation
+passes, but linking fails: the SDK archive includes both `onelua.c.obj` and
+the per-module Lua objects, which define the same symbols (including `main`).
+Thus the existing PS3 Lua package is detected but not link-usable as-is. No
+target executable was run. Rebuild Lua from the pinned upstream source or
+repair the PS3 port recipe to archive one implementation form only, then
+repeat the link probe. The SDK package's pkg-config metadata calls the library
+`lua-wiiu`, while its installed path is PS3 PPU; this naming mismatch also
+needs cleanup in the port recipe.
+
+The installed PS3 archive probe that exposed duplicate definitions can be
+reproduced with:
+
+```sh
+cmake -S tests/console-render -B build/lua-probe-ps3 -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=ps3 -DPROTEUS_WORKSPACE="$PWD/build/lua-workspace-ps3" \
+  -DPROBE=lua -DCMAKE_BUILD_TYPE=Release
+cmake --build build/lua-probe-ps3 --parallel 2
+```
+
 ## Engine tab, SDK verification status, and Debug output (2026-12-12)
 
 The Workbench now uses one SDK Manager tab bar with Select SDK, SDK Install /
@@ -412,3 +478,211 @@ selected. The new `external_cmake_pipeline` CTest also passed: it configures,
 builds, and installs a local CMake library without Engine linkage or network
 fetching, then checks that an intentional compile error returns a failure and
 compiler output through the shared process runner.
+
+## Textured OBJ sample and Android APK template (2026-12-14)
+
+The Engine rebuilt and installed into the repository-local staging prefix
+`build/render-stage`, then `templates/proteus-game-testbed` configured and
+compiled against that install. With SDL's dummy video/audio drivers, the
+three-frame sample run loaded the mascot PNG, rendered the font, queued WAV
+audio, loaded the 12-triangle OBJ mesh, and submitted its animated textured 3D
+geometry using SDL's software renderer. This validates the sample and bridge
+call path; the dummy renderer output was not visually inspected and is not
+console or hardware evidence. The current bridge still has painter-order 3D
+sorting without depth buffering or clipping.
+
+The Workbench CLI and GUI rebuilt with Linux folder export, Android sample APK
+export, Android ABI-specific build directories/sysroots, and the Android ABI/API
+controls. The Android Gradle template and export action are present but were
+not run. The host has the Android NDK r25b CMake toolchain, but no Gradle
+executable, Android 35 SDK platform, or SDL2 `android-project` Java sources;
+APK creation and device/emulator behavior remain unverified.
+
+The bundled testbed now has a schema-valid `proteus.project` and can be selected
+as the Editor project. Its `proteus_app` CMake target outputs
+`proteus_game_testbed` for desktop/console builds and `libmain.so` for Android.
+The existing Editor export service then staged these sample artifacts:
+
+- Linux: executable folder with assets, scenes, and the project manifest.
+- Wii: `boot.dol` Homebrew Launcher folder with icon, metadata, and assets.
+- Wii U: `app.elf` Homebrew Launcher folder with icon, metadata, and assets.
+  WUT did not produce an RPX, so WUHB was not emitted.
+- PS3: SELF homebrew folder with icon and assets. The PS3 PKG path was not
+  exercised for this sample in this slice.
+
+The cross-builds used fresh `/tmp/proteus-render-<platform>-repo` Workbench
+roots and repository sources via `PROTEUS_DATA_DIR=$PWD`:
+
+```sh
+PROTEUS_DATA_DIR="$PWD" PROTEUS_WORKSPACE=/tmp/proteus-render-wiiu-repo \
+  build/proteus-gui/manager/cli/proteus engine-sample-build wiiu \
+  --name proteus-game-testbed --jobs 2
+PROTEUS_DATA_DIR="$PWD" PROTEUS_WORKSPACE=/tmp/proteus-render-wiiu-repo \
+  build/proteus-gui/manager/cli/proteus export-homebrew wiiu \
+  --name proteus-game-testbed --source "$PWD/templates/proteus-game-testbed" \
+  --export-format homebrew --jobs 2
+```
+
+Equivalent engine-sample-build and export-homebrew commands completed for Wii
+and PS3; Linux `export-desktop` completed against the staged native Engine.
+devkitPPC 16.2.0 compiled the Wii/Wii U Engine and sample; PS3 PPU GCC 7.2.0
+compiled the Engine and sample. Wii U's first sample link failed because the
+devkitPro SDL2_ttf config omitted Brotli decoder archives; Proteus now adds
+those SDK archives for both Wii and Wii U, and the retry linked. PS3 GCC 7.2.0
+did not provide the `std::stoi` API used in the first OBJ reader revision; the
+reader now parses indices without that library call, and the PS3 retry linked.
+The devkitPro SDL2_image and SDL2_net CMake configs still warn that their
+shared-library targets are converted to static on console; builds completed.
+All console evidence ends at compile/link/package generation. No console
+emulator or hardware run was performed.
+
+## Static glTF importer slice (2026-12-14)
+
+Added the Engine `Proteus::proteus-gltf` target, using cgltf v1.15 at exact
+commit `360db1a95480fe102ae9c69b27c5d101167ff5ba`. The Engine build supports a
+local `PROTEUS_CGLTF_SOURCE_DIR` checkout or normal FetchContent retrieval into
+`_deps`; cgltf's MIT license is installed with the Engine package. The importer
+parses/validates glTF and GLB, loads embedded and external buffers, preserves
+the default scene's node hierarchy and local transforms, unpacks static
+triangle/strip/fan positions, normals, UVs, colors and indices, and exposes
+metallic-roughness factors with external base-color image paths. It rejects
+unknown required extensions. The testbed fixture now maps UVs to the sibling
+mascot PNG and imports geometry for its SDL draw path.
+
+Compile evidence: fetched the pinned repository to `/tmp/proteus-cgltf-src`,
+configured and built the Engine importer, installed it to
+`/tmp/proteus-gltf-prefix`, then configured and compiled the testbed against
+that installed package. Cross-target builds also compiled and linked the
+Engine importer and testbed for Wii, Wii U, and PS3 using the available
+devkitPPC/PS3Dev SDKs and Proteus workspace installs. The `--engine-option`
+allowlist now accepts the Engine's local cgltf source override and explicit
+GLTF feature switch. PS3's GCC 7.2 standard library did not expose
+`std::to_string` in this configuration; importer errors now use portable fixed
+messages. The initial PS3 compile failed on those calls, and the retry passed.
+
+The console CMake packages emit development warnings where SDL2 image/network
+or SDL2 themselves declare shared targets for static-only console targets.
+The relevant builds completed after CMake's static substitution. This warning
+deserves package metadata cleanup, but was not a glTF importer failure.
+Commands used for the Linux build:
+
+```sh
+cmake -S engine -B build/gltf-engine \
+  -DPROTEUS_CGLTF_SOURCE_DIR=/tmp/proteus-cgltf-src \
+  -DPROTEUS_ENGINE_BUILD_TESTS=OFF -DPROTEUS_ENGINE_BUILD_EXAMPLES=OFF \
+  -DCMAKE_INSTALL_PREFIX=/tmp/proteus-gltf-prefix
+cmake --build build/gltf-engine --parallel 2
+cmake --install build/gltf-engine
+cmake -S templates/proteus-game-testbed -B build/gltf-sample \
+  -DCMAKE_PREFIX_PATH=/tmp/proteus-gltf-prefix -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/gltf-sample --parallel 2
+```
+
+The sample/importer were compiled and linked on Linux, Wii, Wii U, and PS3; the
+model was not loaded or visually inspected at runtime on any target. No Android
+importer/APK build was run.
+The importer does not decode embedded images, implement PBR shading, animation,
+skinning, morph targets, compressed mesh extensions, or non-triangle line/point
+primitives. The existing SDL renderer remains painter-order only, so general
+3D occlusion is not yet correct.
+
+## Refreshed mascot and startup splash (2026-12-14)
+
+Added the generated transparent Proteus Engine mascot as
+`templates/proteus-game-testbed/assets/icon.png`, refreshed the editable SVG
+wordmark and embedded 16x16 Workbench icon to match its red/charcoal/ivory
+palette, and configured the sample to show the mascot centered on a dark
+background for 1.4 seconds on launch. `--no-splash` bypasses it. The launcher
+export path already prefers `assets/icon.png` when creating platform icons.
+
+The updated sample compiled and linked on Linux, Wii, Wii U, and PS3; assets
+were installed into each temporary Proteus workspace prefix. The host GUI
+target also rebuilt with the changed embedded icon. These builds prove the
+SDL2 startup path compiles for those SDKs, not that the splash was visually
+validated on a display, emulator, or console. No Android APK build or GUI icon
+runtime inspection was performed.
+
+## Proteus scene document builder (2026-12-14)
+
+Added a schema-v1 Proteus scene document model to the host project service and
+Editor workflow. It supports `Node`, `Node2D`, `Node3D`, and `Control` roots,
+bounded child trees, string node properties, safe project-relative scene paths,
+and atomic saves. The Editor can create a scene, make it the project's main
+scene, add child nodes, select/rename/change node types, save, and reopen it.
+The GUI and shared host service compiled with `cmake --build
+build/proteus-gui --target proteus-gui --parallel 1`. No interactive GUI,
+scene-file round-trip, malformed-file, or schema-validator run was performed.
+The Engine does not yet instantiate these documents or show them in the
+viewport; transforms, stable IDs, reparent/reorder, resource lifecycle,
+undo/redo, and runtime scene loading remain open.
+
+## Node inspector anchors and TextureRect display controls
+
+The Node Inspector now edits UI position, size, normalized anchors, pixel
+offsets, and custom minimum size with numeric fields. TextureRect offers a
+project-relative image chooser and four display modes. The SDL2 UI renderer
+resolves anchors against its parent/viewport and implements the aspect modes;
+other graphics backends do not yet draw this UI layer. AudioStreamPlayer can
+store an output route and controller ID; the SDL backend explicitly rejects
+non-main routes because native controller-speaker adapters are not implemented.
+
+- Host Editor rebuilt successfully after the inspector changes.
+- Linux Engine rebuilt successfully with the updated SDL2 UI renderer.
+- Wii, Wii U, and PS3 Engine builds completed with glTF disabled. A first
+  incremental build attempted to fetch cgltf and failed because the environment
+  could not resolve github.com; reconfiguring those build directories with
+  `-DPROTEUS_ENGINE_ENABLE_GLTF=OFF` allowed the builds to complete.
+- The same Engine targets rebuilt after adding shared anchor resolution and
+  explicit audio-route metadata.
+- No emulator or hardware video playback test was run. Console video adapters
+  remain unavailable in Proteus; research and platform-specific next steps are
+  recorded in `docs/video-media-strategy.md`.
+
+## Android NDK environment discovery and compile probe
+
+Configured a fresh Engine build without `PROTEUS_SDK_ROOT`, using the existing
+`ANDROID_NDK_ROOT=/home/topher/bin/android-ndk-r25b` environment variable. The
+Proteus dispatcher resolved
+`/home/topher/bin/android-ndk-r25b/build/cmake/android.toolchain.cmake`, selected
+the NDK Clang 14 compiler for `arm64-v8a` / Android API 24, and compiled and
+linked the Engine core and scene libraries. SDL2 was not found for this NDK
+profile, so this does not verify the SDL-backed runtime, sample APK, Gradle
+packaging, or device execution. The first probe also confirmed that a custom
+`PROTEUS_WORKSPACE` is needed in the restricted build environment; the normal
+default remains `~/.local/proteus`.
+
+## Runtime value types, scene nodes, and SDL2 UI (2026-12-14)
+
+Added Proteus-owned C++17 `Vector2/3/4` math helpers, packed value arrays,
+`Array`, insertion-ordered `Dictionary`, the first dynamic `Variant` subset,
+component attachments, and a parent/child `Node` tree. Added `NodeUI`,
+`TextureRect`, `Button`, `AudioStreamPlayer`, `VideoStream`, and
+`VideoStreamPlayer`, plus the `proteus-scene` and `proteus-ui-sdl2` Engine
+targets. The SDL2 UI layer draws image-backed `TextureRect` and text Buttons,
+and dispatches pointer/touch coordinates. The testbed `--menu` sample creates
+logo, Start/Exit, and WAV player nodes; the Editor scene document is not yet
+loaded by the Engine.
+
+- Linux Release Engine configured, compiled, installed, and the sample linked
+  against the installed package. `SDL_VIDEODRIVER=dummy
+  SDL_AUDIODRIVER=dummy ./build/proteus-menu-linux/proteus_game_testbed --menu
+  --frames 5` exited 0 after loading the mascot and font, constructing/rendering
+  the menu, and starting WAV playback.
+- Wii and Wii U Release Engines compiled/installed; the sample linked as
+  32-bit big-endian PowerPC ELFs with devkitPPC GCC 16.2.0.
+- PS3 Debug Engine compiled/installed; the sample linked as a 64-bit big-endian
+  PowerPC ELF with PS3Dev PPU GCC 7.2.0. This build used
+  `PROTEUS_ENGINE_ENABLE_GLTF=OFF` because the pinned cgltf checkout was not
+  available offline.
+- Engine and sample cross builds stop at compile/link/artifact inspection.
+  Wii/Wii U/PS3 menu output, SDL accelerated rendering, controller mapping,
+  and audio output have not been run on an emulator or device. Wii U and Wii
+  have SDL2_mixer in the selected SDK; PS3 has no mixer target and uses the
+  SDL2 queued WAV path. MP3 needs a target mixer/decoder. FFmpeg was disabled;
+  video is unavailable on these profiles.
+- Host `proteus-gui` also rebuilt successfully after adding the new scene node
+  choices and resource-path inspector fields. No interactive UI check was run.
+
+This is not full Godot type/Variant compatibility, not an archetype ECS, and
+not runtime loading of the Editor's scene JSON. Native GX/GX2/RSX UI renderers
+and asynchronous audio/video stream players remain open.

@@ -1,0 +1,133 @@
+# File format dependencies and Godot reuse plan
+
+**Status: research and roadmap only.** This document does not add parsers,
+portlibs, Godot source, or shader compilers. The existing Proteus cgltf
+importer and its recorded compile results are the only Engine parser slice in
+this plan. Godot-specific work remains behind the Runtime and Workbench alpha
+gates in [AGENTS.md](../AGENTS.md).
+
+## Dependency availability found in this checkout
+
+The SDK Manager must keep “present in an SDK prefix” separate from “found by
+CMake,” “consumer linked,” and “feature works at runtime.” These are the
+current observations from the local SDK trees and verification notes:
+
+| Target or SDK family | JSON | XML | INI | glTF |
+| --- | --- | --- | --- | --- |
+| Linux host | Host dependency pins include JsonCpp and nlohmann/json. The Proteus cgltf importer and testbed compile/link. | No Proteus TinyXML2 target is wired. | No selected dependency or target is wired. | cgltf 1.15 importer compile/link recorded. |
+| GameCube / Wii / Wii U | Local `/opt/devkitpro/portlibs/ppc` contains JsonCpp headers/archive. The catalog has a shared `ppc-jsoncpp` recipe; Wii, Wii U, and PS3 JSON testbed compile/link evidence is recorded, but the Engine does not expose a common JSON target yet. | Local shared PPC portlibs contain TinyXML2 10 and Mini-XML. TinyXML2 is not yet a Proteus recipe or Engine target. | No package found in the inspected prefixes. | cgltf importer and testbed compile/link recorded for Wii and Wii U. No target runtime parse/render check. |
+| PS3 / PSL1GHT | Local PPU portlibs contain json-c (`libjson-c.a`). JSON testbed also compiles reviewed JsonCpp source with a local compatibility header; no installed JsonCpp port is recorded. | No TinyXML2 or Mini-XML package found in the inspected PPU prefix. | No package found in the inspected prefix. | cgltf importer and testbed compile/link recorded; no target runtime parse/render check. |
+| PSP / Vita | JsonCpp source recipes are present in the catalog, but no Proteus consumer-link evidence is recorded. | Not audited. | Not audited. | Not audited. |
+| Android / Windows / WebAssembly / original Xbox / Xbox 360 | No cross-target common format-provider status is recorded. Host availability does not prove target availability. | Not audited. | Not audited. | Not audited beyond the host and console results above. |
+| Switch / 3DS / PS2 / PS4 / Dreamcast and other experimental profiles | Not audited per SDK. | Local devkitPro 3DS/Switch portlib trees include TinyXML2 files, but this is only local prefix evidence. | Not audited. | Not audited. |
+
+`recipes/portlibs.json` already records JsonCpp upstream and selected devkitPro,
+PSP, and Vita package recipes. The catalog is metadata, not a package build
+system: it does not by itself install, compile, link, or validate those
+dependencies. The available devkitPro package catalog is maintained in
+[devkitPro/pacman-packages](https://github.com/devkitPro/pacman-packages).
+
+## Proposed parser and asset choices
+
+| Format | First candidate | Why / constraints | Planned evidence before marking usable |
+| --- | --- | --- | --- |
+| JSON (`.json`) | Keep JsonCpp as the first compiled C++ candidate; retain nlohmann/json as a header-only alternative for small consumers. Choose one public Engine-facing interface before scene/resource APIs stabilize. | JsonCpp 1.9.6 is already host-pinned; the local PPC SDK has JsonCpp 1.9.5, so version and discovery differ. nlohmann/json 3.11.3 is already host-pinned and MIT, but template compile cost, memory use, exceptions, and old SDK compiler behavior need measurement. PS3's installed json-c is a C API option, not the selected C++ API. | Parse/write round trips, malformed input, Unicode, number ranges, big-endian behavior, heap limits, and a separately linked target consumer for each SDK. |
+| XML (`.xml`) | TinyXML2, built as a static Proteus portlib when no compatible SDK package is available. | Local devkitPPC has TinyXML2 10.0.0. Avoid adding both TinyXML and RapidXML without distinct use cases. RapidXML is an older header-only parser and should be treated as a compatibility-only candidate. Mini-XML is present in the PPC SDK but has different API and licensing terms; audit before adopting. | Build from pinned source or validate SDK package provenance, parse/write fixture, malformed and entity handling, encoding, static link, and notice bundle per target. |
+| INI (`.ini`, `.cfg`) | A small, pinned parser such as inih, wrapped by a Proteus C++ interface; alternatively use a minimal documented Proteus parser if only simple key/value sections are needed. | No INI port is currently recorded or found in the inspected SDK prefixes. Define duplicate-key, comment, encoding, and value-conversion behavior rather than inheriting platform-specific configuration rules. | Compile and link the parser and consumer on each target; test sections, comments, duplicate keys, escapes, and malformed files. |
+| glTF 2.0 (`.gltf`, `.glb`) | Keep the current cgltf 1.15 importer. Do not add TinyGLTF unless a concrete missing capability justifies its additional JSON/STB dependency graph. | The existing parser/importer builds on Linux, Wii, Wii U, and PS3. The current importer is a static-mesh slice, not full glTF rendering. Godot's `modules/gltf` is an Engine/editor module using Godot types and resource/import APIs; it is not a drop-in standalone parser. Study specific code only after file-level license and dependency review. | Keep the existing compile/link matrix; add fixture imports and output validation, texture decoding, node transform tests, malformed/extension cases, and runtime display checks by target. |
+| Images, audio, fonts, mesh, archives | Continue SDL2_image, SDL2_mixer/SDL2 audio, SDL2_ttf/FreeType, OBJ sample loader, and zlib where SDK ports exist. Assess ZIP/PCK separately for future Godot project/resource compatibility. | A file extension is not support by itself: decoding, color space, streaming, memory use, endian conversion, license, and target link closure matter. Godot `.tscn`/`.tres` are not JSON or XML and need Godot Variant/resource serialization semantics. | Test each codec and container independently; record exact input subset and output/platform evidence. Never mark a format supported because its filename parser accepts it. |
+
+The current targets can consume external dependencies through the SDK's own
+portlibs or a Proteus-owned sysroot overlay. Do not write into vendor SDK
+directories. For an SDK package, record package/version/architecture/license
+and verify CMake and pkg-config paths are target-only. For a source build,
+pin the upstream revision and hash, build into a temporary prefix, link a
+separate consumer, then publish to that target's managed sysroot. Missing
+optional parsers must not break unrelated builds.
+
+## Per-platform feature decision
+
+Each project import and export should produce a feature requirement set from
+its scenes, resources, and build options. Each platform profile should report
+format and renderer capabilities with distinct states: `available`,
+`source-buildable`, `compile-tested`, `link-tested`, `runtime-tested`, or
+`unsupported`, plus the evidence and reason. “Detected package” is not a
+supported feature state.
+
+Before configure/export, compare required project features with the selected
+profile. Reject the requested target with a direct list of unsupported items
+when the project needs a missing parser, codec, renderer operation, or shader
+stage. Do not silently remove content, replace a requested material, or claim
+the project is portable because the generic runtime compiles. Keep optional
+dependencies optional for projects that do not use them.
+
+## Godot source reuse and port plan
+
+Godot Engine code is MIT-licensed, but the Godot source tree includes
+third-party components with separate licenses and attribution. Reuse therefore
+requires a file/module-level source and license inventory plus shipped notices;
+the engine license does not erase third-party terms. Keep a separate Godot
+integration repository or isolated source worktree. Do not turn Proteus Engine
+or the Workbench into an implicit Godot fork.
+
+Prefer this sequence after both alpha gates:
+
+1. Re-evaluate the chosen Godot upstream version. The current roadmap names
+   4.3, but its documentation now marks that version unsupported; pin the
+   exact source commit and API before port work starts.
+2. Add the generic SCons build adapter and build host tools natively. Godot's
+   own build uses SCons; a CMake toolchain profile alone is not enough.
+3. Audit and compile isolated leaf code first (for example parser/format
+   routines), preserving Godot copyright/license notices and every bundled
+   dependency's terms. A `godot-cpp` binding archive is only an extension API,
+   not the Godot runtime or scene system.
+4. Prototype a Godot-project importer that converts a declared, bounded subset
+   of `.tscn`, `.tres`, resources, and project settings into Proteus-owned
+   scene/resources. Unknown node classes, scripts, importers, or required
+   features must produce diagnostics and an unsupported result.
+5. Only if the source/build audit succeeds, create platform OS, filesystem,
+   display, input, audio, threading, resource/PCK, and packaging adapters for
+   Wii U and PS3. Keep each adapter and feature behind independent per-platform
+   probes; no target inherits support from another target.
+6. Run the same minimal scene and import corpus through desktop, Wii U, and
+   PS3 builds. Separate configure, compile, link, package, emulator, and
+   hardware evidence. Do not promise arbitrary Godot projects or full Godot
+   compatibility.
+
+Godot 4's Compatibility renderer still targets OpenGL 3.3 / OpenGL ES 3.0 (or
+WebGL 2); it is not an abstract renderer that can be pointed at GX2 or RSX.
+Godot's own shading language is GLSL-like and is translated through renderer-
+specific compiler paths. Reusing the parser does not produce native console
+shader binaries or solve GPU state, uniforms, texture formats, synchronization,
+or presentation. The Godot 4.3 `GLTFDocument` source uses Godot `FileAccess`,
+`JSON`, `Node3D`, mesh, material, and texture resource types; its module also
+registers Editor import/export classes. Treat reuse as a source-porting project,
+not as linking a self-contained glTF library.
+
+### Shader plan by graphics backend
+
+| Backend | Research finding | Planned support boundary |
+| --- | --- | --- |
+| Linux / Android GLES | Godot Compatibility emits shaders for OpenGL/GLES; Proteus can use this as the reference for a restricted shader language. | First prove Godot shading-language parsing and a documented GLSL/GLES subset; reject unsupported built-ins and stages. |
+| Wii U GX2 | [CafeGLSL](https://github.com/Exzap/CafeGLSL) is a community Mesa-derived GLSL-to-GX2 compiler. Its documentation supports offline `.gsh` compilation and notes no geometry, compute, or tessellation shaders and GX2 uniform-mode constraints. It is a promising candidate, not yet evaluated or integrated by Proteus. | Prototype host-side GLSL-to-GX2 shader compilation, package `.gsh` plus reflection/uniform metadata, load through WUT, and verify simple vertex/fragment materials. Do not claim Godot renderer compatibility until shader semantics and runtime pipeline work. |
+| PS3 RSX | PSL1GHT documents `.vcg`/`.fcg` to RSX shader binaries through the discontinued proprietary NVIDIA Cg Toolkit, which is not included in PS3DEV. | Treat general user shader compilation as blocked until a redistributable, licensed compiler or validated open implementation exists. Permit only reviewed precompiled shader assets or a deliberately limited fixed-material path in the meantime. |
+| Wii/GameCube GX | GX is a fixed-function pipeline with TEV-style material stages, not a programmable GLSL target. | Map a documented subset of unlit/textured/fixed-function materials. Reject custom Godot shaders and unsupported effects; no GLSL compiler claim. |
+
+For all console shader outputs, compile on the host during build/export, pin the
+tool version and shader source hash, package target-specific binaries, and
+record reflection and compiler logs. Never download or execute a shader
+compiler from a project at runtime. Validate output with a linked sample and
+target/emulator; compilation alone is not rendering support.
+
+## Research references
+
+- [Godot 4.3 license compliance](https://docs.godotengine.org/en/4.3/about/complying_with_licenses.html)
+- [Godot 4.3 SCons build system](https://docs.godotengine.org/en/4.3/contributing/development/compiling/introduction_to_the_buildsystem.html)
+- [Godot 4.3 internal rendering architecture](https://docs.godotengine.org/en/4.3/contributing/development/core_and_modules/internal_rendering_architecture.html)
+- [Godot 4.3 shading language](https://docs.godotengine.org/en/4.3/tutorials/shaders/shader_reference/shading_language.html)
+- [Godot 4.3 GLTFDocument source](https://github.com/godotengine/godot/blob/4.3/modules/gltf/gltf_document.cpp)
+- [Godot 4.3 GLTF module registration](https://github.com/godotengine/godot/blob/4.3/modules/gltf/register_types.cpp)
+- [Godot 4.3 Compatibility renderer system requirements](https://docs.godotengine.org/en/4.3/about/system_requirements.html)
+- [devkitPro package recipes](https://github.com/devkitPro/pacman-packages)
+- [wut shader loading helpers](https://github.com/devkitPro/wut/blob/master/libraries/libwhb/src/gfx_shader.c)
+- [PSL1GHT shader compiler requirements](https://github.com/ps3dev/PSL1GHT#optional-dependencies)

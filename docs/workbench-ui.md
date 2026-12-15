@@ -37,8 +37,9 @@ maintainer's [dock persistence guidance](https://github.com/ocornut/imgui/issues
 - Turn Project Files into a navigable tree with search, file open, and asset
   previews. It currently lists only the project root.
 - Replace the viewport placeholder with an actual scene preview when the
-  runtime can render editor scenes. Scene Tree and Node Inspector are currently
-  informational placeholders, not scene-editing tools.
+  runtime can instantiate/render editor scenes. The Scene Tree and Inspector
+  now edit the initial schema-v1 document (root choices, child nodes, names,
+  and types), but do not create live Engine objects.
 - Show SDK health as steps (path found, toolchain found, compiler probe passed,
   Engine built) and link each failed step to its relevant manager screen.
 - Add keyboard shortcuts and accessible labels for common project and build

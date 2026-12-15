@@ -28,30 +28,38 @@ separate windows. Output can be hidden to give the central viewport more room;
 panels can be moved, resized, docked, and tabbed. The viewport is not yet a
 running game preview. Layout is stored in the Proteus workspace; machine SDK
 paths, credentials, and build directories do not belong in the shared manifest.
-`docs/proteussdk-projects.md` defines the current version 1 manifest and the
-remaining scene model work.
+`docs/proteussdk-projects.md` defines the current version 1 manifest and scene
+document/editor workflow.
 
 The default `proteus --init` scaffold now links `Proteus::proteus-sdl2` and
 creates a window/renderer executable, copies the sample asset bundle, and
 installs assets beside the executable. The game testbed bundles an original
 mascot PNG, PCM WAV, DejaVu Sans font plus license, JSON, and glTF fixtures.
 Image/font/audio paths use the installed Engine support modules where present;
-native SDL2 WAV playback remains available without SDL2_mixer. The scene JSON
-documents intended node/resource relationships, but scene parsing and runtime
-Node instantiation are still future work.
+native SDL2 WAV playback remains available without SDL2_mixer. The sample scene
+JSON documents intended node/resource relationships, but loading that document
+into the runtime is still future work.
 
 Scenes use a Godot-inspired parent/child node tree, with Proteus-owned types
-and serialization. Initial root choices are empty `Node`, `Node2D`, `Node3D`,
-and `Control` (UI). Child nodes/resources can represent sprites, textures,
-audio players and other engine objects. This is a design direction, not an
-implemented scene editor or a claim of Godot file/API compatibility. Define
-stable ownership, lifecycle, coordinate, serialization and resource-reference
-rules before committing a public scene format. Keep Godot and godot-cpp
-integration downstream of the two alpha gates.
+and serialization. The Editor now creates/saves schema-v1 documents with
+`Node`, `Node2D`, `Node3D`, and `Control` roots; it can add child nodes and edit
+their names/types. This host-side document workflow does not instantiate Engine
+objects or drive the viewport. Stable ownership, lifecycle, coordinate,
+serialization, and resource-reference rules remain open. Keep Godot and
+godot-cpp integration downstream of the two alpha gates.
+
+The Engine now has a Proteus-owned typed value subset (`Vector2/3/4`, packed
+arrays, `Array`, `Dictionary`, and `Variant`), component attachment, a parent-
+child Node hierarchy, and an SDL2 UI layer for `TextureRect` and `Button`.
+`AudioStreamPlayer` supports queued WAV and optional SDL2_mixer formats;
+`VideoStreamPlayer` remains an optional synchronous FFmpeg path and is
+unavailable on the current console profiles. The game testbed's `--menu` mode
+constructs a sample menu in C++; its `.scene.json` is still editor data, not a
+runtime-loaded scene. See [runtime scene/UI](docs/runtime-scene-ui.md).
 
 ## Engine and rendering direction
 
-Use SDL2 as the default platform layer for video, presentation, input, and audio where the target port implements them. Prefer the port's accelerated renderer and retain software rendering as a fallback. Use the same game testbed to establish a baseline for frame presentation, controller input, PNG, WAV and MP3 playback, JSON parsing, and glTF asset loading. Keep a target and feature matrix with separate compile, link, package, and device results.
+Use SDL2 as the default platform layer for video, presentation, input, and audio where the target port implements them. Prefer the port's accelerated renderer and retain software rendering as a fallback. The game testbed has an OBJ fallback and compiles against a cgltf-backed static glTF importer for triangle geometry, transforms, UVs, vertex colors, and base-color references. Linux, Wii, Wii U, and PS3 importer/sample compile-link evidence is recorded; actual glTF runtime output remains unverified. Keep a target and feature matrix with separate compile, link, package, and device results.
 
 Prioritize Linux, Wii U, and PS3 for the renderer path. Follow with the existing Wii, GameCube, Android, Windows, Xbox, and Xbox 360 toolchain work as SDKs and SDL2 ports permit. Evaluate WebAssembly as a separate target with its own browser input, audio, and asset-loading behavior. Keep native GX, GX2, and RSX rendering optional for features beyond SDL_Renderer. The raylib native adapters start with color conversion and clear on a caller-owned target.
 
@@ -64,7 +72,26 @@ types and document their layout, coordinate conventions, serialization, and
 ownership. Evaluate adapters for Godot types and `godot-cpp` in the downstream
 Godot integration after both alpha gates pass.
 
-The Project Editor is the primary screen. Its target picker is restricted to Linux, Wii, Wii U, and PS3, the targets with recorded compile/link evidence. Its **Project** menu builds the Engine, project, or both; an inline **Build Engine** button appears until the Engine package is installed for the selected target. **Managers → SDK Manager** opens the secondary SDK workspace, with SDK discovery/selection and install/update operations. **Managers → Portlibs** opens a separate package inventory/catalog screen. Portlib source recipe builds remain unavailable until the Manager has a safe staged build service. Green status means the selected profile passed its C/C++ compile, link, and target-architecture probe; it does not mean package, emulator, or hardware validation passed. Use `recipes/sdk_manifest.json` as the setup metadata source and `docs/platforms/sdk-management.md` for user guidance.
+Common file formats need a platform-scoped dependency plan before scene/resource
+loading grows. The local SDK audit found JsonCpp/TinyXML2 in shared devkitPPC
+portlibs, json-c in the PS3 prefix, and compile evidence for the existing cgltf
+importer on Linux/Wii/Wii U/PS3. INI support and consistent per-target parser
+selection are still open; a discovered archive or source recipe is not a
+validated Engine capability. Track exact package, build, link, and runtime
+status in [the file-format dependency matrix](docs/file-format-dependencies.md).
+
+Godot remains a planned post-alpha integration, not an implementation target
+for the current Engine. Research indicates that Godot's MIT license permits
+reuse with notice preservation, while its third-party code has separate terms;
+its SCons build, resource systems, and renderer are not drop-in CMake libraries.
+Audit individual modules and license/build constraints before cherry-picking.
+The GLTF module is not standalone. Godot's Compatibility renderer targets
+OpenGL/GLES, so GX2 and RSX need distinct shader compilers/backends. CafeGLSL is
+a Wii U GX2 compiler candidate; PS3's documented PSL1GHT shader flow depends on
+the discontinued proprietary Cg Toolkit. The matrix records a restricted
+per-backend shader plan and explicit reject behavior for unsupported features.
+
+The Project Editor is the primary screen. Its target picker includes Linux, Android, Wii, Wii U, and PS3; Android APK export has additional Gradle/SDK prerequisites. Its **Project** menu builds the Engine, project, or both; an inline **Build Engine** button appears until the Engine package is installed for the selected target. **Managers → SDK Manager** opens the secondary SDK workspace, with SDK discovery/selection and install/update operations. **Managers → Portlibs** opens a separate package inventory/catalog screen. Portlib source recipe builds remain unavailable until the Manager has a safe staged build service. Green status means the selected profile passed its C/C++ compile, link, and target-architecture probe; it does not mean package, emulator, or hardware validation passed. Use `recipes/sdk_manifest.json` as the setup metadata source and `docs/platforms/sdk-management.md` for user guidance.
 
 Initial ProteusSDK target-build templates live in `templates/proteussdk/build_profiles.json` for Linux, Android, Wii U, and PS3. They capture SDK requirements, CMake dispatcher arguments, configurations, and artifact/packaging boundaries; they are not yet consumed by the Workbench. Keep project identity portable and resolve machine paths from selected SDK profiles. Godot Editor export templates for Wii U/PS3 remain downstream of the alpha gate.
 

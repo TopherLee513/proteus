@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "project": {
+    "title": "Proteus Engine Testbed",
+    "description": "Portable SDL2 sample covering texturing, an OBJ mesh, WAV audio, font rendering, input, and optional media probes.",
+    "version": "0.1.0",
+    "author": "Proteus Engine contributors",
+    "license": "MIT",
+    "type": "game",
+    "engine": "ProteusEngine",
+    "engine_version": "0.0.9",
+    "application_id": "PROTEUS01",
+    "language": "C++17",
+    "entry_point": "main.cpp",
+    "main_scene": "scenes/main.scene.json"
+  },
+  "assets": {
+    "roots": ["assets", "scenes"]
+  },
+  "build": {
+    "system": "CMake",
+    "target": "proteus_app",
+    "default_configuration": "Release"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proteus Scene Document",
+  "description": "Initial Proteus-owned scene tree document. Not compatible with Godot scene files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "root"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "root": { "$ref": "#/$defs/rootNode" }
+  },
+  "$defs": {
+    "nodeBase": {
+      "type": "object",
+      "required": ["type", "name"],
+      "properties": {
+        "type": {
+          "enum": ["Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D"]
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/childNode" }
+        }
+      },
+      "patternProperties": {
+        "^(?!type$|name$|children$)[A-Za-z_][A-Za-z0-9_]*$": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "rootNode": {
+      "allOf": [
+        { "$ref": "#/$defs/nodeBase" },
+        { "properties": { "type": { "enum": ["Node", "Node2D", "Node3D", "Control"] } } }
+      ]
+    },
+    "childNode": { "$ref": "#/$defs/nodeBase" }
+  }
+}

@@ -41,3 +41,10 @@ Configure another probe build with `-DPROBE=raylib`,
 target. This exercises raylib's own SDL desktop platform layer and its
 OpenGL-based draw path at link time. Hardware execution is needed to validate
 graphics context creation and presentation.
+
+Enable `-DPROTEUS_ENGINE_ENABLE_LUA=ON` when building the Engine. For an
+installed package, configure a separate probe with `-DPROBE=lua` and link
+`Proteus::proteus-lua`. For SDK compile/link checks before a full Engine install,
+also pass `-DPROTEUS_LUA_INCLUDE_DIR=/path/to/lua/src` and
+`-DPROTEUS_LUA_LIBRARY=/path/to/liblua.a`. This verifies target compilation
+and link integration only; the target executable is never run on the host.

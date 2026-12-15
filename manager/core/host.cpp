@@ -132,9 +132,21 @@ static fs::path platform_dir(const std::string& platform) {
  if (platform.rfind("xbox360-", 0) == 0) return fs::path("xbox360") / platform.substr(8);
  return platform;
 }
-fs::path Workspace::prefix(const Profile& p) const { return sysroot_root() / "platforms" / platform_dir(p.platform); }
-fs::path Workspace::ensure_sysroot(const Profile& p) const {
- auto path = prefix(p);
+static void validate_android_abi(const std::string& abi) {
+ if (abi.empty()) return;
+ if (abi != "arm64-v8a" && abi != "armeabi-v7a" && abi != "x86" && abi != "x86_64")
+  throw std::runtime_error("Unsupported Android ABI: " + abi);
+}
+fs::path Workspace::prefix(const Profile& p, const std::string& variant) const {
+ auto path = sysroot_root() / "platforms" / platform_dir(p.platform);
+ if (p.platform == "android" && !variant.empty()) {
+  validate_android_abi(variant);
+  path /= variant;
+ }
+ return path;
+}
+fs::path Workspace::ensure_sysroot(const Profile& p, const std::string& variant) const {
+ auto path = prefix(p, variant);
  fs::create_directories(path / "include");
  fs::create_directories(path / "lib" / "pkgconfig");
  fs::create_directories(path / "share" / "pkgconfig");
@@ -185,7 +197,7 @@ std::vector<std::string> Workspace::sysroots() const {
  names.erase(std::unique(names.begin(), names.end()), names.end());
  return names;
 }
-fs::path Workspace::build(const Profile& p,const Project& j)const{id(p.platform);id(j.name);id(j.config);return root/"_build"/p.platform/j.name/j.config;}
+fs::path Workspace::build(const Profile& p,const Project& j)const{id(p.platform);id(j.name);id(j.config);auto path=root/"_build"/p.platform;if(p.platform=="android"){validate_android_abi(j.android_abi);path/=j.android_abi;}return path/j.name/j.config;}
 fs::path Workspace::sdk_dir(const Profile& p)const{id(p.platform);return root/"sdks"/p.platform;}
 fs::path Workspace::toolchain_file() const { return root/"toolchain"/"Proteus.cmake"; }
 static void copy_dir(const fs::path& from, const fs::path& to) {
@@ -201,7 +213,8 @@ static void copy_dir(const fs::path& from, const fs::path& to) {
   }
 }
 void Workspace::install_toolchain(Log log) const {
-  const fs::path source = proteus_data_dir() / "proteus-toolchain";
+  const fs::path downloaded = root / "sources" / "proteus" / "proteus-toolchain";
+  const fs::path source = fs::is_directory(downloaded) ? downloaded : proteus_data_dir() / "proteus-toolchain";
   copy_dir(source/"toolchains", root/"toolchain"/"toolchains");
   copy_dir(source/"modules", root/"toolchain"/"modules");
   std::ofstream shim(toolchain_file());
@@ -256,8 +269,26 @@ static bool compiler_runs(const Profile& p, Log log) {
   return false;
 }
 std::vector<InstalledPort> Workspace::installed(const Profile& p) const {
- std::vector<InstalledPort> out; auto dir=prefix(p)/"manifests"; if(!fs::is_directory(dir))return out;
- for(const auto& e:fs::directory_iterator(dir)) { if(e.path().extension()!=".port")continue; std::ifstream f(e.path()); InstalledPort x; if(!(f>>std::quoted(x.name)>>std::quoted(x.config)))continue; std::string path; while(f>>std::quoted(path)){++x.files;if(!fs::exists(prefix(p)/path))++x.missing;} out.push_back(x); }
+ std::vector<InstalledPort> out;
+ std::vector<std::pair<fs::path,std::string>> prefixes;
+ const auto base=prefix(p);
+ if(p.platform=="android"&&fs::is_directory(base)) {
+  for(const auto& entry:fs::directory_iterator(base))
+   if(entry.is_directory())prefixes.emplace_back(entry.path(),entry.path().filename().string());
+ }
+ if(prefixes.empty())prefixes.emplace_back(base,std::string{});
+ for(const auto& item:prefixes) {
+  const auto dir=item.first/"manifests";
+  if(!fs::is_directory(dir))continue;
+  for(const auto& e:fs::directory_iterator(dir)) {
+   if(e.path().extension()!=".port")continue;
+   std::ifstream f(e.path());InstalledPort x;
+   if(!(f>>std::quoted(x.name)>>std::quoted(x.config)))continue;
+   if(!item.second.empty())x.config+=" ["+item.second+"]";
+   std::string path;while(f>>std::quoted(path)){++x.files;if(!fs::exists(item.first/path))++x.missing;}
+   out.push_back(x);
+  }
+ }
  std::sort(out.begin(),out.end(),[](const auto& a,const auto& b){return a.name<b.name;});return out;
 }
 int Workspace::execute(const std::string& action,const Profile& input,const Project& j,Log log)const{
@@ -275,6 +306,38 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   p.kind="archive";return execute("sdk-catalog-install",p,j,log);
  }
  if(action=="sdk-list"){for(auto& r:sdk_catalog())log(r.platform+" | "+r.name+" | "+r.url+" | "+r.group+"\n");return 0;}
+ if(action=="proteus-source-install"){
+  const auto sources=root/"sources";
+  const auto destination=sources/"proteus";
+  const auto stage=sources/"proteus.partial";
+  if(fs::exists(destination)||fs::exists(stage))throw std::runtime_error("Proteus source destination already exists; inspect it before retrying: "+destination.string());
+  fs::create_directories(sources);
+  const std::string repository="https://github.com/" PROTEUS_GITHUB_REPOSITORY ".git";
+  log("Downloading Proteus source only; CMake and build scripts will not be run.\nRepository: "+repository+"\nDestination: "+destination.string()+"\n");
+  int rc=run({"git","clone","--depth","1","--",repository,stage.string()},log);
+  if(rc)return rc;
+  if(!fs::is_regular_file(stage/"engine/CMakeLists.txt")||!fs::is_regular_file(stage/"proteus-toolchain/toolchains/Proteus.cmake"))
+    throw std::runtime_error("Downloaded repository is missing the Proteus Engine or toolchain source; partial checkout retained at "+stage.string());
+  std::string commit;
+  rc=run({"git","-C",stage.string(),"rev-parse","HEAD"},[&](const std::string& chunk){commit+=chunk;});
+  if(rc)return rc;
+  fs::rename(stage,destination);
+  log("Proteus source installed at "+destination.string()+"\nResolved commit: "+commit);
+  return 0;
+ }
+ if(action=="proteus-release-check"){
+  const std::string endpoint="https://api.github.com/repos/" PROTEUS_GITHUB_REPOSITORY "/releases?per_page=100";
+  std::string body;
+  const int rc=run({"curl","--fail","--silent","--show-error","--proto","=https","--header","Accept: application/vnd.github+json",endpoint},[&](const std::string& chunk){body+=chunk;});
+  if(rc)return rc;
+  Json::Value releases;std::istringstream input(body);input>>releases;
+  if(!releases.isArray())throw std::runtime_error("GitHub did not return a release list for "+endpoint);
+  const std::vector<std::pair<std::string,std::string>> channels{{"editor-v","Editor"},{"toolchain-v","Toolchain"},{"engine-v","Engine"}};
+  auto version_key=[](std::string value){std::vector<unsigned long long> parts;std::size_t pos=0;while(pos<value.size()){while(pos<value.size()&&(value[pos]<'0'||value[pos]>'9'))++pos;if(pos==value.size())break;unsigned long long number=0;while(pos<value.size()&&value[pos]>='0'&&value[pos]<='9'){number=number*10+static_cast<unsigned>(value[pos]-'0');++pos;}parts.push_back(number);}return parts;};
+  auto newer=[&](const std::string& candidate){const auto lhs=version_key(candidate),rhs=version_key(PROTEUS_RELEASE_VERSION);return std::lexicographical_compare(rhs.begin(),rhs.end(),lhs.begin(),lhs.end());};
+  for(const auto& channel:channels){bool found=false;for(const auto& release:releases){if(!release.isObject())continue;const auto tag=release.get("tag_name","").asString();if(tag.rfind(channel.first,0)!=0)continue;found=true;const auto version=tag.substr(channel.first.size());const auto url=release.get("html_url","").asString();log(channel.second+" release "+tag+(newer(version)?" — update available":" — current or older")+"\n  "+url+"\n");break;}if(!found)log("No "+channel.second+" release found (expected tag prefix "+channel.first+").\n");}
+  return 0;
+ }
  if(action=="repos"){
   auto repos=load_portlib_repos(portlib_manifest_path());
   log("Portlib manifest: "+portlib_manifest_path().string()+"\n");
@@ -327,9 +390,9 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
    return run({"curl","--fail","--silent","--show-error","--proto","=https","--header","Accept: application/vnd.github+json","https://api.github.com/repos/"+repo+"/releases?per_page=5"},log);
   }throw std::runtime_error("No catalog entry");
  }
- if(action=="sysroot"){auto path=ensure_sysroot(p);log("Sysroot: "+path.string()+"\nInstall prefix for libraries this manager compiles. Later configures search this prefix. Vendor SDK sysroots stay separate.\n");log("JSON dependencies: jsoncpp "+std::string(PROTEUS_JSONCPP_VERSION)+" and nlohmann-json "+std::string(PROTEUS_NLOHMANN_JSON_VERSION)+"\n");return 0;}
+ if(action=="sysroot"){auto path=ensure_sysroot(p,j.android_abi);log("Sysroot: "+path.string()+"\nInstall prefix for libraries this manager compiles. Later configures search this prefix. Vendor SDK sysroots stay separate.\n");log("JSON dependencies: jsoncpp "+std::string(PROTEUS_JSONCPP_VERSION)+" and nlohmann-json "+std::string(PROTEUS_NLOHMANN_JSON_VERSION)+"\n");return 0;}
  if(action=="deps"){
-  auto path=ensure_sysroot(p);
+  auto path=ensure_sysroot(p,j.android_abi);
   std::ifstream input(path/"manifests"/"dependencies.json");
   if(!input)throw std::runtime_error("Missing sysroot dependency record");
   std::string text((std::istreambuf_iterator<char>(input)),{});
@@ -343,9 +406,12 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   return 0;
  }
  if(action=="deps-install"){
-  auto sys=ensure_sysroot(p);
+ auto sys=ensure_sysroot(p,j.android_abi);
   if(p.platform!="linux"&&!compiler_runs(p,log))return 1;
-  auto build_dir=root/"_build"/p.platform/"json-deps"/"Release";
+ auto build_dir=root/"_build"/p.platform;
+ if(p.platform=="android")build_dir/=j.android_abi;
+ build_dir/="json-deps";
+ build_dir/="Release";
   Args args={"cmake","-S",(proteus_data_dir()/"cmake"/"json-release").string(),"-B",build_dir.string(),"-DCMAKE_BUILD_TYPE=Release","-DCMAKE_INSTALL_PREFIX="+sys.string()};
   if(p.platform!="linux"){
    install_toolchain(log);
@@ -458,6 +524,8 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
  }
  if(action=="export-homebrew")return export_homebrew(*this,p,j,log);
  if(action=="export-ps3-pkg")return export_ps3_package(*this,p,j,log);
+ if(action=="export-android-apk")return export_android_apk(*this,p,j,log);
+ if(action=="export-desktop")return export_desktop_folder(*this,p,j,log);
  if(action=="sdk-install"||action=="sdk-update"||action=="source-download"){
   bool source=action=="source-download";if(source){id(j.name);dest=root/"sources"/j.name;}
   if(action=="sdk-update"){for(auto& r:sdk_catalog())if(r.platform==p.platform&&!r.group.empty())return execute("dkp-update",p,j,log);if(p.kind!="git"||!fs::is_directory(dest/".git"))throw std::runtime_error("Only managed Git checkouts support in-place update; archives require a new installation");int rc=call({"git","-C",dest.string(),"pull","--ff-only"});return rc;}
@@ -468,8 +536,9 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
  }
  if(action=="engine-build"||action=="engine-sample-build"||action=="engine-project-build"){
   install_toolchain(log);
-  Project eng=j;eng.name="proteus-engine";eng.source=(proteus_data_dir()/"engine").string();
-  if(action!="engine-build")eng.options.clear();
+  const auto downloadedEngine=root/"sources"/"proteus"/"engine";
+  const auto engineSource=fs::is_regular_file(downloadedEngine/"CMakeLists.txt")?downloadedEngine:proteus_data_dir()/"engine";
+  Project eng=j;eng.name="proteus-engine";eng.source=engineSource.string();eng.options=j.engine_options;
   if(p.platform!="linux"&&!compiler_runs(p,log))return 1;
   int rc=execute("configure",p,eng,log);if(rc)return rc;
   rc=execute("build",p,eng,log);if(rc)return rc;
@@ -490,15 +559,15 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   auto source=project_source(j.source);
   if(p.platform!="linux"&&p.platform!="xbox360-libxenon"&&!fs::is_regular_file(p.toolchain))
    throw std::runtime_error("No usable SDK CMake toolchain detected for "+p.platform+"; set SDK/toolchain paths");
-  auto sys=ensure_sysroot(p);
+  auto sys=ensure_sysroot(p,j.android_abi);
   auto pc=(sys/"lib"/"pkgconfig").string()+":"+(sys/"share"/"pkgconfig").string();
   auto previous=env.find("PKG_CONFIG_PATH");
   env["PKG_CONFIG_PATH"]=previous==env.end()||previous->second.empty()?pc:pc+":"+previous->second;
   log("Platform sysroot: "+sys.string()+"\n");
   Args a={"cmake","-S",source.string(),"-B",b.string(),"-DCMAKE_BUILD_TYPE="+j.config,"-DCMAKE_INSTALL_PREFIX="+sys.string(),"-DCMAKE_PREFIX_PATH="+sys.string()};
-  if(j.name=="proteus-engine"&&fs::weakly_canonical(source)==fs::weakly_canonical(proteus_data_dir()/"engine")){
+  if(j.name=="proteus-engine"&&fs::is_regular_file(source/"CMakeLists.txt")&&fs::is_regular_file(source.parent_path()/"cmake/EnsureHostDeps.cmake")){
    a.push_back("-DPROTEUS_HOST_PREFIX="+(root/"cache/host-deps").string());
-   a.push_back("-DPROTEUS_HOST_DEPS_BUILD="+(root/"cache/host-deps-build").string());
+   a.push_back("-DPROTEUS_HOST_DEPS_BUILD="+(root/"cache/_deps/host-deps-build").string());
   }
   if(p.platform=="linux") log("Linux project build uses the native compiler.\n");
   else {
@@ -522,7 +591,10 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
     (l.rfind("-DPROTEUS_ENGINE_ENABLE_FFMPEG_VIDEO=",0)==0||
      l.rfind("-DPROTEUS_ENGINE_BUILD_SDL2_TESTS=",0)==0||
      l.rfind("-DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=",0)==0||
-     l.rfind("-DPROTEUS_ENGINE_IMGUI_SOURCE=",0)==0);
+     l.rfind("-DPROTEUS_ENGINE_IMGUI_SOURCE=",0)==0||
+     l.rfind("-DPROTEUS_ENGINE_ENABLE_LUA=",0)==0||
+     l.rfind("-DPROTEUS_CGLTF_SOURCE_DIR=",0)==0||
+     l.rfind("-DPROTEUS_ENGINE_ENABLE_GLTF=",0)==0);
    if(l.rfind("-D",0)!=0||l.find("=")==std::string::npos||
       (l.rfind("-DPROTEUS_",0)==0&&!engine_feature)||l.rfind("-DCMAKE_",0)==0)
     throw std::runtime_error("Options must be project -DNAME=value entries; only the listed Proteus Engine feature switches are accepted for proteus-engine");
@@ -536,6 +608,8 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   rc=execute("build",p,j,log);if(rc)return rc;
   auto executable=b/"proteus_app";
   if(!fs::is_regular_file(executable))executable=b/j.config/"proteus_app";
+  if(!fs::is_regular_file(executable))executable=b/"proteus_game_testbed";
+  if(!fs::is_regular_file(executable))executable=b/j.config/"proteus_game_testbed";
   if(!fs::is_regular_file(executable))throw std::runtime_error("Build succeeded, but the Proteus application target 'proteus_app' was not found. Set the project CMake target to proteus_app.");
   log("Launching native Linux application: "+executable.string()+"\n");
   return run({executable.string()},log,env);
@@ -543,9 +617,9 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
  if(action=="build")return call({"cmake","--build",b.string(),"--parallel",std::to_string(std::max(1,j.jobs))});
  if(action=="list-installed"){for(const auto& x:installed(p))log(x.name+" ["+x.config+"] "+std::to_string(x.files)+" files, "+std::to_string(x.missing)+" missing\n");return 0;}
  if(action=="install"){
-  auto sys=ensure_sysroot(p);int rc=call({"cmake","--install",b.string(),"--prefix",sys.string()});if(rc)return rc;
+  auto sys=ensure_sysroot(p,j.android_abi);int rc=call({"cmake","--install",b.string(),"--prefix",sys.string()});if(rc)return rc;
   std::ifstream in(b/"install_manifest.txt");if(!in)throw std::runtime_error("Install succeeded but CMake manifest missing; not registered");
-  auto base=fs::weakly_canonical(prefix(p));std::vector<fs::path> files;std::string line;
+  auto base=fs::weakly_canonical(prefix(p,j.android_abi));std::vector<fs::path> files;std::string line;
   while(std::getline(in,line)){if(line.empty())continue;auto rel=fs::weakly_canonical(line).lexically_relative(base);if(rel.empty()||rel.is_absolute()||*rel.begin()=="..")throw std::runtime_error("Install wrote outside prefix; not registered");files.push_back(rel);}
   if(files.empty())throw std::runtime_error("No installed files to register");
   auto dir=base/"manifests";fs::create_directories(dir);auto dest=dir/(j.name+".port");auto tmp=dest.string()+".tmp";std::ofstream f(tmp);f<<std::quoted(j.name)<<' '<<std::quoted(j.config)<<'\n';for(auto& path:files)f<<std::quoted(path.generic_string())<<'\n';f.close();if(!f)throw std::runtime_error("Registry write failed");fs::rename(tmp,dest);return 0;

@@ -17,7 +17,11 @@ icons, artwork, or bundled assets. A Godot-like node hierarchy or project
 workflow does not by itself make Proteus code a derivative of Godot; any future
 source reuse must be reviewed file by file and preserve applicable MIT and
 third-party notices. Keep Godot-specific integration downstream of the Runtime
-and Workbench alpha gates.
+and Workbench alpha gates. A planned module reuse does not mean a Godot library
+has been imported or built for Proteus. See the [file-format and Godot reuse
+plan](file-format-dependencies.md) for the per-platform dependency matrix,
+SCons integration steps, renderer/shader constraints, and explicit unsupported
+feature policy.
 
 Projects made with Proteus are not required by the Godot license to use MIT.
 Proteus templates currently default the project metadata license field to MIT

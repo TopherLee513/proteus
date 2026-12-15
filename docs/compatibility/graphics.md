@@ -2,7 +2,8 @@
 
 | API or backend | Preview status |
 | --- | --- |
-| SDL2 | Runtime lifecycle and SDL2-backed samples. Linux tests use SDL's dummy drivers for headless checks. The Engine's indexed 2D and painter-order 3D geometry bridge pixel-tests on Linux and compile/links against GameCube, Wii, Wii U, and PS3 SDL2 forks. Console rendering and window behavior require target execution. |
+| SDL2 | Runtime lifecycle and SDL2-backed samples. Linux tests use SDL's dummy drivers for headless checks. The Engine's indexed 2D and painter-order 3D geometry bridge supports textured triangles and compile/links against console SDL2 forks; prior sample execution rendered a textured Wavefront OBJ mesh. The SDL bridge has no depth buffer, triangle clipping, lighting, or general shader/material system. Console rendering and window behavior require target execution. |
+| glTF 2.0 | Engine `Proteus::proteus-gltf` uses pinned cgltf v1.15 to parse/validate `.gltf` and `.glb`, reject absolute/traversal resource URIs, preserve node hierarchy/local transforms, and unpack static triangle/strip/fan meshes with position/normal/UV/color/index data plus metallic-roughness factors and external base-color image paths. The importer and sample compile/link on Linux, Wii, Wii U, and PS3; runtime rendering is not yet exercised. Embedded images, PBR shading, animation, skinning, morph targets, compression extensions, and unknown required extensions are unsupported. |
 | raylib | Optional runtime integration. The native dependency bundle builds raylib against SDL2. Console support depends on the installed target port. |
 | Dear ImGui | The standalone SDL2 and SDLRenderer2 probe links on Wii, Wii U, and PS3 with ImGui's desktop shell launcher disabled. Target rendering and input remain unverified. |
 | OpenGL3 | Available as a Workbench renderer on Linux. A GL-style color-clear API is available for native console targets. |

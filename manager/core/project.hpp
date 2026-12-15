@@ -2,6 +2,8 @@
 
 #include "host.hpp"
 
+#include <map>
+
 namespace proteus::host {
 
 /** Portable metadata stored in a Proteus project root. */
@@ -22,6 +24,20 @@ struct ProjectMetadata {
     std::vector<std::string> asset_roots = {"assets"};
 };
 
+/** A Proteus-owned scene node. Node types are serialized by name, not C++ ABI. */
+struct SceneNode {
+    std::string type = "Node";
+    std::string name = "Node";
+    std::vector<SceneNode> children;
+    std::map<std::string, std::string> properties;
+};
+
+/** Versioned editor scene document. This is a host-side document model only. */
+struct SceneDocument {
+    int schema_version = 1;
+    SceneNode root;
+};
+
 /** Create default metadata using the directory name as the initial title. */
 ProjectMetadata default_project_metadata(const fs::path& project_root);
 
@@ -33,5 +49,12 @@ void save_project_metadata(const fs::path& project_root, const ProjectMetadata& 
 
 /** Initialize an empty directory with a CMake starter, source, scene and `proteus.project`. */
 void initialize_project(const fs::path& project_root, const ProjectMetadata& metadata);
+
+/** Load and validate a project-relative Proteus scene document. */
+SceneDocument load_scene_document(const fs::path& project_root, const std::string& relative_path);
+
+/** Atomically save a validated project-relative Proteus scene document. */
+void save_scene_document(const fs::path& project_root, const std::string& relative_path,
+                         const SceneDocument& scene);
 
 }

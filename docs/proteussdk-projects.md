@@ -1,11 +1,12 @@
 # ProteusSDK projects and scenes
 
-This document records the current ProteusSDK project bootstrap and the next
-editor milestones. The manifest parser, CLI initializer, project creation
-screen, and initial dockable Editor workspace are implemented as an early
-preview. A full project browser, scene loader, viewport renderer, and node editor are not
-implemented. Similar workflows are inspired by Godot; this is not a claim of
-Godot project, scene, or API compatibility.
+This document records the current ProteusSDK project bootstrap and scene
+builder. The manifest parser, CLI initializer, project creation screen, and
+dockable Editor workspace are implemented. The Editor can create and save
+Proteus scene documents, choose one of four root types, add child nodes,
+rename and change their types, and reopen the tree. Runtime
+scene instantiation and viewport rendering remain unimplemented. The workflow
+is inspired by Godot; this is not Godot project, scene, or API compatibility.
 
 ## Project discovery
 
@@ -75,13 +76,28 @@ The initializer generates `CMakeLists.txt`, `src/main.cpp`,
 `scenes/main.scene.json`, and an `assets/` directory. The CMake target links
 `Proteus::proteus-engine`; build it with `proteus engine-project-build linux
 --name proteus-app --source <project-root>` after reviewing the generated
-source. The starter scene is only a document scaffold; the runtime does not
-load it yet.
+source. The scene is an Editor document; the Engine runtime does not load it
+yet.
 
 ## Scene and node model
 
-Scenes are separate versioned documents referenced by `main_scene`. They
-contain a parent/child tree and resource references. The initial root choices
+Scenes are separate versioned documents referenced by `main_scene`. Schema
+version 1 is documented in [`schemas/proteus.scene.schema.json`](../schemas/proteus.scene.schema.json).
+The Workbench parses, validates, creates, and saves this document format. The
+current Editor Scene menu creates a scene with a `Node`, `Node2D`, `Node3D`, or
+`Control` root; Scene Tree adds child nodes, and Node Inspector edits each
+node's type and name. The Inspector also edits numeric UI position/size,
+normalized anchors, pixel offsets and minimum size; it has a project-relative
+TextureRect image picker and aspect/stretch modes, Button text, and audio/video
+stream paths plus autoplay/loop flags. AudioStreamPlayer has explicit main,
+controller, Wii Remote, and Wii U GamePad route metadata; non-main routes are
+not yet backed by device audio APIs.
+Scene files remain plain text JSON under the project
+root. A save writes through a temporary file and rename. The current editor
+model supports string node properties and preserves them when saving, but it
+does not instantiate nodes or render them. Scene version 1 has no stable node
+IDs, transforms, ownership metadata, signal connections, resource importer, or
+undo/redo yet. It contains a parent/child tree and string resource references. The initial root choices
 are:
 
 | Root type | Intended role |
@@ -91,11 +107,15 @@ are:
 | `Node3D` | 3D world and spatial hierarchy |
 | `Control` | UI layout and interaction hierarchy |
 
-Likely child types include `Sprite2D`, `Texture2D` resource references,
-`AudioStreamPlayer`, and later mesh, camera, light, and UI controls. Texture,
-image, audio, and model files are resources referenced by nodes; a texture
-resource is not necessarily a scene-tree node. Keep node types and resource
-types distinct in the schema.
+The current schema/editor can store `TextureRect`, `AudioStreamPlayer`,
+`VideoStreamPlayer`, and `Button` children with string resource properties.
+The C++ runtime now implements `TextureRect` and `Button` rendering through
+`Proteus::proteus-ui-sdl2`, plus stream-player data/APIs with target-dependent
+playback. Other editor node names such as `Sprite2D`, camera, and light remain
+document-only until a matching runtime capability exists. Texture, image,
+audio, and model files are resources referenced by nodes; a texture resource is
+not necessarily a scene-tree node. Keep node types and resource types distinct
+in the schema, and reject required unsupported types during export.
 
 Before the scene format becomes stable, specify node identity, ownership and
 destruction, lifecycle order, transforms and coordinate conventions, input
@@ -111,6 +131,8 @@ metadata, serialization and runtime are Proteus-owned. Do not promise direct
 loading of `.godot` projects or Godot scenes. Godot project import, godot-cpp,
 platform OS/display/audio/input adapters, export templates and console
 packaging remain downstream of the Proteus Runtime and Workbench alpha gates.
+The file-by-file reuse, format dependency, per-SDK reject, and shader compiler
+plan is tracked in [file-format-dependencies.md](file-format-dependencies.md).
 
 ## Implementation sequence
 
@@ -118,11 +140,12 @@ packaging remain downstream of the Proteus Runtime and Workbench alpha gates.
 2. Add bounded project discovery, CLI JSON output, and project browser.
 3. Add save/reload, creation templates, asset indexing, and build profiles in
    the Editor while keeping SDK/portlib managers as separate tools.
-4. Add scene document parsing and a runtime-loadable empty `Node` scene.
-5. Add `Node2D`, `Node3D`, and `Control` roots, then sprite/texture and audio
-   nodes with portable sample projects.
-6. Add rendered scene previews, hierarchy editing, resource inspectors,
-   undo/redo, save/reopen tests, and target build profiles.
+4. Define the runtime node lifecycle and stable IDs, transforms, resource
+   ownership, and serialization migration rules.
+5. Add Engine-side scene loading and instantiate `Node`, `Node2D`, `Node3D`, and
+   `Control`; keep the host Editor document model independent from target SDKs.
+6. Add sprite/texture and audio resource nodes, rendered scene previews,
+   hierarchy operations, resource inspectors, undo/redo, and target evidence.
 
 Each node/resource type must be tested on Linux first and marked per-target as
 configured, compiled, linked, packaged, emulator-tested, or hardware-tested.

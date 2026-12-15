@@ -1,0 +1,111 @@
+# Runtime types, nodes, and UI
+
+This is a Proteus-owned C++17 runtime API inspired by Godot's familiar names and
+parent/child scene model. It does not import Godot source or claim Godot API,
+scene-file, resource, or script compatibility. Godot-specific integration stays
+behind the Runtime and Workbench alpha gates.
+
+## Value and math types
+
+`proteus/types.hpp` provides `Vector2`, `Vector2i`, `Vector3`, `Vector3i`,
+`Vector4`, `Vector4i`, `Rect2`, `Rect2i`, `AABB`, `Plane`, `Quaternion`,
+`Basis`, `Transform2D`, `Transform3D`, `Projection`, `Color`, `RID`, `Image`,
+`Texture`, `Mesh`, `Material`, `ShaderSource`, `AudioStream`, `Light`,
+`Camera`, `Environment`, `InputEvent`, `Animation`, `Skeleton`,
+`CollisionShape`, `Font`, and packed array aliases. `Array`, insertion-ordered
+string-key `Dictionary`, and the first `Variant` subset cover nil, booleans,
+integer/float, string, vectors, arrays, and dictionaries. These are portable
+Proteus types, not Godot's binary layouts or complete `Variant` semantics.
+
+C++ has no callable `Vector2.new()` syntax because `new` is a language keyword.
+Use aggregate values or the factories:
+
+```cpp
+proteus::NodeUI panel("Panel");
+panel.size = proteus::make_vector2(640, 360);
+
+proteus::Array values{1, "menu", proteus::Vector2{8, 12}};
+proteus::Dictionary properties;
+properties["title"] = "Main Menu";
+properties["size"] = proteus::make_vector2(640, 360);
+```
+
+## Scene and UI nodes
+
+`proteus/scene.hpp` adds `Node`, `Node2D`, `Node3D`, `NodeUI`, `Control`,
+`TextureRect`, and `Button`, with owned children, parent links, arbitrary
+`Component` attachments, and pointer/touch hit dispatch through `SceneTree`.
+`NodeUI` exposes logical-pixel `position`, `size`, custom minimum size,
+normalized left/top/right/bottom anchors, and pixel offsets; `Button::pressed` is
+a callback. The SDL2 UI renderer resolves anchors against its parent control or
+the viewport and applies the custom minimum size. This is a composition-ready scene tree, not a full archetype ECS or
+the complete Godot node lifecycle.
+
+`Proteus::proteus-ui-sdl2` provides a renderer for `TextureRect` and `Button`.
+It loads image resources with the available SDL2_image port, draws button
+backgrounds and borders through SDL_Renderer, and draws labels through
+SDL2_ttf when present. `SceneTree::pointer_down` accepts coordinates supplied
+by SDL mouse/touch events or a controller cursor/selection system. The sample
+main menu is in `templates/proteus-game-testbed` and runs with `--menu`.
+
+```cpp
+auto root = std::make_unique<proteus::Control>("MainMenu");
+auto logo = std::make_unique<proteus::TextureRect>("Logo");
+logo->texture_path = "assets/mascot.png";
+logo->position = proteus::make_vector2(320, 32);
+logo->size = proteus::make_vector2(160, 160);
+logo->anchors = {0.5f, 0, 0.5f, 0}; // centered horizontally
+logo->offsets = {-80, 32, 80, 192};
+root->add_child(std::move(logo));
+```
+
+The Editor's JSON scene tree can store `TextureRect`, `AudioStreamPlayer`,
+`VideoStreamPlayer`, and `Button` nodes and their basic string properties. An
+Engine-side `.scene.json` loader and automatic Editor-scene-to-application
+generation are not implemented yet; the included menu currently constructs
+the equivalent nodes in C++.
+
+## Audio and video streams
+
+`AudioStream` stores PCM metadata/data and an optional file path;
+`AudioStreamPlayer::play()` supports WAV through SDL queued audio on SDL2
+targets, and MP3 through SDL2_mixer only when the target ships its MP3 decoder.
+Looping requires SDL2_mixer. The current SDL2 queued-audio path is one-shot.
+WAV output has compile evidence in the existing cross-platform sample, but
+device playback still needs per-console runtime checks. `AudioStreamPlayer`
+also stores an explicit output route (`Main`, generic controller speaker, Wii
+Remote speaker, or Wii U GamePad). The Inspector can author that route and an
+optional controller device ID, but the SDL backend returns an unsupported
+error for non-main routes; this prevents an authored controller sound from
+silently playing through the TV/main output. Lua bindings and platform speaker
+backends do not exist yet.
+
+`VideoStream` stores a media path. `VideoStreamPlayer::play_to_completion()`
+uses the existing optional FFmpeg decoder and is synchronous and silent; it is
+not a real-time stream node or audio/video synchronizer. PS3, Wii, and Wii U
+profiles currently do not have a verified Proteus FFmpeg package, so video is
+reported unavailable there. Wii U has a community FFmpeg-wiiu port and an
+experimental player using it; it still needs a recipe, a linked Proteus sample,
+and hardware validation. No fake player fallback is provided.
+
+`TextureRect` supports project-relative image selection in the Editor and four
+stretch modes: ignore aspect, keep aspect, keep aspect centered, and keep aspect
+covered (the last mode clips to the control bounds). The SDL2 renderer implements the sizing modes; the
+other graphics backends do not yet render these nodes. Image pixels use
+`PackedByteArray` storage in the portable image type, while scene files store a
+resource path rather than embedding image bytes.
+
+## Platform boundary
+
+The node model compiles independently of graphics and media. The SDL2 UI
+renderer requires the target SDL2 port; textured controls additionally require
+SDL2_image, and text labels require SDL2_ttf. Audio/video methods report a
+specific unavailable reason when the required target module is absent. The
+renderer currently targets SDL_Renderer; there is not yet a native GX/GX2/RSX
+UI renderer or a verified accelerated renderer on every console. A compiled
+SDL2 target is not hardware validation.
+
+Next: validate the linked menu sample on Linux, Wii, Wii U, and PS3; add
+controller focus navigation and event-driven scene processing; implement a
+bounded runtime scene loader and render tests; then evaluate dedicated GX,
+GX2, and RSX UI adapters and per-target video codecs.

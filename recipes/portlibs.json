@@ -684,6 +684,72 @@
       ]
     },
     {
+      "id": "lua",
+      "name": "Lua",
+      "license": "MIT",
+      "summary": "Optional embeddable scripting runtime. Official Lua 5.4.9 source is pinned and builds on GameCube, Wii, Wii U, and PS3; Xbox nxdk compiles the archive but needs lld for consumer linking. The prebuilt PS3 Lua 5.4.5 archive has duplicate definitions.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "archive",
+        "provider": "Lua.org",
+        "url": "https://www.lua.org/ftp/lua-5.4.9.tar.gz",
+        "revision": "5.4.9",
+        "sha256": "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "Lua.org",
+          "url": "https://www.lua.org/ftp/lua-5.4.9.tar.gz",
+          "revision": "5.4.9",
+          "sha256": "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6",
+          "package": "proteus-lua-source"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "Lua.org",
+          "url": "https://www.lua.org/ftp/lua-5.4.9.tar.gz",
+          "revision": "5.4.9",
+          "sha256": "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6",
+          "package": "proteus-lua-source"
+        },
+        {
+          "platform": "wiiu",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "Lua.org",
+          "url": "https://www.lua.org/ftp/lua-5.4.9.tar.gz",
+          "revision": "5.4.9",
+          "sha256": "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6",
+          "package": "proteus-lua-source"
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "Lua.org",
+          "url": "https://www.lua.org/ftp/lua-5.4.9.tar.gz",
+          "revision": "5.4.9",
+          "sha256": "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6",
+          "package": "proteus-lua-source"
+        },
+        {
+          "platform": "xbox",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "Lua.org",
+          "url": "https://www.lua.org/ftp/lua-5.4.9.tar.gz",
+          "revision": "5.4.9",
+          "sha256": "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6",
+          "package": "proteus-lua-source"
+        }
+      ]
+    },
+    {
       "id": "nlohmann-json",
       "name": "nlohmann-json",
       "license": "MIT",

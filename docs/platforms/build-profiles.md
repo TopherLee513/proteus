@@ -19,7 +19,7 @@ record the resolved compiler, SDK revision, portlib paths and output artifact.
 | Profile | SDK discovery | CMake selection | Output status |
 | --- | --- | --- | --- |
 | Linux | Host compiler; no SDK | Native CMake configure | Native executable/library; packaging belongs to host workflow |
-| Android | NDK variables; ABI and API selected per build | Proteus dispatcher includes the NDK's CMake toolchain | Native library/executable; APK/AAB packaging requires a Gradle/export step |
+| Android | NDK variables; ABI and API selected per build | Proteus dispatcher includes the NDK's CMake toolchain | Editor debug APK template uses Gradle, the installed Engine/SDL2 package, and SDL2's Android Java project; AAB and release signing remain future work |
 | Wii U | `DEVKITPRO`, `DEVKITPPC`; prefer `DEVKITPRO/portlibs/wiiu` | Proteus dispatcher includes devkitPro/wut toolchain | Homebrew Launcher folder; starter requests WUT RPX generation for optional WUHB bundle; WUP install packages remain separate |
 | PS3 | `PS3DEV`, `PSL1GHT`; prefer PPU portlibs | Proteus dispatcher includes PS3Dev toolchain | ELF can be exported as a SELF folder or homebrew PKG when PSL1GHT package tools and Python 2 are installed |
 
@@ -43,6 +43,14 @@ Android should pin NDK, CMake, platform/API level, and ABI per reproducible
 profile. Console profiles should record the SDK source commit or release, C and
 C++ compiler versions, sysroot identity, and exact portlib roots. Do not reuse
 one build directory after changing any of those values.
+
+The Android APK template is at `templates/android-apk`. It requires JDK 17,
+Gradle 8.9 or compatible, SDK platform 35, NDK, CMake 3.22.1, a matching
+installed Proteus Engine/SDL2 package, and SDL2's Android Java project. Set
+`PROTEUS_SDL2_ANDROID_PROJECT` to the SDL2 `android-project` directory before
+using the Editor's APK action. The action currently exports the bundled sample
+as a debug APK only; AAB generation, release signing, arbitrary project
+adaptation, and device/emulator launch are not part of this initial slice.
 
 ## Godot export templates
 

@@ -20,7 +20,7 @@
 using namespace proteus::host;
 
 namespace {
-void edit(const char* label, std::string& value, bool multi = false) {
+bool edit(const char* label, std::string& value, bool multi = false) {
     ImGui::PushID(&value);
     std::array<char, 16384> buffer{};
     std::strncpy(buffer.data(), value.c_str(), buffer.size() - 1);
@@ -29,6 +29,27 @@ void edit(const char* label, std::string& value, bool multi = false) {
         : ImGui::InputText(label, buffer.data(), buffer.size());
     if (changed) value = buffer.data();
     ImGui::PopID();
+    return changed;
+}
+
+bool edit_vec2(const char* label, std::string& serialized) {
+    float values[2]{};
+    std::sscanf(serialized.c_str(), "%f,%f", &values[0], &values[1]);
+    if (!ImGui::InputFloat2(label, values, "%.1f")) return false;
+    char buffer[96];
+    std::snprintf(buffer, sizeof(buffer), "%.3f,%.3f", values[0], values[1]);
+    serialized = buffer;
+    return true;
+}
+
+bool edit_vec4(const char* label, std::string& serialized) {
+    float values[4]{};
+    std::sscanf(serialized.c_str(), "%f,%f,%f,%f", &values[0], &values[1], &values[2], &values[3]);
+    if (!ImGui::InputFloat4(label, values, "%.2f")) return false;
+    char buffer[160];
+    std::snprintf(buffer, sizeof(buffer), "%.3f,%.3f,%.3f,%.3f", values[0], values[1], values[2], values[3]);
+    serialized = buffer;
+    return true;
 }
 
 void red_theme() {
@@ -89,16 +110,26 @@ std::string folded_name(const fs::path& path) {
     return name;
 }
 
-const std::array<const char*, 4>& editor_targets() {
-    static const std::array<const char*, 4> targets{{"linux", "wii", "wiiu", "ps3"}};
+const std::array<const char*, 5>& editor_targets() {
+    static const std::array<const char*, 5> targets{{"linux", "android", "wii", "wiiu", "ps3"}};
     return targets;
 }
 
-bool engine_installed(const Workspace& workspace, const Profile& profile) {
-    const auto prefix = workspace.prefix(profile);
+bool engine_installed(const Workspace& workspace, const Profile& profile,
+                      const std::string& android_abi = {}) {
+    const auto prefix = workspace.prefix(profile, android_abi);
     return fs::is_regular_file(prefix / "include/proteus/core.h") &&
         fs::is_regular_file(prefix / "lib/libproteus-engine.a") &&
         fs::is_regular_file(prefix / "lib/cmake/ProteusEngine/ProteusEngineConfig.cmake");
+}
+
+SceneNode* scene_node_at(SceneDocument& scene, const std::vector<std::size_t>& path) {
+    SceneNode* node = &scene.root;
+    for (const auto index : path) {
+        if (index >= node->children.size()) return nullptr;
+        node = &node->children[index];
+    }
+    return node;
 }
 }
 
@@ -109,9 +140,12 @@ int main() {
     fs::path projectRoot = fs::current_path();
     std::string projectFolder = projectRoot.string();
     ProjectMetadata metadata = default_project_metadata(projectRoot);
+    SceneDocument activeScene;
+    std::vector<std::size_t> selectedNodePath;
     bool manifestExists = false;
     bool projectLoaded = false;
     std::string projectError;
+    std::string sceneError;
 
     std::string mainTab = "Editor";
     std::string selectedTab = "Select SDK";
@@ -120,6 +154,7 @@ int main() {
     std::string verifiedProfile, runningAction, requestedTab = "Select SDK";
     std::string requestedMainTab = "Editor";
     std::string* browseTarget = nullptr;
+    bool browseStoreProjectRelative = false;
     bool folder = true;
     bool browsePopupRequested = false;
     bool browsePopupOpen = false;
@@ -133,8 +168,14 @@ int main() {
     bool showProjectSettings = false;
     bool showBuildSettings = false;
     bool showBuildExportPopup = false;
+    bool includeLuaRuntime = false;
     bool requestCacheConfirmation = false;
     bool restoreDefaultLayout = false;
+    bool showNewScene = false;
+    bool sceneDirty = false;
+    std::string newSceneName = "Main Scene";
+    std::string newScenePath = "scenes/main.scene.json";
+    std::string newSceneRootType = "Node2D";
     std::string exportMode = "Homebrew / launcher folder";
     std::string exportTarget = "linux";
     std::string cacheProjectName, cacheTargetLabel, cacheTargetPlatform = "linux";
@@ -168,6 +209,7 @@ int main() {
         manifestExists = fs::is_regular_file(projectRoot / "proteus.project");
         projectLoaded = false;
         projectError.clear();
+        sceneError.clear();
         metadata = default_project_metadata(projectRoot);
         project.name = project_build_name(projectRoot);
         project.source = projectRoot.string();
@@ -175,6 +217,17 @@ int main() {
         try {
             metadata = load_project_metadata(projectRoot);
             projectLoaded = true;
+            try {
+                activeScene = load_scene_document(projectRoot, metadata.main_scene);
+                selectedNodePath.clear();
+                sceneDirty = false;
+            } catch (const std::exception& error) {
+                sceneError = error.what();
+                activeScene = SceneDocument{};
+                activeScene.root.name = metadata.title;
+                selectedNodePath.clear();
+                sceneDirty = false;
+            }
         } catch (const std::exception& error) {
             projectError = error.what();
         }
@@ -188,6 +241,8 @@ int main() {
             ? profile : workspace.load(targetPlatform);
         Project operationProject = project;
         if (!buildName.empty()) operationProject.name = buildName;
+        if (action == "engine-build" || action == "engine-sample-build" || action == "engine-project-build")
+            operationProject.engine_options = std::string("-DPROTEUS_ENGINE_ENABLE_LUA=") + (includeLuaRuntime ? "ON" : "OFF");
         runningAction = action;
         const auto verifyKey = profile_key(operationProfile);
         status = action;
@@ -254,7 +309,7 @@ int main() {
         const bool compilerVerified = verifiedProfile == profile_key(profile) && !verifiedProfile.empty();
         const bool taskBusy = task.valid();
         const bool hasConfiguredRoot = profile.detected || !profile.sdk.empty() || !profile.toolchain.empty();
-        const bool engineInstalled = engine_installed(workspace, profile);
+        const bool engineInstalled = engine_installed(workspace, profile, project.android_abi);
         if (selectedTab == "DevkitPro" && profile.platform != "wiiu" && profile.platform != "wii" &&
             profile.platform != "gamecube" && profile.platform != "switch" && profile.platform != "3ds") {
             requestTab("Select SDK");
@@ -321,6 +376,32 @@ int main() {
                 if (ImGui::MenuItem("Build Engine + Project", nullptr, false, !taskBusy && projectLoaded)) launch("engine-project-build");
                 ImGui::EndMenu();
             }
+            if (mainTab == "Editor" && ImGui::BeginMenu("Scene", projectLoaded)) {
+                if (ImGui::MenuItem("New Scene…")) {
+                    newSceneName = "New Scene";
+                    newScenePath = "scenes/new.scene.json";
+                    newSceneRootType = "Node2D";
+                    showNewScene = true;
+                }
+                if (ImGui::MenuItem("Save Scene", nullptr, false, projectLoaded && sceneDirty)) {
+                    try {
+                        save_scene_document(projectRoot, metadata.main_scene, activeScene);
+                        sceneDirty = false;
+                        status = "Scene saved: " + metadata.main_scene;
+                    } catch (const std::exception& error) { status = error.what(); }
+                }
+                if (ImGui::MenuItem("Add Child Node", nullptr, false, projectLoaded)) {
+                    auto* parent = scene_node_at(activeScene, selectedNodePath);
+                    if (parent) {
+                        const auto type = parent->type == "Control" ? "Control" :
+                            (parent->type == "Node3D" || parent->type == "Camera3D" ? "Node3D" : "Node2D");
+                        parent->children.push_back(SceneNode{type, type, {}});
+                        selectedNodePath.push_back(parent->children.size() - 1);
+                        sceneDirty = true;
+                    }
+                }
+                ImGui::EndMenu();
+            }
             if (mainTab == "Editor" && ImGui::BeginMenu("Window")) {
                 ImGui::MenuItem("Project Files", nullptr, &showProjectFiles);
                 ImGui::MenuItem("Scene Tree", nullptr, &showSceneTree);
@@ -380,6 +461,44 @@ int main() {
             ImGui::OpenPopup("Build and Export");
             showBuildExportPopup = false;
         }
+
+        if (showNewScene) {
+            ImGui::OpenPopup("Create Scene");
+            showNewScene = false;
+        }
+        ImGui::SetNextWindowSize(ImVec2(520, 330), ImGuiCond_Appearing);
+        if (ImGui::BeginPopupModal("Create Scene", nullptr, ImGuiWindowFlags_None)) {
+            ImGui::TextWrapped("Create a Proteus scene document. Root types define the initial 2D, 3D, UI, or empty scene context.");
+            edit("Scene Name", newSceneName);
+            edit("Project-relative scene file", newScenePath);
+            if (ImGui::BeginCombo("Root Node", newSceneRootType.c_str())) {
+                for (const char* type : {"Node", "Node2D", "Node3D", "Control"})
+                    if (ImGui::Selectable(type, newSceneRootType == type)) newSceneRootType = type;
+                ImGui::EndCombo();
+            }
+            ImGui::Separator();
+            if (ImGui::Button("Create Scene", ImVec2(-1, 0))) {
+                try {
+                    SceneDocument created;
+                    created.root.type = newSceneRootType;
+                    created.root.name = newSceneName.empty() ? newSceneRootType : newSceneName;
+                    const auto destination = projectRoot / fs::path(newScenePath);
+                    if (fs::exists(destination)) throw std::runtime_error("Scene file already exists: " + newScenePath);
+                    save_scene_document(projectRoot, newScenePath, created);
+                    metadata.main_scene = newScenePath;
+                    save_project_metadata(projectRoot, metadata);
+                    activeScene = std::move(created);
+                    sceneError.clear();
+                    selectedNodePath.clear();
+                    sceneDirty = false;
+                    status = "Created scene: " + metadata.main_scene;
+                    append("Created scene " + metadata.main_scene + " with root " + newSceneRootType + "\n");
+                    ImGui::CloseCurrentPopup();
+                } catch (const std::exception& error) { status = error.what(); }
+            }
+            if (ImGui::Button("Cancel", ImVec2(-1, 0))) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
         const ImGuiViewport* exportViewport = ImGui::GetMainViewport();
         ImGui::SetNextWindowSize(ImVec2(std::min(720.f, exportViewport->WorkSize.x * .92f),
                                         std::min(620.f, exportViewport->WorkSize.y * .92f)),
@@ -403,7 +522,7 @@ int main() {
             }
             const Profile exportProfile = exportTarget == profile.platform ? profile : workspace.load(exportTarget);
             const bool exportSdkReady = exportProfile.platform == "linux" || exportProfile.detected;
-            const bool exportEngineInstalled = engine_installed(workspace, exportProfile);
+            const bool exportEngineInstalled = engine_installed(workspace, exportProfile, project.android_abi);
             ImGui::TextDisabled("Engine: %s", exportEngineInstalled ? "installed for this target" : "not installed for this target");
             ImGui::Separator();
             ImGui::BeginChild("build-export-content", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 2.f), false);
@@ -440,9 +559,20 @@ int main() {
             ImGui::TextUnformatted("Export");
             ImGui::SetNextItemWidth(-1);
             if (ImGui::BeginCombo("Export format", exportMode.c_str())) {
-                for (const char* mode : {"Homebrew / launcher folder", "Installable package"})
+                for (const char* mode : {"Homebrew / launcher folder", "Installable package", "Desktop folder"})
                     if (ImGui::Selectable(mode, exportMode == mode)) exportMode = mode;
                 ImGui::EndCombo();
+            }
+            if (exportProfile.platform == "android" && exportMode == "Installable package") {
+                static const char* androidAbis[] = {"arm64-v8a", "armeabi-v7a", "x86_64"};
+                if (ImGui::BeginCombo("Android ABI", project.android_abi.c_str())) {
+                    for (const auto* abi : androidAbis)
+                        if (ImGui::Selectable(abi, project.android_abi == abi)) project.android_abi = abi;
+                    ImGui::EndCombo();
+                }
+                ImGui::SetNextItemWidth(-1);
+                ImGui::InputInt("Android API level", &project.android_api);
+                project.android_api = std::max(21, std::min(project.android_api, 35));
             }
             if (exportMode == "Homebrew / launcher folder") {
                 const bool supported = exportProfile.platform == "wii" || exportProfile.platform == "gamecube" ||
@@ -466,7 +596,7 @@ int main() {
                     } catch (const std::exception& error) { status = error.what(); }
                 }
                 ImGui::EndDisabled();
-            } else if (exportProfile.platform == "ps3") {
+            } else if (exportMode == "Installable package" && exportProfile.platform == "ps3") {
                 ImGui::TextWrapped("Builds an EBOOT.BIN, PARAM.SFO, and homebrew PKG. Retail signing keys are not used.");
                 ImGui::SetNextItemWidth(-1);
                 edit("PS3 application ID", metadata.application_id);
@@ -481,12 +611,40 @@ int main() {
                 }
                 ImGui::EndDisabled();
                 ImGui::TextDisabled("Requires make_self_npdrm, pkg.py, sfo.py, package_finalize, and Python 2 in PS3DEV.");
-            } else if (exportProfile.platform == "wii") {
+            } else if (exportMode == "Installable package" && exportProfile.platform == "android") {
+                ImGui::TextWrapped("Builds the bundled Proteus Engine sample as a debug APK for the selected Android ABI. Requires a matching Android Engine/SDL2 install, Gradle, Android SDK, and SDL2 Android Java sources.");
+                ImGui::TextDisabled("ABI: %s | API: %d", project.android_abi.c_str(), project.android_api);
+                ImGui::BeginDisabled(!projectLoaded || !exportSdkReady || taskBusy);
+                if (ImGui::Button("Build and Export Sample APK", ImVec2(-1, 0))) {
+                    try {
+                        save_project_metadata(projectRoot, metadata);
+                        launch("export-android-apk", exportTarget);
+                        ImGui::CloseCurrentPopup();
+                    } catch (const std::exception& error) { status = error.what(); }
+                }
+                ImGui::EndDisabled();
+            } else if (exportMode == "Installable package" && exportProfile.platform == "wii") {
                 ImGui::TextWrapped("Wii WAD packaging is unavailable. Homebrew DOL folder export is supported.");
-            } else if (exportProfile.platform == "wiiu") {
+            } else if (exportMode == "Installable package" && exportProfile.platform == "wiiu") {
                 ImGui::TextWrapped("Wii U WUP packaging is unavailable. Homebrew WUHB export is supported when WUT produces an RPX.");
-            } else {
+            } else if (exportMode == "Installable package") {
                 ImGui::TextWrapped("No installable package adapter is available for this SDK.");
+            }
+            if (exportMode == "Desktop folder") {
+                if (exportProfile.platform == "linux") {
+                    ImGui::TextWrapped("Builds the selected Linux project and stages its executable, assets, scenes, and project manifest together.");
+                    ImGui::BeginDisabled(!projectLoaded || !exportEngineInstalled || !exportSdkReady || taskBusy);
+                    if (ImGui::Button("Build and Export Linux Folder", ImVec2(-1, 0))) {
+                        try {
+                            save_project_metadata(projectRoot, metadata);
+                            launch("export-desktop", exportTarget);
+                            ImGui::CloseCurrentPopup();
+                        } catch (const std::exception& error) { status = error.what(); }
+                    }
+                    ImGui::EndDisabled();
+                } else {
+                    ImGui::TextWrapped("Desktop folder export is currently available for Linux. Android uses the APK package option.");
+                }
             }
             ImGui::TextWrapped("Output: %s/exports/<project>/<target>", workspace.root.string().c_str());
             ImGui::EndChild();
@@ -619,14 +777,54 @@ int main() {
                 placeWindow("Scene Tree", ImVec2(0, 430), ImVec2(245, 220));
                 if (showSceneTree) {
                     if (ImGui::Begin("Scene Tree", &showSceneTree)) {
-                        ImGui::TextWrapped("Main scene: %s", metadata.main_scene.c_str());
+                        ImGui::TextWrapped("Main scene: %s%s", metadata.main_scene.c_str(), sceneDirty ? "  • unsaved" : "");
+                        if (!sceneError.empty())
+                            ImGui::TextColored(ImVec4(1.f, .55f, .35f, 1.f), "Scene load failed: %s", sceneError.c_str());
+                        ImGui::BeginDisabled(!sceneError.empty());
+                        if (ImGui::SmallButton("Add Child")) {
+                            auto* parent = scene_node_at(activeScene, selectedNodePath);
+                            if (parent) {
+                                const char* type = parent->type == "Control" ? "Control" :
+                                    (parent->type == "Node3D" ? "Node3D" : "Node2D");
+                                parent->children.push_back(SceneNode{type, type, {}});
+                                selectedNodePath.push_back(parent->children.size() - 1);
+                                sceneDirty = true;
+                            }
+                        }
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("Save") && sceneDirty) {
+                            try {
+                                save_scene_document(projectRoot, metadata.main_scene, activeScene);
+                                sceneDirty = false;
+                                status = "Scene saved";
+                            } catch (const std::exception& error) { status = error.what(); }
+                        }
                         ImGui::Separator();
-                        ImGui::BulletText("Root  [%s]", "Node");
-                        ImGui::Indent();
-                        ImGui::TextDisabled("No child nodes yet");
-                        ImGui::Unindent();
-                        ImGui::Spacing();
-                        ImGui::TextDisabled("Scene editing is not implemented yet.");
+                        std::vector<std::size_t> nodePath;
+                        auto drawNode = [&](auto&& self, SceneNode& node, std::vector<std::size_t>& path) -> void {
+                            ImGui::PushID(path.empty() ? 0 : static_cast<int>(path.back() + 1));
+                            const bool leaf = node.children.empty();
+                            const ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow |
+                                ImGuiTreeNodeFlags_SpanAvailWidth | (leaf ? ImGuiTreeNodeFlags_Leaf : 0) |
+                                (path == selectedNodePath ? ImGuiTreeNodeFlags_Selected : 0);
+                            const std::string label = node.name + "  [" + node.type + "]";
+                            const bool open = ImGui::TreeNodeEx(label.c_str(), flags);
+                            if (ImGui::IsItemClicked()) selectedNodePath = path;
+                            if (open) {
+                                for (std::size_t i = 0; i < node.children.size(); ++i) {
+                                    path.push_back(i);
+                                    self(self, node.children[i], path);
+                                    path.pop_back();
+                                }
+                                // TreeNodeEx pushes an ID scope whenever it returns true,
+                                // including nodes marked with ImGuiTreeNodeFlags_Leaf.
+                                ImGui::TreePop();
+                            }
+                            ImGui::PopID();
+                        };
+                        if (sceneError.empty()) drawNode(drawNode, activeScene.root, nodePath);
+                        else ImGui::TextDisabled("Create a new scene to replace the invalid or missing main scene.");
+                        ImGui::EndDisabled();
                     }
                     ImGui::End();
                 }
@@ -695,8 +893,108 @@ int main() {
                 placeWindow("Node Inspector", ImVec2(865, 34), ImVec2(230, 510));
                 if (showInspector) {
                     if (ImGui::Begin("Node Inspector", &showInspector)) {
-                        ImGui::TextDisabled("No scene node selected");
-                        ImGui::TextWrapped("Select a node in the Scene Tree to inspect its properties. Node editing is not implemented yet.");
+                        auto* node = scene_node_at(activeScene, selectedNodePath);
+                        if (node) {
+                            ImGui::TextUnformatted("Node Properties");
+                            if (edit("Name", node->name)) sceneDirty = true;
+                            const bool rootNode = selectedNodePath.empty();
+                            const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};
+                            const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D"};
+                            const char* preview = node->type.c_str();
+                            if (ImGui::BeginCombo("Type", preview)) {
+                                const auto count = rootNode ? 4 : static_cast<int>(std::size(childTypes));
+                                for (int i = 0; i < count; ++i) {
+                                    const char* type = rootNode ? rootTypes[i] : childTypes[i];
+                                    if (ImGui::Selectable(type, node->type == type)) {
+                                        node->type = type;
+                                        sceneDirty = true;
+                                    }
+                                }
+                                ImGui::EndCombo();
+                            }
+                            auto editSceneProperty = [&](const char* label, const char* key) {
+                                std::string& value = node->properties[key];
+                                if (edit(label, value)) sceneDirty = true;
+                            };
+                            auto editSceneFlag = [&](const char* label, const char* key) {
+                                bool value = node->properties[key] == "true";
+                                if (ImGui::Checkbox(label, &value)) {
+                                    node->properties[key] = value ? "true" : "false";
+                                    sceneDirty = true;
+                                }
+                            };
+                            if (node->type == "Control" || node->type == "TextureRect" || node->type == "Button") {
+                                if (edit_vec2("Position (x, y)", node->properties["position"])) sceneDirty = true;
+                                if (edit_vec2("Size (width, height)", node->properties["size"])) sceneDirty = true;
+                                if (ImGui::TreeNode("Anchors and offsets")) {
+                                    if (edit_vec4("Anchors (L,T,R,B)", node->properties["anchors"])) sceneDirty = true;
+                                    if (edit_vec4("Offsets (L,T,R,B)", node->properties["offsets"])) sceneDirty = true;
+                                    if (edit_vec2("Custom minimum size", node->properties["custom_minimum_size"])) sceneDirty = true;
+                                    ImGui::TextDisabled("Anchors are normalized to the parent control; offsets use pixels.");
+                                    ImGui::TreePop();
+                                }
+                            }
+                            if (node->type == "TextureRect") {
+                                editSceneProperty("Texture resource", "texture");
+                                ImGui::SameLine();
+                                if (ImGui::Button("Choose image…")) {
+                                    browseTarget = &node->properties["texture"];
+                                    browseStoreProjectRelative = true;
+                                    folder = false;
+                                    const auto current = projectRoot / node->properties["texture"];
+                                    browse = fs::is_directory(current.parent_path()) ? current.parent_path().string() : (projectRoot / "assets").string();
+                                    browsePopupRequested = true;
+                                    browsePopupOpen = true;
+                                }
+                                const char* aspectModes[] = {"Ignore aspect", "Keep aspect", "Keep aspect centered", "Keep aspect covered"};
+                                int aspectMode = 0;
+                                const auto& aspect = node->properties["aspect_mode"];
+                                if (aspect == "keep") aspectMode = 1;
+                                else if (aspect == "centered") aspectMode = 2;
+                                else if (aspect == "covered") aspectMode = 3;
+                                if (ImGui::Combo("Stretch mode", &aspectMode, aspectModes, 4)) {
+                                    node->properties["aspect_mode"] = aspectMode == 1 ? "keep" : aspectMode == 2 ? "centered" : aspectMode == 3 ? "covered" : "ignore";
+                                    sceneDirty = true;
+                                }
+                                ImGui::TextDisabled("Image resources are project-relative; PackedByteArray is used for decoded pixel data.");
+                            }
+                            if (node->type == "AudioStreamPlayer") {
+                                editSceneProperty("Audio path", "stream");
+                                editSceneFlag("Autoplay", "autoplay");
+                                editSceneFlag("Looping", "looping");
+                                const char* outputLabels[] = {"Main output", "Controller speaker", "Wii Remote speaker", "Wii U GamePad speakers"};
+                                const char* outputValues[] = {"main", "controller", "wiimote", "wiiu_gamepad"};
+                                int output = 0;
+                                for (int i = 1; i < 4; ++i)
+                                    if (node->properties["output_route"] == outputValues[i]) output = i;
+                                if (ImGui::Combo("Output route", &output, outputLabels, 4)) {
+                                    node->properties["output_route"] = outputValues[output];
+                                    sceneDirty = true;
+                                }
+                                if (output == 1) editSceneProperty("Controller device ID", "output_device_id");
+                                if (output != 0) ImGui::TextDisabled("Route metadata only; no controller-speaker audio backend is available yet.");
+                            }
+                            if (node->type == "VideoStreamPlayer") {
+                                editSceneProperty("Video path", "stream");
+                                editSceneFlag("Autoplay", "autoplay");
+                            }
+                            if (node->type == "Button") editSceneProperty("Button text", "text");
+                            if (ImGui::Button("Remove Node", ImVec2(-1, 0))) {
+                                if (selectedNodePath.empty()) status = "The scene root cannot be removed";
+                                else {
+                                    auto parentPath = selectedNodePath;
+                                    const auto childIndex = parentPath.back();
+                                    parentPath.pop_back();
+                                    if (auto* parent = scene_node_at(activeScene, parentPath); parent && childIndex < parent->children.size()) {
+                                        parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(childIndex));
+                                        selectedNodePath = std::move(parentPath);
+                                        sceneDirty = true;
+                                    }
+                                }
+                            }
+                        } else {
+                            ImGui::TextDisabled("No scene node selected");
+                        }
                         ImGui::Separator();
                         ImGui::TextWrapped("Project: %s", metadata.title.c_str());
                         if (!selectedFile.empty()) ImGui::TextWrapped("Selected: %s", selectedFile.c_str());
@@ -754,6 +1052,9 @@ int main() {
                         }
                         ImGui::InputInt("Parallel jobs", &project.jobs);
                         project.jobs = std::max(1, project.jobs);
+                        if (ImGui::Checkbox("Build optional Lua 5.4.9 runtime with Engine", &includeLuaRuntime) && includeLuaRuntime)
+                            status = "Lua source will be fetched into the Engine build's _deps directory when Build Engine runs.";
+                        ImGui::TextDisabled("Lua support adds the Proteus::proteus-lua target; it does not enable OpenMW script compatibility.");
                         edit("CMake options (-DNAME=value per line)", project.options, true);
                         ImGui::TextWrapped("Target SDK: %s", profile.platform.c_str());
                         if (ImGui::Button("Close Build Settings")) showBuildSettings = false;
@@ -880,6 +1181,28 @@ int main() {
             const bool hasDevkitPro = recipe && !recipe->group.empty();
             if (ImGui::BeginTabItem("SDK Install / Updates", nullptr, flagsFor("SDK Install / Updates"))) {
                 selectedTab = "SDK Install / Updates";
+                const auto proteusSource = workspace.root / "sources" / "proteus";
+                ImGui::SeparatorText("Proteus Components");
+                if (fs::is_directory(proteusSource)) {
+                    ImGui::TextColored(ImVec4(.48f, .88f, .56f, 1.f), "Proteus source checkout available");
+                    ImGui::TextWrapped("Engine and toolchain source: %s", proteusSource.string().c_str());
+                    if (ImGui::SmallButton("Install Proteus Toolchain from Sources")) launch("toolchain-install");
+                } else {
+                    ImGui::TextWrapped("Download the Proteus repository to this workspace. The Editor will not run downloaded scripts until you explicitly build the Engine.");
+                    if (ImGui::SmallButton("Download Proteus Sources…")) pending = "proteus-source-install";
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Install Bundled Toolchain")) launch("toolchain-install");
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Check GitHub Releases")) launch("proteus-release-check");
+                ImGui::TextDisabled("Release channels: editor-v*, toolchain-v*, engine-v* tags on GitHub.");
+                if (pending == "proteus-source-install") {
+                    ImGui::Separator();
+                    ImGui::TextWrapped("Clone https://github.com/TopherLee513/proteus.git into %s? This downloads source only; it does not execute it.", proteusSource.string().c_str());
+                    if (ImGui::Button("Confirm source download")) { launch(pending); pending.clear(); }
+                    ImGui::SameLine(); if (ImGui::Button("Cancel source download")) pending.clear();
+                }
+                ImGui::Separator();
                 if (recipe) {
                     ImGui::Text("%s", recipe->name.c_str());
                     ImGui::TextWrapped("Install: %s", recipe->install_method.c_str());
@@ -899,7 +1222,7 @@ int main() {
                 if (ImGui::Button("Plan SDK install")) launch("sdk-plan");
                 ImGui::SameLine(); if (ImGui::Button("Install selected SDK")) pending = "sdk-install";
                 ImGui::SameLine(); if (ImGui::Button("Update selected SDK")) pending = "sdk-update";
-                if (!pending.empty()) {
+                if (!pending.empty() && pending != "proteus-source-install") {
                     ImGui::Separator();
                     ImGui::TextWrapped("Review the selected SDK and operation before continuing. External installers may download and compile source.");
                     if (ImGui::Button("Confirm operation")) { launch(pending); pending.clear(); }
@@ -939,7 +1262,7 @@ int main() {
                 ImGui::TextColored(healthColor, "%s · %s", profile.platform.c_str(), healthText);
                 ImGui::TextWrapped("SDK portlibs are discovered as read-only dependencies. Proteus-managed builds use the separate platform prefix.");
                 ImGui::TextWrapped("SDK root: %s", profile.sdk.empty() ? "(not detected)" : profile.sdk.c_str());
-                ImGui::TextWrapped("Proteus prefix: %s", workspace.prefix(profile).string().c_str());
+                ImGui::TextWrapped("Proteus prefix: %s", workspace.prefix(profile, project.android_abi).string().c_str());
 
                 const auto sdkRoot = expand_path(profile.sdk);
                 fs::path vendorPortlibs;
@@ -1088,7 +1411,12 @@ int main() {
                     if (ImGui::Selectable(label.c_str())) {
                         if (directoryEntry) browse = path.string();
                         else {
-                            *browseTarget = path.string();
+                            if (browseStoreProjectRelative) {
+                                std::error_code relativeError;
+                                const auto relative = fs::relative(fs::absolute(path).lexically_normal(), projectRoot, relativeError);
+                                *browseTarget = relativeError ? path.string() : relative.generic_string();
+                                browseStoreProjectRelative = false;
+                            } else *browseTarget = path.string();
                             browseTarget = nullptr;
                             browsePopupOpen = false;
                             ImGui::CloseCurrentPopup();
@@ -1117,6 +1445,7 @@ int main() {
                 ImGui::SameLine();
                 if (ImGui::Button("Cancel")) {
                     browseTarget = nullptr;
+                    browseStoreProjectRelative = false;
                     browsePopupOpen = false;
                     ImGui::CloseCurrentPopup();
                 }

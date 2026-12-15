@@ -28,7 +28,7 @@ int main() {
         for (const auto& relative : {"proteus.project", "CMakeLists.txt", "src/main.cpp",
                                      "assets", "scenes/main.scene.json"})
             require(fs::exists(projectRoot / relative), "Missing generated project file: " + std::string(relative));
-        for (const auto& relative : {"assets/mascot.png", "assets/sound.wav",
+        for (const auto& relative : {"assets/mascot.png", "assets/icon.png", "assets/sound.wav",
                                      "assets/DejaVuSans.ttf", "assets/config.json",
                                      "assets/model.gltf"})
             require(fs::is_regular_file(projectRoot / relative), "Missing bundled sample asset: " + std::string(relative));
