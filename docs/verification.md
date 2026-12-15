@@ -1671,3 +1671,16 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
 - The modified runtime loader compiled as `proteus-scene-json` for Wii and Wii
   U with devkitPPC, and for PS3 with PPU GCC 7.2.0. These are module compile
   results; the cross builds did not run the host parser test or link a game.
+
+## Workbench scene recovery snapshots (2026-12-15)
+
+- Added stable workspace-local recovery paths keyed by the normalized project
+  path and scene path; recovery data stays outside the project tree. The shared
+  manager service atomically saves validated schema-v1 snapshots, loads them
+  for recovery, and clears them after save/discard. Tests cover path isolation,
+  round-trip, and clearing an absent or existing snapshot.
+- The GUI saves dirty state on edits with a 500 ms maximum interval, writes a
+  final snapshot at orderly shutdown, and offers restore/discard after opening
+  a project. The `proteus-gui` target rebuilt and `project_manifest` passed.
+  Interactive restore/discard and process-kill recovery still need manual GUI
+  validation; snapshots use the existing atomic scene-file replacement path.

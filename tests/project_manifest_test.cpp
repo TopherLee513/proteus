@@ -105,6 +105,23 @@ int main() {
         auto wiiuScene = load_scene_document(projectRoot, "scenes/multidisplay.scene.json");
         require(wiiuScene.root.id == persistedRootId,
             "Scene node UUID changed across save/reload");
+        const auto recoveryFile = scene_recovery_file(root / "state", projectRoot,
+            "scenes/multidisplay.scene.json");
+        require(!load_scene_recovery(recoveryFile).has_value() &&
+                recoveryFile.string().find(projectRoot.string()) == std::string::npos,
+            "Scene recovery was not isolated in workspace state");
+        clear_scene_recovery(recoveryFile);
+        auto recoveredSnapshot = wiiuScene;
+        recoveredSnapshot.root.name = "Recovered Scene";
+        save_scene_recovery(recoveryFile, recoveredSnapshot);
+        recoveredSnapshot.root.name = "Updated Recovery Snapshot";
+        save_scene_recovery(recoveryFile, recoveredSnapshot);
+        const auto loadedRecovery = load_scene_recovery(recoveryFile);
+        require(loadedRecovery && scene_documents_equal(*loadedRecovery, recoveredSnapshot),
+            "Scene recovery snapshot did not survive save and reload");
+        clear_scene_recovery(recoveryFile);
+        require(!load_scene_recovery(recoveryFile).has_value(),
+            "Cleared scene recovery snapshot remained available");
         require(filter_scene_for_platform(wiiuScene, "wiiu") == 2 &&
                 wiiuScene.root.children.size() == 2 && wiiuScene.root.children[0].type == "WiiUGamePadViewport",
             "Wii U scene filtering did not preserve the GamePad viewport subtree");

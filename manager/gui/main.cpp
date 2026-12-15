@@ -152,12 +152,18 @@ int main() {
     ProjectMetadata metadata = default_project_metadata(projectRoot);
     SceneDocument activeScene;
     SceneDocument savedScene;
+    SceneDocument recoveryCandidate;
     SceneHistory sceneHistory;
+    fs::path sceneRecoveryFile;
     std::vector<std::size_t> selectedNodePath;
     bool manifestExists = false;
     bool projectLoaded = false;
     bool sceneHistoryPending = false;
     bool sceneEditedThisFrame = false;
+    bool sceneRecoveryPending = false;
+    bool sceneRecoveryPromptPending = false;
+    std::string sceneRecoveryError;
+    auto lastSceneRecoveryWrite = std::chrono::steady_clock::time_point{};
     std::string projectError;
     std::string sceneError;
 
@@ -230,6 +236,11 @@ int main() {
         project.source = projectRoot.string();
         activeScene = SceneDocument{};
         activeScene.root.name = metadata.title;
+        sceneRecoveryFile.clear();
+        sceneRecoveryPromptPending = false;
+        sceneRecoveryError.clear();
+        sceneRecoveryPending = false;
+        lastSceneRecoveryWrite = std::chrono::steady_clock::time_point{};
         selectedNodePath.clear();
         sceneDirty = false;
         sceneRequiresMigrationSave = false;
@@ -254,6 +265,20 @@ int main() {
             sceneHistory.reset(activeScene);
             savedScene = activeScene;
             sceneDirty = sceneRequiresMigrationSave;
+            if (sceneError.empty()) {
+                sceneRecoveryFile = scene_recovery_file(workspace.root, projectRoot, metadata.main_scene);
+                try {
+                    auto recovered = load_scene_recovery(sceneRecoveryFile);
+                    if (recovered && !scene_documents_equal(*recovered, savedScene)) {
+                        recoveryCandidate = std::move(*recovered);
+                        sceneRecoveryPromptPending = true;
+                    } else if (recovered) {
+                        clear_scene_recovery(sceneRecoveryFile);
+                    }
+                } catch (const std::exception& error) {
+                    sceneRecoveryError = error.what();
+                }
+            }
         } catch (const std::exception& error) {
             projectError = error.what();
         }
@@ -266,6 +291,7 @@ int main() {
         sceneHistoryPending = false;
         selectedNodePath.clear();
         sceneDirty = sceneRequiresMigrationSave || !scene_documents_equal(activeScene, savedScene);
+        sceneRecoveryPending = true;
         status = sceneDirty ? "Scene edit undone" : "Scene restored to saved state";
     };
     auto redoScene = [&]() {
@@ -273,11 +299,13 @@ int main() {
         sceneHistoryPending = false;
         selectedNodePath.clear();
         sceneDirty = sceneRequiresMigrationSave || !scene_documents_equal(activeScene, savedScene);
+        sceneRecoveryPending = true;
         status = sceneDirty ? "Scene edit redone" : "Scene restored to saved state";
     };
     auto markSceneChanged = [&]() {
         sceneDirty = true;
         sceneEditedThisFrame = true;
+        sceneRecoveryPending = true;
     };
     auto launch = [&](std::string action, std::string targetPlatform = {}, std::string buildName = {}) {
         if (task.valid()) return;
@@ -440,10 +468,21 @@ int main() {
                 if (ImGui::MenuItem("Save Scene", nullptr, false, projectLoaded && sceneDirty)) {
                     try {
                         save_scene_document(projectRoot, metadata.main_scene, activeScene);
+                        clear_scene_recovery(sceneRecoveryFile);
+                        sceneRecoveryError.clear();
                         sceneRequiresMigrationSave = false;
                         savedScene = activeScene;
                         sceneDirty = false;
+                        sceneRecoveryPending = false;
                         status = "Scene saved: " + metadata.main_scene;
+                    } catch (const std::exception& error) { status = error.what(); }
+                }
+                if (!sceneRecoveryError.empty() &&
+                    ImGui::MenuItem("Delete Unreadable Recovery Snapshot")) {
+                    try {
+                        clear_scene_recovery(sceneRecoveryFile);
+                        sceneRecoveryError.clear();
+                        status = "Deleted unreadable scene recovery snapshot";
                     } catch (const std::exception& error) { status = error.what(); }
                 }
                 if (ImGui::MenuItem("Add Child Node", nullptr, false, projectLoaded)) {
@@ -494,6 +533,36 @@ int main() {
             ImGui::SameLine(ImGui::GetWindowWidth() - 300);
             ImGui::TextDisabled("%s | %s", projectLoaded ? metadata.title.c_str() : "New Project", status.c_str());
             ImGui::EndMainMenuBar();
+        }
+
+        if (sceneRecoveryPromptPending) {
+            ImGui::OpenPopup("Recover Unsaved Scene");
+            sceneRecoveryPromptPending = false;
+        }
+        if (ImGui::BeginPopupModal("Recover Unsaved Scene", nullptr,
+                                   ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("An unsaved scene snapshot from the previous Proteus Workbench session was found for %s.",
+                metadata.main_scene.c_str());
+            ImGui::Separator();
+            if (ImGui::Button("Restore Recovered Scene", ImVec2(-1, 0))) {
+                activeScene = recoveryCandidate;
+                sceneHistory.reset(activeScene);
+                sceneHistoryPending = false;
+                selectedNodePath.clear();
+                sceneRequiresMigrationSave = false;
+                sceneDirty = !scene_documents_equal(activeScene, savedScene);
+                sceneRecoveryPending = false;
+                status = "Recovered unsaved scene changes";
+                ImGui::CloseCurrentPopup();
+            }
+            if (ImGui::Button("Discard Recovery Snapshot", ImVec2(-1, 0))) {
+                try {
+                    clear_scene_recovery(sceneRecoveryFile);
+                    status = "Discarded scene recovery snapshot";
+                } catch (const std::exception& error) { status = error.what(); }
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
         }
 
         if (requestCacheConfirmation) {
@@ -548,6 +617,10 @@ int main() {
                     metadata.main_scene = newScenePath;
                     save_project_metadata(projectRoot, metadata);
                     activeScene = std::move(created);
+                    sceneRecoveryFile = scene_recovery_file(workspace.root, projectRoot, metadata.main_scene);
+                    clear_scene_recovery(sceneRecoveryFile);
+                    sceneRecoveryError.clear();
+                    sceneRecoveryPromptPending = false;
                     sceneRequiresMigrationSave = false;
                     sceneHistory.reset(activeScene);
                     sceneHistoryPending = false;
@@ -555,6 +628,7 @@ int main() {
                     sceneError.clear();
                     selectedNodePath.clear();
                     sceneDirty = false;
+                    sceneRecoveryPending = false;
                     status = "Created scene: " + metadata.main_scene;
                     append("Created scene " + metadata.main_scene + " with root " + newSceneRootType + "\n");
                     ImGui::CloseCurrentPopup();
@@ -844,6 +918,9 @@ int main() {
                         ImGui::TextWrapped("Main scene: %s%s", metadata.main_scene.c_str(), sceneDirty ? "  • unsaved" : "");
                         if (!sceneError.empty())
                             ImGui::TextColored(ImVec4(1.f, .55f, .35f, 1.f), "Scene load failed: %s", sceneError.c_str());
+                        if (!sceneRecoveryError.empty())
+                            ImGui::TextColored(ImVec4(1.f, .65f, .25f, 1.f),
+                                "Scene recovery could not be read: %s", sceneRecoveryError.c_str());
                         ImGui::BeginDisabled(!sceneError.empty());
                         if (ImGui::SmallButton("Add Child")) {
                             auto* parent = scene_node_at(activeScene, selectedNodePath);
@@ -861,9 +938,12 @@ int main() {
                         if (ImGui::SmallButton("Save") && sceneDirty) {
                             try {
                                 save_scene_document(projectRoot, metadata.main_scene, activeScene);
+                                clear_scene_recovery(sceneRecoveryFile);
+                                sceneRecoveryError.clear();
                                 sceneRequiresMigrationSave = false;
                                 savedScene = activeScene;
                                 sceneDirty = false;
+                                sceneRecoveryPending = false;
                                 status = "Scene saved";
                             } catch (const std::exception& error) { status = error.what(); }
                         }
@@ -1550,8 +1630,10 @@ int main() {
             }
             ImGui::End();
         }
-        if (projectLoaded && sceneError.empty() && sceneEditedThisFrame)
+        if (projectLoaded && sceneError.empty() && sceneEditedThisFrame) {
             sceneHistoryPending = true;
+            sceneRecoveryPending = true;
+        }
         // Keep a text/vector edit as one undo step while its ImGui item remains
         // active, then record the completed edit after focus leaves that item.
         if (sceneHistoryPending && !ImGui::IsAnyItemActive()) {
@@ -1559,7 +1641,25 @@ int main() {
             sceneHistoryPending = false;
             sceneDirty = !scene_documents_equal(activeScene, savedScene);
         }
+        const auto recoveryNow = std::chrono::steady_clock::now();
+        if (sceneRecoveryPending && projectLoaded && sceneError.empty() &&
+            (lastSceneRecoveryWrite == std::chrono::steady_clock::time_point{} ||
+             recoveryNow - lastSceneRecoveryWrite >= std::chrono::milliseconds(500))) {
+            try {
+                if (sceneDirty) save_scene_recovery(sceneRecoveryFile, activeScene);
+                else clear_scene_recovery(sceneRecoveryFile);
+                sceneRecoveryPending = false;
+                sceneRecoveryError.clear();
+            } catch (const std::exception& error) {
+                status = std::string("Scene recovery write failed: ") + error.what();
+            }
+            lastSceneRecoveryWrite = recoveryNow;
+        }
         backend.present();
+    }
+    if (projectLoaded && sceneDirty && !sceneRecoveryFile.empty()) {
+        try { save_scene_recovery(sceneRecoveryFile, activeScene); }
+        catch (const std::exception& error) { appendDebug(std::string("Final scene recovery write failed: ") + error.what() + "\n"); }
     }
     if (task.valid()) task.wait();
     return 0;

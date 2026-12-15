@@ -490,6 +490,57 @@ void save_scene_document(const fs::path& project_root, const std::string& relati
 }
 
 namespace {
+std::string hex_path_key(const std::string& value) {
+    static constexpr char digits[] = "0123456789abcdef";
+    std::string encoded;
+    encoded.reserve(value.size() * 2);
+    for (const unsigned char byte : value) {
+        encoded.push_back(digits[byte >> 4]);
+        encoded.push_back(digits[byte & 0x0f]);
+    }
+    return encoded.empty() ? "00" : encoded;
+}
+
+void append_key_path(fs::path& path, const std::string& key) {
+    constexpr std::size_t component_limit = 120;
+    for (std::size_t offset = 0; offset < key.size(); offset += component_limit)
+        path /= key.substr(offset, component_limit);
+}
+}
+
+fs::path scene_recovery_file(const fs::path& state_root, const fs::path& project_root,
+                             const std::string& relative_scene_path) {
+    validate_relative_path(relative_scene_path, "scene recovery path");
+    const auto absolute_project = fs::absolute(project_root).lexically_normal();
+    fs::path directory = state_root / "recovery";
+    append_key_path(directory, hex_path_key(absolute_project.generic_string()));
+    directory /= "scenes";
+    append_key_path(directory, hex_path_key(fs::path(relative_scene_path).generic_string()));
+    return directory / "snapshot.scene.json";
+}
+
+void save_scene_recovery(const fs::path& recovery_file, const SceneDocument& scene) {
+    const auto directory = recovery_file.parent_path();
+    fs::create_directories(directory);
+    save_scene_document(directory, recovery_file.filename().string(), scene);
+}
+
+std::optional<SceneDocument> load_scene_recovery(const fs::path& recovery_file) {
+    std::error_code error;
+    const bool exists = fs::exists(recovery_file, error);
+    if (error) throw std::runtime_error("Cannot inspect scene recovery file: " + error.message());
+    if (!exists) return std::nullopt;
+    return load_scene_document(recovery_file.parent_path(), recovery_file.filename().string());
+}
+
+void clear_scene_recovery(const fs::path& recovery_file) {
+    std::error_code error;
+    fs::remove(recovery_file, error);
+    if (error == std::errc::no_such_file_or_directory) return;
+    if (error) throw std::runtime_error("Cannot remove scene recovery file: " + error.message());
+}
+
+namespace {
 std::size_t scene_subtree_size(const SceneNode& node) {
     std::size_t count = 1;
     for (const auto& child : node.children) count += scene_subtree_size(child);

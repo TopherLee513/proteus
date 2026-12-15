@@ -20,7 +20,7 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 | Proteus Toolchain | Select compiler/SDK, isolate target dependencies, configure target build and packaging profile | Existing CMake dispatcher supports Linux, Wii, Wii U, and PS3 evidence. The Editor selects a Workbench SDK profile but does not yet persist project export profiles. |
 | Proteus Manager | Shared manifest, project, SDK, portlib, process, build, and artifact services for CLI and GUI | `proteus --init` copies sample assets and emits a CMake SDL2-window project; manifest load/save/validation and `engine-project-build` are implemented. Discovery/browser, structured project JSON output, and transactional source portlib builds remain open. |
 | Portlibs Manager | Resolve target SDK packages and Proteus-managed recipes | SDK-native roots and inventory exist. Generic recipe planning/build/install is incomplete; the Editor links to existing inventory/catalog operations without claiming recipe builds. |
-| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | Initial project wizard and dockable workspace compile. Scene v1 supports UUID identities, undo/redo, reorder and indent/outdent; interactive authoring validation and scene previews remain open. |
+| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | Initial project wizard and dockable workspace compile. Scene v1 supports UUID identities, undo/redo, reorder/indent/outdent, and workspace-local crash-recovery snapshots; interactive authoring validation and scene previews remain open. |
 
 ## E1.5 — Dockable Editor workspace (implemented; manual interaction check open)
 
@@ -93,7 +93,9 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
   choices `Node`, `Node2D`, `Node3D`, and `Control`. The Editor can create/save
   scenes, add child nodes, rename/change node types, reorder/reparent, undo/redo,
   and reopen the tree. UUID IDs are added to older scene files during load and
-  persisted on save.
+  persisted on save. Dirty scene snapshots are stored atomically under the
+  Workbench state directory and offered for restore or discard when reopening
+  the project; interactive crash/reopen validation remains open.
 - This provides the initial project authoring flow. Runtime nodes preserve the
   editor UUID but the Editor does not instantiate them or show an in-engine
   preview. Scene schema v1 still lacks full transform, ownership, and signal

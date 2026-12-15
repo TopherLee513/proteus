@@ -3,6 +3,7 @@
 #include "host.hpp"
 
 #include <map>
+#include <optional>
 
 namespace proteus::host {
 
@@ -89,6 +90,16 @@ SceneDocument load_scene_document(const fs::path& project_root, const std::strin
 /** Atomically save a validated project-relative Proteus scene document. */
 void save_scene_document(const fs::path& project_root, const std::string& relative_path,
                          const SceneDocument& scene);
+
+/** Stable workspace-local recovery file for a scene, outside the project tree. */
+fs::path scene_recovery_file(const fs::path& state_root, const fs::path& project_root,
+                             const std::string& relative_scene_path);
+/** Atomically persist a validated unsaved scene snapshot to its recovery file. */
+void save_scene_recovery(const fs::path& recovery_file, const SceneDocument& scene);
+/** Load a recovery snapshot when one exists; malformed snapshots throw. */
+std::optional<SceneDocument> load_scene_recovery(const fs::path& recovery_file);
+/** Remove a recovery snapshot after the user saves or discards it. */
+void clear_scene_recovery(const fs::path& recovery_file);
 
 /** Remove scene subtrees whose required platform does not match the export target.
  * WiiUGamePadViewport implicitly requires `wiiu`; other nodes may set the
