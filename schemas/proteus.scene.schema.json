@@ -15,7 +15,7 @@
       "required": ["type", "name"],
       "properties": {
         "type": {
-          "enum": ["Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D"]
+          "enum": ["Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"]
         },
         "name": { "type": "string", "minLength": 1, "maxLength": 255 },
         "children": {

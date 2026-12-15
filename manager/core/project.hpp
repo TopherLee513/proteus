@@ -57,4 +57,10 @@ SceneDocument load_scene_document(const fs::path& project_root, const std::strin
 void save_scene_document(const fs::path& project_root, const std::string& relative_path,
                          const SceneDocument& scene);
 
+/** Remove scene subtrees whose required platform does not match the export target.
+ * WiiUGamePadViewport implicitly requires `wiiu`; other nodes may set the
+ * string property `requires_platform`. Returns the number of removed nodes.
+ */
+std::size_t filter_scene_for_platform(SceneDocument& scene, const std::string& platform);
+
 }

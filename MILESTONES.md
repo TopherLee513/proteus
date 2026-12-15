@@ -64,6 +64,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Stabilize the Proteus-owned Godot-inspired math/value types, `Array`, `Dictionary`, `Variant`, component attachments, and Node2D/Node3D/NodeUI scene tree.
 - [ ] Validate `TextureRect`/`Button` SDL2 UI, WAV `AudioStreamPlayer`, optional MP3, and explicit unavailable `VideoStreamPlayer` behavior on Linux, Wii, Wii U, and PS3.
 - [ ] Load the Editor's bounded scene document in the runtime or generate equivalent build sources; demonstrate a controller-operable main menu without dropping unsupported resources.
+- [ ] Implement Wii U GamePad viewport rendering and input/audio routing. Scene metadata can author `WiiUGamePadViewport`; non-Wii-U package staging strips its subtree, but runtime DRC presentation is not implemented.
 - [x] Establish Lua as an optional SDK/application dependency and add a PS3 target compile/link probe; runtime integration and bindings remain open.
 
 ## M6 — Native graphics abstraction

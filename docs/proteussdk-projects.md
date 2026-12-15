@@ -108,7 +108,10 @@ are:
 | `Control` | UI layout and interaction hierarchy |
 
 The current schema/editor can store `TextureRect`, `AudioStreamPlayer`,
-`VideoStreamPlayer`, and `Button` children with string resource properties.
+`VideoStreamPlayer`, `Button`, and `WiiUGamePadViewport` children with string
+resource properties. Non-Wii-U export staging removes Wii U-only viewport
+subtrees; Wii U export preserves them. Runtime DRC rendering is not yet
+implemented.
 The C++ runtime now implements `TextureRect` and `Button` rendering through
 `Proteus::proteus-ui-sdl2`, plus stream-player data/APIs with target-dependent
 playback. Other editor node names such as `Sprite2D`, camera, and light remain

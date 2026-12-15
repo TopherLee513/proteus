@@ -127,10 +127,13 @@ Do not silently reinterpret a GamePad viewport as a TV viewport. On other
 platforms the rest of the scene continues to build, with a diagnostic listing
 the omitted subtree.
 
-This structure is the planned scene contract; Proteus does not yet have a
-runtime scene loader, multiple display targets, DRC presentation, or target
-audio buses. It must not be presented as working until the Wii U adapter is
-compiled and verified on hardware.
+The Editor can author a `WiiUGamePadViewport` node. Console export staging now
+removes that node and its entire child subtree on non-Wii-U targets, while Wii U
+staging preserves it. Arbitrary nodes can use a `requires_platform` string
+property for the same filtering rule. This is scene-document/package behavior;
+Proteus still lacks a runtime scene loader, multiple display targets, DRC
+presentation, and target audio buses. It must not be presented as working
+until the Wii U adapter is compiled and verified on hardware.
 
 - **Wii Remote speaker:** add an effect-only controller-output API over WPAD.
   Encode/stream short PCM effects, limit duration/rate, expose device speaker

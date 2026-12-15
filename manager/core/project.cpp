@@ -166,7 +166,7 @@ bool scene_node_type(const std::string& type) {
     static const std::vector<std::string> types{
         "Node", "Node2D", "Node3D", "Control", "Sprite2D", "MeshInstance3D",
         "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button",
-        "Camera3D", "DirectionalLight3D"};
+        "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
     return std::find(types.begin(), types.end(), type) != types.end();
 }
 
@@ -299,6 +299,41 @@ void save_scene_document(const fs::path& project_root, const std::string& relati
         fs::remove(temporary);
         throw std::runtime_error("Cannot publish scene document: " + error.message());
     }
+}
+
+namespace {
+std::size_t scene_subtree_size(const SceneNode& node) {
+    std::size_t count = 1;
+    for (const auto& child : node.children) count += scene_subtree_size(child);
+    return count;
+}
+
+std::size_t filter_scene_children(SceneNode& node, const std::string& platform) {
+    std::size_t removed = 0;
+    for (auto it = node.children.begin(); it != node.children.end();) {
+        std::string requirement;
+        if (it->type == "WiiUGamePadViewport") requirement = "wiiu";
+        else if (const auto found = it->properties.find("requires_platform"); found != it->properties.end())
+            requirement = found->second;
+        if (!requirement.empty() && requirement != platform) {
+            removed += scene_subtree_size(*it);
+            it = node.children.erase(it);
+        } else {
+            removed += filter_scene_children(*it, platform);
+            ++it;
+        }
+    }
+    return removed;
+}
+}
+
+std::size_t filter_scene_for_platform(SceneDocument& scene, const std::string& platform) {
+    if (platform.empty()) throw std::runtime_error("Scene export requires a target platform");
+    if (scene.root.type == "WiiUGamePadViewport" ||
+        (scene.root.properties.count("requires_platform") &&
+         scene.root.properties.at("requires_platform") != platform))
+        throw std::runtime_error("Scene root requires a different platform and cannot be omitted");
+    return filter_scene_children(scene.root, platform);
 }
 
 void initialize_project(const fs::path& input_root, const ProjectMetadata& metadata) {

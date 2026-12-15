@@ -899,7 +899,7 @@ int main() {
                             if (edit("Name", node->name)) sceneDirty = true;
                             const bool rootNode = selectedNodePath.empty();
                             const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};
-                            const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D"};
+                            const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
                             const char* preview = node->type.c_str();
                             if (ImGui::BeginCombo("Type", preview)) {
                                 const auto count = rootNode ? 4 : static_cast<int>(std::size(childTypes));
@@ -923,7 +923,7 @@ int main() {
                                     sceneDirty = true;
                                 }
                             };
-                            if (node->type == "Control" || node->type == "TextureRect" || node->type == "Button") {
+                            if (node->type == "Control" || node->type == "TextureRect" || node->type == "Button" || node->type == "WiiUGamePadViewport") {
                                 if (edit_vec2("Position (x, y)", node->properties["position"])) sceneDirty = true;
                                 if (edit_vec2("Size (width, height)", node->properties["size"])) sceneDirty = true;
                                 if (ImGui::TreeNode("Anchors and offsets")) {
@@ -933,6 +933,10 @@ int main() {
                                     ImGui::TextDisabled("Anchors are normalized to the parent control; offsets use pixels.");
                                     ImGui::TreePop();
                                 }
+                            }
+                            if (node->type == "WiiUGamePadViewport") {
+                                ImGui::TextDisabled("Wii U only: this subtree is omitted from non-Wii U exports.");
+                                ImGui::TextDisabled("Runtime DRC rendering and GamePad audio routing are not implemented yet.");
                             }
                             if (node->type == "TextureRect") {
                                 editSceneProperty("Texture resource", "texture");

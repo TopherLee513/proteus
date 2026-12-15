@@ -53,12 +53,30 @@ void make_icon(const fs::path& assets, const fs::path& target, int width, int he
     if (result) throw std::runtime_error("Could not generate launcher icon");
 }
 
-void copy_project_content(const fs::path& source, const fs::path& package) {
+void copy_project_content(const fs::path& source, const fs::path& package,
+                          const std::string& platform, const Log& log) {
     for (const auto* name : {"assets", "scenes"}) {
         const auto from = source / name;
         if (fs::is_directory(from))
             fs::copy(from, package / name,
                 fs::copy_options::recursive | fs::copy_options::overwrite_existing);
+    }
+    const auto scenes = package / "scenes";
+    if (platform != "wiiu" && fs::is_directory(scenes)) {
+        for (const auto& entry : fs::recursive_directory_iterator(scenes)) {
+            if (!entry.is_regular_file() || entry.path().extension() != ".json" ||
+                entry.path().filename().string().size() < 11 ||
+                entry.path().filename().string().substr(entry.path().filename().string().size() - 11) != ".scene.json")
+                continue;
+            const auto relative = fs::relative(entry.path(), package).generic_string();
+            auto scene = load_scene_document(package, relative);
+            const auto removed = filter_scene_for_platform(scene, platform);
+            if (removed) {
+                save_scene_document(package, relative, scene);
+                if (log) log("Omitted " + std::to_string(removed) +
+                    " Wii U-only scene node(s) from " + relative + " for " + platform + " export\n");
+            }
+        }
     }
 }
 
@@ -125,15 +143,10 @@ BuildInputs prepare_export(const Workspace& workspace, const Profile& profile,
     return inputs;
 }
 
-void copy_ps3_content(const fs::path& source, const fs::path& package) {
+void copy_ps3_content(const fs::path& source, const fs::path& package, const Log& log) {
     const auto usrdir = package / "USRDIR";
     fs::create_directories(usrdir);
-    for (const auto* name : {"assets", "scenes"}) {
-        const auto from = source / name;
-        if (fs::is_directory(from))
-            fs::copy(from, usrdir / name,
-                fs::copy_options::recursive | fs::copy_options::overwrite_existing);
-    }
+    copy_project_content(source, usrdir, "ps3", log);
 }
 
 } // namespace
@@ -186,7 +199,7 @@ int export_homebrew(const Workspace& workspace, const Profile& profile,
         if (result) return result;
         write_launcher_metadata(metadata, package / "meta.xml");
         make_icon(assets, package / "icon.png", 128, 48, environment, log);
-        copy_project_content(source, package);
+        copy_project_content(source, package, profile.platform, log);
         log("Exported Homebrew Launcher folder: " + package.string() + " (boot.dol, metadata, icon, assets)\n");
     } else if (profile.platform == "wiiu") {
         const auto package = output / "wiiu" / "apps" / slug;
@@ -195,7 +208,7 @@ int export_homebrew(const Workspace& workspace, const Profile& profile,
         fs::copy_file(executable, package / launcherBinary, fs::copy_options::overwrite_existing);
         write_launcher_metadata(metadata, package / "meta.xml");
         make_icon(assets, package / "icon.png", 128, 128, environment, log);
-        copy_project_content(source, package);
+        copy_project_content(source, package, profile.platform, log);
         log("Exported Wii U Homebrew Launcher folder: " + package.string() + " (" + launcherBinary + ", metadata, icon, assets).\n");
         if (executable.extension() == ".rpx") {
             auto wuhbtool = expand_path(profile.sdk) / "tools" / "bin" / "wuhbtool";
@@ -206,7 +219,7 @@ int export_homebrew(const Workspace& workspace, const Profile& profile,
             const auto icon = content / "icon.png";
             fs::create_directories(content);
             make_icon(assets, icon, 128, 128, environment, log);
-            copy_project_content(source, content);
+            copy_project_content(source, content, profile.platform, log);
             const auto wuhb = output / (slug + ".wuhb");
             if (fs::exists(wuhb))
                 throw std::runtime_error("WUHB export already exists; move or remove it before rebuilding: " + wuhb.string());
@@ -232,7 +245,7 @@ int export_homebrew(const Workspace& workspace, const Profile& profile,
         readme << metadata.title << "\nPS3 homebrew SELF export. This is not an installable PKG.\n";
         if (!readme) throw std::runtime_error("Cannot write PS3 export information");
         make_icon(assets, package / "ICON0.PNG", 320, 176, environment, log);
-        copy_project_content(source, package);
+        copy_project_content(source, package, profile.platform, log);
         log("Exported PS3 homebrew SELF folder: " + package.string() + ". PKG/XMB installation is not produced.\n");
     }
 
@@ -277,7 +290,7 @@ int export_ps3_package(const Workspace& workspace, const Profile& profile,
         inputs.metadata.title, "--appid", inputs.metadata.application_id,
         sfoTemplate.string(), sfo.string()}, log, inputs.environment);
     if (result) return result;
-    copy_ps3_content(inputs.source, staging);
+    copy_ps3_content(inputs.source, staging, log);
 
     const auto packagePartial = inputs.output / (project.name + ".pkg.partial.gnpdrm.pkg");
     const auto packageFinal = inputs.output / (project.name + ".pkg");
@@ -318,7 +331,7 @@ int export_desktop_folder(const Workspace& workspace, const Profile& profile,
     fs::create_directories(package);
     const auto executable_name = executable.filename();
     fs::copy_file(executable, package / executable_name);
-    copy_project_content(source, package);
+    copy_project_content(source, package, profile.platform, log);
     if (fs::is_regular_file(source / "proteus.project"))
         fs::copy_file(source / "proteus.project", package / "proteus.project");
     std::ofstream readme(package / "README.txt");

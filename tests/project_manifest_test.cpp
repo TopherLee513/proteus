@@ -59,6 +59,25 @@ int main() {
                 sourceText.find("PROTEUS_SAMPLE_HAS_TTF") != std::string::npos,
             "Generated app is missing finite smoke-run or optional asset rendering paths");
 
+        SceneDocument multiDisplay;
+        multiDisplay.root = SceneNode{"Control", "Main", {}, {}};
+        SceneNode gamepad{"WiiUGamePadViewport", "InventoryDisplay", {}, {}};
+        gamepad.children.push_back(SceneNode{"Button", "UseItem", {}, {}});
+        SceneNode androidOnly{"Control", "PhoneOverlay", {}, {{"requires_platform", "android"}}};
+        androidOnly.children.push_back(SceneNode{"Label", "TouchHint", {}, {}});
+        multiDisplay.root.children.push_back(gamepad);
+        multiDisplay.root.children.push_back(androidOnly);
+        multiDisplay.root.children.push_back(SceneNode{"Button", "Pause", {}, {}});
+        save_scene_document(projectRoot, "scenes/multidisplay.scene.json", multiDisplay);
+        auto desktopScene = load_scene_document(projectRoot, "scenes/multidisplay.scene.json");
+        require(filter_scene_for_platform(desktopScene, "linux") == 4 &&
+                desktopScene.root.children.size() == 1 && desktopScene.root.children[0].name == "Pause",
+            "Non-Wii U scene filtering did not remove platform-only subtrees");
+        auto wiiuScene = load_scene_document(projectRoot, "scenes/multidisplay.scene.json");
+        require(filter_scene_for_platform(wiiuScene, "wiiu") == 2 &&
+                wiiuScene.root.children.size() == 2 && wiiuScene.root.children[0].type == "WiiUGamePadViewport",
+            "Wii U scene filtering did not preserve the GamePad viewport subtree");
+
         loaded.title = "Renamed Sample";
         save_project_metadata(projectRoot, loaded);
         require(load_project_metadata(projectRoot).title == "Renamed Sample", "Manifest save did not persist changes");

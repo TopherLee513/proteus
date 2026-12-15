@@ -651,6 +651,21 @@ packaging, or device execution. The first probe also confirmed that a custom
 `PROTEUS_WORKSPACE` is needed in the restricted build environment; the normal
 default remains `~/.local/proteus`.
 
+## Platform-scoped scene export filtering
+
+Added `WiiUGamePadViewport` to the Editor's child-node choices and scene schema.
+Export staging removes this node and its child subtree from non-Wii-U scene
+documents; Wii U staging preserves it. Other scene nodes can use the
+`requires_platform` string property for the same exact-target rule. This only
+filters packaged scene metadata: no runtime scene loader or Wii U DRC renderer
+is claimed.
+
+- `proteus-gui` and manager core rebuilt successfully.
+- `ctest --test-dir build/proteus-cli -R project_manifest --output-on-failure`
+  passed. The fixture verifies Linux omits the Wii U and Android subtrees while
+  Wii U retains its own viewport subtree and omits Android-only content.
+- No Wii U GamePad hardware or emulator presentation/audio test was run.
+
 ## M1 resolved toolchain fingerprint
 
 The public dispatcher now preserves an existing `CMAKE_PROJECT_INCLUDE` hook
