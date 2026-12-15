@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
+#include <string>
 
 namespace {
 void require(bool condition, const char* message) {
@@ -66,6 +67,14 @@ int main() {
         const SDL_JoystickID virtual_instance = SDL_JoystickGetDeviceInstanceID(virtual_device);
         require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_CONTROLLER_ADDED &&
             event.device_id == virtual_instance, "Controller-added event did not provide its session ID");
+        SDL_JoystickGUID virtual_guid = SDL_JoystickGetDeviceGUID(virtual_device);
+        char guid_text[33]{};
+        SDL_JoystickGetGUIDString(virtual_guid, guid_text, sizeof(guid_text));
+        const std::string mapping = std::string(guid_text) +
+            ",Proteus Virtual Pad,a:b0,b:b1,leftx:a0,lefty:a1,platform:Linux";
+        require(proteus_sdl2_add_controller_mapping(mapping.c_str()) >= 0 &&
+            SDL_IsGameController(virtual_device) == SDL_TRUE,
+            "SDL controller profile mapping was not installed for the virtual device");
         SDL_Joystick* joystick = SDL_JoystickOpen(virtual_device);
         require(joystick != nullptr, "SDL could not open its virtual joystick");
         SDL_JoystickUpdate();

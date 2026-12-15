@@ -1135,3 +1135,8 @@ following SDL's controller sensor units.
   GCC 16.2.0, Wii U using devkitPPC GCC 16.2.0, and PS3 using PPU GCC 7.2.0.
   These verify compilation against each installed SDL2 fork only; sensor event
   delivery on those ports was not tested.
+- Exposed SDL mapping-string insertion and mapping-file loading. The same host
+  CTest attaches a virtual joystick, adds a mapping from its runtime GUID, and
+  verifies SDL recognizes it as a GameController. Wii, Wii U, and PS3 SDL2
+  bridge targets recompiled successfully after adding these APIs; no physical
+  controller mapping was tested there.

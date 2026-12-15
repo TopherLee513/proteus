@@ -20,7 +20,10 @@ buttons, tracks initial/current focus, and activates on accept; mouse and touch
 events use the same scene dispatch method. The sample menu uses that path.
 This is an initial event/action slice, not a complete input service: there is no gamepad
 profile database, action map, persistent device registry, sensor state sampler, remapping
-UI, haptics API, or controller-output routing. No physical controller or
+UI, haptics API, or controller-output routing. Applications can now add SDL
+GameController mapping strings or load SDL mapping database files through the
+C bridge; the host virtual-device test verifies an added mapping is recognized.
+No physical controller or
 console input hardware was tested by this change.
 
 The audio C API currently opens one SDL_mixer device and plays one WAV or MP3

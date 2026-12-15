@@ -200,6 +200,7 @@ runtime support.
 - [ ] Validate Bluetooth/generic HID per SDK. Prefer OS/SDK pairing and drivers; SDL mapping files do not implement Bluetooth transports.
 - [ ] Validate devices and output on physical hardware; compile/link evidence alone does not establish pairing, sensor quality, speaker output, or haptics.
 - [x] Translate SDL2 controller accelerometer and gyroscope events into the C input ABI, adding timestamp support through a v2 poll payload that preserves the v1 struct layout; synthetic Linux acceleration event test passes. This does not add sensor sampling, calibration, or console sensor adapters.
+- [x] Expose SDL GameController mapping-string and mapping-database file APIs through the C bridge; Linux virtual-joystick test confirms a supplied mapping makes the device recognizable. Persistent profile UI and target port behavior remain open.
 
 See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for platform capability notes and API references.
 

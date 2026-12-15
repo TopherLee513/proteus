@@ -18,6 +18,10 @@ uint32_t proteus_sdl2_map_key_action(int32_t scancode);
 uint32_t proteus_sdl2_map_controller_button_action(int32_t button);
 /** Map a vertical SDL GameController axis value to up/down using a dead-zone threshold. */
 uint32_t proteus_sdl2_map_controller_axis_action(int32_t axis, int16_t value);
+/** Add an SDL GameController mapping string. Returns SDL's mapping result or -1 on error. */
+int proteus_sdl2_add_controller_mapping(const char* mapping);
+/** Load SDL-compatible mapping database lines from a file; returns mappings added or -1 on error. */
+int proteus_sdl2_load_controller_mappings(const char* path);
 const char* proteus_sdl2_error(void);
 /** Create an accelerated SDL_Renderer for a borrowed SDL_Window, with software fallback.
  * The caller owns the returned renderer and destroys it before the window.

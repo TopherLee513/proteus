@@ -165,6 +165,14 @@ uint32_t proteus_sdl2_map_controller_button_action(int32_t button) {
 uint32_t proteus_sdl2_map_controller_axis_action(int32_t axis, int16_t value) {
     return action_for_axis(axis, value);
 }
+int proteus_sdl2_add_controller_mapping(const char *mapping) {
+    if (!mapping || !*mapping) return -1;
+    return SDL_GameControllerAddMapping(mapping);
+}
+int proteus_sdl2_load_controller_mappings(const char *path) {
+    if (!path || !*path) return -1;
+    return SDL_GameControllerAddMappingsFromFile(path);
+}
 int proteus_sdl2_poll_quit(void) {
     SDL_Event event;
     while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_QUIT, SDL_QUIT) == 1) quit_requested = 1;
