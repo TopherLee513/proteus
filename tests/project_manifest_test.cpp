@@ -78,6 +78,26 @@ int main() {
                 wiiuScene.root.children.size() == 2 && wiiuScene.root.children[0].type == "WiiUGamePadViewport",
             "Wii U scene filtering did not preserve the GamePad viewport subtree");
 
+        SceneHistory history(3);
+        history.reset(multiDisplay);
+        auto editedScene = multiDisplay;
+        editedScene.root.name = "Edited Root";
+        require(history.record(editedScene), "Scene history did not record a change");
+        auto secondEdit = editedScene;
+        secondEdit.root.children[0].name = "Inventory";
+        require(history.record(secondEdit), "Scene history did not record a second change");
+        auto historyScene = secondEdit;
+        require(history.undo(historyScene) && scene_documents_equal(historyScene, editedScene),
+            "Scene history undo did not restore the previous snapshot");
+        require(history.redo(historyScene) && scene_documents_equal(historyScene, secondEdit),
+            "Scene history redo did not restore the next snapshot");
+        require(history.undo(historyScene), "Scene history could not prepare a branch edit");
+        auto branchEdit = historyScene;
+        branchEdit.root.name = "Branched Root";
+        require(history.record(branchEdit) && !history.can_redo(),
+            "Recording after undo did not discard stale redo snapshots");
+        require(!history.record(branchEdit), "Scene history recorded an unchanged snapshot");
+
         loaded.title = "Renamed Sample";
         save_project_metadata(projectRoot, loaded);
         require(load_project_metadata(projectRoot).title == "Renamed Sample", "Manifest save did not persist changes");

@@ -141,9 +141,13 @@ int main() {
     std::string projectFolder = projectRoot.string();
     ProjectMetadata metadata = default_project_metadata(projectRoot);
     SceneDocument activeScene;
+    SceneDocument savedScene;
+    SceneHistory sceneHistory;
     std::vector<std::size_t> selectedNodePath;
     bool manifestExists = false;
     bool projectLoaded = false;
+    bool sceneHistoryPending = false;
+    bool sceneEditedThisFrame = false;
     std::string projectError;
     std::string sceneError;
 
@@ -213,21 +217,28 @@ int main() {
         metadata = default_project_metadata(projectRoot);
         project.name = project_build_name(projectRoot);
         project.source = projectRoot.string();
-        if (!manifestExists) return;
+        activeScene = SceneDocument{};
+        activeScene.root.name = metadata.title;
+        selectedNodePath.clear();
+        sceneDirty = false;
+        sceneHistoryPending = false;
+        if (!manifestExists) {
+            sceneHistory.reset(activeScene);
+            savedScene = activeScene;
+            return;
+        }
         try {
             metadata = load_project_metadata(projectRoot);
             projectLoaded = true;
             try {
                 activeScene = load_scene_document(projectRoot, metadata.main_scene);
-                selectedNodePath.clear();
-                sceneDirty = false;
             } catch (const std::exception& error) {
                 sceneError = error.what();
                 activeScene = SceneDocument{};
                 activeScene.root.name = metadata.title;
-                selectedNodePath.clear();
-                sceneDirty = false;
             }
+            sceneHistory.reset(activeScene);
+            savedScene = activeScene;
         } catch (const std::exception& error) {
             projectError = error.what();
         }
@@ -235,6 +246,24 @@ int main() {
     openProject(projectRoot);
     try { portlibCatalog = load_portlib_repos(portlib_manifest_path()); }
     catch (const std::exception& error) { portlibCatalogError = error.what(); }
+    auto undoScene = [&]() {
+        if (!sceneHistory.undo(activeScene)) return;
+        sceneHistoryPending = false;
+        selectedNodePath.clear();
+        sceneDirty = !scene_documents_equal(activeScene, savedScene);
+        status = sceneDirty ? "Scene edit undone" : "Scene restored to saved state";
+    };
+    auto redoScene = [&]() {
+        if (!sceneHistory.redo(activeScene)) return;
+        sceneHistoryPending = false;
+        selectedNodePath.clear();
+        sceneDirty = !scene_documents_equal(activeScene, savedScene);
+        status = sceneDirty ? "Scene edit redone" : "Scene restored to saved state";
+    };
+    auto markSceneChanged = [&]() {
+        sceneDirty = true;
+        sceneEditedThisFrame = true;
+    };
     auto launch = [&](std::string action, std::string targetPlatform = {}, std::string buildName = {}) {
         if (task.valid()) return;
         Profile operationProfile = targetPlatform.empty() || targetPlatform == profile.platform
@@ -293,6 +322,7 @@ int main() {
     red_theme();
 
     while (backend.frame()) {
+        sceneEditedThisFrame = false;
         if (task.valid() && task.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             const int result = task.get();
             status = "Exit code: " + std::to_string(result);
@@ -304,6 +334,12 @@ int main() {
             }
             appendDebug("Finished action: " + runningAction + " (" + std::to_string(result) + ")\n");
             runningAction.clear();
+        }
+
+        if (projectLoaded && sceneError.empty() && ImGui::GetIO().KeyCtrl &&
+            !ImGui::GetIO().WantTextInput) {
+            if (ImGui::IsKeyPressed(ImGuiKey_Z, false)) undoScene();
+            else if (ImGui::IsKeyPressed(ImGuiKey_Y, false)) redoScene();
         }
 
         const bool compilerVerified = verifiedProfile == profile_key(profile) && !verifiedProfile.empty();
@@ -377,6 +413,9 @@ int main() {
                 ImGui::EndMenu();
             }
             if (mainTab == "Editor" && ImGui::BeginMenu("Scene", projectLoaded)) {
+                if (ImGui::MenuItem("Undo", "Ctrl+Z", false, sceneHistory.can_undo())) undoScene();
+                if (ImGui::MenuItem("Redo", "Ctrl+Y", false, sceneHistory.can_redo())) redoScene();
+                ImGui::Separator();
                 if (ImGui::MenuItem("New Scene…")) {
                     newSceneName = "New Scene";
                     newScenePath = "scenes/new.scene.json";
@@ -386,6 +425,7 @@ int main() {
                 if (ImGui::MenuItem("Save Scene", nullptr, false, projectLoaded && sceneDirty)) {
                     try {
                         save_scene_document(projectRoot, metadata.main_scene, activeScene);
+                        savedScene = activeScene;
                         sceneDirty = false;
                         status = "Scene saved: " + metadata.main_scene;
                     } catch (const std::exception& error) { status = error.what(); }
@@ -397,7 +437,7 @@ int main() {
                             (parent->type == "Node3D" || parent->type == "Camera3D" ? "Node3D" : "Node2D");
                         parent->children.push_back(SceneNode{type, type, {}});
                         selectedNodePath.push_back(parent->children.size() - 1);
-                        sceneDirty = true;
+                        markSceneChanged();
                     }
                 }
                 ImGui::EndMenu();
@@ -488,6 +528,9 @@ int main() {
                     metadata.main_scene = newScenePath;
                     save_project_metadata(projectRoot, metadata);
                     activeScene = std::move(created);
+                    sceneHistory.reset(activeScene);
+                    sceneHistoryPending = false;
+                    savedScene = activeScene;
                     sceneError.clear();
                     selectedNodePath.clear();
                     sceneDirty = false;
@@ -788,13 +831,14 @@ int main() {
                                     (parent->type == "Node3D" ? "Node3D" : "Node2D");
                                 parent->children.push_back(SceneNode{type, type, {}});
                                 selectedNodePath.push_back(parent->children.size() - 1);
-                                sceneDirty = true;
+                                markSceneChanged();
                             }
                         }
                         ImGui::SameLine();
                         if (ImGui::SmallButton("Save") && sceneDirty) {
                             try {
                                 save_scene_document(projectRoot, metadata.main_scene, activeScene);
+                                savedScene = activeScene;
                                 sceneDirty = false;
                                 status = "Scene saved";
                             } catch (const std::exception& error) { status = error.what(); }
@@ -896,7 +940,7 @@ int main() {
                         auto* node = scene_node_at(activeScene, selectedNodePath);
                         if (node) {
                             ImGui::TextUnformatted("Node Properties");
-                            if (edit("Name", node->name)) sceneDirty = true;
+                            if (edit("Name", node->name)) markSceneChanged();
                             const bool rootNode = selectedNodePath.empty();
                             const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};
                             const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
@@ -907,29 +951,29 @@ int main() {
                                     const char* type = rootNode ? rootTypes[i] : childTypes[i];
                                     if (ImGui::Selectable(type, node->type == type)) {
                                         node->type = type;
-                                        sceneDirty = true;
+                                        markSceneChanged();
                                     }
                                 }
                                 ImGui::EndCombo();
                             }
                             auto editSceneProperty = [&](const char* label, const char* key) {
                                 std::string& value = node->properties[key];
-                                if (edit(label, value)) sceneDirty = true;
+                                if (edit(label, value)) markSceneChanged();
                             };
                             auto editSceneFlag = [&](const char* label, const char* key) {
                                 bool value = node->properties[key] == "true";
                                 if (ImGui::Checkbox(label, &value)) {
                                     node->properties[key] = value ? "true" : "false";
-                                    sceneDirty = true;
+                                    markSceneChanged();
                                 }
                             };
                             if (node->type == "Control" || node->type == "TextureRect" || node->type == "Button" || node->type == "WiiUGamePadViewport") {
-                                if (edit_vec2("Position (x, y)", node->properties["position"])) sceneDirty = true;
-                                if (edit_vec2("Size (width, height)", node->properties["size"])) sceneDirty = true;
+                                if (edit_vec2("Position (x, y)", node->properties["position"])) markSceneChanged();
+                                if (edit_vec2("Size (width, height)", node->properties["size"])) markSceneChanged();
                                 if (ImGui::TreeNode("Anchors and offsets")) {
-                                    if (edit_vec4("Anchors (L,T,R,B)", node->properties["anchors"])) sceneDirty = true;
-                                    if (edit_vec4("Offsets (L,T,R,B)", node->properties["offsets"])) sceneDirty = true;
-                                    if (edit_vec2("Custom minimum size", node->properties["custom_minimum_size"])) sceneDirty = true;
+                                    if (edit_vec4("Anchors (L,T,R,B)", node->properties["anchors"])) markSceneChanged();
+                                    if (edit_vec4("Offsets (L,T,R,B)", node->properties["offsets"])) markSceneChanged();
+                                    if (edit_vec2("Custom minimum size", node->properties["custom_minimum_size"])) markSceneChanged();
                                     ImGui::TextDisabled("Anchors are normalized to the parent control; offsets use pixels.");
                                     ImGui::TreePop();
                                 }
@@ -958,7 +1002,7 @@ int main() {
                                 else if (aspect == "covered") aspectMode = 3;
                                 if (ImGui::Combo("Stretch mode", &aspectMode, aspectModes, 4)) {
                                     node->properties["aspect_mode"] = aspectMode == 1 ? "keep" : aspectMode == 2 ? "centered" : aspectMode == 3 ? "covered" : "ignore";
-                                    sceneDirty = true;
+                                    markSceneChanged();
                                 }
                                 ImGui::TextDisabled("Image resources are project-relative; PackedByteArray is used for decoded pixel data.");
                             }
@@ -973,7 +1017,7 @@ int main() {
                                     if (node->properties["output_route"] == outputValues[i]) output = i;
                                 if (ImGui::Combo("Output route", &output, outputLabels, 4)) {
                                     node->properties["output_route"] = outputValues[output];
-                                    sceneDirty = true;
+                                    markSceneChanged();
                                 }
                                 if (output == 1) editSceneProperty("Controller device ID", "output_device_id");
                                 if (output != 0) ImGui::TextDisabled("Route metadata only; no controller-speaker audio backend is available yet.");
@@ -992,7 +1036,7 @@ int main() {
                                     if (auto* parent = scene_node_at(activeScene, parentPath); parent && childIndex < parent->children.size()) {
                                         parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(childIndex));
                                         selectedNodePath = std::move(parentPath);
-                                        sceneDirty = true;
+                                        markSceneChanged();
                                     }
                                 }
                             }
@@ -1460,6 +1504,15 @@ int main() {
                 browsePopupOpen = false;
             }
             ImGui::End();
+        }
+        if (projectLoaded && sceneError.empty() && sceneEditedThisFrame)
+            sceneHistoryPending = true;
+        // Keep a text/vector edit as one undo step while its ImGui item remains
+        // active, then record the completed edit after focus leaves that item.
+        if (sceneHistoryPending && !ImGui::IsAnyItemActive()) {
+            sceneHistory.record(activeScene);
+            sceneHistoryPending = false;
+            sceneDirty = !scene_documents_equal(activeScene, savedScene);
         }
         backend.present();
     }

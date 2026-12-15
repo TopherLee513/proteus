@@ -1442,6 +1442,24 @@ It consumes sampled data and does not call WUT or poll hardware itself.
   hardware touch calibration and GamePad audio are not established by these
   results.
 
+## Proteus Editor scene undo and redo (2026-12-15)
+
+Added a bounded snapshot history for the host scene document. Scene edits are
+recorded as completed ImGui interactions, so typing into one active property
+field coalesces into a single undo step. The Editor exposes Scene → Undo/Redo
+and Ctrl+Z/Ctrl+Y, excluding text-entry focus so input widgets retain their
+own undo behavior. Undo/redo recomputes the unsaved marker against the last
+saved scene; recording a new edit after undo discards the redo branch.
+
+- `project_manifest_test` covers snapshot equality, undo, redo, unchanged
+  snapshots, and redo-branch invalidation.
+- The `proteus-gui` target rebuilt successfully and the `project_manifest`
+  CTest passed with the history cases. Interactive shortcut/focus behavior
+  remains to be verified. History is currently in-memory only; it does not
+  recover edits after a crash or project reload.
+- The full Workbench/Engine integration suite in `build/proteus-gui` passed
+  15/15 tests, including the Engine native build and Engine CTest integration.
+
 ## Wii U GamePad audio route investigation (2026-12-15)
 
 The installed devkitPro WUT headers expose `AXSetVoiceDeviceMix` and device

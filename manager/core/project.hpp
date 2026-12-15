@@ -38,6 +38,26 @@ struct SceneDocument {
     SceneNode root;
 };
 
+/** Bounded snapshot history for reversible scene editing. */
+class SceneHistory {
+public:
+    explicit SceneHistory(std::size_t limit = 100);
+    void reset(const SceneDocument& scene);
+    bool record(const SceneDocument& scene);
+    bool undo(SceneDocument& scene);
+    bool redo(SceneDocument& scene);
+    bool can_undo() const noexcept;
+    bool can_redo() const noexcept;
+
+private:
+    std::size_t limit_;
+    std::size_t cursor_ = 0;
+    std::vector<SceneDocument> snapshots_;
+};
+
+/** Structural equality used by scene dirty-state and undo tracking. */
+bool scene_documents_equal(const SceneDocument& left, const SceneDocument& right);
+
 /** Create default metadata using the directory name as the initial title. */
 ProjectMetadata default_project_metadata(const fs::path& project_root);
 

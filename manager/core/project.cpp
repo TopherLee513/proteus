@@ -223,6 +223,15 @@ Json::Value scene_node_to_json(const SceneNode& node) {
     return value;
 }
 
+bool scene_node_equal(const SceneNode& left, const SceneNode& right) {
+    if (left.type != right.type || left.name != right.name ||
+        left.properties != right.properties || left.children.size() != right.children.size())
+        return false;
+    for (std::size_t i = 0; i < left.children.size(); ++i)
+        if (!scene_node_equal(left.children[i], right.children[i])) return false;
+    return true;
+}
+
 fs::path scene_file_path(const fs::path& project_root, const std::string& relative_path) {
     validate_relative_path(relative_path, "scene path");
     std::error_code error;
@@ -239,6 +248,48 @@ fs::path scene_file_path(const fs::path& project_root, const std::string& relati
     if (rootPart != root.end()) throw std::runtime_error("Scene path resolves outside the project root");
     return candidate;
 }
+}
+
+SceneHistory::SceneHistory(std::size_t limit) : limit_(std::max<std::size_t>(1, limit)) {}
+
+void SceneHistory::reset(const SceneDocument& scene) {
+    snapshots_.assign(1, scene);
+    cursor_ = 0;
+}
+
+bool SceneHistory::record(const SceneDocument& scene) {
+    if (snapshots_.empty()) {
+        reset(scene);
+        return true;
+    }
+    if (scene_documents_equal(snapshots_[cursor_], scene)) return false;
+    snapshots_.erase(snapshots_.begin() + static_cast<std::ptrdiff_t>(cursor_ + 1), snapshots_.end());
+    snapshots_.push_back(scene);
+    cursor_ = snapshots_.size() - 1;
+    if (snapshots_.size() > limit_) {
+        snapshots_.erase(snapshots_.begin());
+        --cursor_;
+    }
+    return true;
+}
+
+bool SceneHistory::undo(SceneDocument& scene) {
+    if (!can_undo()) return false;
+    scene = snapshots_[--cursor_];
+    return true;
+}
+
+bool SceneHistory::redo(SceneDocument& scene) {
+    if (!can_redo()) return false;
+    scene = snapshots_[++cursor_];
+    return true;
+}
+
+bool SceneHistory::can_undo() const noexcept { return !snapshots_.empty() && cursor_ > 0; }
+bool SceneHistory::can_redo() const noexcept { return !snapshots_.empty() && cursor_ + 1 < snapshots_.size(); }
+
+bool scene_documents_equal(const SceneDocument& left, const SceneDocument& right) {
+    return left.schema_version == right.schema_version && scene_node_equal(left.root, right.root);
 }
 
 SceneDocument load_scene_document(const fs::path& project_root, const std::string& relative_path) {
