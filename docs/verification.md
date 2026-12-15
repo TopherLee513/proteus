@@ -1722,3 +1722,16 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   the nearer opaque instance wins independent of tree order. The fallback is
   an approximate painter solution; intersecting geometry and transparent
   sorting still need depth buffers or a more detailed ordering model.
+
+## SDL homogeneous 3D clipping (2026-12-15)
+
+- SDL 3D submission now clips each indexed triangle in homogeneous coordinates
+  against left, right, top, bottom, near, far, and a small positive-W plane.
+  UVs and vertex colors are interpolated at clip intersections, then clipped
+  polygons are fan-triangulated and depth-sorted for painter submission.
+- Rebuilt `proteus_gfx_sdl2_test`; `gfx_sdl2_geometry` passed. Pixel assertions
+  verify a triangle crossing the near plane remains visible and a triangle
+  wholly behind it draws no pixels. Console compile/link and target rendering
+  results: `proteus-gfx-sdl2` compiled for Wii, Wii U, and PS3 in the existing
+  SDK build trees. These are static-library compile checks; no console sample
+  was linked or run for this change.

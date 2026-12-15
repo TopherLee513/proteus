@@ -103,6 +103,44 @@ int main() {
         SDL_DestroyRenderer(renderer); SDL_FreeSurface(surface); SDL_Quit();
         return EXIT_FAILURE;
     }
+    const ProteusGfxVertex3D near_crossing[] = {
+        {-0.8f, -0.8f, -2.0f, 0, 0, {255, 255, 0, 255}},
+        {0.8f, -0.8f, 0.0f, 0, 0, {255, 255, 0, 255}},
+        {0.0f, 0.8f, 0.0f, 0, 0, {255, 255, 0, 255}}
+    };
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    if (proteus_gfx_sdl2_draw_triangles_3d(renderer, nullptr, near_crossing, 3,
+            triangle_indices, 3, identity) != PROTEUS_GFX_SDL2_OK) {
+        std::cerr << "near-plane crossing triangle failed to clip: " << SDL_GetError() << '\n';
+        SDL_DestroyRenderer(renderer); SDL_FreeSurface(surface); SDL_Quit();
+        return EXIT_FAILURE;
+    }
+    SDL_RenderPresent(renderer);
+    if (check_pixel(surface, 32, 32, 255, 255, 0)) {
+        std::cerr << "near-plane crossing triangle did not preserve its visible portion\n";
+        SDL_DestroyRenderer(renderer); SDL_FreeSurface(surface); SDL_Quit();
+        return EXIT_FAILURE;
+    }
+    const ProteusGfxVertex3D outside_near[] = {
+        {-0.5f, -0.5f, -2.0f, 0, 0, {255, 255, 0, 255}},
+        {0.5f, -0.5f, -2.0f, 0, 0, {255, 255, 0, 255}},
+        {0.0f, 0.5f, -2.0f, 0, 0, {255, 255, 0, 255}}
+    };
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    if (proteus_gfx_sdl2_draw_triangles_3d(renderer, nullptr, outside_near, 3,
+            triangle_indices, 3, identity) != PROTEUS_GFX_SDL2_OK) {
+        std::cerr << "fully clipped triangle returned a draw error: " << SDL_GetError() << '\n';
+        SDL_DestroyRenderer(renderer); SDL_FreeSurface(surface); SDL_Quit();
+        return EXIT_FAILURE;
+    }
+    SDL_RenderPresent(renderer);
+    if (check_pixel(surface, 32, 32, 0, 0, 0)) {
+        std::cerr << "triangle outside the near plane was rendered\n";
+        SDL_DestroyRenderer(renderer); SDL_FreeSurface(surface); SDL_Quit();
+        return EXIT_FAILURE;
+    }
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     const ProteusGfxVertex3D overlapping[] = {

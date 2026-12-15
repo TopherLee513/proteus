@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -143,47 +144,107 @@ ProteusGfxSdl2Result proteus_gfx_sdl2_draw_triangles_3d(
     if (SDL_GetRendererOutputSize(renderer, &width, &height) < 0 || width <= 0 || height <= 0)
         return PROTEUS_GFX_SDL2_RENDER_ERROR;
 
-    struct Projected { SDL_Vertex vertex; float depth; bool valid; };
-    std::vector<Projected> projected(vertex_count);
-    for (uint32_t i = 0; i < vertex_count; ++i) {
-        const auto &v = vertices[i];
+    struct ClipVertex { float p[4], uv[2], rgba[4]; };
+    const auto interpolate = [](const ClipVertex& a, const ClipVertex& b, float t) {
+        ClipVertex result{};
+        for (int i = 0; i < 4; ++i) result.p[i] = a.p[i] + (b.p[i] - a.p[i]) * t;
+        for (int i = 0; i < 2; ++i) result.uv[i] = a.uv[i] + (b.uv[i] - a.uv[i]) * t;
+        for (int i = 0; i < 4; ++i) result.rgba[i] = a.rgba[i] + (b.rgba[i] - a.rgba[i]) * t;
+        return result;
+    };
+    const auto plane_distance = [](const ClipVertex& v, int plane) {
+        switch (plane) {
+        case 0: return v.p[0] + v.p[3];
+        case 1: return v.p[3] - v.p[0];
+        case 2: return v.p[1] + v.p[3];
+        case 3: return v.p[3] - v.p[1];
+        case 4: return v.p[2] + v.p[3];
+        case 5: return v.p[3] - v.p[2];
+        default: return v.p[3] - 1e-6f;
+        }
+    };
+    const auto transform_vertex = [&](const ProteusGfxVertex3D& v, ClipVertex& out) {
         if (!std::isfinite(v.x) || !std::isfinite(v.y) || !std::isfinite(v.z) ||
-            !std::isfinite(v.u) || !std::isfinite(v.v)) {
-            SDL_SetError("3D geometry contains a non-finite vertex");
-            return PROTEUS_GFX_SDL2_INVALID_ARGUMENT;
-        }
-        const float x = mvp[0] * v.x + mvp[4] * v.y + mvp[8] * v.z + mvp[12];
-        const float y = mvp[1] * v.x + mvp[5] * v.y + mvp[9] * v.z + mvp[13];
-        const float z = mvp[2] * v.x + mvp[6] * v.y + mvp[10] * v.z + mvp[14];
-        const float w = mvp[3] * v.x + mvp[7] * v.y + mvp[11] * v.z + mvp[15];
-        if (!std::isfinite(w) || w <= 1e-6f) {
-            projected[i].valid = false;
-            continue;
-        }
-        const float nx = x / w, ny = y / w, nz = z / w;
-        projected[i].valid = std::isfinite(nx) && std::isfinite(ny) && std::isfinite(nz) && nz >= -1.f && nz <= 1.f;
-        projected[i].depth = nz;
-        projected[i].vertex = to_sdl_vertex((nx * 0.5f + 0.5f) * width,
-            (0.5f - ny * 0.5f) * height, v.u, v.v, v.rgba);
-    }
-
-    struct Triangle { uint32_t a, b, c; float depth; };
-    std::vector<Triangle> triangles;
+            !std::isfinite(v.u) || !std::isfinite(v.v)) return false;
+        out.p[0] = mvp[0] * v.x + mvp[4] * v.y + mvp[8] * v.z + mvp[12];
+        out.p[1] = mvp[1] * v.x + mvp[5] * v.y + mvp[9] * v.z + mvp[13];
+        out.p[2] = mvp[2] * v.x + mvp[6] * v.y + mvp[10] * v.z + mvp[14];
+        out.p[3] = mvp[3] * v.x + mvp[7] * v.y + mvp[11] * v.z + mvp[15];
+        out.uv[0] = v.u;
+        out.uv[1] = v.v;
+        for (int i = 0; i < 4; ++i) out.rgba[i] = v.rgba[i];
+        for (float component : out.p) if (!std::isfinite(component)) return false;
+        return true;
+    };
+    const auto project = [&](const ClipVertex& v) {
+        const float reciprocal_w = 1.0f / v.p[3];
+        const float nx = v.p[0] * reciprocal_w;
+        const float ny = v.p[1] * reciprocal_w;
+        const uint8_t color[4]{
+            static_cast<uint8_t>(std::max(0.f, std::min(255.f, v.rgba[0])) + 0.5f),
+            static_cast<uint8_t>(std::max(0.f, std::min(255.f, v.rgba[1])) + 0.5f),
+            static_cast<uint8_t>(std::max(0.f, std::min(255.f, v.rgba[2])) + 0.5f),
+            static_cast<uint8_t>(std::max(0.f, std::min(255.f, v.rgba[3])) + 0.5f)};
+        return std::pair<SDL_Vertex, float>{to_sdl_vertex(
+            (nx * 0.5f + 0.5f) * width, (0.5f - ny * 0.5f) * height,
+            v.uv[0], v.uv[1], color), v.p[2] * reciprocal_w};
+    };
+    struct ProjectedTriangle { SDL_Vertex vertices[3]; float depth; };
+    std::vector<ProjectedTriangle> triangles;
     triangles.reserve(index_count / 3);
     for (uint32_t i = 0; i < index_count; i += 3) {
-        const uint32_t a = indices[i], b = indices[i + 1], c = indices[i + 2];
-        if (!projected[a].valid || !projected[b].valid || !projected[c].valid) continue;
-        triangles.push_back({a, b, c, (projected[a].depth + projected[b].depth + projected[c].depth) / 3.f});
+        std::vector<ClipVertex> polygon(3);
+        if (!transform_vertex(vertices[indices[i]], polygon[0]) ||
+            !transform_vertex(vertices[indices[i + 1]], polygon[1]) ||
+            !transform_vertex(vertices[indices[i + 2]], polygon[2])) {
+            SDL_SetError("3D geometry contains a non-finite transformed vertex");
+            return PROTEUS_GFX_SDL2_INVALID_ARGUMENT;
+        }
+        for (int plane = 0; plane < 7 && !polygon.empty(); ++plane) {
+            std::vector<ClipVertex> clipped;
+            clipped.reserve(polygon.size() + 1);
+            ClipVertex previous = polygon.back();
+            float previous_distance = plane_distance(previous, plane);
+            bool previous_inside = previous_distance >= 0.0f;
+            for (const auto& current : polygon) {
+                const float current_distance = plane_distance(current, plane);
+                const bool current_inside = current_distance >= 0.0f;
+                if (current_inside != previous_inside) {
+                    const float denominator = previous_distance - current_distance;
+                    if (std::abs(denominator) > 1e-20f)
+                        clipped.push_back(interpolate(previous, current,
+                            previous_distance / denominator));
+                }
+                if (current_inside) clipped.push_back(current);
+                previous = current;
+                previous_distance = current_distance;
+                previous_inside = current_inside;
+            }
+            polygon.swap(clipped);
+        }
+        if (polygon.size() < 3) continue;
+        for (std::size_t vertex = 1; vertex + 1 < polygon.size(); ++vertex) {
+            const auto a = project(polygon[0]);
+            const auto b = project(polygon[vertex]);
+            const auto c = project(polygon[vertex + 1]);
+            triangles.push_back({{a.first, b.first, c.first},
+                (a.second + b.second + c.second) / 3.0f});
+        }
     }
-    std::stable_sort(triangles.begin(), triangles.end(), [](const Triangle &a, const Triangle &b) {
+    std::stable_sort(triangles.begin(), triangles.end(), [](const ProjectedTriangle& a,
+                                                             const ProjectedTriangle& b) {
         return a.depth > b.depth;
     });
+    if (triangles.size() > static_cast<std::size_t>(INT32_MAX) / 3u) {
+        SDL_SetError("clipped 3D geometry exceeds SDL vertex limits");
+        return PROTEUS_GFX_SDL2_INVALID_ARGUMENT;
+    }
     std::vector<SDL_Vertex> ordered;
-    ordered.reserve(triangles.size() * 3);
-    for (const auto &triangle : triangles) {
-        ordered.push_back(projected[triangle.a].vertex);
-        ordered.push_back(projected[triangle.b].vertex);
-        ordered.push_back(projected[triangle.c].vertex);
+    ordered.reserve(triangles.size() * 3u);
+    for (const auto& triangle : triangles) {
+        ordered.push_back(triangle.vertices[0]);
+        ordered.push_back(triangle.vertices[1]);
+        ordered.push_back(triangle.vertices[2]);
     }
     if (ordered.empty()) return PROTEUS_GFX_SDL2_OK;
     if (SDL_RenderGeometry(renderer, static_cast<SDL_Texture *>(texture_handle), ordered.data(),
