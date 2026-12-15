@@ -77,6 +77,7 @@ int main() {
         require(!renderer.draw(no_camera, error) && error.find("Camera3D") != std::string::npos,
             "Automatic scene draw did not diagnose a missing Camera3D");
         auto camera = std::make_unique<proteus::Camera3D>("MainCamera");
+        auto* main_camera = camera.get();
         camera->transform.origin.z = 2.0f;
         root.add_child(std::move(camera));
         const std::array<float, 16> identity{
@@ -107,8 +108,6 @@ int main() {
             if (pixels[i] || pixels[i + 1] || pixels[i + 2]) ++changed;
         require(changed > 500, "Camera-driven glTF scene rendering produced no visible geometry");
         const auto close_camera_pixels = pixels;
-        auto* main_camera = dynamic_cast<proteus::Camera3D*>(root.children().back().get());
-        require(main_camera != nullptr, "Scene fixture lost its Camera3D node");
         main_camera->transform.origin.z = 4.0f;
         require(proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
                 renderer.draw(root, error), error.c_str());
@@ -117,6 +116,34 @@ int main() {
                 pixels.data(), surface->w * 4) == 0, SDL_GetError());
         require(pixels != close_camera_pixels,
             "Camera3D transform did not change the projected glTF output");
+        const auto far_camera_pixels = pixels;
+        auto key_light = std::make_unique<proteus::DirectionalLight3D>("KeyLight");
+        auto* key_light_ptr = key_light.get();
+        key_light->transform.basis.rows[0].x = -1;
+        key_light->transform.basis.rows[2].z = -1;
+        root.add_child(std::move(key_light));
+        require(proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+                renderer.draw(root, error), error.c_str());
+        SDL_RenderPresent(native_renderer);
+        require(SDL_RenderReadPixels(native_renderer, nullptr, SDL_PIXELFORMAT_RGBA32,
+                pixels.data(), surface->w * 4) == 0, SDL_GetError());
+        require(pixels != far_camera_pixels,
+            "DirectionalLight3D did not change glTF vertex illumination");
+        key_light_ptr->visible = false;
+        require(proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+                renderer.draw(root, error), error.c_str());
+        SDL_RenderPresent(native_renderer);
+        require(SDL_RenderReadPixels(native_renderer, nullptr, SDL_PIXELFORMAT_RGBA32,
+                pixels.data(), surface->w * 4) == 0, SDL_GetError());
+        require(pixels == far_camera_pixels,
+            "Disabling the scene light did not restore base mesh colors");
+        key_light_ptr->visible = true;
+        require(proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+                renderer.draw(root, error), error.c_str());
+        SDL_RenderPresent(native_renderer);
+        require(SDL_RenderReadPixels(native_renderer, nullptr, SDL_PIXELFORMAT_RGBA32,
+                pixels.data(), surface->w * 4) == 0, SDL_GetError());
+        const auto lit_perspective_pixels = pixels;
         main_camera->projection = proteus::Camera3DProjection::Orthographic;
         main_camera->orthographic_size = 2.0f;
         require(proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
@@ -124,7 +151,7 @@ int main() {
         SDL_RenderPresent(native_renderer);
         require(SDL_RenderReadPixels(native_renderer, nullptr, SDL_PIXELFORMAT_RGBA32,
                 pixels.data(), surface->w * 4) == 0, SDL_GetError());
-        require(pixels != close_camera_pixels,
+        require(pixels != lit_perspective_pixels,
             "Orthographic Camera3D did not produce a distinct projected image");
         main_camera->orthographic_size = 0;
         require(!renderer.draw(root, error) && error.find("orthographic size") != std::string::npos,

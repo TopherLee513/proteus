@@ -87,6 +87,15 @@ bool inverse_affine(const Matrix4& matrix, Matrix4& inverse) {
     return true;
 }
 
+Vector3 normalized_or(Vector3 value, Vector3 fallback = {0, 0, 1}) {
+    const float length_squared = value.x * value.x + value.y * value.y + value.z * value.z;
+    if (!std::isfinite(length_squared) || length_squared <= 1e-16f) return fallback;
+    const float reciprocal = 1.0f / std::sqrt(length_squared);
+    return {value.x * reciprocal, value.y * reciprocal, value.z * reciprocal};
+}
+
+Vector3 subtract(Vector3 a, Vector3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+
 bool make_camera_view_projection(const Camera3D& camera, float aspect, Matrix4& result,
                                  std::string& error) {
     if (camera.projection != Camera3DProjection::Perspective &&
@@ -142,10 +151,20 @@ bool make_camera_view_projection(const Camera3D& camera, float aspect, Matrix4& 
 
 } // namespace
 
+struct SceneGltfRenderer::Light {
+    Vector3 direction_to_light;
+    Color color;
+    float energy = 1;
+};
+
 struct SceneGltfRenderer::Asset {
     struct Primitive {
         ProteusGfxMesh* mesh = nullptr;
         int32_t material = -1;
+        std::vector<ProteusGfxVertex3D> vertices;
+        std::vector<Vector3> normals;
+        std::vector<uint32_t> indices;
+        bool lighting_applied = false;
     };
     std::string path;
     ProteusGfxDevice* owner = nullptr;
@@ -243,9 +262,31 @@ SceneGltfRenderer::Asset* SceneGltfRenderer::asset_for(const std::string& path,
             }
             auto primitive = Asset::Primitive{};
             primitive.material = surface.material;
-            const auto result = proteus_gfx_mesh_create_3d(device_, vertices.data(),
-                static_cast<uint32_t>(vertices.size()), surface.indices.data(),
-                static_cast<uint32_t>(surface.indices.size()), &primitive.mesh);
+            primitive.vertices = vertices;
+            primitive.indices = surface.indices;
+            primitive.normals = surface.normals;
+            if (primitive.normals.size() != surface.positions.size()) {
+                primitive.normals.assign(surface.positions.size(), Vector3{});
+                for (std::size_t index = 0; index + 2 < surface.indices.size(); index += 3) {
+                    const auto a = surface.indices[index];
+                    const auto b = surface.indices[index + 1];
+                    const auto c = surface.indices[index + 2];
+                    const auto face_normal = cross(
+                        subtract(surface.positions[b], surface.positions[a]),
+                        subtract(surface.positions[c], surface.positions[a]));
+                    for (const auto vertex_index : {a, b, c}) {
+                        auto& normal = primitive.normals[vertex_index];
+                        normal.x += face_normal.x;
+                        normal.y += face_normal.y;
+                        normal.z += face_normal.z;
+                    }
+                }
+            }
+            for (auto& normal : primitive.normals) normal = normalized_or(normal);
+            const auto result = proteus_gfx_mesh_create_3d(device_,
+                primitive.vertices.data(),
+                static_cast<uint32_t>(vertices.size()), primitive.indices.data(),
+                static_cast<uint32_t>(primitive.indices.size()), &primitive.mesh);
             if (result != PROTEUS_GFX_OK) {
                 error = "Graphics backend could not create a glTF mesh";
                 return nullptr;
@@ -272,6 +313,8 @@ bool SceneGltfRenderer::draw(const Node& root, const float view_projection[16],
             return false;
         }
     }
+    lights_.clear();
+    collect_lights(root, true, lights_);
     ProteusGfxCapabilitiesV1 capabilities{};
     capabilities.struct_size = sizeof(capabilities);
     if (proteus_gfx_get_capabilities_v1(device_, &capabilities) == PROTEUS_GFX_OK &&
@@ -303,10 +346,10 @@ bool SceneGltfRenderer::draw(const Node& root, const float view_projection[16],
             return a.depth > b.depth;
         });
         for (const auto& item : items)
-            if (!draw_instance(*item.instance, view_projection, error)) return false;
+            if (!draw_instance(*item.instance, view_projection, lights_, error)) return false;
         return true;
     }
-    return draw_node(root, view_projection, true, error);
+    return draw_node(root, view_projection, true, lights_, error);
 }
 
 bool SceneGltfRenderer::draw(const Node& root, std::string& error) {
@@ -334,21 +377,23 @@ bool SceneGltfRenderer::draw(const Node& root, std::string& error) {
 }
 
 bool SceneGltfRenderer::draw_node(const Node& node, const float view_projection[16],
-                                  bool ancestors_visible, std::string& error) {
+                                  bool ancestors_visible, const std::vector<Light>& lights,
+                                  std::string& error) {
     const bool visible = ancestors_visible && node.visible;
     if (visible) {
         if (const auto* instance = dynamic_cast<const MeshInstance3D*>(&node);
             instance && !instance->mesh_path.empty()) {
-            if (!draw_instance(*instance, view_projection, error)) return false;
+            if (!draw_instance(*instance, view_projection, lights, error)) return false;
         }
     }
     for (const auto& child : node.children())
-        if (!draw_node(*child, view_projection, visible, error)) return false;
+        if (!draw_node(*child, view_projection, visible, lights, error)) return false;
     return true;
 }
 
 bool SceneGltfRenderer::draw_instance(const MeshInstance3D& instance,
                                       const float view_projection[16],
+                                      const std::vector<Light>& lights,
                                       std::string& error) {
     Asset* asset = asset_for(instance.mesh_path, error);
     if (!asset) return false;
@@ -373,14 +418,53 @@ bool SceneGltfRenderer::draw_instance(const MeshInstance3D& instance,
         }
         const auto scene_world = matrix_from_transform(instance.global_transform());
         const auto model_world = multiply(scene_world, node_world.back());
+        Matrix4 inverse_model{};
+        const bool normal_matrix_valid = inverse_affine(model_world, inverse_model);
         Matrix4 view{};
         std::copy(view_projection, view_projection + 16, view.begin());
         const auto complete_mvp = multiply(view, model_world);
-        for (const auto& primitive : asset->gpu_meshes[static_cast<std::size_t>(imported.mesh)]) {
+        for (auto& primitive : asset->gpu_meshes[static_cast<std::size_t>(imported.mesh)]) {
             void* texture = nullptr;
             if (primitive.material >= 0 &&
                 static_cast<std::size_t>(primitive.material) < asset->textures.size())
                 texture = asset->textures[static_cast<std::size_t>(primitive.material)];
+            if (!lights.empty() || primitive.lighting_applied) {
+                auto lit_vertices = primitive.vertices;
+                constexpr float ambient = 0.12f;
+                for (std::size_t vertex_index = 0;
+                     !lights.empty() && vertex_index < lit_vertices.size(); ++vertex_index) {
+                    Vector3 normal = primitive.normals[vertex_index];
+                    if (normal_matrix_valid) {
+                        normal = {
+                            inverse_model[0] * normal.x + inverse_model[1] * normal.y + inverse_model[2] * normal.z,
+                            inverse_model[4] * normal.x + inverse_model[5] * normal.y + inverse_model[6] * normal.z,
+                            inverse_model[8] * normal.x + inverse_model[9] * normal.y + inverse_model[10] * normal.z};
+                    }
+                    normal = normalized_or(normal);
+                    float illumination[3]{ambient, ambient, ambient};
+                    for (const auto& light : lights) {
+                        const float diffuse = std::max(0.0f, dot(normal, light.direction_to_light)) *
+                            std::max(0.0f, light.energy);
+                        illumination[0] += diffuse * std::max(0.0f, light.color.r);
+                        illumination[1] += diffuse * std::max(0.0f, light.color.g);
+                        illumination[2] += diffuse * std::max(0.0f, light.color.b);
+                    }
+                    for (int channel = 0; channel < 3; ++channel) {
+                        const float base = static_cast<float>(primitive.vertices[vertex_index].rgba[channel]) /
+                            255.0f;
+                        lit_vertices[vertex_index].rgba[channel] = color_byte(
+                            base * std::min(1.0f, illumination[channel]));
+                    }
+                }
+                const auto update_result = proteus_gfx_mesh_update_3d(device_, primitive.mesh,
+                    lit_vertices.data(), static_cast<uint32_t>(lit_vertices.size()),
+                    primitive.indices.data(), static_cast<uint32_t>(primitive.indices.size()));
+                if (update_result != PROTEUS_GFX_OK) {
+                    error = "Graphics backend could not update lit glTF mesh vertices";
+                    return false;
+                }
+                primitive.lighting_applied = !lights.empty();
+            }
             const auto result = proteus_gfx_draw_mesh_3d(device_, primitive.mesh,
                 texture, complete_mvp.data());
             if (result != PROTEUS_GFX_OK) {
@@ -391,6 +475,21 @@ bool SceneGltfRenderer::draw_instance(const MeshInstance3D& instance,
     }
     error.clear();
     return true;
+}
+
+void SceneGltfRenderer::collect_lights(const Node& node, bool ancestors_visible,
+                                       std::vector<Light>& lights) const {
+    const bool visible = ancestors_visible && node.visible;
+    if (!visible) return;
+    if (const auto* light = dynamic_cast<const DirectionalLight3D*>(&node)) {
+        const auto transform = matrix_from_transform(light->global_transform());
+        const Vector3 direction = normalized_or({transform[8], transform[9], transform[10]});
+        if (std::isfinite(light->energy) && light->energy > 0 &&
+            std::isfinite(light->color.r) && std::isfinite(light->color.g) &&
+            std::isfinite(light->color.b))
+            lights.push_back({direction, light->color, light->energy});
+    }
+    for (const auto& child : node.children()) collect_lights(*child, visible, lights);
 }
 
 } // namespace proteus

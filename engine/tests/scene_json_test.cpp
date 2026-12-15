@@ -112,6 +112,15 @@ int main() {
         auto invalid_orthographic = load(R"({"schema_version":1,"root":{"type":"Camera3D","name":"BadCamera","projection":"orthographic","orthographic_size":"0"}})", error);
         require(invalid_orthographic == nullptr && error.find("invalid projection values") != std::string::npos,
             "Camera3D accepted a non-positive orthographic size");
+        auto lit_scene = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","children":[{"type":"DirectionalLight3D","name":"Key","color":"0.5,0.75,1,1","energy":"0.8"}]}})", error);
+        require(lit_scene != nullptr, error.c_str());
+        auto* key_light = dynamic_cast<proteus::DirectionalLight3D*>(lit_scene->children()[0].get());
+        require(key_light && key_light->color.r == .5f && key_light->color.g == .75f &&
+                key_light->color.b == 1 && key_light->energy == .8f,
+            "DirectionalLight3D color or energy was not instantiated");
+        auto negative_light = load(R"({"schema_version":1,"root":{"type":"DirectionalLight3D","name":"BadLight","energy":"-1"}})", error);
+        require(negative_light == nullptr && error.find("negative energy") != std::string::npos,
+            "DirectionalLight3D accepted negative energy");
 
         auto hierarchy = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","position":"1,0,0","rotation_quaternion":"0,0,0.70710678,0.70710678","children":[{"type":"Node3D","name":"Parent","scale":"2,2,2","children":[{"type":"MeshInstance3D","name":"Child","position":"1,0,0"}]}]}})", error);
         require(hierarchy != nullptr, error.c_str());

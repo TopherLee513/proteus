@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace proteus {
 
@@ -45,14 +46,19 @@ public:
 
 private:
     struct Asset;
+    struct Light;
     bool draw_node(const Node& node, const float view_projection[16],
-                   bool ancestors_visible, std::string& error);
+                   bool ancestors_visible, const std::vector<Light>& lights,
+                   std::string& error);
     bool draw_instance(const MeshInstance3D& instance, const float view_projection[16],
-                       std::string& error);
+                       const std::vector<Light>& lights, std::string& error);
+    void collect_lights(const Node& node, bool ancestors_visible,
+                        std::vector<Light>& lights) const;
     Asset* asset_for(const std::string& path, std::string& error);
 
     ProteusGfxDevice* device_ = nullptr;
     std::unordered_map<std::string, std::unique_ptr<Asset>> assets_;
+    std::vector<Light> lights_;
 };
 
 } // namespace proteus

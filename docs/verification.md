@@ -1748,3 +1748,19 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   and `scene_gltf_depth` passed 3/3; the full Engine suite passed 23/23. The
   `proteus-gui` target rebuilt successfully. Console camera rendering remains
   compile-only and unverified at runtime.
+
+## Directional glTF lighting (2026-12-15)
+
+- The static glTF renderer now gathers visible directional lights, uses the
+  world-space direction opposite their local -Z ray direction, and applies
+  Lambert diffuse color with a 0.12 ambient floor to CPU mesh vertices. Missing normals are generated from
+  indexed triangles. Runtime scene JSON and the Inspector expose light color
+  and non-negative energy. This remains a simple compatibility lighting model,
+  not glTF PBR.
+- The renderer pixel test verifies a reversed directional light changes the
+  rendered textured mesh and that hiding the light restores unlit vertex
+  colors; the JSON test verifies color/energy and rejects negative energy.
+- Native scene tests passed 2/2, the full Engine suite passed 23/23, and the
+  `proteus-gui` target rebuilt with light controls. `proteus-scene-gltf`
+  compiled for Wii, Wii U, and PS3. These are module compile checks; console
+  application links and runtime lighting remain unverified.

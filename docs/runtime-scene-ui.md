@@ -120,6 +120,16 @@ implemented. Linux software-renderer tests cover textured output and both
 camera projections, and an OpenGL test covers depth occlusion; Wii, Wii U, and PS3 have
 compile-only evidence for this module.
 
+Visible `DirectionalLight3D` nodes participate in static glTF rendering. The
+renderer uses the world-space direction opposite the light's local -Z ray
+direction and applies Lambert diffuse lighting to vertex colors with a fixed
+0.12 ambient floor. It
+uses imported normals or generates shared vertex normals from triangles when
+the glTF mesh has no `NORMAL` attribute. Light `color` and non-negative `energy`
+are scene properties editable in the Inspector. This is a compatibility
+baseline, not glTF metallic-roughness/PBR shading; the current implementation
+updates CPU mesh colors before each lit draw and does not add GPU shader stages.
+
 The project initializer writes a runtime-loadable UI scene using `Control`,
 `TextureRect`, `AudioStreamPlayer`, `Label`, and `Button`, with `texture` and
 `stream` resource fields matching the runtime parser. When scene JSON, SDL UI,

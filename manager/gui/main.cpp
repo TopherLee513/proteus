@@ -1134,6 +1134,13 @@ int main() {
                                 editSceneFloat("Far plane", "far_plane", 4000.0f);
                                 ImGui::TextDisabled("Camera looks along local -Z. First visible Camera3D drives scene rendering.");
                             }
+                            if (node->type == "DirectionalLight3D") {
+                                auto& color = node->properties["color"];
+                                if (color.empty()) color = "1,1,1,1";
+                                if (edit_vec4("Light color (r,g,b,a)", color)) markSceneChanged();
+                                editSceneFloat("Energy", "energy", 1.0f);
+                                ImGui::TextDisabled("Diffuse light points along local -Z; static glTF meshes use vertex normals and a small ambient floor.");
+                            }
                             if (node->type == "WiiUGamePadViewport") {
                                 ImGui::TextDisabled("Wii U only: this subtree is omitted from non-Wii U exports.");
                                 ImGui::TextDisabled("Runtime DRC rendering and GamePad audio routing are not implemented yet.");

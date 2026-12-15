@@ -233,6 +233,21 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
             camera->far_plane <= camera->near_plane)
             throw std::runtime_error("Camera3D node '" + name + "' has invalid projection values");
     }
+    if (auto* light = dynamic_cast<DirectionalLight3D*>(node.get())) {
+        if (const auto* color = property(node->properties, "color")) {
+            float value[4]{1, 1, 1, 1};
+            parse_components(*color, value, 4, "color", name);
+            light->color = {value[0], value[1], value[2], value[3]};
+        }
+        if (const auto* energy = property(node->properties, "energy")) {
+            float value[1]{};
+            parse_components(*energy, value, 1, "energy", name);
+            light->energy = value[0];
+        }
+        if (light->energy < 0)
+            throw std::runtime_error("DirectionalLight3D node '" + name +
+                "' has negative energy");
+    }
     if (auto* mesh = dynamic_cast<MeshInstance3D*>(node.get())) {
         if (const auto* path = property(node->properties, "mesh"))
             mesh->mesh_path = resolve_resource(resource_root, *path, name, "mesh");
