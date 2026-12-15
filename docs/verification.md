@@ -651,6 +651,15 @@ packaging, or device execution. The first probe also confirmed that a custom
 `PROTEUS_WORKSPACE` is needed in the restricted build environment; the normal
 default remains `~/.local/proteus`.
 
+Repeated the probe in a fresh `build/android-ndk-root-audit` directory with
+`ANDROID_NDK_ROOT` set and the other NDK aliases unset. The Proteus wrapper
+resolved the SDK's `build/cmake/android.toolchain.cmake`, selected Clang 14.0.6,
+and compiled `proteus-engine`, `proteus-scene`, and
+`proteus-input-android` for arm64-v8a / API 24. The manager's
+`sdk_discovery_test` also passed. This verifies CMake toolchain discovery and
+static library compilation only; SDL2-backed application linking, APK
+packaging, and device sensor delivery remain unverified.
+
 ## Platform-scoped scene export filtering
 
 Added `WiiUGamePadViewport` to the Editor's child-node choices and scene schema.
