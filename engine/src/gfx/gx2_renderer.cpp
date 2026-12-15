@@ -4,11 +4,22 @@
 #include <gx2/enum.h>
 #include <gx2/mem.h>
 #include <gx2/shaders.h>
+#include <gx2r/buffer.h>
+#include <gx2r/draw.h>
 #include <whb/gfx.h>
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <cmath>
 #include <limits>
+#include <new>
+
+struct ProteusGfxGx2Mesh {
+    GX2RBuffer vertices{};
+    GX2RBuffer indices{};
+    uint32_t index_count = 0;
+};
 
 namespace {
 
@@ -22,6 +33,45 @@ bool validate_geometry(const ProteusGfxVertex3D *vertices, uint32_t vertex_count
     for (uint32_t i = 0; i < index_count; ++i) {
         if (indices[i] >= vertex_count) return false;
     }
+    for (uint32_t i = 0; i < vertex_count; ++i) {
+        if (!std::isfinite(vertices[i].x) || !std::isfinite(vertices[i].y) ||
+            !std::isfinite(vertices[i].z)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void bind_shader_group(WHBGfxShaderGroup *group) {
+    GX2SetShaderMode(group->vertexShader->mode);
+    GX2SetVertexShader(group->vertexShader);
+    GX2SetPixelShader(group->pixelShader);
+    GX2SetFetchShader(&group->fetchShader);
+}
+
+void release_mesh_buffers(ProteusGfxGx2Mesh *mesh) {
+    if (GX2RBufferExists(&mesh->indices)) GX2RDestroyBufferEx(&mesh->indices, GX2R_RESOURCE_BIND_NONE);
+    if (GX2RBufferExists(&mesh->vertices)) GX2RDestroyBufferEx(&mesh->vertices, GX2R_RESOURCE_BIND_NONE);
+}
+
+bool create_buffer(GX2RBuffer *buffer, GX2RResourceFlags binding,
+                   uint32_t element_size, uint32_t element_count, const void *source) {
+    buffer->flags = static_cast<GX2RResourceFlags>(
+        binding | GX2R_RESOURCE_USAGE_CPU_READ |
+        GX2R_RESOURCE_USAGE_CPU_WRITE | GX2R_RESOURCE_USAGE_GPU_READ);
+    buffer->elemSize = element_size;
+    buffer->elemCount = element_count;
+    if (!GX2RCreateBuffer(buffer)) {
+        if (GX2RBufferExists(buffer)) GX2RDestroyBufferEx(buffer, GX2R_RESOURCE_BIND_NONE);
+        return false;
+    }
+    void *destination = GX2RLockBufferEx(buffer, GX2R_RESOURCE_BIND_NONE);
+    if (!destination) {
+        GX2RDestroyBufferEx(buffer, GX2R_RESOURCE_BIND_NONE);
+        return false;
+    }
+    std::memcpy(destination, source, static_cast<std::size_t>(element_size) * element_count);
+    GX2RUnlockBufferEx(buffer, GX2R_RESOURCE_BIND_NONE);
     return true;
 }
 
@@ -64,12 +114,70 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_triangles_clip(
     GX2Invalidate(GX2_INVALIDATE_MODE_CPU_ATTRIBUTE_BUFFER,
                   const_cast<uint32_t *>(indices), index_bytes);
 
-    GX2SetShaderMode(group->vertexShader->mode);
-    GX2SetVertexShader(group->vertexShader);
-    GX2SetPixelShader(group->pixelShader);
-    GX2SetFetchShader(&group->fetchShader);
+    bind_shader_group(group);
     GX2SetAttribBuffer(0, vertex_bytes, sizeof(*vertices), vertices);
     GX2DrawIndexedEx(GX2_PRIMITIVE_MODE_TRIANGLES, index_count,
                      GX2_INDEX_TYPE_U32, indices, 0, 1);
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_mesh_create(
+    const ProteusGfxVertex3D *vertices, uint32_t vertex_count,
+    const uint32_t *indices, uint32_t index_count,
+    ProteusGfxGx2Mesh **mesh_out) {
+    if (mesh_out) *mesh_out = nullptr;
+    if (!mesh_out || !validate_geometry(vertices, vertex_count, indices, index_count)) {
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    }
+    auto *mesh = new (std::nothrow) ProteusGfxGx2Mesh;
+    if (!mesh) return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+    mesh->index_count = index_count;
+    const bool vertex_ok = create_buffer(&mesh->vertices, GX2R_RESOURCE_BIND_VERTEX_BUFFER,
+                                         sizeof(*vertices), vertex_count, vertices);
+    const bool index_ok = vertex_ok && create_buffer(&mesh->indices, GX2R_RESOURCE_BIND_INDEX_BUFFER,
+                                                     sizeof(*indices), index_count, indices);
+    if (!vertex_ok || !index_ok) {
+        release_mesh_buffers(mesh);
+        delete mesh;
+        return PROTEUS_GFX_GX2_RESOURCE_ERROR;
+    }
+    *mesh_out = mesh;
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" void proteus_gfx_gx2_mesh_destroy(ProteusGfxGx2Mesh *mesh) {
+    if (!mesh) return;
+    release_mesh_buffers(mesh);
+    delete mesh;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_mesh_memory_bytes(
+    const ProteusGfxGx2Mesh *mesh, uint64_t *bytes_out) {
+    if (bytes_out) *bytes_out = 0;
+    if (!mesh || !bytes_out || !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->vertices)) ||
+        !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->indices))) {
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    }
+    *bytes_out = static_cast<uint64_t>(GX2RGetBufferAllocationSize(
+                      const_cast<GX2RBuffer *>(&mesh->vertices))) +
+                 GX2RGetBufferAllocationSize(const_cast<GX2RBuffer *>(&mesh->indices));
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_clip(
+    void *opaque_group, const ProteusGfxGx2Mesh *mesh) {
+    if (!opaque_group || !mesh) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    auto *group = static_cast<WHBGfxShaderGroup *>(opaque_group);
+    if (!group->vertexShader || !group->pixelShader || !group->fetchShader.program ||
+        !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->vertices)) ||
+        !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->indices))) {
+        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    }
+    bind_shader_group(group);
+    GX2RSetAttributeBuffer(const_cast<GX2RBuffer *>(&mesh->vertices), 0,
+                           sizeof(ProteusGfxVertex3D), 0);
+    GX2RDrawIndexed(GX2_PRIMITIVE_MODE_TRIANGLES,
+                    const_cast<GX2RBuffer *>(&mesh->indices), GX2_INDEX_TYPE_U32,
+                    mesh->index_count, 0, 0, 1);
     return PROTEUS_GFX_GX2_OK;
 }

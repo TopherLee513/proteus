@@ -63,21 +63,31 @@ retains its `WHBGfxShaderGroup`, then calls
 `proteus_gfx_gx2_prepare_color_shader()` once and
 `proteus_gfx_gx2_draw_triangles_clip()` for indexed triangle batches. Positions
 must already be GX2 clip-space coordinates; RGBA8 vertex colors are supported.
-The draw call binds the shader/fetch state and invalidates CPU-written vertex
-and index ranges, then leaves the GX2 state changed. The app owns the shader
-group lifetime, display setup, render target, viewport, depth/blend state,
-synchronization, and presentation. The actual CafeGLSL output and console
-pixels are not yet verified.
+The raw draw call binds the shader/fetch state and invalidates caller-written
+vertex/index ranges. For reusable geometry, `proteus_gfx_gx2_mesh_create()`
+copies data into GX2R-managed buffers; `proteus_gfx_gx2_mesh_memory_bytes()`
+reports the SDK's allocation sizes, and `proteus_gfx_gx2_draw_mesh_clip()`
+submits the mesh. This follows WUT's [GX2R buffer API](https://github.com/devkitPro/wut/blob/master/include/gx2r/buffer.h).
+Destroy meshes explicitly with
+`proteus_gfx_gx2_mesh_destroy()`. Draw calls leave GX2 state changed. The app
+owns the shader group, render target, viewport, depth/blend state,
+synchronization, presentation, and total memory budget. The actual CafeGLSL
+output and console pixels are not yet verified.
 
 ```cpp
 WHBGfxShaderGroup group{};
 if (!WHBGfxLoadGFDShaderGroup(&group, 0, gfd_bytes)) {
     // Handle invalid or unavailable shader asset.
 }
-if (proteus_gfx_gx2_prepare_color_shader(&group) == PROTEUS_GFX_GX2_OK) {
-    proteus_gfx_gx2_draw_triangles_clip(&group, vertices, vertex_count,
-                                         indices, index_count);
+ProteusGfxGx2Mesh *mesh = nullptr;
+if (proteus_gfx_gx2_prepare_color_shader(&group) == PROTEUS_GFX_GX2_OK &&
+    proteus_gfx_gx2_mesh_create(vertices, vertex_count, indices, index_count,
+                                 &mesh) == PROTEUS_GFX_GX2_OK) {
+    uint64_t allocation_bytes = 0;
+    proteus_gfx_gx2_mesh_memory_bytes(mesh, &allocation_bytes);
+    proteus_gfx_gx2_draw_mesh_clip(&group, mesh);
 }
+proteus_gfx_gx2_mesh_destroy(mesh);
 WHBGfxFreeShaderGroup(&group);
 ```
 

@@ -906,10 +906,13 @@ not execute during CMake toolchain evaluation and does not bundle CafeGLSL.
 
 Added optional `Proteus::proteus-gfx-gx2`, a narrow WUT adapter that prepares
 a caller-loaded `WHBGfxShaderGroup` for the `aPosition`/`aColor` layout and
-submits indexed, clip-space colored triangles. The caller still owns WUT/GX2
-initialization, GFD loading, target/viewport/depth/blend state, group lifetime,
-synchronization, and presentation. `proteus_gfx_get_capabilities()` continues
-to report only color clear; the renderer is a separate experimental target.
+submits indexed, clip-space colored triangles. Reusable mesh handles copy
+vertex/index data into GX2R-managed buffers, provide explicit destroy calls,
+and report actual GX2R allocation bytes. The caller still owns WUT/GX2
+initialization, GFD loading, target/viewport/depth/blend state, shader-group
+lifetime, synchronization, and presentation. `proteus_gfx_get_capabilities()`
+continues to report only color clear; the renderer is a separate experimental
+target.
 
 - Enabled `PROTEUS_ENGINE_BUILD_GX2_RENDERER` with devkitPPC GCC 16.2.0 and
   WUT, then built and linked `proteus-gfx-gx2` plus
@@ -917,6 +920,8 @@ to report only color clear; the renderer is a separate experimental target.
 - Installed the Engine package and configured/built a separate Wii U CMake
   consumer against `Proteus::proteus-gfx-gx2`; the consumer linked to a
   statically linked 32-bit big-endian PowerPC ELF.
+- Rebuilt and relinked the adapter and independent package consumer after
+  adding GX2R mesh create/destroy, size accounting, and draw calls.
 - These are compile/link checks. Neither ELF was executed, no authentic
   CafeGLSL `.gsh` was generated, and no pixel output or hardware behavior has
   been verified.
