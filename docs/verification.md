@@ -1020,3 +1020,30 @@ fence; it does not create a surface or present to a window.
   console build, emulator, or hardware test was performed. See
   [console rendering](console-rendering.md#optional-native-vulkan-offscreen-renderer)
   for commands and current API limits.
+
+## Versioned portable graphics facade (2026-12-15)
+
+Added `Proteus::proteus-gfx` and public C header `proteus/gfx.h`. Version 1
+borrows an initialized SDL_Renderer and reports its dimensions and supported
+and unsupported feature masks. It provides RGBA8 texture create/update/destroy,
+clear, indexed colored/textured 2D and painter-sorted MVP 3D triangle calls,
+and present. It does not claim depth testing, programmable pipelines, or an
+SDL-level GPU-idle wait; those capability bits are explicitly unavailable.
+
+- Native Engine full build and CTest passed 12/12. The new software-renderer
+  test checked reported capabilities, rejected a texture used with the wrong
+  device, verified clear and triangle pixels, and confirmed idle-wait reports
+  unsupported.
+- Installed the package to a clean Linux prefix; a separately configured
+  `PROBE=facade` consumer compiled and linked against the exported target.
+- Built and installed the full Engine package, then configured and linked an
+  independent consumer with the selected SDK toolchain on Wii (devkitPPC GCC
+  16.2.0, 32-bit big-endian PowerPC ELF), Wii U (devkitPPC GCC 16.2.0,
+  32-bit big-endian PowerPC ELF), and PS3 (PS3Dev GCC 7.2.0, 64-bit
+  big-endian PowerPC ELF). The facade is available because each package found
+  its target SDL2 fork.
+- Console consumers were not executed. This verifies configure/build/install
+  and static link only; SDL port presentation, target pixels, timing, texture
+  lifetime under real drivers, emulator behavior, and hardware output remain
+  unverified. SDK CMake configs emitted existing warnings that shared SDL
+  component targets are converted to static on these targets.

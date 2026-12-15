@@ -72,7 +72,8 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Establish Lua as an optional SDK/application dependency and add a PS3 target compile/link probe; runtime integration and bindings remain open.
 
 ## M6 — Native graphics abstraction
-- [ ] Define capabilities, resources, pipelines, commands, synchronization and presentation interfaces.
+- [ ] Define the complete graphics abstraction: resource and pipeline descriptions, recorded commands, synchronization and presentation across native adapters.
+- [x] Add the initial versioned `proteus/gfx.h` C ABI with SDL2 capability reporting, RGBA8 textures, clear, indexed draws and presentation; pixel output and installed-package linkage pass. Its immediate-mode SDL profile explicitly reports depth testing, programmable pipelines and GPU-idle waits unavailable.
 - [x] Add caller-owned color-clear adapters for GX (Wii/GameCube), GX2, and RSX; compile/link evidence is tracked per SDK, with presentation still caller-owned.
 - [x] Add a GX fixed-function indexed vertex-colored 2D triangle API and cross-target link probe for Wii/GameCube. Textures, blending, clipping, state restoration, presentation, and target rendering validation remain open.
 - [x] Report the selected native backend and implemented clear capability through the stable C ABI; experimental GX/GX2 draw adapters remain separate from generic capability claims.

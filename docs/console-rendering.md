@@ -9,6 +9,7 @@
 | `Proteus::proteus-gfx-gx2` | `proteus/gfx_gx2.h` | Experimental Wii U WUT adapter for indexed clip-space colored or RGBA8-textured triangles using caller-loaded shader groups and managed mesh/texture resources. |
 | `Proteus::proteus-gfx-rsx` | `proteus/gfx_rsx.h` | Experimental PS3 adapter for embedded Cg shaders, indexed clip-space RGBA8 color meshes, viewport/scissor/depth/alpha state, and RSX memory-backed geometry. |
 | `Proteus::proteus-gfx-vulkan` | `proteus/gfx_vulkan.h` | Optional native Vulkan 1.0 offscreen RGBA8 renderer with indexed clip-space colored triangles and synchronous pixel readback. |
+| `Proteus::proteus-gfx` | `proteus/gfx.h` | Versioned immediate-mode C facade currently backed by SDL2: RGBA8 textures, clear, indexed 2D and painter-sorted MVP 3D triangles, and present. |
 | `Proteus::proteus-raylib-gx` / `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
 
 The SDL layers need a target SDL2 port that implements the functions they use.
@@ -23,6 +24,24 @@ bit. It does not report geometry or other unsupported features as available.
 The GX/GX2/RSX clear adapter only clears; the separate experimental GX2 target
 below adds one narrow draw path. Depth, stencil, shader translation, and
 general native GPU geometry remain outside the implemented API.
+
+### Initial portable graphics C facade
+
+`Proteus::proteus-gfx` provides a versioned C ABI over the SDL2 renderer path.
+Create a facade device from an initialized, borrowed `SDL_Renderer`; the
+device reports output dimensions and a feature mask, then exposes RGBA8
+texture ownership, clear, indexed draw, and present calls. Textures are
+facade-owned handles and must be destroyed before their device and renderer.
+The SDL renderer itself remains caller-owned. The facade is included in
+console Engine packages when their SDL2 fork is available and the consumer
+link probe can verify C ABI availability per platform.
+
+This is a working immediate-mode profile, not yet the full resource/pipeline/
+command/synchronization API. The profile reports depth testing, programmable
+pipelines, and GPU-idle waits as unsupported; the 3D path remains the SDL2
+painter-order fallback. GX, GX2, RSX, OpenGL, and Vulkan adapters remain
+available through their backend-specific APIs until common semantics and
+resource lifetime rules can be implemented without understating their limits.
 
 The SDL2 geometry target uses `SDL_RenderGeometry` (SDL 2.0.18 or newer). The
 2D path supports indexed colored or textured triangles. The initial 3D path

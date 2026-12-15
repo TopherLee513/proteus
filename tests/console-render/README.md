@@ -32,6 +32,11 @@ revision in `cmake/HostDepsPins.cmake`. This builds Dear ImGui and its
 official SDL2 platform and SDLRenderer2 backends. The cross build disables
 ImGui's desktop shell launcher.
 
+For the versioned portable graphics C facade, configure an installed Engine
+consumer with `-DPROBE=facade`. This verifies the exported facade target and
+its C ABI link against the selected SDK's SDL2 fork. The probe does not run the
+target ELF; SDL2 renderer output and actual console presentation need a device.
+
 For upstream raylib, first configure its source as a separate target build
 with the same toolchain, platform, workspace and Release profile. Use
 `-DPLATFORM=SDL -DBUILD_EXAMPLES=OFF -DCUSTOMIZE_BUILD=ON -DSUPPORT_MODULE_RAUDIO=OFF`.

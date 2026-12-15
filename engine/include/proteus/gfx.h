@@ -1,0 +1,93 @@
+#ifndef PROTEUS_GFX_H
+#define PROTEUS_GFX_H
+
+#include <proteus/gfx_geometry.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct ProteusGfxDevice ProteusGfxDevice;
+
+typedef enum ProteusGfxResult {
+    PROTEUS_GFX_OK = 0,
+    PROTEUS_GFX_INVALID_ARGUMENT = 1,
+    PROTEUS_GFX_UNSUPPORTED = 2,
+    PROTEUS_GFX_RESOURCE_ERROR = 3,
+    PROTEUS_GFX_COMMAND_ERROR = 4
+} ProteusGfxResult;
+
+typedef enum ProteusGfxBackendId {
+    PROTEUS_GFX_BACKEND_ID_SDL2 = 1
+} ProteusGfxBackendId;
+
+#define PROTEUS_GFX_CAP_RGBA8_TEXTURES UINT64_C(1)
+#define PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D UINT64_C(2)
+#define PROTEUS_GFX_CAP_TEXTURED_TRIANGLES_2D UINT64_C(4)
+#define PROTEUS_GFX_CAP_MVP_TRIANGLES_3D UINT64_C(8)
+#define PROTEUS_GFX_CAP_PRESENT UINT64_C(32)
+#define PROTEUS_GFX_CAP_DEPTH_TEST UINT64_C(64)
+#define PROTEUS_GFX_CAP_PROGRAMMABLE_PIPELINES UINT64_C(128)
+#define PROTEUS_GFX_CAP_GPU_IDLE_WAIT UINT64_C(256)
+
+typedef struct ProteusGfxCapabilitiesV1 {
+    uint32_t struct_size;
+    uint32_t api_version;
+    uint32_t backend;
+    uint32_t width;
+    uint32_t height;
+    uint64_t supported;
+    uint64_t unsupported;
+} ProteusGfxCapabilitiesV1;
+
+/** Borrow an initialized SDL_Renderer. The device never destroys it.
+ * SDL renderer operations are immediate; SDL owns backend synchronization and
+ * the caller retains responsibility for renderer/window lifetime.
+ */
+ProteusGfxResult proteus_gfx_create_sdl2(void *sdl_renderer, ProteusGfxDevice **device_out);
+void proteus_gfx_destroy(ProteusGfxDevice *device);
+
+/** Fill the versioned capability record for this device. Set struct_size to
+ * sizeof(ProteusGfxCapabilitiesV1) before calling.
+ */
+ProteusGfxResult proteus_gfx_get_capabilities_v1(
+    const ProteusGfxDevice *device, ProteusGfxCapabilitiesV1 *capabilities);
+
+/** Create/update/destroy device-associated RGBA8 textures. Texture handles
+ * must be destroyed before the borrowed SDL_Renderer is destroyed.
+ */
+ProteusGfxResult proteus_gfx_texture_create_rgba8(
+    ProteusGfxDevice *device, const uint8_t *pixels, uint32_t width,
+    uint32_t height, uint32_t pitch_bytes, void **texture_out);
+ProteusGfxResult proteus_gfx_texture_update_rgba8(
+    ProteusGfxDevice *device, void *texture, const uint8_t *pixels,
+    uint32_t width, uint32_t height, uint32_t pitch_bytes);
+void proteus_gfx_texture_destroy(ProteusGfxDevice *device, void *texture);
+
+/** Clear the borrowed SDL renderer to an RGBA8 color. */
+ProteusGfxResult proteus_gfx_clear_rgba8(
+    ProteusGfxDevice *device, const uint8_t rgba[4]);
+
+/** Submit indexed triangles. A null texture selects vertex colors. The 3D
+ * path uses painter ordering and has no depth buffer or geometric clipping.
+ */
+ProteusGfxResult proteus_gfx_draw_triangles_2d(
+    ProteusGfxDevice *device, void *texture, const ProteusGfxVertex2D *vertices,
+    uint32_t vertex_count, const uint32_t *indices, uint32_t index_count);
+ProteusGfxResult proteus_gfx_draw_triangles_3d(
+    ProteusGfxDevice *device, void *texture, const ProteusGfxVertex3D *vertices,
+    uint32_t vertex_count, const uint32_t *indices, uint32_t index_count,
+    const float mvp_column_major[16]);
+
+/** Present the borrowed SDL renderer. SDL2 does not expose a portable GPU-idle
+ * wait through SDL_Renderer; applications needing one must use backend APIs.
+ */
+ProteusGfxResult proteus_gfx_present(ProteusGfxDevice *device);
+ProteusGfxResult proteus_gfx_wait_idle(ProteusGfxDevice *device);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
