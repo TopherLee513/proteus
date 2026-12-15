@@ -722,3 +722,25 @@ loaded by the Engine.
 This is not full Godot type/Variant compatibility, not an archetype ECS, and
 not runtime loading of the Editor's scene JSON. Native GX/GX2/RSX UI renderers
 and asynchronous audio/video stream players remain open.
+
+## SDL2 input event C ABI (2026-12-14)
+
+Added `proteus/input.h` and `proteus_sdl2_poll_event` for a first portable event
+slice: quit, keyboard, mouse, touch, SDL GameController buttons/axes, joystick
+hot-plug/buttons/axes. The ABI carries session-local SDL instance IDs; touch
+payloads retain separate device and contact IDs. Axis values are clamped to
+`[-1, 1]`. `poll_quit` now peeks only quit events so it does not drain other
+queued input.
+
+- Native Engine CTest passed 8/8, including a synthetic keyboard event, SDL
+  virtual joystick add/axis events, axis normalization, invalid output pointer,
+  and preserving a mouse event while polling quit.
+- Wii, Wii U, and PS3 Engine SDL support archives recompiled with their installed
+  SDK toolchains after the input bridge change. This is compile evidence only;
+  no consumer relink, controller hardware, emulator, motion, hot-plug hardware,
+  or touch device was tested. Touch translation is implemented but not covered
+  by the SDL dummy-driver test because SDL filters synthetic finger events
+  without a touch device.
+- This is not a controller profile/action-map service. Sensor APIs, mappings,
+  remapping, rumble, speaker routes, Android NDK sensors, and native WPAD, VPAD,
+  and `cellPad` adapters remain open.

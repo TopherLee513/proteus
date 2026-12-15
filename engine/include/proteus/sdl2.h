@@ -1,4 +1,5 @@
 #pragma once
+#include <proteus/input.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -7,6 +8,8 @@ int proteus_sdl2_init(void);
 void proteus_sdl2_shutdown(void);
 /* Returns 1 if quit requested, 0 otherwise. */
 int proteus_sdl2_poll_quit(void);
+/** Poll one translated input event. Returns 1 for an event, 0 when empty, -1 for invalid output. */
+int proteus_sdl2_poll_event(ProteusInputEvent* event);
 const char* proteus_sdl2_error(void);
 /** Create an accelerated SDL_Renderer for a borrowed SDL_Window, with software fallback.
  * The caller owns the returned renderer and destroys it before the window.

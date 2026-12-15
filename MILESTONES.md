@@ -244,7 +244,7 @@ above do not close all of M1, M2, or M3.
 
 
 ## v0.0.3 — SDL2 target backend and portlibs registry
-- Use SDL2 for portable target lifecycle, window/rendering, input and audio; native graphics backends remain optional. The current backend implements initialization, shutdown and quit polling only. Console presets enable it; bare builds can opt in with `-DPROTEUS_BUILD_SDL2=ON`. Do not inject SDL2 into unrelated projects.
+- Use SDL2 for portable target lifecycle, window/rendering, input and audio; native graphics backends remain optional. The bridge now exposes a C event-polling API for keyboard, mouse, touch, GameController, and joystick events; window/rendering and audio remain separate work. Console presets enable it; bare builds can opt in with `-DPROTEUS_BUILD_SDL2=ON`. Do not inject SDL2 into unrelated projects.
 - Keep host SDL2/ImGui separate. Prefer SDK/community SDL2 ports and preserve platform link dependencies and startup requirements.
 - Install CMake Find modules alongside toolchains. Prefer upstream config packages, then target pkg-config metadata where supported, then rooted header/library lookup. Use CMake built-in FindZLIB, FindPNG, FindJPEG, FindFreetype and FindThreads instead of duplicating them.
 - Track successful Workbench/CLI CMake installs per platform using install_manifest.txt; expose `proteus list-installed PLATFORM` and GUI Installed portlibs. Missing files are reported. Direct external installs are not automatically registered.

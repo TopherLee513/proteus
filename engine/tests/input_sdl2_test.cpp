@@ -1,0 +1,78 @@
+#include <proteus/sdl2.h>
+
+#include <SDL.h>
+
+#include <cmath>
+#include <cstdio>
+#include <stdexcept>
+
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+void push(SDL_Event& event) {
+    require(SDL_PushEvent(&event) == 1, "SDL_PushEvent rejected the synthetic input event");
+}
+}
+
+int main() {
+    try {
+        require(proteus_sdl2_init() == 0, proteus_sdl2_error());
+        SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+        ProteusInputEvent event{};
+        require(proteus_sdl2_poll_event(nullptr) == -1, "Null output pointer was accepted");
+
+        SDL_Event key{};
+        key.type = SDL_KEYDOWN;
+        key.key.type = SDL_KEYDOWN;
+        key.key.keysym.scancode = SDL_SCANCODE_RETURN;
+        key.key.keysym.mod = KMOD_SHIFT;
+        push(key);
+        require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_KEY_DOWN &&
+            event.control == SDL_SCANCODE_RETURN && (event.modifiers & KMOD_SHIFT),
+            "Keyboard event translation failed");
+
+        SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+        const int virtual_device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_UNKNOWN, 1, 1, 0);
+        require(virtual_device >= 0, "SDL could not attach a virtual joystick");
+        const SDL_JoystickID virtual_instance = SDL_JoystickGetDeviceInstanceID(virtual_device);
+        require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_CONTROLLER_ADDED &&
+            event.device_id == virtual_instance, "Controller-added event did not provide its session ID");
+        SDL_Joystick* joystick = SDL_JoystickOpen(virtual_device);
+        require(joystick != nullptr, "SDL could not open its virtual joystick");
+        SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+        require(SDL_JoystickSetVirtualAxis(joystick, 0, -32768) == 0,
+            "SDL could not set the virtual joystick axis");
+        SDL_JoystickUpdate();
+        require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_CONTROLLER_AXIS &&
+            event.device_id == SDL_JoystickInstanceID(joystick) && event.control == 0 &&
+            std::fabs(event.value + 1.f) < .0001f,
+            "Joystick axis translation or normalization failed");
+        SDL_JoystickClose(joystick);
+        SDL_JoystickDetachVirtual(virtual_device);
+        SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+
+        SDL_Event quit{};
+        quit.type = SDL_QUIT;
+        push(quit);
+        SDL_Event mouse{};
+        mouse.type = SDL_MOUSEMOTION;
+        mouse.motion.type = SDL_MOUSEMOTION;
+        mouse.motion.x = 37;
+        mouse.motion.y = 91;
+        push(mouse);
+        require(proteus_sdl2_poll_quit() == 1, "Quit polling failed to observe SDL_QUIT");
+        require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_MOUSE_MOVE &&
+            event.x == 37.f && event.y == 91.f,
+            "Quit polling consumed a pending non-quit input event");
+
+        proteus_sdl2_shutdown();
+        std::puts("SDL2 input C ABI translation passed");
+        return 0;
+    } catch (const std::exception& error) {
+        proteus_sdl2_shutdown();
+        std::fprintf(stderr, "%s\n", error.what());
+        return 1;
+    }
+}

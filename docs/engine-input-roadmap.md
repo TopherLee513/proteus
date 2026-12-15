@@ -2,11 +2,16 @@
 
 ## Current state
 
-The Engine has `InputBackend` and `AudioBackend` selector enums, but no public
-input API or input backend module. `engine/src/sdl2/backend.cpp` currently
-initializes SDL and polls for quit only. There is no gamepad profile database,
-action map, hot-plug/device registry, sensor API, remapping UI, haptics API, or
-controller-output routing.
+The Engine now exposes an initial stable C event ABI in
+`engine/include/proteus/input.h`, implemented by the SDL2 bridge. It translates
+quit, keyboard, mouse, touch, SDL GameController and raw joystick events;
+controller axes are normalized to `[-1, 1]`, and touch events preserve device
+and contact IDs. The host regression test uses SDL's virtual joystick to
+verify the event queue, stable add IDs and axis normalization. This
+is an event-polling slice, not a complete input service: there is no gamepad
+profile database, action map, persistent device registry, sensor API, remapping
+UI, haptics API, or controller-output routing. No physical controller or
+console input hardware was tested by this change.
 
 The audio C API currently opens one SDL_mixer device and plays one WAV or MP3
 at a time. It has no bus mixer, spatial audio, independent output routes, or
