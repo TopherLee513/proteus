@@ -47,7 +47,10 @@ function(proteus_discover_sdk_portlibs out_var)
       if(_platform STREQUAL "3ds")
         list(APPEND _candidates "${_root}/portlibs/3ds" "${_root}/portlibs/3ds_newlib")
       else()
-        list(APPEND _candidates "${_root}/portlibs/${_platform}")
+        # devkitPro splits common PowerPC portlibs (for example JsonCpp) from
+        # platform-specific libraries. Search the platform prefix first, then
+        # the shared PPC prefix so target packages remain SDK-owned and visible.
+        list(APPEND _candidates "${_root}/portlibs/${_platform}" "${_root}/portlibs/ppc")
       endif()
     elseif(_platform STREQUAL "ps3")
       list(APPEND _candidates "${_root}/portlibs/ppu")

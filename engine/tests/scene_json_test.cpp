@@ -1,0 +1,83 @@
+#include <proteus/scene_json.hpp>
+
+#include <cstdio>
+#include <stdexcept>
+#include <string>
+
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+std::unique_ptr<proteus::Node> load(const std::string& json, std::string& error,
+                                   const std::string& resource_root = "") {
+    return proteus::load_scene_json(json, error, resource_root);
+}
+}
+
+int main() {
+    try {
+        const std::string document = R"json({
+          "schema_version": 1,
+          "root": {
+            "type": "Control", "name": "MainMenu", "size": "640,480",
+            "children": [
+              {"type":"TextureRect","name":"Logo","texture":"assets/logo.png",
+               "position":"24,12","size":"120,90","aspect_mode":"centered",
+               "extension_key":"kept"},
+              {"type":"Button","name":"Start","text":"Play",
+               "position":"32,128","size":"180,48"},
+              {"type":"AudioStreamPlayer","name":"Music","stream":"assets/music.wav",
+               "autoplay":"true","looping":"false","output_route":"main"},
+              {"type":"VideoStreamPlayer","name":"Intro","stream":"assets/intro.mp4"}
+            ]
+          }
+        })json";
+        std::string error;
+        auto root = load(document, error, "/project");
+        require(root != nullptr, error.c_str());
+        require(root->class_name() == std::string("Control") && root->name == "MainMenu",
+            "Scene root identity was not loaded");
+        auto* root_ui = dynamic_cast<proteus::NodeUI*>(root.get());
+        require(root_ui && root_ui->size.x == 640 && root_ui->size.y == 480,
+            "Root Control geometry was not loaded");
+        require(root->children().size() == 4, "Scene child count changed");
+        auto* texture = dynamic_cast<proteus::TextureRect*>(root->children()[0].get());
+        require(texture && texture->texture_path == "/project/assets/logo.png" &&
+            texture->aspect_mode == proteus::TextureRect::AspectMode::KeepCentered &&
+            texture->position.x == 24 && texture->size.y == 90,
+            "TextureRect properties were not loaded");
+        require(texture->properties.at("extension_key") == "kept",
+            "Unknown string properties were not preserved");
+        auto* button = dynamic_cast<proteus::Button*>(root->children()[1].get());
+        require(button && button->text == "Play" && button->position.y == 128,
+            "Button properties were not loaded");
+        auto* audio = dynamic_cast<proteus::AudioStreamPlayer*>(root->children()[2].get());
+        require(audio && audio->stream.path == "/project/assets/music.wav" && audio->autoplay &&
+            !audio->looping, "AudioStreamPlayer properties were not loaded");
+        auto* video = dynamic_cast<proteus::VideoStreamPlayer*>(root->children()[3].get());
+        require(video && video->stream.path == "/project/assets/intro.mp4",
+            "VideoStreamPlayer properties were not loaded");
+
+        const auto bad_child = load(R"({"schema_version":1,"root":{"type":"Control","name":"Root","children":[{"type":"WiiUGamePadViewport","name":"DRC"}]}})", error);
+        require(!bad_child && error.find("no runtime implementation") != std::string::npos,
+            "Unsupported scene nodes were not reported explicitly");
+        const auto bad_property = load(R"({"schema_version":1,"root":{"type":"Button","name":"B","position":"1,2,3"}})", error);
+        require(!bad_property && error.find("position") != std::string::npos,
+            "Malformed vector property was accepted");
+        const auto traversal = load(R"({"schema_version":1,"root":{"type":"TextureRect","name":"T","texture":"../escape.png"}})", error, "/project");
+        require(!traversal && error.find("cannot escape") != std::string::npos,
+            "Resource path traversal was accepted");
+        const auto wrong_version = load(R"({"schema_version":2,"root":{"type":"Node","name":"Root"}})", error);
+        require(!wrong_version && error.find("schema_version 1") != std::string::npos,
+            "Unsupported scene schema version was accepted");
+        const std::string oversized(16u * 1024u * 1024u + 1u, ' ');
+        const auto too_large = load(oversized, error);
+        require(!too_large && error.find("16 MiB") != std::string::npos,
+            "Oversized scene document was accepted");
+        return 0;
+    } catch (const std::exception& exception) {
+        std::fprintf(stderr, "%s\n", exception.what());
+        return 1;
+    }
+}

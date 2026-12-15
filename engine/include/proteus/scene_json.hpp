@@ -1,0 +1,28 @@
+#pragma once
+
+#include <proteus/scene.hpp>
+
+#include <memory>
+#include <string>
+
+namespace proteus {
+
+/**
+ * Load Proteus scene schema version 1 from a JSON string.
+ *
+ * Supported runtime classes are Node, Node2D, Node3D, Control, TextureRect,
+ * Button, AudioStreamPlayer, and VideoStreamPlayer. Other editor node types
+ * fail with an explicit error. String properties not consumed by these types
+ * are retained in Node::properties. Relative media paths are resolved beneath
+ * `resource_root`; parent traversal and absolute media paths are rejected.
+ */
+std::unique_ptr<Node> load_scene_json(const std::string& json,
+                                      std::string& error,
+                                      const std::string& resource_root = {});
+
+/** Read a bounded scene document from a file and load it with the same rules. */
+std::unique_ptr<Node> load_scene_json_file(const std::string& path,
+                                           std::string& error,
+                                           const std::string& resource_root = {});
+
+} // namespace proteus

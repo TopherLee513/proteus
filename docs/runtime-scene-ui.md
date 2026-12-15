@@ -64,11 +64,21 @@ logo->offsets = {-80, 32, 80, 192};
 root->add_child(std::move(logo));
 ```
 
-The Editor's JSON scene tree can store `TextureRect`, `AudioStreamPlayer`,
-`VideoStreamPlayer`, and `Button` nodes and their basic string properties. An
-Engine-side `.scene.json` loader and automatic Editor-scene-to-application
-generation are not implemented yet; the included menu currently constructs
-the equivalent nodes in C++.
+The optional `Proteus::proteus-scene-json` package target loads schema-v1
+`.scene.json` documents when JsonCpp is available. It currently instantiates
+`Node`, `Node2D`, `Node3D`, `Control`, `TextureRect`, `Button`,
+`AudioStreamPlayer`, and `VideoStreamPlayer`; preserves unconsumed string
+properties; rejects unknown runtime node types; and limits documents to 16 MiB,
+128 nested levels, and 10,000 nodes. Resource paths must be relative and cannot
+traverse above the supplied resource root. This is a bounded runtime loader,
+not full Editor-to-game export: nodes without runtime classes (including the
+Wii U GamePad viewport) fail explicitly.
+
+The testbed's `--menu` loads `scenes/main.scene.json` through the installed
+Engine package when that target is present. `--scene` selects another document
+and `--resource-root` overrides its resource base. Otherwise, the testbed uses
+its C++ menu fallback. Android APK asset loading is not yet integrated with
+this file-based loader.
 
 ## Audio and video streams
 

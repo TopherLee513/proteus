@@ -769,3 +769,32 @@ same SceneTree path; separate menu-only focus/activation branches were removed.
   PowerPC ELF for PS3. No console sample was run or packaged, and no physical
   controller was tested. The keyboard/gamepad menu path is covered by the
   SceneTree test and SDL mapping checks, not hardware evidence.
+
+## Bounded runtime scene JSON loader (2026-12-14)
+
+Added optional `Proteus::proteus-scene-json` using JsonCpp. Schema version 1
+loading constructs the runtime-supported Node, Node2D, Node3D, Control,
+TextureRect, Button, AudioStreamPlayer, and VideoStreamPlayer classes. It keeps
+unconsumed string properties, rejects unsupported node types and invalid
+properties, rejects absolute or parent-traversing media paths, and enforces
+16 MiB / 128-level / 10,000-node bounds. The testbed `--menu` path loads the
+checked-in `scenes/main.scene.json`; `--scene` and `--resource-root` allow an
+alternate scene and resource base. Builds without this optional package keep
+the C++ fallback menu.
+
+- Native Release Engine build passed; CTest passed 10/10 including malformed
+  vectors, unsupported classes, traversal, wrong schema version, and size
+  bounds.
+- Installed Engine package consumer configured and linked. Running
+  `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+  ./build/proteus-scene-json-sample/proteus_game_testbed --menu --no-splash
+  --frames 5` loaded the JSON menu and started WAV playback.
+- Wii and Wii U Engine builds compiled `proteus-scene-json` against devkitPro's
+  shared `/opt/devkitpro/portlibs/ppc` JsonCpp package. The testbed linked for
+  both targets as 32-bit big-endian PowerPC ELF. PS3 Engine and testbed builds
+  still compile/link, but its current `/home/topher/bin/ps3dev/portlibs/ppu`
+  prefix exposes json-c rather than a JsonCpp CMake package, so PS3 uses the
+  C++ fallback and has no runtime JSON scene loader.
+- No Wii/Wii U/PS3 execution, controller check, package build, or hardware test
+  was performed. The Android SDL APK path is also unverified; the current
+  file-based scene loader is not wired to SDL Android APK asset RWops.

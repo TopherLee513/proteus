@@ -1,0 +1,297 @@
+#include <proteus/scene_json.hpp>
+
+#include <json/json.h>
+
+#include <cmath>
+#include <cstdint>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <locale>
+#include <sstream>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace proteus {
+namespace {
+
+constexpr std::size_t max_scene_bytes = 16u * 1024u * 1024u;
+constexpr std::size_t max_scene_depth = 128;
+constexpr std::size_t max_scene_nodes = 10000;
+
+bool valid_property_name(const std::string& name) {
+    if (name.empty()) return false;
+    const auto first = static_cast<unsigned char>(name.front());
+    if (!((first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z') || first == '_'))
+        return false;
+    for (const unsigned char value : name)
+        if (!((value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') ||
+              (value >= '0' && value <= '9') || value == '_')) return false;
+    return true;
+}
+
+void parse_components(const std::string& text, float* result, std::size_t count,
+                      const std::string& field, const std::string& node_name) {
+    std::istringstream input(text);
+    input.imbue(std::locale::classic());
+    for (std::size_t i = 0; i < count; ++i) {
+        input >> std::ws;
+        if (!(input >> result[i]) || !std::isfinite(result[i]))
+            throw std::runtime_error("Node '" + node_name + "' has an invalid '" + field + "' vector");
+        input >> std::ws;
+        if (i + 1 < count) {
+            char separator = 0;
+            if (!(input >> separator) || separator != ',')
+                throw std::runtime_error("Node '" + node_name + "' has an invalid '" + field + "' vector");
+        }
+    }
+    input >> std::ws;
+    if (!input.eof())
+        throw std::runtime_error("Node '" + node_name + "' has extra values in '" + field + "'");
+}
+
+bool property_bool(const std::map<std::string, std::string>& properties,
+                   const char* key, bool fallback, const std::string& node_name) {
+    const auto found = properties.find(key);
+    if (found == properties.end() || found->second.empty()) return fallback;
+    if (found->second == "true") return true;
+    if (found->second == "false") return false;
+    throw std::runtime_error("Node '" + node_name + "' property '" + key + "' must be true or false");
+}
+
+const std::string* property(const std::map<std::string, std::string>& properties, const char* key) {
+    const auto found = properties.find(key);
+    if (found == properties.end() || found->second.empty()) return nullptr;
+    return &found->second;
+}
+
+std::string resolve_resource(const std::string& resource_root, const std::string& relative,
+                             const std::string& node_name, const char* property_name) {
+    if (relative.empty()) return {};
+    if (relative.front() == '/' || relative.front() == '\\' ||
+        (relative.size() > 1 && relative[1] == ':'))
+        throw std::runtime_error("Node '" + node_name + "' property '" + property_name +
+                                 "' must be a project-relative path");
+
+    std::vector<std::string> segments;
+    std::string segment;
+    auto accept_segment = [&]() {
+        if (segment == "..")
+            throw std::runtime_error("Node '" + node_name + "' property '" + property_name +
+                                     "' cannot escape the project resource root");
+        if (!segment.empty() && segment != ".") segments.push_back(segment);
+        segment.clear();
+    };
+    for (const char value : relative) {
+        if (value == '/' || value == '\\') accept_segment();
+        else segment.push_back(value);
+    }
+    accept_segment();
+    if (segments.empty()) return {};
+
+    std::string path = resource_root;
+    if (!path.empty() && path.back() != '/' && path.back() != '\\')
+        path.push_back(path.find('\\') != std::string::npos && path.find('/') == std::string::npos ? '\\' : '/');
+    for (std::size_t i = 0; i < segments.size(); ++i) {
+        if (i) path.push_back(path.find('\\') != std::string::npos && path.find('/') == std::string::npos ? '\\' : '/');
+        path += segments[i];
+    }
+    return path;
+}
+
+std::unique_ptr<Node> make_node(const std::string& type, const std::string& name) {
+    if (type == "Node") return std::make_unique<Node>(name);
+    if (type == "Node2D") return std::make_unique<Node2D>(name);
+    if (type == "Node3D") return std::make_unique<Node3D>(name);
+    if (type == "Control") return std::make_unique<Control>(name);
+    if (type == "TextureRect") return std::make_unique<TextureRect>(name);
+    if (type == "Button") return std::make_unique<Button>(name);
+    if (type == "AudioStreamPlayer") return std::make_unique<AudioStreamPlayer>(name);
+    if (type == "VideoStreamPlayer") return std::make_unique<VideoStreamPlayer>(name);
+    throw std::runtime_error("Scene node type '" + type + "' has no runtime implementation");
+}
+
+template<std::size_t N>
+void load_vector(const std::map<std::string, std::string>& properties, const char* key,
+                 float (&values)[N], const std::string& node_name) {
+    if (const auto* text = property(properties, key))
+        parse_components(*text, values, N, key, node_name);
+}
+
+std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth,
+                                     std::size_t& count, const std::string& resource_root) {
+    if (depth > max_scene_depth) throw std::runtime_error("Scene node nesting exceeds 128 levels");
+    if (++count > max_scene_nodes) throw std::runtime_error("Scene exceeds the 10000-node document limit");
+    if (!value.isObject() || !value["type"].isString() || !value["name"].isString())
+        throw std::runtime_error("Scene node requires string 'type' and 'name' fields");
+    const std::string type = value["type"].asString();
+    const std::string name = value["name"].asString();
+    if (name.empty() || name.size() > 255)
+        throw std::runtime_error("Scene node names must contain 1 to 255 characters");
+    if (value.isMember("children") && !value["children"].isArray())
+        throw std::runtime_error("Scene node children must be an array");
+
+    auto node = make_node(type, name);
+    for (const auto& key : value.getMemberNames()) {
+        if (key == "type" || key == "name" || key == "children") continue;
+        if (!valid_property_name(key))
+            throw std::runtime_error("Invalid scene property name: " + key);
+        if (!value[key].isString())
+            throw std::runtime_error("Scene node property '" + key + "' must be a string in schema version 1");
+        node->properties.emplace(key, value[key].asString());
+    }
+
+    node->visible = property_bool(node->properties, "visible", true, name);
+    if (auto* node2d = dynamic_cast<Node2D*>(node.get())) {
+        float position[2]{};
+        float scale[2]{1, 1};
+        load_vector(node->properties, "position", position, name);
+        load_vector(node->properties, "scale", scale, name);
+        node2d->position = {position[0], position[1]};
+        node2d->scale = {scale[0], scale[1]};
+        if (const auto* rotation = property(node->properties, "rotation")) {
+            float value[1]{};
+            parse_components(*rotation, value, 1, "rotation", name);
+            node2d->rotation = value[0];
+        }
+    }
+    if (auto* ui = dynamic_cast<NodeUI*>(node.get())) {
+        float position[2]{};
+        float size[2]{};
+        float anchors[4]{};
+        float offsets[4]{};
+        float minimum[2]{};
+        load_vector(node->properties, "position", position, name);
+        load_vector(node->properties, "size", size, name);
+        load_vector(node->properties, "anchors", anchors, name);
+        load_vector(node->properties, "offsets", offsets, name);
+        load_vector(node->properties, "custom_minimum_size", minimum, name);
+        ui->position = {position[0], position[1]};
+        ui->size = {size[0], size[1]};
+        ui->anchors = {anchors[0], anchors[1], anchors[2], anchors[3]};
+        ui->offsets = {offsets[0], offsets[1], offsets[2], offsets[3]};
+        ui->custom_minimum_size = {minimum[0], minimum[1]};
+        ui->enabled = property_bool(node->properties, "enabled", true, name);
+    }
+    if (auto* texture = dynamic_cast<TextureRect*>(node.get())) {
+        if (const auto* path = property(node->properties, "texture"))
+            texture->texture_path = resolve_resource(resource_root, *path, name, "texture");
+        if (const auto* aspect = property(node->properties, "aspect_mode")) {
+            if (*aspect == "ignore") texture->aspect_mode = TextureRect::AspectMode::Ignore;
+            else if (*aspect == "keep") texture->aspect_mode = TextureRect::AspectMode::Keep;
+            else if (*aspect == "centered") texture->aspect_mode = TextureRect::AspectMode::KeepCentered;
+            else if (*aspect == "covered") texture->aspect_mode = TextureRect::AspectMode::Cover;
+            else throw std::runtime_error("Node '" + name + "' has an unknown aspect_mode: " + *aspect);
+        }
+        if (const auto* filter = property(node->properties, "filter")) {
+            if (*filter == "nearest") texture->filter = TextureFilter::Nearest;
+            else if (*filter == "linear") texture->filter = TextureFilter::Linear;
+            else throw std::runtime_error("Node '" + name + "' has an unknown texture filter: " + *filter);
+        }
+    }
+    if (auto* button = dynamic_cast<Button*>(node.get())) {
+        if (const auto* text = property(node->properties, "text")) button->text = *text;
+    }
+    if (auto* audio = dynamic_cast<AudioStreamPlayer*>(node.get())) {
+        if (const auto* path = property(node->properties, "stream"))
+            audio->stream.path = resolve_resource(resource_root, *path, name, "stream");
+        audio->autoplay = property_bool(node->properties, "autoplay", false, name);
+        audio->looping = property_bool(node->properties, "looping", false, name);
+        if (const auto* route = property(node->properties, "output_route")) {
+            if (*route == "main") audio->output_route.kind = AudioOutputRouteKind::Main;
+            else if (*route == "controller") audio->output_route.kind = AudioOutputRouteKind::ControllerSpeaker;
+            else if (*route == "wiimote") audio->output_route.kind = AudioOutputRouteKind::WiiRemoteSpeaker;
+            else if (*route == "wiiu_gamepad") audio->output_route.kind = AudioOutputRouteKind::WiiUGamePad;
+            else throw std::runtime_error("Node '" + name + "' has an unknown output_route: " + *route);
+        }
+        if (const auto* device = property(node->properties, "output_device_id")) {
+            try {
+                std::size_t parsed = 0;
+                const auto value = std::stoull(*device, &parsed, 10);
+                if (parsed != device->size() || value > std::numeric_limits<uint32_t>::max())
+                    throw std::out_of_range("device id");
+                audio->output_route.device_id = static_cast<uint32_t>(value);
+            } catch (...) {
+                throw std::runtime_error("Node '" + name + "' has an invalid output_device_id");
+            }
+        }
+    }
+    if (auto* video = dynamic_cast<VideoStreamPlayer*>(node.get())) {
+        if (const auto* path = property(node->properties, "stream"))
+            video->stream.path = resolve_resource(resource_root, *path, name, "stream");
+        video->autoplay = property_bool(node->properties, "autoplay", false, name);
+    }
+
+    if (value.isMember("children")) {
+        for (const auto& child_json : value["children"]) {
+            auto child = node_from_json(child_json, depth + 1, count, resource_root);
+            if (!node->add_child(std::move(child)))
+                throw std::runtime_error("Could not attach a child node to '" + name + "'");
+        }
+    }
+    return node;
+}
+
+} // namespace
+
+std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& error,
+                                      const std::string& resource_root) {
+    if (json.size() > max_scene_bytes) {
+        error = "Scene document exceeds the 16 MiB limit";
+        return {};
+    }
+    Json::CharReaderBuilder builder;
+    builder["allowComments"] = false;
+    builder["failIfExtra"] = true;
+    builder["rejectDupKeys"] = true;
+    Json::Value document;
+    std::string parse_error;
+    auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
+    if (!reader->parse(json.data(), json.data() + json.size(), &document, &parse_error)) {
+        error = "Invalid scene JSON: " + parse_error;
+        return {};
+    }
+    try {
+        if (!document.isObject() || !document["schema_version"].isInt() ||
+            document["schema_version"].asInt() != 1 || !document["root"].isObject())
+            throw std::runtime_error("Scene document requires schema_version 1 and an object root");
+        for (const auto& key : document.getMemberNames())
+            if (key != "schema_version" && key != "root")
+                throw std::runtime_error("Unknown scene document field: " + key);
+        std::size_t count = 0;
+        auto root = node_from_json(document["root"], 1, count, resource_root);
+        if (root->class_name() != std::string("Node") && root->class_name() != std::string("Node2D") &&
+            root->class_name() != std::string("Node3D") && root->class_name() != std::string("Control"))
+            throw std::runtime_error("Scene root type must be Node, Node2D, Node3D, or Control");
+        error.clear();
+        return root;
+    } catch (const std::exception& exception) {
+        error = exception.what();
+        return {};
+    }
+}
+
+std::unique_ptr<Node> load_scene_json_file(const std::string& path, std::string& error,
+                                           const std::string& resource_root) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input) {
+        error = "Cannot open scene document: " + path;
+        return {};
+    }
+    input.seekg(0, std::ios::end);
+    const std::streamoff length = input.tellg();
+    if (length < 0 || static_cast<uint64_t>(length) > max_scene_bytes) {
+        error = "Scene document exceeds the 16 MiB limit or could not be sized";
+        return {};
+    }
+    input.seekg(0, std::ios::beg);
+    std::string json(static_cast<std::size_t>(length), '\0');
+    if (!json.empty() && !input.read(&json[0], static_cast<std::streamsize>(json.size()))) {
+        error = "Could not read scene document: " + path;
+        return {};
+    }
+    return load_scene_json(json, error, resource_root);
+}
+
+} // namespace proteus

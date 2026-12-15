@@ -9,6 +9,9 @@
 #include <proteus/scene.hpp>
 #include <proteus/ui_sdl2.hpp>
 #endif
+#if PROTEUS_TESTBED_HAS_SCENE_JSON
+#include <proteus/scene_json.hpp>
+#endif
 #if PROTEUS_TESTBED_HAS_GLTF_IMPORT
 #include <proteus/gltf_import.hpp>
 #endif
@@ -42,6 +45,8 @@ typedef struct Options {
     const char *json;
     const char *gltf;
     const char *model;
+    const char *scene;
+    const char *resource_root;
     int require_input;
     int sample;
     int no_splash;
@@ -51,8 +56,18 @@ typedef struct Options {
 } Options;
 
 static void usage(const char *program) {
-    printf("Usage: %s [--sample] [--menu] [--no-splash] [--image png] [--sound wav|mp3] [--font ttf] [--json file] [--gltf file] [--model obj] [--connect host port] [--video file] [--frames count] [--require-input]\n", program);
+    printf("Usage: %s [--sample] [--menu] [--scene file] [--resource-root dir] [--no-splash] [--image png] [--sound wav|mp3] [--font ttf] [--json file] [--gltf file] [--model obj] [--connect host port] [--video file] [--frames count] [--require-input]\n", program);
 }
+
+#if PROTEUS_TESTBED_HAS_UI
+template<class T>
+static T* find_scene_node(proteus::Node& node, const char* name) {
+    if (node.name == name) return dynamic_cast<T*>(&node);
+    for (const auto& child : node.children())
+        if (auto* result = find_scene_node<T>(*child, name)) return result;
+    return nullptr;
+}
+#endif
 
 static std::string sample_asset(const char *name) {
 #ifdef PROTEUS_TESTBED_ASSET_DIR
@@ -320,6 +335,10 @@ static int parse_options(int argc, char **argv, Options *options) {
             options->sample = 1;
         } else if (strcmp(argv[i], "--menu") == 0) {
             options->menu = 1;
+        } else if (strcmp(argv[i], "--scene") == 0 && i + 1 < argc) {
+            options->scene = argv[++i];
+        } else if (strcmp(argv[i], "--resource-root") == 0 && i + 1 < argc) {
+            options->resource_root = argv[++i];
         } else if (strcmp(argv[i], "--no-splash") == 0) {
             options->no_splash = 1;
         } else if (strcmp(argv[i], "--image") == 0 && i + 1 < argc) {
@@ -720,7 +739,21 @@ int main(int argc, char **argv) {
 
 #if PROTEUS_TESTBED_HAS_UI
     if (options.menu) {
-        auto root = std::make_unique<proteus::Node>("MainMenu");
+        std::unique_ptr<proteus::Node> root;
+#if PROTEUS_TESTBED_HAS_SCENE_JSON
+        char* base_path = SDL_GetBasePath();
+        const std::string base = base_path ? base_path : "";
+        if (base_path) SDL_free(base_path);
+        const std::string scene_path = options.scene ? options.scene : base + "scenes/main.scene.json";
+        const std::string resource_root = options.resource_root ? options.resource_root : base;
+        std::string scene_error;
+        root = proteus::load_scene_json_file(scene_path, scene_error, resource_root);
+        if (!root) {
+            fprintf(stderr, "Could not load menu scene '%s': %s\n", scene_path.c_str(), scene_error.c_str());
+            failed = 1;
+        }
+#else
+        root = std::make_unique<proteus::Node>("MainMenu");
         auto logo = std::make_unique<proteus::TextureRect>("ProteusLogo");
         logo->texture_path = sample_asset("mascot.png");
         logo->position = proteus::make_vector2(330, 28);
@@ -729,37 +762,49 @@ int main(int argc, char **argv) {
         auto audio = std::make_unique<proteus::AudioStreamPlayer>("MenuMusic");
         audio->stream.path = options.sound ? options.sound : sample_asset("sound.wav");
         audio->autoplay = true;
-        audio->looping = false;
-        proteus::AudioStreamPlayer* menu_audio = audio.get();
         root->add_child(std::move(audio));
         auto start = std::make_unique<proteus::Button>("StartButton");
         start->text = "Start";
         start->position = proteus::make_vector2(280, 205);
         start->size = proteus::make_vector2(240, 58);
-        start->focused = true;
-        start->pressed = [&]() { menu_active = false; observed_input = 1; };
         root->add_child(std::move(start));
         auto exit = std::make_unique<proteus::Button>("ExitButton");
         exit->text = "Exit";
         exit->position = proteus::make_vector2(280, 278);
         exit->size = proteus::make_vector2(240, 58);
-        exit->pressed = [&]() { running = 0; observed_input = 1; };
         root->add_child(std::move(exit));
-        menu_tree = std::make_unique<proteus::SceneTree>(std::move(root));
-        ui_renderer = std::make_unique<proteus::Sdl2UiRenderer>(renderer);
-        std::string ui_error;
-        if (!ui_renderer->set_font(options.font ? options.font : sample_asset("DejaVuSans.ttf"), 24, ui_error)) {
-            fprintf(stderr, "Main menu font setup failed: %s\n", ui_error.c_str());
+#endif
+        proteus::Button* scene_start = root ? find_scene_node<proteus::Button>(*root, "StartButton") : nullptr;
+        proteus::Button* scene_exit = root ? find_scene_node<proteus::Button>(*root, "ExitButton") : nullptr;
+        proteus::AudioStreamPlayer* menu_audio = root ? find_scene_node<proteus::AudioStreamPlayer>(*root, "MenuMusic") : nullptr;
+        if (!root || !scene_start || !scene_exit) {
+            if (root) fprintf(stderr, "Menu scene requires Button nodes named StartButton and ExitButton\n");
             failed = 1;
         } else {
-            menu_active = true;
-            printf("Sample main menu created from Proteus NodeUI, TextureRect, and Button nodes\n");
-            if (menu_audio->autoplay) {
-                if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0 ||
-                    !proteus::play_audio_stream(*menu_audio, ui_error))
-                    fprintf(stderr, "Main menu audio unavailable: %s\n", ui_error.empty() ? SDL_GetError() : ui_error.c_str());
-                else
-                    printf("Main menu WAV audio started\n");
+            if (options.sound && menu_audio) menu_audio->stream.path = options.sound;
+            scene_start->focused = true;
+            scene_start->pressed = [&]() { menu_active = false; observed_input = 1; };
+            scene_exit->pressed = [&]() { running = 0; observed_input = 1; };
+            menu_tree = std::make_unique<proteus::SceneTree>(std::move(root));
+            ui_renderer = std::make_unique<proteus::Sdl2UiRenderer>(renderer);
+            std::string ui_error;
+            if (!ui_renderer->set_font(options.font ? options.font : sample_asset("DejaVuSans.ttf"), 24, ui_error)) {
+                fprintf(stderr, "Main menu font setup failed: %s\n", ui_error.c_str());
+                failed = 1;
+            } else {
+                menu_active = true;
+#if PROTEUS_TESTBED_HAS_SCENE_JSON
+                printf("Sample main menu loaded from the Proteus scene document\n");
+#else
+                printf("Sample main menu created from Proteus NodeUI, TextureRect, and Button nodes\n");
+#endif
+                if (menu_audio && menu_audio->autoplay && !menu_audio->stream.path.empty()) {
+                    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0 ||
+                        !proteus::play_audio_stream(*menu_audio, ui_error))
+                        fprintf(stderr, "Main menu audio unavailable: %s\n", ui_error.empty() ? SDL_GetError() : ui_error.c_str());
+                    else
+                        printf("Sample menu WAV audio started\n");
+                }
             }
         }
     }

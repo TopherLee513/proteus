@@ -4,6 +4,7 @@
 #include <proteus/input.h>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -56,6 +57,8 @@ public:
 
     std::string name;
     bool visible = true;
+    /** String properties preserved from scene documents for tools and extensions. */
+    std::map<std::string, std::string> properties;
 
 private:
     Node* parent_ = nullptr;
