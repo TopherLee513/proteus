@@ -873,8 +873,10 @@ subset, not a compatibility implementation for arbitrary OpenGL applications.
 
 - Native Engine build produced `libproteus-gfx-opengl.a`.
 - `gfx_opengl_reference` passed under SDL's offscreen driver and Mesa. It
-  rendered colored 2D, textured 2D, and 3D MVP triangles, then verified output
-  pixels with `glReadPixels`.
+  rendered colored 2D, textured 2D, and 3D MVP triangles, verified depth
+  ordering and alpha-blended RGB output, rejected an out-of-range index, then
+  checked pixels with `glReadPixels`.
 - Installed the Engine package and built/ran an independent consumer against
   `Proteus::proteus-gfx-opengl`; the external pixel test passed.
-- Native CTest passed 11/11. No physical GPU or console execution is claimed.
+- Native CTest passed 11/11 after extending the renderer checks. No physical
+  GPU or console execution is claimed.

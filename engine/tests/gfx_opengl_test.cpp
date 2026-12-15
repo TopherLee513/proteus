@@ -15,6 +15,21 @@ bool expect_pixel(int x, int y, uint8_t r, uint8_t g, uint8_t b, const char *mes
                  pixel[0], pixel[1], pixel[2], pixel[3]);
     return false;
 }
+
+bool expect_rgba(int x, int y, const uint8_t expected[4], uint8_t tolerance,
+                 const char *message) {
+    uint8_t pixel[4]{};
+    glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+    for (int channel = 0; channel < 4; ++channel) {
+        const int delta = static_cast<int>(pixel[channel]) - expected[channel];
+        if (delta < -tolerance || delta > tolerance) {
+            std::fprintf(stderr, "%s: got rgba(%u,%u,%u,%u)\n", message,
+                         pixel[0], pixel[1], pixel[2], pixel[3]);
+            return false;
+        }
+    }
+    return true;
+}
 }
 
 int main() {
@@ -77,6 +92,56 @@ int main() {
         3, triangle_indices, 3, identity, 0) == PROTEUS_GFX_OPENGL_OK;
     glFinish();
     ok = ok && expect_pixel(32, 32, 0, 0, 200, "3D MVP triangle did not render blue");
+
+    // Verify the 3D path uses a depth buffer: a nearer green triangle drawn
+    // after a farther red triangle wins, and a later far draw cannot cover it.
+    const ProteusGfxVertex3D far_triangle[] = {
+        {-0.5f, -0.5f, 0.5f, 0, 0, {255, 0, 0, 255}},
+        { 0.5f, -0.5f, 0.5f, 0, 0, {255, 0, 0, 255}},
+        { 0.0f,  0.5f, 0.5f, 0, 0, {255, 0, 0, 255}},
+    };
+    const ProteusGfxVertex3D near_triangle[] = {
+        {-0.5f, -0.5f, -0.5f, 0, 0, {0, 255, 0, 255}},
+        { 0.5f, -0.5f, -0.5f, 0, 0, {0, 255, 0, 255}},
+        { 0.0f,  0.5f, -0.5f, 0, 0, {0, 255, 0, 255}},
+    };
+    ok = ok && proteus_gfx_opengl_clear(renderer, 0, 0, 0, 1, 1) == PROTEUS_GFX_OPENGL_OK;
+    ok = ok && proteus_gfx_opengl_draw_triangles_3d(renderer, nullptr, far_triangle,
+        3, triangle_indices, 3, identity, 0) == PROTEUS_GFX_OPENGL_OK;
+    ok = ok && proteus_gfx_opengl_draw_triangles_3d(renderer, nullptr, near_triangle,
+        3, triangle_indices, 3, identity, 0) == PROTEUS_GFX_OPENGL_OK;
+    ok = ok && proteus_gfx_opengl_draw_triangles_3d(renderer, nullptr, far_triangle,
+        3, triangle_indices, 3, identity, 0) == PROTEUS_GFX_OPENGL_OK;
+    glFinish();
+    ok = ok && expect_pixel(32, 32, 0, 200, 0,
+                            "Depth test allowed far geometry to overwrite near geometry");
+
+    // Alpha is explicit per draw. A half-red quad over opaque blue should
+    // produce a roughly half-red, half-blue pixel on the reference backend.
+    proteus_gfx_opengl_destroy_texture(renderer, texture);
+    texture = nullptr;
+    const uint8_t white[] = {255, 255, 255, 255};
+    ok = ok && proteus_gfx_opengl_create_texture_rgba8(renderer, white, 1, 1, 4,
+                                                        &texture) == PROTEUS_GFX_OPENGL_OK;
+    const ProteusGfxVertex2D blended_quad[] = {
+        {2, 2, 0, 0, {255, 0, 0, 128}}, {20, 2, 1, 0, {255, 0, 0, 128}},
+        {20, 20, 1, 1, {255, 0, 0, 128}}, {2, 20, 0, 1, {255, 0, 0, 128}},
+    };
+    ok = ok && proteus_gfx_opengl_clear(renderer, 0, 0, 1, 1, 1) == PROTEUS_GFX_OPENGL_OK;
+    ok = ok && proteus_gfx_opengl_draw_triangles_2d(renderer, 64, 64, texture,
+        blended_quad, 4, quad_indices, 6, PROTEUS_GFX_OPENGL_BLEND) == PROTEUS_GFX_OPENGL_OK;
+    glFinish();
+    // SDL's default hidden window framebuffer may expose an opaque alpha
+    // channel, so assert the composited RGB channels and treat alpha as 255.
+    const uint8_t purple[4] = {128, 0, 127, 255};
+    ok = ok && expect_rgba(10, 54, purple, 2,
+                           "Alpha blend did not combine the texture and vertex alpha");
+
+    // Reject out-of-range indices at the API boundary rather than passing
+    // malformed geometry to the driver.
+    const uint32_t invalid_indices[] = {0, 1, 3};
+    ok = ok && proteus_gfx_opengl_draw_triangles_2d(renderer, 64, 64, nullptr,
+        triangle, 3, invalid_indices, 3, 0) == PROTEUS_GFX_OPENGL_INVALID_ARGUMENT;
 
     if (texture) proteus_gfx_opengl_destroy_texture(renderer, texture);
     proteus_gfx_opengl_destroy(renderer);
