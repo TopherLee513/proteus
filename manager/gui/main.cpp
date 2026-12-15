@@ -1085,6 +1085,18 @@ int main() {
                                     markSceneChanged();
                                 }
                             };
+                            auto editSceneFloat = [&](const char* label, const char* key, float fallback) {
+                                float value = fallback;
+                                const auto found = node->properties.find(key);
+                                if (found != node->properties.end())
+                                    std::sscanf(found->second.c_str(), "%f", &value);
+                                if (ImGui::InputFloat(label, &value, 1.0f, 10.0f, "%.3f")) {
+                                    char serialized[64];
+                                    std::snprintf(serialized, sizeof(serialized), "%.6g", value);
+                                    node->properties[key] = serialized;
+                                    markSceneChanged();
+                                }
+                            };
                             if (node->type == "Control" || node->type == "TextureRect" || node->type == "Button" || node->type == "WiiUGamePadViewport") {
                                 if (edit_vec2("Position (x, y)", node->properties["position"])) markSceneChanged();
                                 if (edit_vec2("Size (width, height)", node->properties["size"])) markSceneChanged();
@@ -1102,6 +1114,12 @@ int main() {
                                 if (edit_vec3("Scale", node->properties["scale"])) markSceneChanged();
                                 if (edit_vec4("Rotation quaternion (x,y,z,w)", node->properties["rotation_quaternion"])) markSceneChanged();
                                 ImGui::TextDisabled("Rotation is stored as a quaternion; the default is identity.");
+                            }
+                            if (node->type == "Camera3D") {
+                                editSceneFloat("Field of view (degrees)", "field_of_view_degrees", 75.0f);
+                                editSceneFloat("Near plane", "near_plane", 0.05f);
+                                editSceneFloat("Far plane", "far_plane", 4000.0f);
+                                ImGui::TextDisabled("Perspective camera looks along local -Z. First visible Camera3D drives scene rendering.");
                             }
                             if (node->type == "WiiUGamePadViewport") {
                                 ImGui::TextDisabled("Wii U only: this subtree is omitted from non-Wii U exports.");

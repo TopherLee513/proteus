@@ -6,6 +6,7 @@
     "children": [
       { "type": "TextureRect", "name": "ProteusLogo", "texture": "assets/mascot.png", "position": "330,28", "size": "140,140" },
       { "type": "AudioStreamPlayer", "name": "MenuMusic", "stream": "assets/sound.wav", "autoplay": "true" },
+      { "type": "Camera3D", "name": "MainCamera", "position": "0,0,2", "field_of_view_degrees": "60", "near_plane": "0.1", "far_plane": "100" },
       { "type": "MeshInstance3D", "name": "SampleMesh", "mesh": "assets/model.gltf", "position": "-0.6,0,0" },
       { "type": "Label", "name": "PlatformAndEngine", "text": "Proteus Engine", "position": "280,160", "size": "240,32" },
       { "type": "Button", "name": "StartButton", "text": "Start", "position": "280,205", "size": "240,58" },

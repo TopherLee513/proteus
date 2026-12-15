@@ -104,13 +104,17 @@ When the optional `Proteus::proteus-scene-gltf` target is built, its
 `SceneGltfRenderer` loads and caches a `MeshInstance3D`'s static glTF scene,
 resolves external base-color images through SDL2_image, composes glTF node and
 Proteus scene transforms, and submits indexed triangles through `Proteus::gfx`.
-The caller supplies a column-major view-projection matrix and owns clear and
-present. The renderer reports missing image support and backend failures
-instead of dropping referenced images silently. It does not yet implement
-depth buffering on SDL's geometry path, PBR lighting, animation, skinning,
-morph targets, embedded images, or separate imported-mesh selection. Its Linux
-software-renderer fixture proves textured raster output; Wii, Wii U, and PS3
-have compile-only evidence for this module.
+The caller supplies a column-major view-projection matrix, or the first visible
+`Camera3D` derives one from its global transform, FOV, clipping planes, and the
+graphics-device output dimensions. `field_of_view_degrees`, `near_plane`, and
+`far_plane` are editable scene properties with runtime validation. The caller
+owns clear and present. The renderer reports missing image support and backend failures
+instead of dropping referenced images silently. Orthographic cameras, depth
+buffering on SDL's geometry path, PBR lighting, animation, skinning, morph
+targets, embedded images, and separate imported-mesh selection are not
+implemented. Linux software-renderer tests cover textured output and camera
+projection, and an OpenGL test covers depth occlusion; Wii, Wii U, and PS3 have
+compile-only evidence for this module.
 
 The project initializer writes a runtime-loadable UI scene using `Control`,
 `TextureRect`, `AudioStreamPlayer`, `Label`, and `Button`, with `texture` and

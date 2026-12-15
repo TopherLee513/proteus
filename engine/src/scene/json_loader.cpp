@@ -196,6 +196,26 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
             {rotation[0], rotation[1], rotation[2], rotation[3]},
             {scale[0], scale[1], scale[2]});
     }
+    if (auto* camera = dynamic_cast<Camera3D*>(node.get())) {
+        if (const auto* field_of_view = property(node->properties, "field_of_view_degrees")) {
+            float value[1]{};
+            parse_components(*field_of_view, value, 1, "field_of_view_degrees", name);
+            camera->field_of_view_degrees = value[0];
+        }
+        if (const auto* near_plane = property(node->properties, "near_plane")) {
+            float value[1]{};
+            parse_components(*near_plane, value, 1, "near_plane", name);
+            camera->near_plane = value[0];
+        }
+        if (const auto* far_plane = property(node->properties, "far_plane")) {
+            float value[1]{};
+            parse_components(*far_plane, value, 1, "far_plane", name);
+            camera->far_plane = value[0];
+        }
+        if (camera->field_of_view_degrees <= 0 || camera->field_of_view_degrees >= 180 ||
+            camera->near_plane <= 0 || camera->far_plane <= camera->near_plane)
+            throw std::runtime_error("Camera3D node '" + name + "' has invalid projection values");
+    }
     if (auto* mesh = dynamic_cast<MeshInstance3D*>(node.get())) {
         if (const auto* path = property(node->properties, "mesh"))
             mesh->mesh_path = resolve_resource(resource_root, *path, name, "mesh");

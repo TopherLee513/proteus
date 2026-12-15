@@ -50,6 +50,73 @@ uint8_t color_byte(float value) {
     return static_cast<uint8_t>(scaled + 0.5f);
 }
 
+const Camera3D* find_camera(const Node& node, bool ancestors_visible = true) {
+    const bool visible = ancestors_visible && node.visible;
+    if (!visible) return nullptr;
+    if (const auto* camera = dynamic_cast<const Camera3D*>(&node)) return camera;
+    for (const auto& child : node.children())
+        if (const auto* camera = find_camera(*child, visible)) return camera;
+    return nullptr;
+}
+
+bool inverse_affine(const Matrix4& matrix, Matrix4& inverse) {
+    const float a00 = matrix[0], a01 = matrix[4], a02 = matrix[8];
+    const float a10 = matrix[1], a11 = matrix[5], a12 = matrix[9];
+    const float a20 = matrix[2], a21 = matrix[6], a22 = matrix[10];
+    const float determinant = a00 * (a11 * a22 - a12 * a21) -
+        a01 * (a10 * a22 - a12 * a20) + a02 * (a10 * a21 - a11 * a20);
+    if (!std::isfinite(determinant) || std::abs(determinant) < 1e-8f) return false;
+    const float reciprocal = 1.0f / determinant;
+    const float b00 = (a11 * a22 - a12 * a21) * reciprocal;
+    const float b01 = (a02 * a21 - a01 * a22) * reciprocal;
+    const float b02 = (a01 * a12 - a02 * a11) * reciprocal;
+    const float b10 = (a12 * a20 - a10 * a22) * reciprocal;
+    const float b11 = (a00 * a22 - a02 * a20) * reciprocal;
+    const float b12 = (a02 * a10 - a00 * a12) * reciprocal;
+    const float b20 = (a10 * a21 - a11 * a20) * reciprocal;
+    const float b21 = (a01 * a20 - a00 * a21) * reciprocal;
+    const float b22 = (a00 * a11 - a01 * a10) * reciprocal;
+    inverse = identity_matrix();
+    inverse[0] = b00; inverse[4] = b01; inverse[8] = b02;
+    inverse[1] = b10; inverse[5] = b11; inverse[9] = b12;
+    inverse[2] = b20; inverse[6] = b21; inverse[10] = b22;
+    const float x = matrix[12], y = matrix[13], z = matrix[14];
+    inverse[12] = -(b00 * x + b01 * y + b02 * z);
+    inverse[13] = -(b10 * x + b11 * y + b12 * z);
+    inverse[14] = -(b20 * x + b21 * y + b22 * z);
+    return true;
+}
+
+bool make_camera_view_projection(const Camera3D& camera, float aspect, Matrix4& result,
+                                 std::string& error) {
+    if (!std::isfinite(aspect) || aspect <= 0 ||
+        !std::isfinite(camera.field_of_view_degrees) || camera.field_of_view_degrees <= 0 ||
+        camera.field_of_view_degrees >= 180 || !std::isfinite(camera.near_plane) ||
+        !std::isfinite(camera.far_plane) || camera.near_plane <= 0 ||
+        camera.far_plane <= camera.near_plane) {
+        error = "Camera3D has invalid perspective or clipping-plane values";
+        return false;
+    }
+    Matrix4 view{};
+    if (!inverse_affine(matrix_from_transform(camera.global_transform()), view)) {
+        error = "Camera3D global transform is singular and cannot define a view";
+        return false;
+    }
+    constexpr float degrees_to_radians = 0.01745329251994329577f;
+    const float focal = 1.0f / std::tan(camera.field_of_view_degrees * degrees_to_radians * 0.5f);
+    const float near_plane = camera.near_plane;
+    const float far_plane = camera.far_plane;
+    Matrix4 projection{};
+    projection[0] = focal / aspect;
+    projection[5] = focal;
+    projection[10] = (far_plane + near_plane) / (near_plane - far_plane);
+    projection[11] = -1.0f;
+    projection[14] = (2.0f * far_plane * near_plane) / (near_plane - far_plane);
+    result = multiply(projection, view);
+    error.clear();
+    return true;
+}
+
 } // namespace
 
 struct SceneGltfRenderer::Asset {
@@ -183,6 +250,30 @@ bool SceneGltfRenderer::draw(const Node& root, const float view_projection[16],
         }
     }
     return draw_node(root, view_projection, true, error);
+}
+
+bool SceneGltfRenderer::draw(const Node& root, std::string& error) {
+    if (!device_) {
+        error = "Scene glTF renderer requires a graphics device";
+        return false;
+    }
+    const auto* camera = find_camera(root);
+    if (!camera) {
+        error = "Scene has no visible Camera3D for rendering";
+        return false;
+    }
+    ProteusGfxCapabilitiesV1 capabilities{};
+    capabilities.struct_size = sizeof(capabilities);
+    if (proteus_gfx_get_capabilities_v1(device_, &capabilities) != PROTEUS_GFX_OK ||
+        !capabilities.width || !capabilities.height) {
+        error = "Graphics device did not report valid camera viewport dimensions";
+        return false;
+    }
+    Matrix4 view_projection{};
+    if (!make_camera_view_projection(*camera,
+            static_cast<float>(capabilities.width) / static_cast<float>(capabilities.height),
+            view_projection, error)) return false;
+    return draw(root, view_projection.data(), error);
 }
 
 bool SceneGltfRenderer::draw_node(const Node& node, const float view_projection[16],

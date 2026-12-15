@@ -1684,3 +1684,28 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   a project. The `proteus-gui` target rebuilt and `project_manifest` passed.
   Interactive restore/discard and process-kill recovery still need manual GUI
   validation; snapshots use the existing atomic scene-file replacement path.
+
+## Camera-driven glTF scene rendering (2026-12-15)
+
+- Runtime scene JSON now instantiates and validates `Camera3D` field of view,
+  near/far planes, and local transform. The Editor Inspector exposes those
+  perspective values. `SceneGltfRenderer::draw(root, error)` selects the first
+  visible camera, composes its global transform, derives a right-handed
+  perspective matrix from the graphics output dimensions, and reports absent,
+  singular, or invalid cameras.
+- `scene_json_runtime_load` verifies camera values and rejects an invalid FOV.
+  `scene_gltf_render` checks missing-camera diagnostics and uses a perspective
+  camera to rasterize the bundled textured model on SDL software rendering.
+  The OpenGL depth regression remains covered by `scene_gltf_depth`.
+- Rebuilt and installed the Engine package, configured and linked the bundled
+  testbed as an independent consumer, and ran its menu for three frames using
+  SDL dummy video/audio drivers. Scene load, camera-driven draw submission,
+  and WAV startup completed; dummy output does not establish visible display
+  output. The Editor GUI also rebuilt with camera projection fields in its
+  Inspector.
+- Rebuilt `proteus-scene-gltf` and `proteus-scene-json` for Wii, Wii U, and
+  PS3. All six module targets compiled. The independently configured bundled
+  testbed also linked for Wii and Wii U. PS3 testbed linking is still in
+  progress and has not been counted as a pass. No console binary was run;
+  emulator and hardware output remain unverified. Full native Engine CTest
+  passed 23/23.

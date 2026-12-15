@@ -34,7 +34,8 @@ int main() {
               {"type":"VideoStreamPlayer","name":"Intro","stream":"assets/intro.mp4"},
               {"type":"Label","name":"Title","text":"Proteus Game","position":"12,300","size":"200,32"},
               {"type":"Node3D","name":"Transform","position":"4,5,6","scale":"2,3,4","rotation_quaternion":"0,0,0.70710678,0.70710678"},
-              {"type":"MeshInstance3D","name":"Mesh","mesh":"assets/sample.glb","position":"1,2,3"}
+              {"type":"MeshInstance3D","name":"Mesh","mesh":"assets/sample.glb","position":"1,2,3"},
+              {"type":"Camera3D","name":"MainCamera","position":"0,0,2","field_of_view_degrees":"60","near_plane":"0.1","far_plane":"200"}
             ]
           }
         })json";
@@ -46,7 +47,7 @@ int main() {
         auto* root_ui = dynamic_cast<proteus::NodeUI*>(root.get());
         require(root_ui && root_ui->size.x == 640 && root_ui->size.y == 480,
             "Root Control geometry was not loaded");
-        require(root->children().size() == 7, "Scene child count changed");
+        require(root->children().size() == 8, "Scene child count changed");
         require(root->editor_id == "00000000-0000-4000-8000-000000000001" &&
                 root->children()[0]->editor_id == "00000000-0000-4000-8000-000000000002",
             "Stable editor node IDs were not preserved by the runtime loader");
@@ -94,6 +95,10 @@ int main() {
                 mesh->transform.origin.x == 1 && mesh->transform.origin.y == 2 &&
                 mesh->transform.origin.z == 3,
             "MeshInstance3D type, resource reference, or transform was not preserved");
+        auto* camera = dynamic_cast<proteus::Camera3D*>(root->children()[7].get());
+        require(camera && camera->field_of_view_degrees == 60 && camera->near_plane == .1f &&
+                camera->far_plane == 200 && camera->transform.origin.z == 2,
+            "Camera3D transform or perspective values were not instantiated");
 
         auto hierarchy = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","position":"1,0,0","rotation_quaternion":"0,0,0.70710678,0.70710678","children":[{"type":"Node3D","name":"Parent","scale":"2,2,2","children":[{"type":"MeshInstance3D","name":"Child","position":"1,0,0"}]}]}})", error);
         require(hierarchy != nullptr, error.c_str());
@@ -121,6 +126,9 @@ int main() {
         const auto bad_property = load(R"({"schema_version":1,"root":{"type":"Button","name":"B","position":"1,2,3"}})", error);
         require(!bad_property && error.find("position") != std::string::npos,
             "Malformed vector property was accepted");
+        const auto bad_camera = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","children":[{"type":"Camera3D","name":"BadCamera","field_of_view_degrees":"180"}]}})", error);
+        require(!bad_camera && error.find("projection") != std::string::npos,
+            "Camera3D accepted an invalid field of view");
         const auto traversal = load(R"({"schema_version":1,"root":{"type":"TextureRect","name":"T","texture":"../escape.png"}})", error, "/project");
         require(!traversal && error.find("cannot escape") != std::string::npos,
             "Resource path traversal was accepted");

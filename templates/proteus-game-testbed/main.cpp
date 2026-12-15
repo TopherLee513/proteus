@@ -906,10 +906,7 @@ int main(int argc, char **argv) {
                 std::string ui_error;
 #if PROTEUS_TESTBED_HAS_SCENE_GLTF
                 if (scene_gltf_renderer) {
-                    constexpr float sample_view_projection[16] = {
-                        1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-                    if (!scene_gltf_renderer->draw(*menu_tree->root(),
-                            sample_view_projection, ui_error)) {
+                    if (!scene_gltf_renderer->draw(*menu_tree->root(), ui_error)) {
                         fprintf(stderr, "Main menu 3D scene render failed: %s\n", ui_error.c_str());
                         failed = 1;
                         break;

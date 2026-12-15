@@ -12,7 +12,8 @@ namespace proteus {
 /** Draw static glTF MeshInstance3D nodes through the selected Proteus::gfx device.
  * The renderer borrows the device and owns cached imported meshes and textures;
  * destroy or clear it before destroying that device.
- * Its view-projection matrix is column-major; the caller owns clear/present.
+ * Callers may supply a column-major view-projection matrix or use the first
+ * visible Camera3D. The caller owns clear/present.
  * Skinning, animation, morph targets, embedded images, and lighting are not
  * implemented. The selected graphics backend reports its own draw limitations.
  */
@@ -29,6 +30,12 @@ public:
      */
     bool draw(const Node& root, const float view_projection_column_major[16],
               std::string& error);
+
+    /** Draw using the first visible Camera3D in the scene tree. The camera's
+     * global transform, perspective fields, and device dimensions determine
+     * the view-projection matrix. Returns false if no valid camera exists.
+     */
+    bool draw(const Node& root, std::string& error);
 
     /** Release all cached target resources while the borrowed device is alive. */
     void clear();
