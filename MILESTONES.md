@@ -89,7 +89,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add owned Wii U RGBA8 plus D24S8 GX2 render targets, a borrowed sampleable texture view, bind/clear/end calls, GPU completion/cache invalidation, and memory accounting; WUT target compile/link probe passes.
 - [ ] Complete the native GX2 backend; state restoration, authentic shader compilation/loading, runtime resource lifetime, and display validation remain open.
 - [ ] Establish native shader packaging, resource lifetime tests and memory budgets.
-- [x] Add an experimental PS3 RSX indexed clip-space colored and RGBA8-textured mesh path with SDK `cgcomp` Cg assets, RSX-memory resources, viewport/scissor/depth/blend setup, and an installed package consumer link probe. Target rendering, authentic redistributable shader workflow, state restoration, and GPU lifetime remain unverified.
+- [x] Add an experimental PS3 RSX indexed colored/textured mesh path with SDK `cgcomp` Cg assets, clip-space and column-major MVP shaders, RSX-memory resources, viewport/scissor/depth/blend setup, and an installed package consumer link probe. Target rendering, authentic redistributable shader workflow, state restoration, and GPU lifetime remain unverified.
 - [x] Add owned PS3 RSX A8R8G8B8 plus Z24S8 offscreen targets with a borrowed texture view, context bind/end calls, explicit clear-on-begin, texture cache invalidation, and memory accounting; PS3 shader generation and installed target consumer link probe pass. Host CTest covers shared RGBA-to-ARGB packing. Runtime rendering and queued-resource lifetime remain unverified.
 
 ## M7 — Graphics compatibility

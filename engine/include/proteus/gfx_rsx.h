@@ -21,9 +21,10 @@ typedef struct ProteusGfxRsxMesh ProteusGfxRsxMesh;
 typedef struct ProteusGfxRsxTexture ProteusGfxRsxTexture;
 typedef struct ProteusGfxRsxRenderTarget ProteusGfxRsxRenderTarget;
 
-/** Load Proteus' embedded clip-space vertex-color shaders into a caller-owned
- * PSL1GHT RSX context. The context and its display/render surface remain owned
- * by the application and must outlive this pipeline.
+/** Load Proteus' embedded clip-space and MVP color/textured vertex shaders
+ * plus shared fragment shaders into a caller-owned PSL1GHT RSX context. The
+ * context and its display/render surface remain owned by the application and
+ * must outlive this pipeline.
  */
 ProteusGfxRsxResult proteus_gfx_rsx_pipeline_create(
     void *rsx_context, ProteusGfxRsxPipeline **pipeline_out);
@@ -101,6 +102,20 @@ ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh(
 ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured(
     void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
     const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture);
+
+/** Transform object-space positions with a column-major 4x4 MVP matrix before
+ * rasterization. The matrix must contain 16 finite floats. The caller owns
+ * its projection/view/model composition and the bound RSX render surface.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_mvp(
+    void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
+    const ProteusGfxRsxMesh *mesh, const float mvp_column_major[16]);
+
+/** Textured object-space draw using the same column-major MVP contract. */
+ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured_mvp(
+    void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
+    const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture,
+    const float mvp_column_major[16]);
 
 #ifdef __cplusplus
 }

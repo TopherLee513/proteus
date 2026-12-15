@@ -619,31 +619,41 @@ if(PROTEUS_ENGINE_BUILD_RSX_RENDERER)
   set(rsx_fragment_source "${rsx_shader_dir}/color.fcg")
   set(rsx_textured_vertex_source "${rsx_shader_dir}/textured.vcg")
   set(rsx_textured_fragment_source "${rsx_shader_dir}/textured.fcg")
+  set(rsx_mvp_vertex_source "${rsx_shader_dir}/mvp_color.vcg")
+  set(rsx_mvp_textured_vertex_source "${rsx_shader_dir}/mvp_textured.vcg")
   set(rsx_vertex_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_color.vpo")
   set(rsx_fragment_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_color.fpo")
   set(rsx_textured_vertex_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_textured.vpo")
   set(rsx_textured_fragment_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_textured.fpo")
+  set(rsx_mvp_vertex_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_mvp_color.vpo")
+  set(rsx_mvp_textured_vertex_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_mvp_textured.vpo")
   set(rsx_shader_assembly "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_shaders.s")
   set(rsx_shader_object "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_shaders.o")
   add_custom_command(OUTPUT "${rsx_vertex_binary}" "${rsx_fragment_binary}"
       "${rsx_textured_vertex_binary}" "${rsx_textured_fragment_binary}"
+      "${rsx_mvp_vertex_binary}" "${rsx_mvp_textured_vertex_binary}"
       "${rsx_shader_assembly}" "${rsx_shader_object}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/rsx"
     COMMAND "${PROTEUS_RSX_CGCOMP}" -v "${rsx_vertex_source}" "${rsx_vertex_binary}"
     COMMAND "${PROTEUS_RSX_CGCOMP}" -f "${rsx_fragment_source}" "${rsx_fragment_binary}"
     COMMAND "${PROTEUS_RSX_CGCOMP}" -v "${rsx_textured_vertex_source}" "${rsx_textured_vertex_binary}"
     COMMAND "${PROTEUS_RSX_CGCOMP}" -f "${rsx_textured_fragment_source}" "${rsx_textured_fragment_binary}"
+    COMMAND "${PROTEUS_RSX_CGCOMP}" -v "${rsx_mvp_vertex_source}" "${rsx_mvp_vertex_binary}"
+    COMMAND "${PROTEUS_RSX_CGCOMP}" -v "${rsx_mvp_textured_vertex_source}" "${rsx_mvp_textured_vertex_binary}"
     COMMAND "${CMAKE_COMMAND}"
       "-DRSX_BIN2S=${PROTEUS_RSX_BIN2S}"
       "-DRSX_VERTEX_BINARY=${rsx_vertex_binary}"
       "-DRSX_FRAGMENT_BINARY=${rsx_fragment_binary}"
       "-DRSX_TEXTURED_VERTEX_BINARY=${rsx_textured_vertex_binary}"
       "-DRSX_TEXTURED_FRAGMENT_BINARY=${rsx_textured_fragment_binary}"
+      "-DRSX_MVP_VERTEX_BINARY=${rsx_mvp_vertex_binary}"
+      "-DRSX_MVP_TEXTURED_VERTEX_BINARY=${rsx_mvp_textured_vertex_binary}"
       "-DRSX_ASSEMBLY_OUTPUT=${rsx_shader_assembly}"
       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedRsxShaders.cmake"
     COMMAND "${CMAKE_C_COMPILER}" -c "${rsx_shader_assembly}" -o "${rsx_shader_object}"
     DEPENDS "${rsx_vertex_source}" "${rsx_fragment_source}"
       "${rsx_textured_vertex_source}" "${rsx_textured_fragment_source}"
+      "${rsx_mvp_vertex_source}" "${rsx_mvp_textured_vertex_source}"
       "${PROTEUS_RSX_CGCOMP}" "${PROTEUS_RSX_BIN2S}"
       "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedRsxShaders.cmake"
     COMMENT "Compiling, embedding, and assembling Proteus RSX color shaders"
@@ -654,7 +664,8 @@ if(PROTEUS_ENGINE_BUILD_RSX_RENDERER)
   target_compile_features(proteus-gfx-rsx PRIVATE cxx_std_17)
   target_include_directories(proteus-gfx-rsx PRIVATE "${PROTEUS_RSX_INCLUDE}")
   target_link_libraries(proteus-gfx-rsx PUBLIC rsx gcm_sys)
-  add_executable(proteus_rsx_geometry_link_probe tests/gfx_rsx_link_probe.cpp)
+  add_executable(proteus_rsx_geometry_link_probe
+    tests/gfx_rsx_link_probe.cpp tests/gfx_rsx_c_abi_probe.c)
   target_link_libraries(proteus_rsx_geometry_link_probe PRIVATE proteus-gfx-rsx)
   message(STATUS "Proteus Engine: experimental PS3 RSX geometry renderer enabled")
 endif()
@@ -856,6 +867,9 @@ if(PROTEUS_ENGINE_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
   add_executable(proteus_rsx_color_test tests/rsx_color_test.cpp)
   target_compile_features(proteus_rsx_color_test PRIVATE cxx_std_17)
   add_test(NAME rsx_color_packing COMMAND proteus_rsx_color_test)
+  add_executable(proteus_rsx_matrix_test tests/rsx_matrix_test.cpp)
+  target_compile_features(proteus_rsx_matrix_test PRIVATE cxx_std_17)
+  add_test(NAME rsx_mvp_validation COMMAND proteus_rsx_matrix_test)
   add_executable(proteus_input_action_map_test tests/input_action_map_test.cpp)
   target_link_libraries(proteus_input_action_map_test PRIVATE proteus-input)
   add_test(NAME input_action_map COMMAND proteus_input_action_map_test)

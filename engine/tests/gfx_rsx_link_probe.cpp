@@ -1,5 +1,7 @@
 #include <proteus/gfx_rsx.h>
 
+extern "C" int proteus_gfx_rsx_c_abi_probe(void);
+
 int main() {
     const auto render_target_create = &proteus_gfx_rsx_render_target_create;
     const auto render_target_destroy = &proteus_gfx_rsx_render_target_destroy;
@@ -8,6 +10,8 @@ int main() {
     const auto render_target_end = &proteus_gfx_rsx_render_target_end;
     const auto render_target_texture = &proteus_gfx_rsx_render_target_texture;
     const auto render_target_memory = &proteus_gfx_rsx_render_target_memory_bytes;
+    const auto draw_mvp = &proteus_gfx_rsx_draw_mesh_mvp;
+    const auto draw_textured_mvp = &proteus_gfx_rsx_draw_mesh_textured_mvp;
     ProteusGfxRsxPipeline *pipeline = nullptr;
     ProteusGfxRsxMesh *mesh = nullptr;
     const auto create = proteus_gfx_rsx_pipeline_create(nullptr, &pipeline);
@@ -18,7 +22,8 @@ int main() {
     proteus_gfx_rsx_mesh_destroy(nullptr);
     proteus_gfx_rsx_pipeline_destroy(nullptr);
     return !(render_target_create && render_target_destroy && render_target_begin &&
-           render_target_end && render_target_begin_clear && render_target_texture && render_target_memory) ||
+           render_target_end && render_target_begin_clear && render_target_texture && render_target_memory &&
+           draw_mvp && draw_textured_mvp && proteus_gfx_rsx_c_abi_probe()) ||
            static_cast<int>(create) + static_cast<int>(mesh_create) +
            static_cast<int>(state) + static_cast<int>(draw) + static_cast<int>(bytes);
 }

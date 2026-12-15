@@ -1,4 +1,5 @@
 #include <proteus/gfx_rsx.h>
+#include "rsx_matrix.hpp"
 #include "rsx_color.hpp"
 
 #include <rsx/rsx.h>
@@ -15,6 +16,8 @@ extern const unsigned char proteus_rsx_color_vpo[];
 extern const unsigned char proteus_rsx_color_fpo[];
 extern const unsigned char proteus_rsx_textured_vpo[];
 extern const unsigned char proteus_rsx_textured_fpo[];
+extern const unsigned char proteus_rsx_mvp_color_vpo[];
+extern const unsigned char proteus_rsx_mvp_textured_vpo[];
 }
 
 struct ProteusGfxRsxPipeline {
@@ -22,9 +25,15 @@ struct ProteusGfxRsxPipeline {
     rsxFragmentProgram *fragment = nullptr;
     rsxVertexProgram *textured_vertex = nullptr;
     rsxFragmentProgram *textured_fragment = nullptr;
+    rsxVertexProgram *mvp_vertex = nullptr;
+    rsxVertexProgram *mvp_textured_vertex = nullptr;
+    rsxProgramConst *mvp_transform = nullptr;
+    rsxProgramConst *mvp_textured_transform = nullptr;
     void *vertex_ucode = nullptr;
     void *fragment_ucode = nullptr;
     void *textured_vertex_ucode = nullptr;
+    void *mvp_vertex_ucode = nullptr;
+    void *mvp_textured_vertex_ucode = nullptr;
     void *textured_fragment_ucode = nullptr;
     uint32_t fragment_offset = 0;
     uint32_t textured_fragment_offset = 0;
@@ -100,14 +109,67 @@ bool load_fragment_program(rsxFragmentProgram *program, void **storage_out,
 }
 
 void load_pipeline(gcmContextData *context, const ProteusGfxRsxPipeline *pipeline,
-                   bool textured) {
-    rsxVertexProgram *vertex = textured ? pipeline->textured_vertex : pipeline->vertex;
+                   bool textured, bool mvp = false) {
+    rsxVertexProgram *vertex = mvp
+        ? (textured ? pipeline->mvp_textured_vertex : pipeline->mvp_vertex)
+        : (textured ? pipeline->textured_vertex : pipeline->vertex);
     rsxFragmentProgram *fragment = textured ? pipeline->textured_fragment : pipeline->fragment;
-    void *vertex_ucode = textured ? pipeline->textured_vertex_ucode : pipeline->vertex_ucode;
+    void *vertex_ucode = mvp
+        ? (textured ? pipeline->mvp_textured_vertex_ucode : pipeline->mvp_vertex_ucode)
+        : (textured ? pipeline->textured_vertex_ucode : pipeline->vertex_ucode);
     const uint32_t fragment_offset = textured
         ? pipeline->textured_fragment_offset : pipeline->fragment_offset;
     rsxLoadVertexProgram(context, vertex, vertex_ucode);
     rsxLoadFragmentProgramLocation(context, fragment, fragment_offset, GCM_LOCATION_RSX);
+}
+
+ProteusGfxRsxResult draw_mesh(gcmContextData *context,
+                              const ProteusGfxRsxPipeline *pipeline,
+                              const ProteusGfxRsxMesh *mesh,
+                              const ProteusGfxRsxTexture *texture,
+                              const float *mvp, bool use_mvp) {
+    const bool textured = texture != nullptr;
+    if (!context || !pipeline || !mesh || !mesh->vertices || !mesh->indices ||
+        (textured && (!texture->pixels || !pipeline->textured_vertex ||
+                      !pipeline->textured_fragment)) ||
+        (!textured && (!pipeline->vertex || !pipeline->fragment)))
+        return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    if (use_mvp && !proteus::gfx::rsx::valid_column_major_mvp(mvp))
+        return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    rsxVertexProgram *vertex = use_mvp
+        ? (textured ? pipeline->mvp_textured_vertex : pipeline->mvp_vertex)
+        : (textured ? pipeline->textured_vertex : pipeline->vertex);
+    rsxProgramConst *transform = textured
+        ? pipeline->mvp_textured_transform : pipeline->mvp_transform;
+    if (use_mvp && (!vertex || !transform)) return PROTEUS_GFX_RSX_RESOURCE_ERROR;
+
+    const uint8_t stride = static_cast<uint8_t>(sizeof(ProteusGfxVertex3D));
+    rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_POS, 0,
+        mesh->vertex_offset + offsetof(ProteusGfxVertex3D, x), stride, 3,
+        GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
+    rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_COLOR0, 0,
+        mesh->vertex_offset + offsetof(ProteusGfxVertex3D, rgba), stride, 4,
+        GCM_VERTEX_DATA_TYPE_U8, GCM_LOCATION_RSX);
+    if (textured) {
+        rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_TEX0, 0,
+            mesh->vertex_offset + offsetof(ProteusGfxVertex3D, u), stride, 2,
+            GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
+    }
+    load_pipeline(context, pipeline, textured, use_mvp);
+    if (use_mvp) rsxSetVertexProgramParameter(context, vertex, transform, mvp);
+    if (textured) {
+        rsxInvalidateTextureCache(context, GCM_INVALIDATE_TEXTURE);
+        rsxLoadTexture(context, 0, &texture->native);
+        rsxTextureControl(context, 0, GCM_TRUE, 0, 0, GCM_TEXTURE_MAX_ANISO_1);
+        rsxTextureFilter(context, 0, 0, GCM_TEXTURE_LINEAR, GCM_TEXTURE_LINEAR,
+                         GCM_TEXTURE_CONVOLUTION_QUINCUNX);
+        rsxTextureWrapMode(context, 0, GCM_TEXTURE_CLAMP_TO_EDGE,
+                           GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE,
+                           GCM_TEXTURE_UNSIGNED_REMAP_NORMAL, GCM_TEXTURE_ZFUNC_ALWAYS, 0);
+    }
+    rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, mesh->index_offset,
+                      mesh->index_count, GCM_INDEX_TYPE_32B, GCM_LOCATION_RSX);
+    return PROTEUS_GFX_RSX_OK;
 }
 
 } // namespace
@@ -126,14 +188,30 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_pipeline_create(
         const_cast<unsigned char *>(proteus_rsx_textured_vpo));
     pipeline->textured_fragment = reinterpret_cast<rsxFragmentProgram *>(
         const_cast<unsigned char *>(proteus_rsx_textured_fpo));
+    pipeline->mvp_vertex = reinterpret_cast<rsxVertexProgram *>(
+        const_cast<unsigned char *>(proteus_rsx_mvp_color_vpo));
+    pipeline->mvp_textured_vertex = reinterpret_cast<rsxVertexProgram *>(
+        const_cast<unsigned char *>(proteus_rsx_mvp_textured_vpo));
+    pipeline->mvp_transform = rsxVertexProgramGetConst(pipeline->mvp_vertex, "uMvp");
+    pipeline->mvp_textured_transform = rsxVertexProgramGetConst(
+        pipeline->mvp_textured_vertex, "uMvp");
 
     uint32_t vertex_size = 0;
     rsxVertexProgramGetUCode(pipeline->vertex, &pipeline->vertex_ucode, &vertex_size);
     uint32_t textured_vertex_size = 0;
     rsxVertexProgramGetUCode(pipeline->textured_vertex, &pipeline->textured_vertex_ucode,
                              &textured_vertex_size);
+    uint32_t mvp_vertex_size = 0;
+    rsxVertexProgramGetUCode(pipeline->mvp_vertex, &pipeline->mvp_vertex_ucode,
+                             &mvp_vertex_size);
+    uint32_t mvp_textured_vertex_size = 0;
+    rsxVertexProgramGetUCode(pipeline->mvp_textured_vertex,
+                             &pipeline->mvp_textured_vertex_ucode,
+                             &mvp_textured_vertex_size);
     if (!pipeline->vertex_ucode || !vertex_size || !pipeline->textured_vertex_ucode ||
-        !textured_vertex_size ||
+        !textured_vertex_size || !pipeline->mvp_vertex_ucode || !mvp_vertex_size ||
+        !pipeline->mvp_textured_vertex_ucode || !mvp_textured_vertex_size ||
+        !pipeline->mvp_transform || !pipeline->mvp_textured_transform ||
         !load_fragment_program(pipeline->fragment, &pipeline->fragment_ucode,
                                &pipeline->fragment_offset) ||
         !load_fragment_program(pipeline->textured_fragment, &pipeline->textured_fragment_ucode,
@@ -438,49 +516,28 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_set_render_state(
 extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh(
     void *opaque_context, const ProteusGfxRsxPipeline *pipeline,
     const ProteusGfxRsxMesh *mesh) {
-    if (!opaque_context || !pipeline || !pipeline->vertex || !pipeline->fragment || !mesh ||
-        !mesh->vertices || !mesh->indices) return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
-    auto *context = static_cast<gcmContextData *>(opaque_context);
-    const uint8_t stride = static_cast<uint8_t>(sizeof(ProteusGfxVertex3D));
-    rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_POS, 0,
-        mesh->vertex_offset + offsetof(ProteusGfxVertex3D, x), stride, 3,
-        GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
-    rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_COLOR0, 0,
-        mesh->vertex_offset + offsetof(ProteusGfxVertex3D, rgba), stride, 4,
-        GCM_VERTEX_DATA_TYPE_U8, GCM_LOCATION_RSX);
-    load_pipeline(context, pipeline, false);
-    rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, mesh->index_offset,
-                      mesh->index_count, GCM_INDEX_TYPE_32B, GCM_LOCATION_RSX);
-    return PROTEUS_GFX_RSX_OK;
+    return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
+                     mesh, nullptr, nullptr, false);
 }
 
 extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured(
     void *opaque_context, const ProteusGfxRsxPipeline *pipeline,
     const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture) {
-    if (!opaque_context || !pipeline || !pipeline->textured_vertex ||
-        !pipeline->textured_fragment || !mesh || !mesh->vertices || !mesh->indices ||
-        !texture || !texture->pixels) return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
-    auto *context = static_cast<gcmContextData *>(opaque_context);
-    const uint8_t stride = static_cast<uint8_t>(sizeof(ProteusGfxVertex3D));
-    rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_POS, 0,
-        mesh->vertex_offset + offsetof(ProteusGfxVertex3D, x), stride, 3,
-        GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
-    rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_COLOR0, 0,
-        mesh->vertex_offset + offsetof(ProteusGfxVertex3D, rgba), stride, 4,
-        GCM_VERTEX_DATA_TYPE_U8, GCM_LOCATION_RSX);
-    rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_TEX0, 0,
-        mesh->vertex_offset + offsetof(ProteusGfxVertex3D, u), stride, 2,
-        GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
-    load_pipeline(context, pipeline, true);
-    rsxInvalidateTextureCache(context, GCM_INVALIDATE_TEXTURE);
-    rsxLoadTexture(context, 0, &texture->native);
-    rsxTextureControl(context, 0, GCM_TRUE, 0, 0, GCM_TEXTURE_MAX_ANISO_1);
-    rsxTextureFilter(context, 0, 0, GCM_TEXTURE_LINEAR, GCM_TEXTURE_LINEAR,
-                     GCM_TEXTURE_CONVOLUTION_QUINCUNX);
-    rsxTextureWrapMode(context, 0, GCM_TEXTURE_CLAMP_TO_EDGE,
-                       GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE,
-                       GCM_TEXTURE_UNSIGNED_REMAP_NORMAL, GCM_TEXTURE_ZFUNC_ALWAYS, 0);
-    rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, mesh->index_offset,
-                      mesh->index_count, GCM_INDEX_TYPE_32B, GCM_LOCATION_RSX);
-    return PROTEUS_GFX_RSX_OK;
+    return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
+                     mesh, texture, nullptr, false);
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_mvp(
+    void *opaque_context, const ProteusGfxRsxPipeline *pipeline,
+    const ProteusGfxRsxMesh *mesh, const float mvp_column_major[16]) {
+    return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
+                     mesh, nullptr, mvp_column_major, true);
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured_mvp(
+    void *opaque_context, const ProteusGfxRsxPipeline *pipeline,
+    const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture,
+    const float mvp_column_major[16]) {
+    return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
+                     mesh, texture, mvp_column_major, true);
 }

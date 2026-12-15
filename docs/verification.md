@@ -1141,10 +1141,32 @@ existing begin call remains available when callers need to preserve contents.
 The color packing helper is shared with the native RSX clear adapter and has a
 host unit test for rounding, clamping, and channel order.
 
-- The native Engine CTest suite passed 19/19, including `rsx_color_packing`.
+- The native Engine CTest suite passed 20/20. `rsx_color_packing` covers color
+  byte packing; `rsx_mvp_validation` checks a finite identity matrix and rejects
+  null, NaN, and infinite values.
 - PS3Dev PPU GCC/G++ 7.2.0 rebuilt the RSX renderer and its link probe, and
   the installed `Proteus::proteus-gfx-rsx` consumer linked with the new symbol.
 - No PS3 binary execution, rendered-pixel, emulator, or hardware test was run.
+
+## PS3 RSX MVP mesh shaders (2026-12-15)
+
+Added embedded Cg vertex shader pairs for colored and textured object-space
+meshes. Both multiply position by a caller-supplied column-major 4x4 MVP matrix;
+the existing clip-space entry points remain available. The renderer resolves
+the shader's `uMvp` constant at pipeline creation and rejects null or non-finite
+matrices before issuing draw commands. Cg's `mul(matrix, vector)` operation is
+used for this column-vector convention, as described in the
+[NVIDIA Cg User's Manual](https://download.nvidia.com/developer/cg/Cg_Users_Manual.pdf).
+`cgcomp` generated both authentic `.vpo` programs, and `bin2s` embeds them with
+the existing shader assets.
+
+- PSL1GHT `cgcomp` compiled `mvp_color.vcg` and `mvp_textured.vcg`; the
+  compiled program metadata contains `uMvp`.
+- PS3Dev PPU GCC/G++ 7.2.0 rebuilt the renderer and link probe. The installed
+  `Proteus::proteus-gfx-rsx` consumer also linked both new MVP APIs.
+- Shader transform convention is documented as column-major input multiplied
+  by a column vector. No RSX execution, emulator image, or hardware rendering
+  test has verified the projected output.
 
 ## SDL2 controller motion events (2026-12-15)
 
