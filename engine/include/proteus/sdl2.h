@@ -12,6 +12,11 @@ int proteus_sdl2_poll_quit(void);
 int proteus_sdl2_poll_event(ProteusInputEvent* event);
 /** Poll one event with the version 2 payload, including sensor timestamps. */
 int proteus_sdl2_poll_event_v2(ProteusInputEventV2* event);
+/** Translate a borrowed SDL_Event into the stable v1 input ABI. Returns 1 when
+ * recognized, 0 when unsupported, or -1 for null arguments. The SDL event
+ * type remains opaque in this header so C consumers need not include SDL.h.
+ */
+int proteus_sdl2_translate_event(const void* sdl_event, ProteusInputEvent* event);
 /** Map SDL scancode values to portable navigation/accept/cancel actions. */
 uint32_t proteus_sdl2_map_key_action(int32_t scancode);
 /** Map SDL GameController button values to portable actions. */

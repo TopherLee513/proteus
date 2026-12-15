@@ -858,10 +858,20 @@ resources before destroying SDL.
   `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./proteus_app --frames 5`.
   It exited 0 and logged the loaded scene and started autoplay audio.
 - `SceneTree` keyboard/controller navigation, pointer activation, and button
-  callbacks are covered by `scene_input_dispatch`. The generated app's own
-  SDL-to-SceneTree loop compiles; no synthetic event has yet been injected
-  through the complete generated process, and no physical console controller
+  callbacks are covered by `scene_input_dispatch`. The generated app now uses
+  `proteus_sdl2_translate_event`, the Engine's shared SDL-to-C-input translator.
+  Synthetic keyboard, pointer, touch, and controller event translation tests
+  pass, and the generated app compiles; no synthetic event has yet been
+  injected through its complete process, and no physical console controller
   was tested.
+- `input_sdl2_c_abi` exercises the shared direct translator with constructed
+  SDL keyboard, mouse, touch, and GameController events, plus null and unknown
+  event cases. A fresh generated project linked and ran for five frames with
+  Linux dummy video/audio drivers, loaded its scene, and started its WAV. The
+  same generated source configured and linked as a Wii PowerPC ELF using
+  devkitPPC 16.2 and the installed Wii Engine package. This proves the shared
+  ABI and consumer compile/link; full-process synthetic input and console
+  execution remain unverified.
 - The CMake fallback still builds when scene JSON/UI/image/font targets are not
   all installed. Android APK asset packaging and console execution are not
   verified by this Linux run.

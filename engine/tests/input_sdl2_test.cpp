@@ -35,6 +35,46 @@ int main() {
             event.control == SDL_SCANCODE_RETURN && (event.modifiers & KMOD_SHIFT) &&
             event.action == PROTEUS_ACTION_ACCEPT,
             "Keyboard event translation failed");
+        require(proteus_sdl2_translate_event(nullptr, &event) == -1 &&
+                proteus_sdl2_translate_event(&key, nullptr) == -1,
+            "SDL event translator accepted a null argument");
+        require(proteus_sdl2_translate_event(&key, &event) == 1 &&
+                event.type == PROTEUS_INPUT_KEY_DOWN && event.control == SDL_SCANCODE_RETURN &&
+                event.action == PROTEUS_ACTION_ACCEPT,
+            "Direct SDL keyboard event translation failed");
+        SDL_Event pointer{};
+        pointer.type = SDL_MOUSEBUTTONDOWN;
+        pointer.button.button = SDL_BUTTON_LEFT;
+        pointer.button.x = 123;
+        pointer.button.y = 45;
+        require(proteus_sdl2_translate_event(&pointer, &event) == 1 &&
+                event.type == PROTEUS_INPUT_MOUSE_BUTTON_DOWN && event.x == 123 && event.y == 45,
+            "Direct SDL pointer event translation failed");
+        SDL_Event controller_event{};
+        controller_event.type = SDL_CONTROLLERBUTTONDOWN;
+        controller_event.cbutton.which = 7;
+        controller_event.cbutton.button = SDL_CONTROLLER_BUTTON_A;
+        controller_event.cbutton.state = SDL_PRESSED;
+        require(proteus_sdl2_translate_event(&controller_event, &event) == 1 &&
+                event.type == PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN && event.device_id == 7 &&
+                event.action == PROTEUS_ACTION_ACCEPT,
+            "Direct SDL controller event translation failed");
+        SDL_Event touch{};
+        touch.type = SDL_FINGERDOWN;
+        touch.tfinger.touchId = 3;
+        touch.tfinger.fingerId = 4;
+        touch.tfinger.x = .25f;
+        touch.tfinger.y = .75f;
+        touch.tfinger.pressure = .5f;
+        require(proteus_sdl2_translate_event(&touch, &event) == 1 &&
+                event.type == PROTEUS_INPUT_TOUCH_DOWN && event.device_id == 3 &&
+                event.contact_id == 4 && event.x == .25f && event.y == .75f,
+            "Direct SDL touch event translation failed");
+        SDL_Event unsupported{};
+        unsupported.type = SDL_USEREVENT;
+        require(proteus_sdl2_translate_event(&unsupported, &event) == 0 &&
+                event.type == PROTEUS_INPUT_NONE,
+            "Unrecognized SDL event was not cleared and rejected");
         require(proteus_sdl2_map_key_action(SDL_SCANCODE_UP) == PROTEUS_ACTION_UP &&
             proteus_sdl2_map_controller_button_action(SDL_CONTROLLER_BUTTON_A) == PROTEUS_ACTION_ACCEPT &&
             proteus_sdl2_map_controller_button_action(SDL_CONTROLLER_BUTTON_DPAD_DOWN) == PROTEUS_ACTION_DOWN &&

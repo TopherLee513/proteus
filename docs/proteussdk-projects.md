@@ -83,10 +83,12 @@ the generated app loads and renders the initializer's `Control`, `TextureRect`,
 `AudioStreamPlayer`, `Label`, and `Button` scene and starts its first autoplay
 audio node. Otherwise it builds the SDL asset fallback. The Linux generated
 project path is smoke-tested. Its loop maps SDL keyboard, mouse/touch,
-GameController, and joystick events into SceneTree dispatch; Start reports
-activation and Exit closes the app. SceneTree's input unit tests pass, but the
-generated app loop has not yet been driven with synthetic or physical events.
-Android APK assets and console input remain unverified.
+GameController, and joystick events through the Engine's shared SDL event
+translator into SceneTree dispatch; Start reports activation and Exit closes
+the app. Synthetic keyboard, pointer, touch, and controller translation tests
+pass, alongside SceneTree dispatch tests. The complete generated app loop has
+not yet been driven with synthetic or physical events. Android APK assets and
+console input remain unverified.
 
 ## Scene and node model
 

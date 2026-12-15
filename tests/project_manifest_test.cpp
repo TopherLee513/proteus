@@ -75,6 +75,7 @@ int main() {
                 sourceText.find("load_start_scene") != std::string::npos &&
                 sourceText.find("scene_renderer->draw") != std::string::npos &&
                 sourceText.find("scene_tree->dispatch_input") != std::string::npos &&
+                sourceText.find("proteus_sdl2_translate_event") != std::string::npos &&
                 sourceText.find("Start selected") != std::string::npos,
             "Generated app does not load, render, and route input through its main scene");
         require(sourceText.find("--frames") != std::string::npos &&

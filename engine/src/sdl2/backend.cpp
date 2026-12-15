@@ -278,4 +278,22 @@ int proteus_sdl2_poll_event_v2(ProteusInputEventV2* event) {
     std::memset(event, 0, sizeof(*event));
     return 0;
 }
+int proteus_sdl2_translate_event(const void* sdl_event, ProteusInputEvent* event) {
+    if (!sdl_event || !event) return -1;
+    ProteusInputEventV2 versioned{};
+    if (!translate_event(*static_cast<const SDL_Event*>(sdl_event), versioned)) {
+        std::memset(event, 0, sizeof(*event));
+        return 0;
+    }
+    event->type = versioned.type;
+    event->device_id = versioned.device_id;
+    event->control = versioned.control;
+    event->modifiers = versioned.modifiers;
+    event->value = versioned.value;
+    event->x = versioned.x;
+    event->y = versioned.y;
+    event->contact_id = versioned.contact_id;
+    event->action = versioned.action;
+    return 1;
+}
 const char* proteus_sdl2_error(void) { return SDL_GetError(); }
