@@ -1193,3 +1193,25 @@ separate from `ProteusInputEventV2.timestamp_ms`.
 - Sensor delivery, looper integration in an application, device orientation
   transforms, background lifecycle, emulator behavior, and APK packaging are
   unverified. This is compile/link evidence only.
+
+## Wii U VPAD GamePad input adapter (2026-12-15)
+
+Added optional `Proteus::proteus-input-wiiu` and public C API
+`proteus/input_wiiu.h`. CMake enables it by default only when configuring the
+Wii U profile with the WUT VPAD header found; it remains absent from host and
+other console builds. The adapter samples channel 0 button state/edges, sticks,
+calibrated 854x480 touch, accelerometer (g to m/s^2), gyro (degrees/second to
+radians/second), battery code and headphone state. It exposes binary rumble
+duration up to one second at WUT's 120 Hz resolution.
+
+- Configured a fresh Wii U build using `/opt/devkitpro/cmake/WiiU.cmake`,
+  devkitPPC GCC/G++ 16.2.0, `/opt/devkitpro/wut/include`, and the SDK `wut`
+  library. Built `proteus-input-wiiu` and linked
+  `proteus_wiiu_input_link_probe` as a PowerPC target executable.
+- Repeated configuration without setting the adapter option; WUT header
+  detection enabled the target by default, and the C-source link probe passed
+  again.
+- This verifies compilation and link resolution against installed WUT only.
+  The probe was not run. No GamePad, touch coordinate orientation, calibration,
+  sensor output, rumble, battery code interpretation, DRC audio, KPAD/Wiimote,
+  packaging, or hardware behavior was tested.

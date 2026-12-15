@@ -55,6 +55,17 @@ coordinate-system transform or permission/lifecycle integration is provided.
 Sampling uses API 24-compatible enable/rate calls; nonzero event batching is
 reported unsupported at the current minimum Android API.
 
+Wii U builds with WUT detected can enable the standalone
+`Proteus::proteus-input-wiiu` adapter. Its C API samples the VPAD channel-0
+GamePad: held/pressed/released buttons, both sticks, calibrated 854x480 touch,
+acceleration converted from g to m/s^2, gyro converted from degrees/second to
+radians/second, raw battery code, and headphone state. Rumble accepts a
+duration up to one second and uses WUT's binary 120 Hz motor pattern; it has no
+strength control. The target compiles and links with installed WUT; runtime
+polling, coordinate orientation, sensor calibration, battery interpretation,
+and rumble have not been validated on hardware. This adapter does not yet
+cover KPAD/Wiimotes, other pads, or the DRC audio route.
+
 The audio C API currently opens one SDL_mixer device and plays one WAV or MP3
 at a time. It has no bus mixer, spatial audio, independent output routes, or
 controller speaker path. Wii U TV/GamePad display presentation is not in the

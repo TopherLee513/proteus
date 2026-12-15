@@ -205,6 +205,7 @@ runtime support.
 - [x] Expose basic SDL controller rumble capability and duration calls; Linux virtual-controller test verifies absent output is reported unsupported. Physical haptic strength/timing remain unverified.
 - [x] Add an SDL-independent C action-map evaluator with device/control/modifier filters, ordered bindings, normalized axis dead zones, scale and invert; integrate remapped navigation/accept actions into SceneTree. Linux unit tests and an installed-package consumer cover matching, releases, dead zones, invalid input, and C/C++ linking; persistence and Editor profile controls remain open.
 - [x] Add an optional Android NDK sensor adapter for accelerometer and gyroscope queues, availability, sampling, and samples with explicit nanosecond monotonic timestamps. NDK arm64 compile/link passes; batching is explicitly unsupported at API 24, and device sensor delivery and coordinate transforms remain unverified.
+- [x] Add a WUT VPAD channel-0 GamePad snapshot adapter for button edges, sticks, calibrated touch, SI-converted acceleration/gyro, battery/headphone status, and bounded binary rumble. Wii U devkitPPC build and linked C ABI probe pass; device behavior, transforms, and calibration remain unverified. KPAD/Wiimote and other controller adapters remain open.
 
 See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for platform capability notes and API references.
 
