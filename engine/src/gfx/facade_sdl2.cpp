@@ -3,9 +3,15 @@
 
 #include <SDL.h>
 
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <new>
+#include <vector>
 
 struct ProteusGfxTexture;
+struct ProteusGfxMesh;
 
 struct ProteusGfxDevice {
     SDL_Renderer *renderer = nullptr; // borrowed
@@ -13,6 +19,7 @@ struct ProteusGfxDevice {
     uint32_t height = 0;
     SDL_BlendMode blend_mode = SDL_BLENDMODE_NONE;
     ProteusGfxTexture *textures = nullptr;
+    ProteusGfxMesh *meshes = nullptr;
     bool alpha_blend_supported = false;
 };
 
@@ -20,6 +27,15 @@ struct ProteusGfxTexture {
     ProteusGfxDevice *owner = nullptr;
     void *native = nullptr;
     ProteusGfxTexture *next = nullptr;
+};
+
+struct ProteusGfxMesh {
+    ProteusGfxDevice *owner = nullptr;
+    bool is_3d = false;
+    std::vector<ProteusGfxVertex2D> vertices_2d;
+    std::vector<ProteusGfxVertex3D> vertices_3d;
+    std::vector<uint32_t> indices;
+    ProteusGfxMesh *next = nullptr;
 };
 
 namespace {
@@ -35,6 +51,37 @@ ProteusGfxResult map_result(ProteusGfxSdl2Result result) {
 
 void *native_texture(ProteusGfxDevice *device, ProteusGfxTexture *texture) {
     return texture && texture->owner == device ? texture->native : nullptr;
+}
+
+template <typename Vertex>
+bool valid_mesh_data(const Vertex *vertices, uint32_t vertex_count,
+                     const uint32_t *indices, uint32_t index_count) {
+    if (!vertices || !indices || vertex_count == 0 || index_count == 0 || index_count % 3u ||
+        vertex_count > static_cast<uint32_t>(INT32_MAX) || index_count > static_cast<uint32_t>(INT32_MAX))
+        return false;
+    for (uint32_t i = 0; i < index_count; ++i)
+        if (indices[i] >= vertex_count) return false;
+    return true;
+}
+
+bool valid_mesh_vertices(const ProteusGfxVertex2D *vertices, uint32_t count) {
+    for (uint32_t i = 0; i < count; ++i)
+        if (!std::isfinite(vertices[i].x) || !std::isfinite(vertices[i].y) ||
+            !std::isfinite(vertices[i].u) || !std::isfinite(vertices[i].v)) return false;
+    return true;
+}
+
+bool valid_mesh_vertices(const ProteusGfxVertex3D *vertices, uint32_t count) {
+    for (uint32_t i = 0; i < count; ++i)
+        if (!std::isfinite(vertices[i].x) || !std::isfinite(vertices[i].y) ||
+            !std::isfinite(vertices[i].z) || !std::isfinite(vertices[i].u) ||
+            !std::isfinite(vertices[i].v)) return false;
+    return true;
+}
+
+void *native_texture_for_device(ProteusGfxDevice *device, void *texture_handle) {
+    if (!texture_handle) return nullptr;
+    return native_texture(device, static_cast<ProteusGfxTexture *>(texture_handle));
 }
 
 } // namespace
@@ -65,6 +112,12 @@ extern "C" ProteusGfxResult proteus_gfx_create_sdl2(
 
 extern "C" void proteus_gfx_destroy(ProteusGfxDevice *device) {
     if (!device) return;
+    auto *mesh = device->meshes;
+    while (mesh) {
+        auto *next = mesh->next;
+        delete mesh;
+        mesh = next;
+    }
     auto *texture = device->textures;
     while (texture) {
         auto *next = texture->next;
@@ -80,6 +133,7 @@ extern "C" ProteusGfxResult proteus_gfx_get_capabilities_v1(
     if (!device || !capabilities || capabilities->struct_size < sizeof(*capabilities))
         return PROTEUS_GFX_INVALID_ARGUMENT;
     uint64_t supported = PROTEUS_GFX_CAP_RGBA8_TEXTURES | PROTEUS_GFX_CAP_PRESENT;
+    supported |= PROTEUS_GFX_CAP_STATIC_MESHES;
     if (device->alpha_blend_supported) supported |= PROTEUS_GFX_CAP_ALPHA_BLEND;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     supported |= PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D |
@@ -204,6 +258,115 @@ extern "C" ProteusGfxResult proteus_gfx_draw_triangles_3d(
     }
     return map_result(proteus_gfx_sdl2_draw_triangles_3d(device->renderer, texture,
         vertices, vertex_count, indices, index_count, mvp_column_major));
+}
+
+extern "C" ProteusGfxResult proteus_gfx_mesh_create_2d(
+    ProteusGfxDevice *device, const ProteusGfxVertex2D *vertices,
+    uint32_t vertex_count, const uint32_t *indices, uint32_t index_count,
+    ProteusGfxMesh **mesh_out) try {
+    if (mesh_out) *mesh_out = nullptr;
+    if (!device || !mesh_out || !valid_mesh_data(vertices, vertex_count, indices, index_count) ||
+        !valid_mesh_vertices(vertices, vertex_count)) return PROTEUS_GFX_INVALID_ARGUMENT;
+    std::unique_ptr<ProteusGfxMesh> mesh(new (std::nothrow) ProteusGfxMesh);
+    if (!mesh) return PROTEUS_GFX_RESOURCE_ERROR;
+    mesh->vertices_2d.assign(vertices, vertices + vertex_count);
+    mesh->indices.assign(indices, indices + index_count);
+    mesh->owner = device;
+    mesh->next = device->meshes;
+    device->meshes = mesh.get();
+    *mesh_out = mesh.release();
+    return PROTEUS_GFX_OK;
+} catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+
+extern "C" ProteusGfxResult proteus_gfx_mesh_create_3d(
+    ProteusGfxDevice *device, const ProteusGfxVertex3D *vertices,
+    uint32_t vertex_count, const uint32_t *indices, uint32_t index_count,
+    ProteusGfxMesh **mesh_out) try {
+    if (mesh_out) *mesh_out = nullptr;
+    if (!device || !mesh_out || !valid_mesh_data(vertices, vertex_count, indices, index_count) ||
+        !valid_mesh_vertices(vertices, vertex_count)) return PROTEUS_GFX_INVALID_ARGUMENT;
+    std::unique_ptr<ProteusGfxMesh> mesh(new (std::nothrow) ProteusGfxMesh);
+    if (!mesh) return PROTEUS_GFX_RESOURCE_ERROR;
+    mesh->is_3d = true;
+    mesh->vertices_3d.assign(vertices, vertices + vertex_count);
+    mesh->indices.assign(indices, indices + index_count);
+    mesh->owner = device;
+    mesh->next = device->meshes;
+    device->meshes = mesh.get();
+    *mesh_out = mesh.release();
+    return PROTEUS_GFX_OK;
+} catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+
+extern "C" ProteusGfxResult proteus_gfx_mesh_update_2d(
+    ProteusGfxDevice *device, ProteusGfxMesh *mesh,
+    const ProteusGfxVertex2D *vertices, uint32_t vertex_count,
+    const uint32_t *indices, uint32_t index_count) try {
+    if (!device || !mesh || mesh->owner != device || mesh->is_3d ||
+        !valid_mesh_data(vertices, vertex_count, indices, index_count) ||
+        !valid_mesh_vertices(vertices, vertex_count)) return PROTEUS_GFX_INVALID_ARGUMENT;
+    std::vector<ProteusGfxVertex2D> new_vertices(vertices, vertices + vertex_count);
+    std::vector<uint32_t> new_indices(indices, indices + index_count);
+    mesh->vertices_2d.swap(new_vertices);
+    mesh->indices.swap(new_indices);
+    return PROTEUS_GFX_OK;
+} catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+
+extern "C" ProteusGfxResult proteus_gfx_mesh_update_3d(
+    ProteusGfxDevice *device, ProteusGfxMesh *mesh,
+    const ProteusGfxVertex3D *vertices, uint32_t vertex_count,
+    const uint32_t *indices, uint32_t index_count) try {
+    if (!device || !mesh || mesh->owner != device || !mesh->is_3d ||
+        !valid_mesh_data(vertices, vertex_count, indices, index_count) ||
+        !valid_mesh_vertices(vertices, vertex_count)) return PROTEUS_GFX_INVALID_ARGUMENT;
+    std::vector<ProteusGfxVertex3D> new_vertices(vertices, vertices + vertex_count);
+    std::vector<uint32_t> new_indices(indices, indices + index_count);
+    mesh->vertices_3d.swap(new_vertices);
+    mesh->indices.swap(new_indices);
+    return PROTEUS_GFX_OK;
+} catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+
+extern "C" void proteus_gfx_mesh_destroy(
+    ProteusGfxDevice *device, ProteusGfxMesh *mesh) {
+    if (!device || !mesh || mesh->owner != device) return;
+    auto **cursor = &device->meshes;
+    while (*cursor && *cursor != mesh) cursor = &(*cursor)->next;
+    if (!*cursor) return;
+    *cursor = mesh->next;
+    delete mesh;
+}
+
+extern "C" ProteusGfxResult proteus_gfx_mesh_memory_bytes(
+    const ProteusGfxMesh *mesh, uint64_t *bytes_out) {
+    if (!mesh || !bytes_out) return PROTEUS_GFX_INVALID_ARGUMENT;
+    const uint64_t vertex_size = mesh->is_3d ? sizeof(ProteusGfxVertex3D) : sizeof(ProteusGfxVertex2D);
+    const uint64_t vertex_count = mesh->is_3d ? mesh->vertices_3d.size() : mesh->vertices_2d.size();
+    *bytes_out = vertex_count * vertex_size + mesh->indices.size() * sizeof(uint32_t);
+    return PROTEUS_GFX_OK;
+}
+
+extern "C" ProteusGfxResult proteus_gfx_draw_mesh_2d(
+    ProteusGfxDevice *device, const ProteusGfxMesh *mesh, void *texture_handle) {
+    if (!device || !mesh || mesh->owner != device || mesh->is_3d)
+        return PROTEUS_GFX_INVALID_ARGUMENT;
+    void *texture = native_texture_for_device(device, texture_handle);
+    if (texture_handle && !texture) return PROTEUS_GFX_INVALID_ARGUMENT;
+    return map_result(proteus_gfx_sdl2_draw_triangles_2d(device->renderer,
+        texture, mesh->vertices_2d.data(),
+        static_cast<uint32_t>(mesh->vertices_2d.size()), mesh->indices.data(),
+        static_cast<uint32_t>(mesh->indices.size())));
+}
+
+extern "C" ProteusGfxResult proteus_gfx_draw_mesh_3d(
+    ProteusGfxDevice *device, const ProteusGfxMesh *mesh, void *texture_handle,
+    const float mvp_column_major[16]) {
+    if (!device || !mesh || mesh->owner != device || !mesh->is_3d || !mvp_column_major)
+        return PROTEUS_GFX_INVALID_ARGUMENT;
+    void *texture = native_texture_for_device(device, texture_handle);
+    if (texture_handle && !texture) return PROTEUS_GFX_INVALID_ARGUMENT;
+    return map_result(proteus_gfx_sdl2_draw_triangles_3d(device->renderer,
+        texture, mesh->vertices_3d.data(),
+        static_cast<uint32_t>(mesh->vertices_3d.size()), mesh->indices.data(),
+        static_cast<uint32_t>(mesh->indices.size()), mvp_column_major));
 }
 
 extern "C" ProteusGfxResult proteus_gfx_present(ProteusGfxDevice *device) {

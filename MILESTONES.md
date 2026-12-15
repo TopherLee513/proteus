@@ -73,7 +73,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 
 ## M6 — Native graphics abstraction
 - [ ] Define the complete graphics abstraction: resource and pipeline descriptions, recorded commands, synchronization and presentation across native adapters.
-- [x] Add the initial versioned `proteus/gfx.h` C ABI with SDL2 capability reporting, RGBA8 textures and managed teardown, clear, selectable source-alpha blending, indexed draws and presentation; clear/color/texture/blend pixel output and installed-package linkage pass. Its immediate-mode SDL profile explicitly reports depth testing, programmable pipelines and GPU-idle waits unavailable.
+- [x] Add the initial versioned `proteus/gfx.h` C ABI with SDL2 capability reporting, RGBA8 textures, copied and updateable 2D/3D meshes with memory accounting and managed teardown, clear, selectable source-alpha blending, indexed draws and presentation; clear/color/texture/blend and persistent-mesh pixel output pass. Its immediate-mode SDL profile explicitly reports depth testing, programmable pipelines and GPU-idle waits unavailable.
 - [x] Add caller-owned color-clear adapters for GX (Wii/GameCube), GX2, and RSX; compile/link evidence is tracked per SDK, with presentation still caller-owned.
 - [x] Add a GX fixed-function indexed vertex-colored 2D triangle API and cross-target link probe for Wii/GameCube. Textures, blending, clipping, state restoration, presentation, and target rendering validation remain open.
 - [x] Report the selected native backend and implemented clear capability through the stable C ABI; experimental GX/GX2 draw adapters remain separate from generic capability claims.

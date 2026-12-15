@@ -12,6 +12,24 @@ static ProteusGfxResult (*volatile draw_2d)(ProteusGfxDevice *, void *,
 static ProteusGfxResult (*volatile draw_3d)(ProteusGfxDevice *, void *,
     const ProteusGfxVertex3D *, uint32_t, const uint32_t *, uint32_t, const float *) =
     proteus_gfx_draw_triangles_3d;
+static ProteusGfxResult (*volatile mesh_create_2d)(ProteusGfxDevice *,
+    const ProteusGfxVertex2D *, uint32_t, const uint32_t *, uint32_t, ProteusGfxMesh **) =
+    proteus_gfx_mesh_create_2d;
+static ProteusGfxResult (*volatile mesh_create_3d)(ProteusGfxDevice *,
+    const ProteusGfxVertex3D *, uint32_t, const uint32_t *, uint32_t, ProteusGfxMesh **) =
+    proteus_gfx_mesh_create_3d;
+static ProteusGfxResult (*volatile mesh_update_2d)(ProteusGfxDevice *, ProteusGfxMesh *,
+    const ProteusGfxVertex2D *, uint32_t, const uint32_t *, uint32_t) = proteus_gfx_mesh_update_2d;
+static ProteusGfxResult (*volatile mesh_update_3d)(ProteusGfxDevice *, ProteusGfxMesh *,
+    const ProteusGfxVertex3D *, uint32_t, const uint32_t *, uint32_t) = proteus_gfx_mesh_update_3d;
+static ProteusGfxResult (*volatile mesh_bytes)(const ProteusGfxMesh *, uint64_t *) =
+    proteus_gfx_mesh_memory_bytes;
+static ProteusGfxResult (*volatile draw_mesh_2d)(ProteusGfxDevice *, const ProteusGfxMesh *, void *) =
+    proteus_gfx_draw_mesh_2d;
+static ProteusGfxResult (*volatile draw_mesh_3d)(ProteusGfxDevice *, const ProteusGfxMesh *,
+    void *, const float *) = proteus_gfx_draw_mesh_3d;
+static void (*volatile mesh_destroy)(ProteusGfxDevice *, ProteusGfxMesh *) =
+    proteus_gfx_mesh_destroy;
 static ProteusGfxResult (*volatile set_blend)(ProteusGfxDevice *, ProteusGfxBlendMode) =
     proteus_gfx_set_blend_mode;
 static ProteusGfxResult (*volatile present)(ProteusGfxDevice *) = proteus_gfx_present;
@@ -20,5 +38,7 @@ static void (*volatile destroy_device)(ProteusGfxDevice *) = proteus_gfx_destroy
 
 int main(void) {
     return create_device && capabilities && clear_color && draw_2d && draw_3d &&
-        set_blend && present && wait_idle && destroy_device ? 0 : 1;
+        mesh_create_2d && mesh_create_3d && mesh_update_2d && mesh_update_3d &&
+        mesh_bytes && draw_mesh_2d && draw_mesh_3d &&
+        mesh_destroy && set_blend && present && wait_idle && destroy_device ? 0 : 1;
 }

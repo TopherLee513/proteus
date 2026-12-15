@@ -38,6 +38,13 @@ renderer supports it, and reports that capability per device. It is included in
 console Engine packages when their SDL2 fork is available and the consumer
 link probe can verify C ABI availability per platform.
 
+The facade can also copy caller arrays into device-owned 2D or 3D mesh handles,
+replace their vertex/index data with validated updates, and report CPU storage
+bytes. Meshes and textures are released automatically with their device, or
+can be destroyed explicitly. This gives portable applications a persistent
+geometry resource lifetime even where an SDL renderer ultimately submits CPU
+geometry on each draw.
+
 This is a working immediate-mode profile, not yet the full resource/pipeline/
 command/synchronization API. The profile reports depth testing, programmable
 pipelines, and GPU-idle waits as unsupported; the 3D path remains the SDL2

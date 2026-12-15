@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 typedef struct ProteusGfxDevice ProteusGfxDevice;
+typedef struct ProteusGfxMesh ProteusGfxMesh;
 
 typedef enum ProteusGfxResult {
     PROTEUS_GFX_OK = 0,
@@ -31,6 +32,7 @@ typedef enum ProteusGfxBackendId {
 #define PROTEUS_GFX_CAP_DEPTH_TEST UINT64_C(64)
 #define PROTEUS_GFX_CAP_PROGRAMMABLE_PIPELINES UINT64_C(128)
 #define PROTEUS_GFX_CAP_GPU_IDLE_WAIT UINT64_C(256)
+#define PROTEUS_GFX_CAP_STATIC_MESHES UINT64_C(512)
 
 typedef struct ProteusGfxCapabilitiesV1 {
     uint32_t struct_size;
@@ -91,6 +93,35 @@ ProteusGfxResult proteus_gfx_draw_triangles_2d(
 ProteusGfxResult proteus_gfx_draw_triangles_3d(
     ProteusGfxDevice *device, void *texture, const ProteusGfxVertex3D *vertices,
     uint32_t vertex_count, const uint32_t *indices, uint32_t index_count,
+    const float mvp_column_major[16]);
+
+/** Create device-owned 2D/3D mesh resources by copying validated vertices and
+ * indices. Update calls replace mesh data; the device destroys outstanding
+ * meshes on teardown.
+ */
+ProteusGfxResult proteus_gfx_mesh_create_2d(
+    ProteusGfxDevice *device, const ProteusGfxVertex2D *vertices,
+    uint32_t vertex_count, const uint32_t *indices, uint32_t index_count,
+    ProteusGfxMesh **mesh_out);
+ProteusGfxResult proteus_gfx_mesh_create_3d(
+    ProteusGfxDevice *device, const ProteusGfxVertex3D *vertices,
+    uint32_t vertex_count, const uint32_t *indices, uint32_t index_count,
+    ProteusGfxMesh **mesh_out);
+ProteusGfxResult proteus_gfx_mesh_update_2d(
+    ProteusGfxDevice *device, ProteusGfxMesh *mesh,
+    const ProteusGfxVertex2D *vertices, uint32_t vertex_count,
+    const uint32_t *indices, uint32_t index_count);
+ProteusGfxResult proteus_gfx_mesh_update_3d(
+    ProteusGfxDevice *device, ProteusGfxMesh *mesh,
+    const ProteusGfxVertex3D *vertices, uint32_t vertex_count,
+    const uint32_t *indices, uint32_t index_count);
+void proteus_gfx_mesh_destroy(ProteusGfxDevice *device, ProteusGfxMesh *mesh);
+ProteusGfxResult proteus_gfx_mesh_memory_bytes(
+    const ProteusGfxMesh *mesh, uint64_t *bytes_out);
+ProteusGfxResult proteus_gfx_draw_mesh_2d(
+    ProteusGfxDevice *device, const ProteusGfxMesh *mesh, void *texture);
+ProteusGfxResult proteus_gfx_draw_mesh_3d(
+    ProteusGfxDevice *device, const ProteusGfxMesh *mesh, void *texture,
     const float mvp_column_major[16]);
 
 /** Present the borrowed SDL renderer. SDL2 does not expose a portable GPU-idle

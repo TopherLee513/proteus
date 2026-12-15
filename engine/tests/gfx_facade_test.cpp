@@ -40,7 +40,7 @@ int main() {
     const uint64_t expected = PROTEUS_GFX_CAP_RGBA8_TEXTURES |
         PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D | PROTEUS_GFX_CAP_TEXTURED_TRIANGLES_2D |
         PROTEUS_GFX_CAP_MVP_TRIANGLES_3D | PROTEUS_GFX_CAP_ALPHA_BLEND |
-        PROTEUS_GFX_CAP_PRESENT;
+        PROTEUS_GFX_CAP_PRESENT | PROTEUS_GFX_CAP_STATIC_MESHES;
     if (proteus_gfx_get_capabilities_v1(device, &caps) != PROTEUS_GFX_OK ||
         caps.api_version != 1 || caps.backend != PROTEUS_GFX_BACKEND_ID_SDL2 ||
         caps.width != 32 || caps.height != 32 || caps.supported != expected ||
@@ -73,6 +73,11 @@ int main() {
         {28, 4, 0, 0, {255, 0, 0, 255}},
         {16, 28, 0, 0, {255, 0, 0, 255}}
     };
+    ProteusGfxVertex2D mesh_source[] = {
+        {4, 4, 0, 0, {255, 0, 0, 255}},
+        {28, 4, 0, 0, {255, 0, 0, 255}},
+        {16, 28, 0, 0, {255, 0, 0, 255}}
+    };
     const ProteusGfxVertex2D textured_triangle[] = {
         {4, 4, 0, 0, {255, 255, 255, 255}},
         {28, 4, 0, 0, {255, 255, 255, 255}},
@@ -84,10 +89,63 @@ int main() {
         {16, 28, 0, 0, {255, 0, 0, 128}}
     };
     const uint32_t indices[] = {0, 1, 2};
-    const bool rendered = proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+    ProteusGfxMesh *mesh = nullptr;
+    const ProteusGfxVertex3D vertices_3d[] = {
+        {-0.5f, -0.5f, 0, 0, 0, {0, 255, 0, 255}},
+        {0.5f, -0.5f, 0, 0, 0, {0, 255, 0, 255}},
+        {0, 0.5f, 0, 0, 0, {0, 255, 0, 255}}
+    };
+    ProteusGfxMesh *mesh_3d = nullptr;
+    uint64_t mesh_bytes = 0;
+    if (proteus_gfx_mesh_create_2d(device, mesh_source, 3, indices, 3, &mesh) != PROTEUS_GFX_OK ||
+        !mesh || proteus_gfx_mesh_memory_bytes(mesh, &mesh_bytes) != PROTEUS_GFX_OK ||
+        mesh_bytes != sizeof(mesh_source) + sizeof(indices) ||
+        proteus_gfx_mesh_create_3d(device, vertices_3d, 3, indices, 3, &mesh_3d) != PROTEUS_GFX_OK ||
+        !mesh_3d || proteus_gfx_mesh_memory_bytes(mesh_3d, &mesh_bytes) != PROTEUS_GFX_OK ||
+        mesh_bytes != sizeof(vertices_3d) + sizeof(indices)) {
+        if (mesh) proteus_gfx_mesh_destroy(device, mesh);
+        if (mesh_3d) proteus_gfx_mesh_destroy(device, mesh_3d);
+        proteus_gfx_texture_destroy(device, texture);
+        proteus_gfx_destroy(device); SDL_DestroyRenderer(renderer); SDL_FreeSurface(surface); SDL_Quit();
+        return EXIT_FAILURE;
+    }
+    for (auto &vertex : mesh_source) vertex.rgba[0] = 0;
+    for (auto &vertex : mesh_source) vertex.rgba[1] = 255;
+    for (auto &vertex : mesh_source) vertex.rgba[2] = 0;
+    for (auto &vertex : mesh_source) vertex.rgba[3] = 255;
+    ProteusGfxDevice *foreign_device = nullptr;
+    ProteusGfxMesh *invalid_mesh = nullptr;
+    const uint32_t bad_indices[] = {0, 1, 3};
+    const bool wrong_owner_rejected = proteus_gfx_create_sdl2(renderer, &foreign_device) == PROTEUS_GFX_OK &&
+        proteus_gfx_draw_mesh_2d(foreign_device, mesh, nullptr) == PROTEUS_GFX_INVALID_ARGUMENT &&
+        proteus_gfx_mesh_create_2d(device, triangle, 3, bad_indices, 3, &invalid_mesh) ==
+            PROTEUS_GFX_INVALID_ARGUMENT && !invalid_mesh;
+    proteus_gfx_destroy(foreign_device);
+    if (!wrong_owner_rejected) {
+        proteus_gfx_mesh_destroy(device, mesh);
+        proteus_gfx_mesh_destroy(device, mesh_3d);
+        proteus_gfx_texture_destroy(device, texture);
+        proteus_gfx_destroy(device); SDL_DestroyRenderer(renderer); SDL_FreeSurface(surface); SDL_Quit();
+        return EXIT_FAILURE;
+    }
+    const float identity[] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const bool rendered = proteus_gfx_draw_mesh_2d(device, mesh_3d, nullptr) == PROTEUS_GFX_INVALID_ARGUMENT &&
+        proteus_gfx_mesh_update_2d(device, mesh, mesh_source, 3, bad_indices, 3) ==
+            PROTEUS_GFX_INVALID_ARGUMENT &&
+        proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
         proteus_gfx_draw_triangles_2d(device, nullptr, triangle, 3, indices, 3) == PROTEUS_GFX_OK &&
         proteus_gfx_present(device) == PROTEUS_GFX_OK &&
         pixel_is(surface, 16, 12, 255, 0, 0) && pixel_is(surface, 1, 1, 12, 24, 36) &&
+        proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+        proteus_gfx_draw_mesh_2d(device, mesh, nullptr) == PROTEUS_GFX_OK &&
+        proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 12, 255, 0, 0) &&
+        proteus_gfx_mesh_update_2d(device, mesh, mesh_source, 3, indices, 3) == PROTEUS_GFX_OK &&
+        proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+        proteus_gfx_draw_mesh_2d(device, mesh, nullptr) == PROTEUS_GFX_OK &&
+        proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 12, 0, 255, 0) &&
+        proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+        proteus_gfx_draw_mesh_3d(device, mesh_3d, nullptr, identity) == PROTEUS_GFX_OK &&
+        proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 12, 0, 255, 0) &&
         proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
         proteus_gfx_draw_triangles_2d(device, texture, textured_triangle, 3, indices, 3) == PROTEUS_GFX_OK &&
         proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 12, 0, 0, 255) &&
@@ -96,6 +154,8 @@ int main() {
         proteus_gfx_draw_triangles_2d(device, nullptr, translucent_triangle, 3, indices, 3) == PROTEUS_GFX_OK &&
         proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 12, 132, 11, 17);
 
+    proteus_gfx_mesh_destroy(device, mesh);
+    proteus_gfx_mesh_destroy(device, mesh_3d);
     proteus_gfx_texture_destroy(device, texture);
     proteus_gfx_destroy(device);
     SDL_DestroyRenderer(renderer);

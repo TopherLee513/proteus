@@ -1031,20 +1031,23 @@ Added `Proteus::proteus-gfx` and public C header `proteus/gfx.h`. Version 1
 borrows an initialized SDL_Renderer and reports its dimensions and supported
 and unsupported feature masks. It provides RGBA8 texture create/update/destroy,
 clear, selectable source-alpha blending, indexed colored/textured 2D and
-painter-sorted MVP 3D triangle calls, and present. Device teardown releases
-outstanding facade textures. It does not claim depth testing, programmable
+painter-sorted MVP 3D triangle calls, copied/updateable 2D/3D mesh resources
+with CPU byte accounting, and present. Device teardown releases outstanding
+facade textures and meshes. It does not claim depth testing, programmable
 pipelines, or an SDL-level GPU-idle wait; those capability bits are explicitly
 unavailable.
 
 - Native Engine full build and CTest passed 12/12. The new software-renderer
   test checked reported capabilities, rejected a texture used with the wrong
-  device, verified clear, colored, textured, and blended pixels, and confirmed
-  idle-wait reports unsupported.
+  device, verified invalid-index rejection and transactional mesh updates,
+  confirmed source-array edits do not alter copied mesh data, checked memory
+  accounting, rendered 2D/3D mesh plus clear/color/texture/blend pixels, and
+  confirmed idle-wait reports unsupported.
 - Installed the package to a clean Linux prefix; a separately configured
   `PROBE=facade` consumer compiled as C and linked against the exported target.
 - Built and installed the full Engine package, then configured and linked an
-  independent C-source consumer with the selected SDK toolchain on Wii (devkitPPC GCC
-  16.2.0, 32-bit big-endian PowerPC ELF), Wii U (devkitPPC GCC 16.2.0,
+  independent C-source consumer with the selected SDK toolchain on Wii
+  (devkitPPC GCC 16.2.0, 32-bit big-endian PowerPC ELF), Wii U (devkitPPC GCC 16.2.0,
   32-bit big-endian PowerPC ELF), and PS3 (PS3Dev GCC 7.2.0, 64-bit
   big-endian PowerPC ELF). The facade is available because each package found
   its target SDL2 fork.
