@@ -1111,3 +1111,27 @@ selection with the caller.
   RSX surface binding, rendered pixels, texture-cache visibility, and queued
   resource retirement are untested on PS3. No emulator or hardware run was
   performed.
+
+## SDL2 controller motion events (2026-12-15)
+
+Added accelerometer and gyroscope event kinds for SDL2 2.0.14 or newer. The
+bridge preserves the v1 `ProteusInputEvent` layout and adds the timestamp to
+`ProteusInputEventV2` through `proteus_sdl2_poll_event_v2`. Sensor events carry
+the session-local controller ID and x/y/z sample in `x`, `y`, and `value`.
+Acceleration is expressed in m/s^2 and angular velocity in radians/second,
+following SDL's controller sensor units.
+
+- Configured the native Engine with its fetched SDL2 dependencies and
+  `PROTEUS_ENGINE_BUILD_SDL2_TESTS=ON`, then built
+  `proteus_input_sdl2_test` with GCC 13.3.0.
+- `ctest --test-dir build/input-sensor-linux -R input_sdl2_c_abi
+  --output-on-failure` passed 1/1. The test pushed a synthetic acceleration
+  event through SDL and checked its event kind, device ID, axis values, and
+  nonzero SDL timestamp. Gyroscope mapping compiles but was not driven by a
+  physical sensor.
+- No physical controller sensors, SDL console ports, calibration, or native
+  Wii/Wii U/PS3 sensor adapters were tested or implemented.
+- Rebuilt `proteus-sdl2` with the versioned input API for Wii using devkitPPC
+  GCC 16.2.0, Wii U using devkitPPC GCC 16.2.0, and PS3 using PPU GCC 7.2.0.
+  These verify compilation against each installed SDL2 fork only; sensor event
+  delivery on those ports was not tested.

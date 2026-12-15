@@ -46,7 +46,7 @@ uint32_t action_for_axis(int axis, int16_t value) {
     return PROTEUS_ACTION_NONE;
 }
 
-bool translate_event(const SDL_Event& source, ProteusInputEvent& target) {
+bool translate_event(const SDL_Event& source, ProteusInputEventV2& target) {
     std::memset(&target, 0, sizeof(target));
     switch (source.type) {
     case SDL_QUIT:
@@ -99,6 +99,19 @@ bool translate_event(const SDL_Event& source, ProteusInputEvent& target) {
         target.value = std::max(-1.f, std::min(1.f, static_cast<float>(source.caxis.value) / 32767.f));
         target.action = proteus_sdl2_map_controller_axis_action(source.caxis.axis, source.caxis.value);
         return true;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    case SDL_CONTROLLERSENSORUPDATE:
+        if (source.csensor.sensor != SDL_SENSOR_ACCEL && source.csensor.sensor != SDL_SENSOR_GYRO)
+            return false;
+        target.type = source.csensor.sensor == SDL_SENSOR_ACCEL
+            ? PROTEUS_INPUT_CONTROLLER_ACCELEROMETER : PROTEUS_INPUT_CONTROLLER_GYROSCOPE;
+        target.device_id = source.csensor.which;
+        target.x = source.csensor.data[0];
+        target.y = source.csensor.data[1];
+        target.value = source.csensor.data[2];
+        target.timestamp_ms = source.csensor.timestamp;
+        return true;
+#endif
     case SDL_JOYAXISMOTION:
         target.type = PROTEUS_INPUT_CONTROLLER_AXIS;
         target.device_id = source.jaxis.which;
@@ -158,6 +171,21 @@ int proteus_sdl2_poll_quit(void) {
     return quit_requested;
 }
 int proteus_sdl2_poll_event(ProteusInputEvent* event) {
+    if (!event) return -1;
+    ProteusInputEventV2 versioned{};
+    const int result = proteus_sdl2_poll_event_v2(&versioned);
+    event->type = versioned.type;
+    event->device_id = versioned.device_id;
+    event->control = versioned.control;
+    event->modifiers = versioned.modifiers;
+    event->value = versioned.value;
+    event->x = versioned.x;
+    event->y = versioned.y;
+    event->contact_id = versioned.contact_id;
+    event->action = versioned.action;
+    return result;
+}
+int proteus_sdl2_poll_event_v2(ProteusInputEventV2* event) {
     if (!event) return -1;
     SDL_Event source;
     while (SDL_PollEvent(&source)) if (translate_event(source, *event)) return 1;

@@ -20,6 +20,7 @@ int main() {
     try {
         require(proteus_sdl2_init() == 0, proteus_sdl2_error());
         SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+        ProteusInputEventV2 sensor_event{};
         ProteusInputEvent event{};
         require(proteus_sdl2_poll_event(nullptr) == -1, "Null output pointer was accepted");
 
@@ -40,6 +41,24 @@ int main() {
             proteus_sdl2_map_controller_axis_action(SDL_CONTROLLER_AXIS_RIGHTY, 16000) == PROTEUS_ACTION_DOWN &&
             proteus_sdl2_map_controller_axis_action(SDL_CONTROLLER_AXIS_LEFTX, 32767) == PROTEUS_ACTION_NONE,
             "SDL controls did not map to portable semantic actions");
+
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+        SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+        SDL_Event sensor{};
+        sensor.type = SDL_CONTROLLERSENSORUPDATE;
+        sensor.csensor.type = SDL_CONTROLLERSENSORUPDATE;
+        sensor.csensor.timestamp = 1234;
+        sensor.csensor.which = 77;
+        sensor.csensor.sensor = SDL_SENSOR_ACCEL;
+        sensor.csensor.data[0] = 1.25f;
+        sensor.csensor.data[1] = -2.5f;
+        sensor.csensor.data[2] = 9.75f;
+        push(sensor);
+        require(proteus_sdl2_poll_event_v2(&sensor_event) == 1 &&
+            sensor_event.type == PROTEUS_INPUT_CONTROLLER_ACCELEROMETER && sensor_event.device_id == 77 &&
+            sensor_event.timestamp_ms != 0 && sensor_event.x == 1.25f && sensor_event.y == -2.5f && sensor_event.value == 9.75f,
+            "Controller accelerometer translation failed");
+#endif
 
         SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
         const int virtual_device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_UNKNOWN, 2, 1, 0);

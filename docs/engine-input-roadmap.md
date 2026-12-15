@@ -6,14 +6,20 @@ The Engine now exposes an initial stable C event ABI in
 `engine/include/proteus/input.h`, implemented by the SDL2 bridge. It translates
 quit, keyboard, mouse, touch, SDL GameController and raw joystick events;
 controller axes are normalized to `[-1, 1]`, and touch events preserve device
-and contact IDs. The host regression test uses SDL's virtual joystick to
-verify the event queue, stable add IDs and axis normalization. SDL key,
+and contact IDs. SDL2 2.0.14 or newer also supplies timestamped controller
+accelerometer samples in m/s^2 and gyroscope samples in radians/second; their
+three axes are carried in `x`, `y`, and `value`. Timestamped samples are
+available through the additive `ProteusInputEventV2` API, preserving the v1
+event-struct layout. A synthetic SDL event test checks acceleration
+translation and timestamp handling; gyro mapping compiles but has no physical
+sensor test. The host regression test uses SDL's
+virtual joystick to verify the event queue, stable add IDs and axis normalization. SDL key,
 GameController button and vertical-axis values map into portable navigation,
 accept and cancel actions. `SceneTree` dispatches these actions to enabled UI
 buttons, tracks initial/current focus, and activates on accept; mouse and touch
 events use the same scene dispatch method. The sample menu uses that path.
 This is an initial event/action slice, not a complete input service: there is no gamepad
-profile database, action map, persistent device registry, sensor API, remapping
+profile database, action map, persistent device registry, sensor state sampler, remapping
 UI, haptics API, or controller-output routing. No physical controller or
 console input hardware was tested by this change.
 

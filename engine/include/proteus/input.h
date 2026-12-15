@@ -23,7 +23,9 @@ typedef enum ProteusInputEventType {
     PROTEUS_INPUT_CONTROLLER_AXIS = 11,
     PROTEUS_INPUT_TOUCH_DOWN = 12,
     PROTEUS_INPUT_TOUCH_UP = 13,
-    PROTEUS_INPUT_TOUCH_MOVE = 14
+    PROTEUS_INPUT_TOUCH_MOVE = 14,
+    PROTEUS_INPUT_CONTROLLER_ACCELEROMETER = 15,
+    PROTEUS_INPUT_CONTROLLER_GYROSCOPE = 16
 } ProteusInputEventType;
 
 /** Semantic actions shared by native adapters and UI scene dispatch. */
@@ -57,6 +59,24 @@ typedef struct ProteusInputEvent {
     int64_t contact_id;
     uint32_t action;
 } ProteusInputEvent;
+
+/**
+ * Version 2 event adds an SDL-clock timestamp while preserving the v1 layout.
+ * Sensor events use x/y/value for their three axes, in m/s^2 for acceleration
+ * and radians/second for angular velocity.
+ */
+typedef struct ProteusInputEventV2 {
+    uint32_t type;
+    int64_t device_id;
+    int32_t control;
+    uint32_t modifiers;
+    float value;
+    float x;
+    float y;
+    int64_t contact_id;
+    uint32_t action;
+    uint32_t timestamp_ms;
+} ProteusInputEventV2;
 
 #ifdef __cplusplus
 }

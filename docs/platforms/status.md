@@ -13,6 +13,11 @@
 
 Homebrew export artifacts are verified for Wii, Wii U, and PS3. Wii WAD and Wii U WUP installers, plus emulator/physical hardware installation and execution, remain unverified. SDK detection and library inventory are reported separately from compiler and linker results. See the [verification record](../verification.md) for details.
 
+The timestamped SDL2 controller motion event bridge compiles against the
+installed Wii, Wii U, and PS3 SDL2 ports. Linux synthetic accelerometer event
+translation passes; console sensor delivery and physical sensor behavior are
+unverified.
+
 Cross-target package lookup checks existing SDK/community portlib prefixes
 before appending the Proteus-managed `platforms/<target>` prefix. The dispatcher
 records detected prefixes in `PROTEUS_SDK_PORTLIB_ROOTS`; see

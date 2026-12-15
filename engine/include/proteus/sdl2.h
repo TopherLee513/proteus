@@ -10,6 +10,8 @@ void proteus_sdl2_shutdown(void);
 int proteus_sdl2_poll_quit(void);
 /** Poll one translated input event. Returns 1 for an event, 0 when empty, -1 for invalid output. */
 int proteus_sdl2_poll_event(ProteusInputEvent* event);
+/** Poll one event with the version 2 payload, including sensor timestamps. */
+int proteus_sdl2_poll_event_v2(ProteusInputEventV2* event);
 /** Map SDL scancode values to portable navigation/accept/cancel actions. */
 uint32_t proteus_sdl2_map_key_action(int32_t scancode);
 /** Map SDL GameController button values to portable actions. */

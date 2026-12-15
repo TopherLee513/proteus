@@ -199,6 +199,7 @@ runtime support.
 - [ ] Add distinct Xbox GDK/GameInput, PS4, and PS5 profiles only with available SDK access, licensing review, and platform test evidence; keep nxdk/original Xbox separate.
 - [ ] Validate Bluetooth/generic HID per SDK. Prefer OS/SDK pairing and drivers; SDL mapping files do not implement Bluetooth transports.
 - [ ] Validate devices and output on physical hardware; compile/link evidence alone does not establish pairing, sensor quality, speaker output, or haptics.
+- [x] Translate SDL2 controller accelerometer and gyroscope events into the C input ABI, adding timestamp support through a v2 poll payload that preserves the v1 struct layout; synthetic Linux acceleration event test passes. This does not add sensor sampling, calibration, or console sensor adapters.
 
 See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for platform capability notes and API references.
 
