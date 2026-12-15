@@ -105,6 +105,7 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "Node2D") return std::make_unique<Node2D>(name);
     if (type == "Node3D") return std::make_unique<Node3D>(name);
     if (type == "Control") return std::make_unique<Control>(name);
+    if (type == "WiiUGamePadViewport") return std::make_unique<WiiUGamePadViewport>(name);
     if (type == "TextureRect") return std::make_unique<TextureRect>(name);
     if (type == "Button") return std::make_unique<Button>(name);
     if (type == "AudioStreamPlayer") return std::make_unique<AudioStreamPlayer>(name);
@@ -270,8 +271,9 @@ std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& erro
         std::size_t count = 0;
         auto root = node_from_json(document["root"], 1, count, resource_root);
         if (root->class_name() != std::string("Node") && root->class_name() != std::string("Node2D") &&
-            root->class_name() != std::string("Node3D") && root->class_name() != std::string("Control"))
-            throw std::runtime_error("Scene root type must be Node, Node2D, Node3D, or Control");
+            root->class_name() != std::string("Node3D") && root->class_name() != std::string("Control") &&
+            root->class_name() != std::string("WiiUGamePadViewport"))
+            throw std::runtime_error("Scene root type must be Node, Node2D, Node3D, Control, or WiiUGamePadViewport");
         error.clear();
         return root;
     } catch (const std::exception& exception) {

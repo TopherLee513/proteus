@@ -69,13 +69,15 @@ The optional `Proteus::proteus-scene-json` package target loads schema-v1
 JsonCpp 1.9.6 source checkout is supplied through
 `PROTEUS_JSONCPP_SOURCE_DIR`. The source checkout's version is checked and its
 license is installed with the Engine. It currently instantiates
-`Node`, `Node2D`, `Node3D`, `Control`, `TextureRect`, `Button`,
-`AudioStreamPlayer`, and `VideoStreamPlayer`; preserves unconsumed string
+`Node`, `Node2D`, `Node3D`, `Control`, `WiiUGamePadViewport`, `TextureRect`,
+`Button`, `AudioStreamPlayer`, and `VideoStreamPlayer`; preserves unconsumed string
 properties; rejects unknown runtime node types; and limits documents to 16 MiB,
 128 nested levels, and 10,000 nodes. Resource paths must be relative and cannot
 traverse above the supplied resource root. This is a bounded runtime loader,
-not full Editor-to-game export: nodes without runtime classes (including the
-Wii U GamePad viewport) fail explicitly.
+not full Editor-to-game export. The GamePad viewport is represented in the
+runtime tree, and the SDL UI renderer and SceneTree can select its subtree for
+secondary-display preview and input routing. Wii U GX2 display passes exist,
+but the scene tree is not yet drawn by a native GX2 UI renderer.
 
 The testbed's `--menu` loads `scenes/main.scene.json` through the installed
 Engine package when that target is present. `--scene` selects another document

@@ -59,9 +59,13 @@ int main() {
         require(video && video->stream.path == "/project/assets/intro.mp4",
             "VideoStreamPlayer properties were not loaded");
 
-        const auto bad_child = load(R"({"schema_version":1,"root":{"type":"Control","name":"Root","children":[{"type":"WiiUGamePadViewport","name":"DRC"}]}})", error);
-        require(!bad_child && error.find("no runtime implementation") != std::string::npos,
-            "Unsupported scene nodes were not reported explicitly");
+        const auto multi_display = load(R"({"schema_version":1,"root":{"type":"Control","name":"Root","children":[{"type":"WiiUGamePadViewport","name":"DRC","size":"854,480","children":[{"type":"Button","name":"Inventory","position":"12,16","size":"96,40"}]}]}})", error);
+        require(multi_display && multi_display->children().size() == 1 &&
+                dynamic_cast<proteus::WiiUGamePadViewport*>(multi_display->children()[0].get()),
+            "Wii U GamePad viewport was not represented as a runtime node");
+        auto gamepad_root = load(R"({"schema_version":1,"root":{"type":"WiiUGamePadViewport","name":"DRCRoot","children":[{"type":"Button","name":"OnlyOnGamePad"}]}})", error);
+        require(gamepad_root && gamepad_root->class_name() == std::string("WiiUGamePadViewport"),
+            "Wii U GamePad viewport was rejected as a scene root");
         const auto bad_property = load(R"({"schema_version":1,"root":{"type":"Button","name":"B","position":"1,2,3"}})", error);
         require(!bad_property && error.find("position") != std::string::npos,
             "Malformed vector property was accepted");

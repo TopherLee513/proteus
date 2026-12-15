@@ -194,11 +194,12 @@ capabilities for each SDK, not as an automatic consequence of compiling SDL.
 ### Wii U GamePad scene structure
 
 Treat the Wii U GamePad as a second display/audio target, not as another
-full-scene root and not as a normal SDL window. Keep one main `SceneTree` and
-add a Wii U-only `GamePadViewport` node that owns a separate `Control` root for
-the DRC layout. For example, the TV scene can own the main game UI while a
-`GamePadViewport` subtree owns inventory, map, or touch controls. The Wii U
-adapter renders that subtree to the DRC and routes its audio bus to the GamePad.
+full-scene root and not as a normal SDL window. Keep one main `SceneTree`; the
+runtime now recognizes a `WiiUGamePadViewport` node with a separate `Control`
+subtree for the DRC layout. SceneTree input dispatch can target that subtree
+independently, and the SDL renderer can draw it in a separate preview surface.
+The GX2 adapter exposes WHBGfx TV/DRC display passes, but a native GX2 scene UI
+renderer and GamePad audio route are still missing.
 
 Mark the node and subtree with a `requires_platform: ["wiiu"]` constraint.
 Wii U builds compile the concrete viewport/audio adapter; other platform
@@ -209,13 +210,13 @@ Do not silently reinterpret a GamePad viewport as a TV viewport. On other
 platforms the rest of the scene continues to build, with a diagnostic listing
 the omitted subtree.
 
-The Editor can author a `WiiUGamePadViewport` node. Console export staging now
+The Editor can author a `WiiUGamePadViewport` node. Console export staging
 removes that node and its entire child subtree on non-Wii-U targets, while Wii U
 staging preserves it. Arbitrary nodes can use a `requires_platform` string
-property for the same filtering rule. This is scene-document/package behavior;
-Proteus still lacks a runtime scene loader, multiple display targets, DRC
-presentation, and target audio buses. It must not be presented as working
-until the Wii U adapter is compiled and verified on hardware.
+property for the same filtering rule. The runtime loader/input dispatch and
+SDL preview now recognize this node; GX2 display passes compile and link.
+End-to-end scene rendering, DRC input adapter mapping, audio buses, ProcUI
+reacquisition, and hardware/emulator verification remain open.
 
 - **Wii Remote speaker:** add an effect-only controller-output API over WPAD.
   Encode/stream short PCM effects, limit duration/rate, expose device speaker

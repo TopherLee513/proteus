@@ -17,6 +17,10 @@ public:
 
     bool set_font(const std::string& path, int point_size, std::string& error);
     bool draw(const Node& root, std::string& error);
+    /** Draw only the selected scene display. The GamePad variant draws the
+     * children of WiiUGamePadViewport and omits that subtree from the primary.
+     */
+    bool draw_display(const Node& root, SceneDisplayTarget display, std::string& error);
     bool available() const;
 
 private:

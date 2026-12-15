@@ -85,6 +85,57 @@ int main() {
     remapped.action_id = PROTEUS_ACTION_ACCEPT;
     require(tree.dispatch_input_mapped(event, {320, 240}, &remapped, 1) && second_presses == 3,
         "SceneTree did not dispatch a user-remapped accept action");
+
+    auto multi_display_root = std::make_unique<proteus::Control>("Root");
+    auto main_button = std::make_unique<proteus::Button>("Main");
+    auto gamepad_view = std::make_unique<proteus::WiiUGamePadViewport>("DRC");
+    auto gamepad_button = std::make_unique<proteus::Button>("Inventory");
+    main_button->size = {80, 32};
+    gamepad_button->position = {10, 12};
+    gamepad_button->size = {60, 30};
+    int main_display_presses = 0;
+    int gamepad_presses = 0;
+    main_button->pressed = [&]() { ++main_display_presses; };
+    gamepad_button->pressed = [&]() { ++gamepad_presses; };
+    auto* main_button_ref = main_button.get();
+    auto* gamepad_button_ref = gamepad_button.get();
+    gamepad_view->add_child(std::move(gamepad_button));
+    multi_display_root->add_child(std::move(main_button));
+    multi_display_root->add_child(std::move(gamepad_view));
+    proteus::SceneTree multi_display_tree(std::move(multi_display_root));
+    require(main_button_ref->focused && !gamepad_button_ref->focused,
+        "Primary display focus included a GamePad button");
+
+    event = {};
+    event.type = PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN;
+    event.action = PROTEUS_ACTION_ACCEPT;
+    require(multi_display_tree.dispatch_input(event, {640, 480}) && main_display_presses == 1 &&
+            gamepad_presses == 0,
+        "Primary display input activated a GamePad-only button");
+    require(multi_display_tree.dispatch_input_for_display(
+                event, {854, 480}, proteus::SceneDisplayTarget::WiiUGamePad) &&
+            gamepad_presses == 1 && gamepad_button_ref->focused,
+        "GamePad display input did not activate its own focused button");
+    event.type = PROTEUS_INPUT_MOUSE_BUTTON_DOWN;
+    event.x = 15;
+    event.y = 18;
+    require(multi_display_tree.dispatch_input_for_display(
+                event, {854, 480}, proteus::SceneDisplayTarget::WiiUGamePad) &&
+            gamepad_presses == 2 && main_display_presses == 1,
+        "GamePad pointer input leaked to the primary display subtree");
+    ProteusInputBinding gamepad_remap{};
+    gamepad_remap.event_type = PROTEUS_INPUT_KEY_DOWN;
+    gamepad_remap.device_id = PROTEUS_INPUT_ANY_DEVICE;
+    gamepad_remap.control = 101;
+    gamepad_remap.action_id = PROTEUS_ACTION_ACCEPT;
+    gamepad_remap.scale = 1.0f;
+    event = {};
+    event.type = PROTEUS_INPUT_KEY_DOWN;
+    event.control = 101;
+    require(multi_display_tree.dispatch_input_mapped_for_display(
+                event, {854, 480}, &gamepad_remap, 1,
+                proteus::SceneDisplayTarget::WiiUGamePad) && gamepad_presses == 3,
+        "Mapped input was not routed to the GamePad subtree");
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

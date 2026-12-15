@@ -102,6 +102,18 @@ public:
     const char* class_name() const override { return "Control"; }
 };
 
+/** Wii U-only secondary display root. Its Control children are laid out in
+ * the GamePad viewport and are excluded from the primary display/input tree.
+ * Other targets keep the type for editor/scene tooling; export may strip it.
+ */
+class WiiUGamePadViewport : public Control {
+public:
+    using Control::Control;
+    const char* class_name() const override { return "WiiUGamePadViewport"; }
+};
+
+enum class SceneDisplayTarget : uint8_t { Primary, WiiUGamePad };
+
 /** Image displayed in a rectangular UI control. */
 class TextureRect : public NodeUI {
 public:
@@ -160,15 +172,22 @@ public:
     Node* root() const { return root_.get(); }
     bool pointer_down(Vector2 position);
     bool pointer_down(Vector2 position, Vector2 viewport_size);
+    bool pointer_down(Vector2 position, Vector2 viewport_size, SceneDisplayTarget display);
     bool dispatch_input(const ProteusInputEvent& event, Vector2 viewport_size);
+    bool dispatch_input_for_display(const ProteusInputEvent& event, Vector2 viewport_size,
+                                    SceneDisplayTarget display);
     /** Resolve a user binding before dispatching UI navigation/accept actions. */
     bool dispatch_input_mapped(const ProteusInputEvent& event, Vector2 viewport_size,
                                const ProteusInputBinding* bindings, std::size_t binding_count);
+    bool dispatch_input_mapped_for_display(const ProteusInputEvent& event, Vector2 viewport_size,
+                                           const ProteusInputBinding* bindings,
+                                           std::size_t binding_count,
+                                           SceneDisplayTarget display);
     void update(real_t delta_seconds);
 
 private:
     std::unique_ptr<Node> root_;
-    int focused_button_index_ = -1;
+    int focused_button_index_[2] = {-1, -1};
 };
 
 } // namespace proteus

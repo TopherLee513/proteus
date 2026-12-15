@@ -66,6 +66,15 @@ bool Sdl2UiRenderer::set_font(const std::string& path, int point_size, std::stri
 }
 
 bool Sdl2UiRenderer::draw(const Node& root, std::string& error) {
+    return draw_display(root, SceneDisplayTarget::Primary, error);
+}
+
+bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
+                                  std::string& error) {
+    if (display != SceneDisplayTarget::Primary && display != SceneDisplayTarget::WiiUGamePad) {
+        error = "Unknown scene display target";
+        return false;
+    }
     if (!renderer_) {
         error = "SDL_Renderer is null";
         return false;
@@ -75,8 +84,21 @@ bool Sdl2UiRenderer::draw(const Node& root, std::string& error) {
     std::string failure;
     int output_width = 0, output_height = 0;
     SDL_GetRendererOutputSize(renderer, &output_width, &output_height);
-    auto visit = [&](auto&& self, const Node& node, Vector2 parent_position, Vector2 parent_size) -> void {
+    auto visit = [&](auto&& self, const Node& node, Vector2 parent_position, Vector2 parent_size,
+                     bool in_gamepad) -> void {
         if (!ok || !node.visible) return;
+        if (dynamic_cast<const WiiUGamePadViewport*>(&node)) {
+            if (display == SceneDisplayTarget::Primary || in_gamepad) return;
+            for (const auto& child : node.children())
+                self(self, *child, {}, Vector2{static_cast<real_t>(output_width),
+                                               static_cast<real_t>(output_height)}, true);
+            return;
+        }
+        if (display == SceneDisplayTarget::WiiUGamePad && !in_gamepad) {
+            for (const auto& child : node.children())
+                self(self, *child, parent_position, parent_size, false);
+            return;
+        }
         Vector2 position = parent_position;
         Vector2 child_size = parent_size;
         if (const auto* ui = dynamic_cast<const NodeUI*>(&node)) {
@@ -214,9 +236,10 @@ bool Sdl2UiRenderer::draw(const Node& root, std::string& error) {
 #endif
             }
         }
-        for (const auto& child : node.children()) self(self, *child, position, child_size);
+        for (const auto& child : node.children()) self(self, *child, position, child_size, in_gamepad);
     };
-    visit(visit, root, {}, Vector2{static_cast<real_t>(output_width), static_cast<real_t>(output_height)});
+    visit(visit, root, {}, Vector2{static_cast<real_t>(output_width),
+                                   static_cast<real_t>(output_height)}, false);
     error = ok ? std::string{} : failure;
     return ok;
 }

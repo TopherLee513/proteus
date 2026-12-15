@@ -68,7 +68,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add bounded schema-v1 runtime scene JSON loading for supported runtime nodes; host unit tests and Linux/Wii/Wii U/PS3 installed-consumer compile/link pass. PS3 builds the pinned JsonCpp 1.9.6 sources into the optional Engine target because its SDK has no JsonCpp package.
 - [x] Read testbed scene documents through SDL_RWops so Android APK scenes can use SDL's asset layer; Linux dummy-driver load verified, Android Engine JSON library cross-compiled, APK sample remains unverified without target SDL2.
 - [ ] Load the Editor's bounded scene document in the runtime or generate equivalent build sources; validate a controller-operable main menu across target consoles without dropping unsupported resources.
-- [ ] Implement Wii U GamePad viewport rendering and input/audio routing. Scene metadata can author `WiiUGamePadViewport`; GX2 now exposes separate WHBGfx TV/DRC display passes, but scene-subtree traversal, DRC input binding, speaker routing, and target output validation remain open.
+- [ ] Implement Wii U GamePad viewport rendering and input/audio routing. Runtime scene loading, per-display SceneTree input selection, SDL subtree preview, and GX2 WHBGfx TV/DRC passes now compile/test; native GX2 UI drawing, VPAD-to-SceneTree event bridging, GamePad speaker routing, and target output validation remain open.
 - [x] Establish Lua as an optional SDK/application dependency and add a PS3 target compile/link probe; runtime integration and bindings remain open.
 
 ## M6 — Native graphics abstraction

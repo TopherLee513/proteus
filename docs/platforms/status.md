@@ -18,6 +18,12 @@ GX2 probe using devkitPPC GCC/G++ 16.2.0. They require the application to own
 WHBGfx initialization and ProcUI foreground handling; scene viewport routing,
 DRC input/audio, and actual scanout remain unverified.
 
+`WiiUGamePadViewport` now loads as a runtime scene node. SceneTree can dispatch
+input by primary/GamePad display, and the SDL UI renderer previews each subtree
+separately. Host pixel/input/JSON tests pass; the scene JSON and SDL UI libraries
+also compile for Wii U. A native GX2 UI renderer, VPAD event bridge, GamePad
+audio, and device output remain unverified.
+
 Homebrew export artifacts are verified for Wii, Wii U, and PS3. Wii WAD and Wii U WUP installers, plus emulator/physical hardware installation and execution, remain unverified. SDK detection and library inventory are reported separately from compiler and linker results. See the [verification record](../verification.md) for details.
 
 The SDL2 input bridge exposes mapping insertion/file loading, mapped controller

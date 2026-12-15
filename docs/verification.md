@@ -1328,3 +1328,23 @@ input routing and audio routing. The new API is not yet connected to
   frame and pass APIs.
 - No target or emulator execution was performed. TV/DRC scanout, frame pacing,
   ProcUI suspension/reacquisition, and rendering pixels remain unverified.
+
+## Wii U GamePad scene subtree and input routing (2026-12-15)
+
+The bounded scene loader now instantiates `WiiUGamePadViewport`, including as a
+scene root. SceneTree can dispatch pointer, touch, keyboard/controller actions,
+and mapped actions to the primary or GamePad subtree separately; each display
+maintains its own button-focus index. The SDL2 UI renderer has
+`draw_display()` for primary output or GamePad subtree preview. This is scene
+selection/input isolation and a host preview path, not a native Wii U GX2 UI
+renderer or automatic VPAD event bridge.
+
+- The rebuilt host Engine passed all 17 tests in
+  `ctest --test-dir build/resume-engine --output-on-failure`, including JSON
+  loading, separate focus/action/pointer dispatch, and `scene_display_ui_routing`
+  software-renderer pixel checks proving each display omits the other subtree.
+- With the Wii U Proteus toolchain and WUT, `proteus-scene-json` and
+  `proteus-ui-sdl2` compiled as target libraries using devkitPPC GCC/G++ 16.2.0.
+- No Wii U binary was run. VPAD event integration, native GX2 scene drawing,
+  DRC scanout, audio routing, ProcUI lifecycle transitions, and hardware output
+  remain unverified.
