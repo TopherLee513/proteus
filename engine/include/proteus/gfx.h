@@ -34,6 +34,7 @@ typedef enum ProteusGfxBackendId {
 #define PROTEUS_GFX_CAP_PROGRAMMABLE_PIPELINES UINT64_C(128)
 #define PROTEUS_GFX_CAP_GPU_IDLE_WAIT UINT64_C(256)
 #define PROTEUS_GFX_CAP_STATIC_MESHES UINT64_C(512)
+#define PROTEUS_GFX_CAP_RENDER_TARGETS UINT64_C(1024)
 
 typedef struct ProteusGfxCapabilitiesV1 {
     uint32_t struct_size;
@@ -81,12 +82,24 @@ ProteusGfxResult proteus_gfx_texture_update_rgba8(
     uint32_t width, uint32_t height, uint32_t pitch_bytes);
 void proteus_gfx_texture_destroy(ProteusGfxDevice *device, void *texture);
 
-/** Clear the borrowed SDL renderer to an RGBA8 color. */
+/** Create a device-owned RGBA8 render target. Backends may attach depth storage
+ * when supported. The returned handle can also be sampled as a texture after
+ * ending the target. Only one target may be active
+ * at a time; nested targets are unsupported. Destroy the target after ending
+ * it. Backends without render-target support return PROTEUS_GFX_UNSUPPORTED.
+ */
+ProteusGfxResult proteus_gfx_render_target_create_rgba8(
+    ProteusGfxDevice *device, uint32_t width, uint32_t height, void **target_out);
+ProteusGfxResult proteus_gfx_render_target_begin(ProteusGfxDevice *device, void *target);
+ProteusGfxResult proteus_gfx_render_target_end(ProteusGfxDevice *device);
+void proteus_gfx_render_target_destroy(ProteusGfxDevice *device, void *target);
+
+/** Clear the currently selected draw target to an RGBA8 color. */
 ProteusGfxResult proteus_gfx_clear_rgba8(
     ProteusGfxDevice *device, const uint8_t rgba[4]);
 
 /** Select disabled or standard source-alpha blending for untextured draws and
- * facade-owned textures. The setting updates the borrowed SDL renderer state.
+ * facade-owned textures. The setting updates the selected backend state.
  */
 ProteusGfxResult proteus_gfx_set_blend_mode(
     ProteusGfxDevice *device, ProteusGfxBlendMode mode);
@@ -131,8 +144,9 @@ ProteusGfxResult proteus_gfx_draw_mesh_3d(
     ProteusGfxDevice *device, const ProteusGfxMesh *mesh, void *texture,
     const float mvp_column_major[16]);
 
-/** Present the borrowed SDL renderer. SDL2 does not expose a portable GPU-idle
- * wait through SDL_Renderer; applications needing one must use backend APIs.
+/** Present/swap the selected backend's default output. SDL2 does not expose a
+ * portable GPU-idle wait through SDL_Renderer; applications needing one must
+ * use backend APIs.
  */
 ProteusGfxResult proteus_gfx_present(ProteusGfxDevice *device);
 ProteusGfxResult proteus_gfx_wait_idle(ProteusGfxDevice *device);

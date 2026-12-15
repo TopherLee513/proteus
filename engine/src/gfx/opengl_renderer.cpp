@@ -17,6 +17,10 @@ struct ProteusGfxOpenGL {
     SDL_Window *window = nullptr;
     SDL_GLContext context = nullptr;
     bool depth_buffer = false;
+    bool target_active = false;
+    void *active_target = nullptr;
+    uint32_t active_width = 0;
+    uint32_t active_height = 0;
     GLuint program = 0;
     GLuint vao = 0;
     GLuint vertex_buffer = 0;
@@ -25,6 +29,14 @@ struct ProteusGfxOpenGL {
     GLint viewport_location = -1;
     GLint use_2d_location = -1;
     GLint use_texture_location = -1;
+};
+
+struct ProteusGfxOpenGLTarget {
+    GLuint framebuffer = 0;
+    GLuint texture = 0;
+    GLuint depth_buffer = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
 };
 
 namespace {
@@ -205,6 +217,15 @@ extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_create(
     int depth_bits = 0;
     if (SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &depth_bits) < 0) depth_bits = 0;
     renderer->depth_buffer = depth_bits > 0;
+    int drawable_width = 0, drawable_height = 0;
+    SDL_GL_GetDrawableSize(renderer->window, &drawable_width, &drawable_height);
+    renderer->active_width = drawable_width > 0 ? static_cast<uint32_t>(drawable_width) : 0;
+    renderer->active_height = drawable_height > 0 ? static_cast<uint32_t>(drawable_height) : 0;
+    if (!renderer->active_width || !renderer->active_height) {
+        SDL_GL_DeleteContext(renderer->context);
+        delete renderer;
+        return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+    }
     if (!create_program(renderer)) {
         SDL_GL_DeleteContext(renderer->context);
         delete renderer;
@@ -247,6 +268,116 @@ extern "C" int proteus_gfx_opengl_has_depth_buffer(const ProteusGfxOpenGL *rende
     return renderer && renderer->depth_buffer ? 1 : 0;
 }
 
+extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_create_render_target_rgba8(
+    ProteusGfxOpenGL *renderer, uint32_t width, uint32_t height,
+    void **target_out, void **texture_out) try {
+    if (target_out) *target_out = nullptr;
+    if (texture_out) *texture_out = nullptr;
+    if (!renderer || !target_out || !texture_out || !width || !height || renderer->target_active ||
+        width > static_cast<uint32_t>(std::numeric_limits<GLsizei>::max()) ||
+        height > static_cast<uint32_t>(std::numeric_limits<GLsizei>::max()))
+        return PROTEUS_GFX_OPENGL_INVALID_ARGUMENT;
+    if (!make_current(renderer)) return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+    auto *target = new ProteusGfxOpenGLTarget;
+    target->width = width;
+    target->height = height;
+    glGenTextures(1, &target->texture);
+    glBindTexture(GL_TEXTURE_2D, target->texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(width),
+                 static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &target->framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, target->framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                           target->texture, 0);
+    glGenRenderbuffers(1, &target->depth_buffer);
+    glBindRenderbuffer(GL_RENDERBUFFER, target->depth_buffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24,
+                          static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
+                              target->depth_buffer);
+    const GLenum draw_buffer = GL_COLOR_ATTACHMENT0;
+    glDrawBuffers(1, &draw_buffer);
+    const bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (!target->texture || !target->framebuffer || !target->depth_buffer || !complete ||
+        glGetError() != GL_NO_ERROR) {
+        if (target->framebuffer) glDeleteFramebuffers(1, &target->framebuffer);
+        if (target->depth_buffer) glDeleteRenderbuffers(1, &target->depth_buffer);
+        if (target->texture) glDeleteTextures(1, &target->texture);
+        delete target;
+        return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+    }
+    *target_out = target;
+    *texture_out = reinterpret_cast<void *>(static_cast<uintptr_t>(target->texture));
+    return PROTEUS_GFX_OPENGL_OK;
+} catch (...) {
+    return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+}
+
+extern "C" void proteus_gfx_opengl_destroy_render_target(
+    ProteusGfxOpenGL *renderer, void *target_handle) {
+    auto *target = static_cast<ProteusGfxOpenGLTarget *>(target_handle);
+    if (!renderer || !target) return;
+    if (make_current(renderer)) {
+        if (renderer->active_target == target) {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            renderer->target_active = false;
+            renderer->active_target = nullptr;
+            int drawable_width = 0, drawable_height = 0;
+            SDL_GL_GetDrawableSize(renderer->window, &drawable_width, &drawable_height);
+            renderer->active_width = drawable_width > 0 ? static_cast<uint32_t>(drawable_width) : 0;
+            renderer->active_height = drawable_height > 0 ? static_cast<uint32_t>(drawable_height) : 0;
+        }
+        if (target->framebuffer) glDeleteFramebuffers(1, &target->framebuffer);
+        if (target->depth_buffer) glDeleteRenderbuffers(1, &target->depth_buffer);
+        if (target->texture) glDeleteTextures(1, &target->texture);
+    }
+    delete target;
+}
+
+extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_begin_render_target(
+    ProteusGfxOpenGL *renderer, void *target_handle) {
+    auto *target = static_cast<ProteusGfxOpenGLTarget *>(target_handle);
+    if (!renderer || !target) return PROTEUS_GFX_OPENGL_INVALID_ARGUMENT;
+    if (renderer->target_active) return PROTEUS_GFX_OPENGL_UNSUPPORTED;
+    if (!make_current(renderer)) return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+    glBindFramebuffer(GL_FRAMEBUFFER, target->framebuffer);
+    glViewport(0, 0, static_cast<GLsizei>(target->width), static_cast<GLsizei>(target->height));
+    if (glGetError() != GL_NO_ERROR) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+    }
+    renderer->target_active = true;
+    renderer->active_target = target;
+    renderer->active_width = target->width;
+    renderer->active_height = target->height;
+    return PROTEUS_GFX_OPENGL_OK;
+}
+
+extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_end_render_target(
+    ProteusGfxOpenGL *renderer) {
+    if (!renderer) return PROTEUS_GFX_OPENGL_INVALID_ARGUMENT;
+    if (!renderer->target_active) return PROTEUS_GFX_OPENGL_INVALID_ARGUMENT;
+    if (!make_current(renderer)) return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    int drawable_width = 0, drawable_height = 0;
+    SDL_GL_GetDrawableSize(renderer->window, &drawable_width, &drawable_height);
+    renderer->active_width = drawable_width > 0 ? static_cast<uint32_t>(drawable_width) : 0;
+    renderer->active_height = drawable_height > 0 ? static_cast<uint32_t>(drawable_height) : 0;
+    const bool failed = !renderer->active_width || !renderer->active_height ||
+        glGetError() != GL_NO_ERROR;
+    renderer->target_active = false;
+    renderer->active_target = nullptr;
+    if (failed)
+        return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+    return PROTEUS_GFX_OPENGL_OK;
+}
+
 extern "C" void proteus_gfx_opengl_destroy(ProteusGfxOpenGL *renderer) {
     if (!renderer) return;
     if (make_current(renderer)) {
@@ -264,10 +395,9 @@ extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_clear(
     if (!renderer || !std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b) || !std::isfinite(a))
         return PROTEUS_GFX_OPENGL_INVALID_ARGUMENT;
     if (!make_current(renderer)) return PROTEUS_GFX_OPENGL_RENDER_ERROR;
-    int width = 0, height = 0;
-    SDL_GL_GetDrawableSize(renderer->window, &width, &height);
-    if (width <= 0 || height <= 0) return PROTEUS_GFX_OPENGL_RENDER_ERROR;
-    glViewport(0, 0, width, height);
+    if (!renderer->active_width || !renderer->active_height) return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+    glViewport(0, 0, static_cast<GLsizei>(renderer->active_width),
+               static_cast<GLsizei>(renderer->active_height));
     glClearColor(std::clamp(r, 0.0f, 1.0f), std::clamp(g, 0.0f, 1.0f),
                  std::clamp(b, 0.0f, 1.0f), std::clamp(a, 0.0f, 1.0f));
     glClear(GL_COLOR_BUFFER_BIT | (clear_depth ? GL_DEPTH_BUFFER_BIT : 0));
@@ -276,6 +406,7 @@ extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_clear(
 
 extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_present(ProteusGfxOpenGL *renderer) {
     if (!renderer) return PROTEUS_GFX_OPENGL_INVALID_ARGUMENT;
+    if (renderer->target_active) return PROTEUS_GFX_OPENGL_INVALID_ARGUMENT;
     if (!make_current(renderer)) return PROTEUS_GFX_OPENGL_RENDER_ERROR;
     SDL_GL_SwapWindow(renderer->window);
     return PROTEUS_GFX_OPENGL_OK;
@@ -358,11 +489,8 @@ extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_draw_triangles_3d(
                         {vertices[i].u, vertices[i].v},
                         {vertices[i].rgba[0], vertices[i].rgba[1], vertices[i].rgba[2], vertices[i].rgba[3]}};
     }
-    int width = 0, height = 0;
-    SDL_GL_GetDrawableSize(renderer->window, &width, &height);
-    if (width <= 0 || height <= 0) return PROTEUS_GFX_OPENGL_RENDER_ERROR;
     return bind_geometry(renderer, converted, indices, index_count, texture, flags, false,
-                         static_cast<uint32_t>(width), static_cast<uint32_t>(height), mvp)
+                         renderer->active_width, renderer->active_height, mvp)
         ? PROTEUS_GFX_OPENGL_OK : PROTEUS_GFX_OPENGL_RENDER_ERROR;
 } catch (...) {
     SDL_SetError("OpenGL 3D geometry allocation failed");

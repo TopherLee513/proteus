@@ -34,6 +34,14 @@ static void (*volatile mesh_destroy)(ProteusGfxDevice *, ProteusGfxMesh *) =
     proteus_gfx_mesh_destroy;
 static ProteusGfxResult (*volatile set_blend)(ProteusGfxDevice *, ProteusGfxBlendMode) =
     proteus_gfx_set_blend_mode;
+static ProteusGfxResult (*volatile render_target_create)(ProteusGfxDevice *, uint32_t, uint32_t, void **) =
+    proteus_gfx_render_target_create_rgba8;
+static ProteusGfxResult (*volatile render_target_begin)(ProteusGfxDevice *, void *) =
+    proteus_gfx_render_target_begin;
+static ProteusGfxResult (*volatile render_target_end)(ProteusGfxDevice *) =
+    proteus_gfx_render_target_end;
+static void (*volatile render_target_destroy)(ProteusGfxDevice *, void *) =
+    proteus_gfx_render_target_destroy;
 static ProteusGfxResult (*volatile present)(ProteusGfxDevice *) = proteus_gfx_present;
 static ProteusGfxResult (*volatile wait_idle)(ProteusGfxDevice *) = proteus_gfx_wait_idle;
 static void (*volatile destroy_device)(ProteusGfxDevice *) = proteus_gfx_destroy;
@@ -42,5 +50,6 @@ int main(void) {
     return create_device && create_opengl && capabilities && clear_color && draw_2d && draw_3d &&
         mesh_create_2d && mesh_create_3d && mesh_update_2d && mesh_update_3d &&
         mesh_bytes && draw_mesh_2d && draw_mesh_3d &&
-        mesh_destroy && set_blend && present && wait_idle && destroy_device ? 0 : 1;
+        mesh_destroy && set_blend && render_target_create && render_target_begin &&
+        render_target_end && render_target_destroy && present && wait_idle && destroy_device ? 0 : 1;
 }

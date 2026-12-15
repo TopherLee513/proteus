@@ -6,6 +6,7 @@
 
 #include <SDL.h>
 
+#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -24,11 +25,16 @@ struct ProteusGfxDevice {
 #endif
     uint32_t width = 0;
     uint32_t height = 0;
+    uint32_t draw_width = 0;
+    uint32_t draw_height = 0;
+    ProteusGfxTexture *active_render_target = nullptr;
+    SDL_Texture *previous_sdl_target = nullptr;
     ProteusGfxBlendMode blend_mode = PROTEUS_GFX_BLEND_DISABLED;
     ProteusGfxTexture *textures = nullptr;
     ProteusGfxMesh *meshes = nullptr;
     bool alpha_blend_supported = false;
     bool depth_test_supported = false;
+    bool render_targets_supported = false;
 };
 
 struct ProteusGfxTexture {
@@ -36,6 +42,8 @@ struct ProteusGfxTexture {
     void *native = nullptr;
     uint32_t width = 0;
     uint32_t height = 0;
+    void *target_native = nullptr;
+    bool is_render_target = false;
     ProteusGfxTexture *next = nullptr;
 };
 
@@ -130,9 +138,12 @@ extern "C" ProteusGfxResult proteus_gfx_create_sdl2(
     device->renderer = renderer;
     device->width = static_cast<uint32_t>(width);
     device->height = static_cast<uint32_t>(height);
+    device->draw_width = device->width;
+    device->draw_height = device->height;
     device->blend_mode = blend_mode == SDL_BLENDMODE_BLEND ?
         PROTEUS_GFX_BLEND_ALPHA : PROTEUS_GFX_BLEND_DISABLED;
     device->alpha_blend_supported = alpha_blend_supported;
+    device->render_targets_supported = SDL_RenderTargetSupported(renderer) == SDL_TRUE;
     *device_out = device;
     return PROTEUS_GFX_OK;
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
@@ -160,8 +171,11 @@ extern "C" ProteusGfxResult proteus_gfx_create_opengl(
     device->opengl = renderer;
     device->width = static_cast<uint32_t>(width);
     device->height = static_cast<uint32_t>(height);
+    device->draw_width = device->width;
+    device->draw_height = device->height;
     device->alpha_blend_supported = true;
     device->depth_test_supported = proteus_gfx_opengl_has_depth_buffer(renderer) != 0;
+    device->render_targets_supported = true;
     *device_out = device;
     return PROTEUS_GFX_OK;
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
@@ -176,6 +190,8 @@ extern "C" ProteusGfxResult proteus_gfx_create_opengl(
 
 extern "C" void proteus_gfx_destroy(ProteusGfxDevice *device) {
     if (!device) return;
+    if (device->backend == PROTEUS_GFX_BACKEND_ID_SDL2 && device->active_render_target)
+        SDL_SetRenderTarget(device->renderer, device->previous_sdl_target);
     auto *mesh = device->meshes;
     while (mesh) {
         auto *next = mesh->next;
@@ -186,7 +202,9 @@ extern "C" void proteus_gfx_destroy(ProteusGfxDevice *device) {
     while (texture) {
         auto *next = texture->next;
 #if defined(PROTEUS_GFX_FACADE_OPENGL)
-        if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33)
+        if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33 && texture->is_render_target)
+            proteus_gfx_opengl_destroy_render_target(device->opengl, texture->target_native);
+        else if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33)
             proteus_gfx_opengl_destroy_texture(device->opengl, texture->native);
         else
 #endif
@@ -209,6 +227,7 @@ extern "C" ProteusGfxResult proteus_gfx_get_capabilities_v1(
     if (device->alpha_blend_supported) supported |= PROTEUS_GFX_CAP_ALPHA_BLEND;
 #if defined(PROTEUS_GFX_FACADE_OPENGL)
     if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33) {
+        supported |= PROTEUS_GFX_CAP_RENDER_TARGETS;
         supported |= PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D |
             PROTEUS_GFX_CAP_TEXTURED_TRIANGLES_2D | PROTEUS_GFX_CAP_MVP_TRIANGLES_3D;
         if (device->depth_test_supported) supported |= PROTEUS_GFX_CAP_DEPTH_TEST;
@@ -222,6 +241,10 @@ extern "C" ProteusGfxResult proteus_gfx_get_capabilities_v1(
     }
     uint64_t unsupported = PROTEUS_GFX_CAP_DEPTH_TEST |
         PROTEUS_GFX_CAP_PROGRAMMABLE_PIPELINES | PROTEUS_GFX_CAP_GPU_IDLE_WAIT;
+    if (!device->render_targets_supported)
+        unsupported |= PROTEUS_GFX_CAP_RENDER_TARGETS;
+    else
+        supported |= PROTEUS_GFX_CAP_RENDER_TARGETS;
     if (!device->alpha_blend_supported) unsupported |= PROTEUS_GFX_CAP_ALPHA_BLEND;
 #if !SDL_VERSION_ATLEAST(2, 0, 18)
     if (device->backend == PROTEUS_GFX_BACKEND_ID_SDL2)
@@ -294,7 +317,7 @@ extern "C" ProteusGfxResult proteus_gfx_texture_update_rgba8(
     if (!device || !texture_handle) return PROTEUS_GFX_INVALID_ARGUMENT;
     auto *texture = static_cast<ProteusGfxTexture *>(texture_handle);
     auto *native = native_texture(device, texture);
-    if (!native) return PROTEUS_GFX_INVALID_ARGUMENT;
+    if (!native || texture->is_render_target) return PROTEUS_GFX_INVALID_ARGUMENT;
     if (width != texture->width || height != texture->height) return PROTEUS_GFX_INVALID_ARGUMENT;
 #if defined(PROTEUS_GFX_FACADE_OPENGL)
     if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33) {
@@ -315,17 +338,131 @@ extern "C" void proteus_gfx_texture_destroy(
     if (!device || !texture_handle) return;
     auto *texture = static_cast<ProteusGfxTexture *>(texture_handle);
     if (texture->owner != device) return;
+    if (device->active_render_target == texture) return;
     auto **cursor = &device->textures;
     while (*cursor && *cursor != texture) cursor = &(*cursor)->next;
     if (!*cursor) return;
     *cursor = texture->next;
 #if defined(PROTEUS_GFX_FACADE_OPENGL)
-    if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33)
+    if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33 && texture->is_render_target)
+        proteus_gfx_opengl_destroy_render_target(device->opengl, texture->target_native);
+    else if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33)
         proteus_gfx_opengl_destroy_texture(device->opengl, texture->native);
     else
 #endif
     proteus_gfx_sdl2_destroy_texture(texture->native);
     delete texture;
+}
+
+extern "C" ProteusGfxResult proteus_gfx_render_target_create_rgba8(
+    ProteusGfxDevice *device, uint32_t width, uint32_t height, void **target_out) try {
+    if (target_out) *target_out = nullptr;
+    if (!device || !target_out || !width || !height) return PROTEUS_GFX_INVALID_ARGUMENT;
+#if defined(PROTEUS_GFX_FACADE_OPENGL)
+    if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33) {
+        auto *target = new (std::nothrow) ProteusGfxTexture;
+        if (!target) return PROTEUS_GFX_RESOURCE_ERROR;
+        const auto result = map_opengl_result(proteus_gfx_opengl_create_render_target_rgba8(
+            device->opengl, width, height, &target->target_native, &target->native));
+        if (result != PROTEUS_GFX_OK) { delete target; return result; }
+        target->owner = device;
+        target->width = width;
+        target->height = height;
+        target->is_render_target = true;
+        target->next = device->textures;
+        device->textures = target;
+        *target_out = target;
+        return PROTEUS_GFX_OK;
+    }
+#endif
+    if (device->backend == PROTEUS_GFX_BACKEND_ID_SDL2 && device->render_targets_supported) {
+        if (width > static_cast<uint32_t>(INT_MAX) || height > static_cast<uint32_t>(INT_MAX))
+            return PROTEUS_GFX_INVALID_ARGUMENT;
+        auto *native = SDL_CreateTexture(device->renderer, SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_TARGET, static_cast<int>(width), static_cast<int>(height));
+        if (!native) return PROTEUS_GFX_RESOURCE_ERROR;
+        if (SDL_SetTextureBlendMode(native, sdl_blend_mode(device->blend_mode)) < 0) {
+            SDL_DestroyTexture(native);
+            return PROTEUS_GFX_RESOURCE_ERROR;
+        }
+        auto *target = new (std::nothrow) ProteusGfxTexture;
+        if (!target) { SDL_DestroyTexture(native); return PROTEUS_GFX_RESOURCE_ERROR; }
+        target->owner = device;
+        target->native = native;
+        target->target_native = native;
+        target->width = width;
+        target->height = height;
+        target->is_render_target = true;
+        target->next = device->textures;
+        device->textures = target;
+        *target_out = target;
+        return PROTEUS_GFX_OK;
+    }
+    return PROTEUS_GFX_UNSUPPORTED;
+} catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+
+extern "C" ProteusGfxResult proteus_gfx_render_target_begin(
+    ProteusGfxDevice *device, void *target_handle) {
+    if (!device || !target_handle) return PROTEUS_GFX_INVALID_ARGUMENT;
+    auto *target = static_cast<ProteusGfxTexture *>(target_handle);
+    if (target->owner != device || !target->is_render_target) return PROTEUS_GFX_INVALID_ARGUMENT;
+    if (device->active_render_target) return PROTEUS_GFX_UNSUPPORTED;
+#if defined(PROTEUS_GFX_FACADE_OPENGL)
+    if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33) {
+        const auto result = map_opengl_result(proteus_gfx_opengl_begin_render_target(
+            device->opengl, target->target_native));
+        if (result != PROTEUS_GFX_OK) return result;
+        device->active_render_target = target;
+        device->draw_width = target->width;
+        device->draw_height = target->height;
+        return PROTEUS_GFX_OK;
+    }
+#endif
+    if (device->backend == PROTEUS_GFX_BACKEND_ID_SDL2 && device->render_targets_supported) {
+        device->previous_sdl_target = SDL_GetRenderTarget(device->renderer);
+        if (SDL_SetRenderTarget(device->renderer, static_cast<SDL_Texture *>(target->target_native)) < 0) {
+            device->previous_sdl_target = nullptr;
+            return PROTEUS_GFX_COMMAND_ERROR;
+        }
+        device->active_render_target = target;
+        device->draw_width = target->width;
+        device->draw_height = target->height;
+        return PROTEUS_GFX_OK;
+    }
+    return PROTEUS_GFX_UNSUPPORTED;
+}
+
+extern "C" ProteusGfxResult proteus_gfx_render_target_end(ProteusGfxDevice *device) {
+    if (!device || !device->active_render_target) return PROTEUS_GFX_INVALID_ARGUMENT;
+#if defined(PROTEUS_GFX_FACADE_OPENGL)
+    if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33) {
+        const auto result = map_opengl_result(proteus_gfx_opengl_end_render_target(device->opengl));
+        if (result != PROTEUS_GFX_OK) return result;
+        device->active_render_target = nullptr;
+        device->draw_width = device->width;
+        device->draw_height = device->height;
+        return PROTEUS_GFX_OK;
+    }
+#endif
+    if (device->backend == PROTEUS_GFX_BACKEND_ID_SDL2 && device->render_targets_supported) {
+        if (SDL_SetRenderTarget(device->renderer, device->previous_sdl_target) < 0)
+            return PROTEUS_GFX_COMMAND_ERROR;
+        device->previous_sdl_target = nullptr;
+        device->active_render_target = nullptr;
+        device->draw_width = device->width;
+        device->draw_height = device->height;
+        return PROTEUS_GFX_OK;
+    }
+    return PROTEUS_GFX_UNSUPPORTED;
+}
+
+extern "C" void proteus_gfx_render_target_destroy(
+    ProteusGfxDevice *device, void *target_handle) {
+    if (!device || !target_handle) return;
+    auto *target = static_cast<ProteusGfxTexture *>(target_handle);
+    if (target->owner != device || !target->is_render_target || device->active_render_target == target)
+        return;
+    proteus_gfx_texture_destroy(device, target);
 }
 
 extern "C" ProteusGfxResult proteus_gfx_clear_rgba8(
@@ -374,13 +511,14 @@ extern "C" ProteusGfxResult proteus_gfx_draw_triangles_2d(
     if (!device) return PROTEUS_GFX_INVALID_ARGUMENT;
     void *texture = nullptr;
     if (texture_handle) {
+        if (texture_handle == device->active_render_target) return PROTEUS_GFX_INVALID_ARGUMENT;
         texture = native_texture(device, static_cast<ProteusGfxTexture *>(texture_handle));
         if (!texture) return PROTEUS_GFX_INVALID_ARGUMENT;
     }
 #if defined(PROTEUS_GFX_FACADE_OPENGL)
     if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33)
         return map_opengl_result(proteus_gfx_opengl_draw_triangles_2d(device->opengl,
-            device->width, device->height, texture, vertices, vertex_count, indices,
+            device->draw_width, device->draw_height, texture, vertices, vertex_count, indices,
             index_count, device->blend_mode == PROTEUS_GFX_BLEND_ALPHA ?
                 PROTEUS_GFX_OPENGL_BLEND : 0));
 #endif
@@ -395,6 +533,7 @@ extern "C" ProteusGfxResult proteus_gfx_draw_triangles_3d(
     if (!device) return PROTEUS_GFX_INVALID_ARGUMENT;
     void *texture = nullptr;
     if (texture_handle) {
+        if (texture_handle == device->active_render_target) return PROTEUS_GFX_INVALID_ARGUMENT;
         texture = native_texture(device, static_cast<ProteusGfxTexture *>(texture_handle));
         if (!texture) return PROTEUS_GFX_INVALID_ARGUMENT;
     }
@@ -517,6 +656,7 @@ extern "C" ProteusGfxResult proteus_gfx_draw_mesh_3d(
 
 extern "C" ProteusGfxResult proteus_gfx_present(ProteusGfxDevice *device) {
     if (!device) return PROTEUS_GFX_INVALID_ARGUMENT;
+    if (device->active_render_target) return PROTEUS_GFX_INVALID_ARGUMENT;
 #if defined(PROTEUS_GFX_FACADE_OPENGL)
     if (device->backend == PROTEUS_GFX_BACKEND_ID_OPENGL33)
         return map_opengl_result(proteus_gfx_opengl_present(device->opengl));

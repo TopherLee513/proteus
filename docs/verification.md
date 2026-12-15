@@ -1035,8 +1035,11 @@ RGBA8 textures, clear, selectable source-alpha blending, indexed 2D/3D draws,
 copied/updateable 2D/3D mesh resources with CPU byte accounting, and
 presentation. Device teardown releases outstanding facade textures and
 meshes. SDL uses painter sorting and reports depth testing unavailable;
-OpenGL reports depth testing. Neither exposes programmable pipelines or a
-portable GPU-idle wait.
+OpenGL reports depth testing. SDL and OpenGL profiles report render-target
+support, implemented with SDL target textures and GL framebuffers respectively;
+OpenGL targets also carry depth storage. Both expose the target as a sampleable
+RGBA8 texture after `end`. Neither
+exposes programmable pipelines or a portable GPU-idle wait.
 
 - Native Engine full build and CTest passed 12/12. The new software-renderer
   test checked reported capabilities, rejected a texture used with the wrong
@@ -1046,8 +1049,12 @@ portable GPU-idle wait.
   confirmed idle-wait reports unsupported.
 - With `PROTEUS_ENGINE_ENABLE_OPENGL=ON`, the full Engine build and CTest passed
   13/13. The OpenGL facade pixel test verified versioned capabilities, textured
-  mesh output, 3D mesh updates, and depth ordering through the unified API on
-  Mesa's offscreen driver.
+  mesh output, 3D mesh updates, depth ordering, render-target clear, and
+  subsequent sampling, including depth ordering inside a framebuffer target,
+  through the unified API on Mesa's offscreen driver.
+- With the SDL software renderer, the full Engine CTest passed 12/12; the
+  facade test verifies target capability reporting and tests render-to-texture
+  plus subsequent sampling when that renderer advertises target support.
 - Installed the package to a clean Linux prefix; a separately configured
   `PROBE=facade` consumer compiled as C and linked against the exported target.
 - Installed the OpenGL-enabled package to a separate prefix; the exported

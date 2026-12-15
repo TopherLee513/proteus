@@ -9,7 +9,7 @@
 | `Proteus::proteus-gfx-gx2` | `proteus/gfx_gx2.h` | Experimental Wii U WUT adapter for indexed clip-space colored or RGBA8-textured triangles using caller-loaded shader groups and managed mesh/texture resources. |
 | `Proteus::proteus-gfx-rsx` | `proteus/gfx_rsx.h` | Experimental PS3 adapter for embedded Cg shaders, indexed clip-space RGBA8 color meshes, viewport/scissor/depth/alpha state, and RSX memory-backed geometry. |
 | `Proteus::proteus-gfx-vulkan` | `proteus/gfx_vulkan.h` | Optional native Vulkan 1.0 offscreen RGBA8 renderer with indexed clip-space colored triangles and synchronous pixel readback. |
-| `Proteus::proteus-gfx` | `proteus/gfx.h` | Versioned C facade with SDL2 and optional native OpenGL 3.3 device profiles, RGBA8 textures, owned/updateable 2D/3D meshes, clear, indexed draws, blending, and presentation. Capability reporting identifies each profile's limits. |
+| `Proteus::proteus-gfx` | `proteus/gfx.h` | Versioned C facade with SDL2 and optional native OpenGL 3.3 device profiles, RGBA8 textures/render targets, owned/updateable 2D/3D meshes, clear, indexed draws, blending, and presentation. Capability reporting identifies each profile's limits. |
 | `Proteus::proteus-raylib-gx` / `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
 
 The SDL layers need a target SDL2 port that implements the functions they use.

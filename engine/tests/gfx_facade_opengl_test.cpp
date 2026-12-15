@@ -39,7 +39,8 @@ int main() {
     const uint64_t expected = PROTEUS_GFX_CAP_RGBA8_TEXTURES |
         PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D | PROTEUS_GFX_CAP_TEXTURED_TRIANGLES_2D |
         PROTEUS_GFX_CAP_MVP_TRIANGLES_3D | PROTEUS_GFX_CAP_ALPHA_BLEND |
-        PROTEUS_GFX_CAP_PRESENT | PROTEUS_GFX_CAP_DEPTH_TEST | PROTEUS_GFX_CAP_STATIC_MESHES;
+        PROTEUS_GFX_CAP_PRESENT | PROTEUS_GFX_CAP_DEPTH_TEST | PROTEUS_GFX_CAP_STATIC_MESHES |
+        PROTEUS_GFX_CAP_RENDER_TARGETS;
     bool ok = proteus_gfx_get_capabilities_v1(device, &capabilities) == PROTEUS_GFX_OK &&
         capabilities.backend == PROTEUS_GFX_BACKEND_ID_OPENGL33 &&
         capabilities.width >= 64 && capabilities.height >= 64 && capabilities.supported == expected &&
@@ -92,9 +93,47 @@ int main() {
     glFinish();
     ok = ok && expect_rgb(32, 32, 0, 200, 0, "Facade GL profile did not depth-test the near mesh");
 
+    void *target = nullptr;
+    const ProteusGfxVertex2D target_quad[] = {
+        {24, 24, 0, 0, {255, 255, 255, 255}}, {48, 24, 1, 0, {255, 255, 255, 255}},
+        {48, 48, 1, 1, {255, 255, 255, 255}}, {24, 48, 0, 1, {255, 255, 255, 255}}
+    };
+    ProteusGfxMesh *target_mesh = nullptr;
+    ok = ok && proteus_gfx_render_target_create_rgba8(device, 16, 16, &target) == PROTEUS_GFX_OK &&
+        proteus_gfx_mesh_create_2d(device, target_quad, 4, quad_indices, 6,
+            &target_mesh) == PROTEUS_GFX_OK &&
+        proteus_gfx_render_target_begin(device, target) == PROTEUS_GFX_OK &&
+        proteus_gfx_render_target_begin(device, target) == PROTEUS_GFX_UNSUPPORTED &&
+        proteus_gfx_draw_mesh_2d(device, target_mesh, target) == PROTEUS_GFX_INVALID_ARGUMENT &&
+        proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+        proteus_gfx_draw_mesh_3d(device, mesh_3d, nullptr, identity) == PROTEUS_GFX_OK;
+    for (auto &vertex : triangle_3d) {
+        vertex.z = -0.5f;
+        vertex.rgba[0] = 0;
+        vertex.rgba[1] = 255;
+    }
+    ok = ok && proteus_gfx_mesh_update_3d(device, mesh_3d, triangle_3d, 3,
+        triangle_indices, 3) == PROTEUS_GFX_OK &&
+        proteus_gfx_draw_mesh_3d(device, mesh_3d, nullptr, identity) == PROTEUS_GFX_OK;
+    for (auto &vertex : triangle_3d) {
+        vertex.z = 0.5f;
+        vertex.rgba[0] = 255;
+        vertex.rgba[1] = 0;
+    }
+    ok = ok && proteus_gfx_mesh_update_3d(device, mesh_3d, triangle_3d, 3,
+        triangle_indices, 3) == PROTEUS_GFX_OK &&
+        proteus_gfx_draw_mesh_3d(device, mesh_3d, nullptr, identity) == PROTEUS_GFX_OK &&
+        proteus_gfx_render_target_end(device) == PROTEUS_GFX_OK &&
+        proteus_gfx_draw_mesh_2d(device, target_mesh, target) == PROTEUS_GFX_OK;
+    glFinish();
+    ok = ok && expect_rgb(32, 32, 0, 200, 0,
+        "OpenGL depth-tested render target did not sample the near mesh");
+
     ok = ok && proteus_gfx_present(device) == PROTEUS_GFX_OK;
+    proteus_gfx_mesh_destroy(device, target_mesh);
     proteus_gfx_mesh_destroy(device, mesh_2d);
     proteus_gfx_mesh_destroy(device, mesh_3d);
+    proteus_gfx_render_target_destroy(device, target);
     proteus_gfx_texture_destroy(device, texture);
     proteus_gfx_destroy(device);
     SDL_DestroyWindow(window);

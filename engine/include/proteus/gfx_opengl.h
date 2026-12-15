@@ -29,6 +29,19 @@ ProteusGfxOpenGLResult proteus_gfx_opengl_create(void *sdl_window,
 void proteus_gfx_opengl_destroy(ProteusGfxOpenGL *renderer);
 /** Return nonzero only when the SDL window's actual GL framebuffer has depth bits. */
 int proteus_gfx_opengl_has_depth_buffer(const ProteusGfxOpenGL *renderer);
+/** Create an RGBA8 texture plus framebuffer and depth renderbuffer. Both
+ * returned handles are owned by the target and valid until target destroy.
+ */
+ProteusGfxOpenGLResult proteus_gfx_opengl_create_render_target_rgba8(
+    ProteusGfxOpenGL *renderer, uint32_t width, uint32_t height,
+    void **target_out, void **texture_out);
+void proteus_gfx_opengl_destroy_render_target(ProteusGfxOpenGL *renderer,
+                                              void *target_handle);
+/** Bind/unbind a single target; nested render targets are unsupported. */
+ProteusGfxOpenGLResult proteus_gfx_opengl_begin_render_target(
+    ProteusGfxOpenGL *renderer, void *target_handle);
+ProteusGfxOpenGLResult proteus_gfx_opengl_end_render_target(
+    ProteusGfxOpenGL *renderer);
 
 /** Clear the current color buffer and optional depth buffer. */
 ProteusGfxOpenGLResult proteus_gfx_opengl_clear(ProteusGfxOpenGL *renderer,

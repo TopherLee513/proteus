@@ -43,7 +43,10 @@ int main() {
         PROTEUS_GFX_CAP_PRESENT | PROTEUS_GFX_CAP_STATIC_MESHES;
     if (proteus_gfx_get_capabilities_v1(device, &caps) != PROTEUS_GFX_OK ||
         caps.api_version != 1 || caps.backend != PROTEUS_GFX_BACKEND_ID_SDL2 ||
-        caps.width != 32 || caps.height != 32 || caps.supported != expected ||
+        caps.width != 32 || caps.height != 32 ||
+        (caps.supported & ~PROTEUS_GFX_CAP_RENDER_TARGETS) != expected ||
+        (static_cast<bool>(caps.supported & PROTEUS_GFX_CAP_RENDER_TARGETS) ==
+         static_cast<bool>(caps.unsupported & PROTEUS_GFX_CAP_RENDER_TARGETS)) ||
         !(caps.unsupported & PROTEUS_GFX_CAP_DEPTH_TEST) ||
         proteus_gfx_wait_idle(device) != PROTEUS_GFX_UNSUPPORTED) {
         proteus_gfx_destroy(device); SDL_DestroyRenderer(renderer); SDL_FreeSurface(surface); SDL_Quit();
@@ -154,6 +157,39 @@ int main() {
         proteus_gfx_draw_triangles_2d(device, nullptr, translucent_triangle, 3, indices, 3) == PROTEUS_GFX_OK &&
         proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 12, 132, 11, 17);
 
+    bool target_rendered = true;
+    if (caps.supported & PROTEUS_GFX_CAP_RENDER_TARGETS) {
+        void *target = nullptr;
+        const ProteusGfxVertex2D target_quad[] = {
+            {4, 4, 0, 0, {255, 255, 255, 255}}, {28, 4, 1, 0, {255, 255, 255, 255}},
+            {28, 28, 1, 1, {255, 255, 255, 255}}, {4, 28, 0, 1, {255, 255, 255, 255}}
+        };
+        const uint32_t quad_indices[] = {0, 1, 2, 0, 2, 3};
+        ProteusGfxMesh *target_mesh = nullptr;
+        const uint8_t target_color[] = {0, 255, 0, 255};
+        target_rendered = proteus_gfx_render_target_create_rgba8(device, 32, 32, &target) == PROTEUS_GFX_OK &&
+            proteus_gfx_render_target_begin(device, target) == PROTEUS_GFX_OK &&
+            proteus_gfx_render_target_begin(device, target) == PROTEUS_GFX_UNSUPPORTED &&
+            proteus_gfx_draw_triangles_2d(device, target, target_quad, 4, quad_indices, 6) ==
+                PROTEUS_GFX_INVALID_ARGUMENT &&
+            proteus_gfx_clear_rgba8(device, target_color) == PROTEUS_GFX_OK &&
+            proteus_gfx_render_target_end(device) == PROTEUS_GFX_OK &&
+            proteus_gfx_mesh_create_2d(device, target_quad, 4, quad_indices, 6,
+                &target_mesh) == PROTEUS_GFX_OK &&
+            proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+            proteus_gfx_draw_mesh_2d(device, target_mesh, target) == PROTEUS_GFX_OK &&
+            proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 16, 0, 255, 0);
+        proteus_gfx_mesh_destroy(device, target_mesh);
+        proteus_gfx_render_target_destroy(device, target);
+    } else {
+        void *target = nullptr;
+        target_rendered = proteus_gfx_render_target_create_rgba8(device, 4, 4, &target) ==
+            PROTEUS_GFX_UNSUPPORTED && target == nullptr;
+    }
+    std::cout << "SDL render targets: "
+              << ((caps.supported & PROTEUS_GFX_CAP_RENDER_TARGETS) ?
+                    "supported and pixel-tested" : "reported unsupported") << '\n';
+
     proteus_gfx_mesh_destroy(device, mesh);
     proteus_gfx_mesh_destroy(device, mesh_3d);
     proteus_gfx_texture_destroy(device, texture);
@@ -161,7 +197,7 @@ int main() {
     SDL_DestroyRenderer(renderer);
     SDL_FreeSurface(surface);
     SDL_Quit();
-    if (!rendered) {
+    if (!rendered || !target_rendered) {
         std::cerr << "portable graphics facade output mismatch: " << SDL_GetError() << '\n';
         return EXIT_FAILURE;
     }
