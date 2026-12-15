@@ -10,6 +10,12 @@ void proteus_sdl2_shutdown(void);
 int proteus_sdl2_poll_quit(void);
 /** Poll one translated input event. Returns 1 for an event, 0 when empty, -1 for invalid output. */
 int proteus_sdl2_poll_event(ProteusInputEvent* event);
+/** Map SDL scancode values to portable navigation/accept/cancel actions. */
+uint32_t proteus_sdl2_map_key_action(int32_t scancode);
+/** Map SDL GameController button values to portable actions. */
+uint32_t proteus_sdl2_map_controller_button_action(int32_t button);
+/** Map a vertical SDL GameController axis value to up/down using a dead-zone threshold. */
+uint32_t proteus_sdl2_map_controller_axis_action(int32_t axis, int16_t value);
 const char* proteus_sdl2_error(void);
 /** Create an accelerated SDL_Renderer for a borrowed SDL_Window, with software fallback.
  * The caller owns the returned renderer and destroys it before the window.

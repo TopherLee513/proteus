@@ -12,6 +12,40 @@ int64_t device_instance_id(int device_index) {
     return instance_id < 0 ? device_index : instance_id;
 }
 
+uint32_t action_for_key(SDL_Scancode key) {
+    switch (key) {
+    case SDL_SCANCODE_UP: return PROTEUS_ACTION_UP;
+    case SDL_SCANCODE_DOWN: return PROTEUS_ACTION_DOWN;
+    case SDL_SCANCODE_LEFT: return PROTEUS_ACTION_LEFT;
+    case SDL_SCANCODE_RIGHT: return PROTEUS_ACTION_RIGHT;
+    case SDL_SCANCODE_RETURN:
+    case SDL_SCANCODE_SPACE: return PROTEUS_ACTION_ACCEPT;
+    case SDL_SCANCODE_ESCAPE: return PROTEUS_ACTION_CANCEL;
+    default: return PROTEUS_ACTION_NONE;
+    }
+}
+
+uint32_t action_for_controller_button(int button) {
+    switch (button) {
+    case SDL_CONTROLLER_BUTTON_DPAD_UP: return PROTEUS_ACTION_UP;
+    case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return PROTEUS_ACTION_DOWN;
+    case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return PROTEUS_ACTION_LEFT;
+    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return PROTEUS_ACTION_RIGHT;
+    case SDL_CONTROLLER_BUTTON_A: return PROTEUS_ACTION_ACCEPT;
+    case SDL_CONTROLLER_BUTTON_B: return PROTEUS_ACTION_CANCEL;
+    default: return PROTEUS_ACTION_NONE;
+    }
+}
+
+uint32_t action_for_axis(int axis, int16_t value) {
+    constexpr int16_t threshold = 16000;
+    if (axis == SDL_CONTROLLER_AXIS_LEFTY || axis == SDL_CONTROLLER_AXIS_RIGHTY) {
+        if (value <= -threshold) return PROTEUS_ACTION_UP;
+        if (value >= threshold) return PROTEUS_ACTION_DOWN;
+    }
+    return PROTEUS_ACTION_NONE;
+}
+
 bool translate_event(const SDL_Event& source, ProteusInputEvent& target) {
     std::memset(&target, 0, sizeof(target));
     switch (source.type) {
@@ -25,6 +59,7 @@ bool translate_event(const SDL_Event& source, ProteusInputEvent& target) {
         target.control = static_cast<int32_t>(source.key.keysym.scancode);
         target.modifiers = static_cast<uint32_t>(source.key.keysym.mod);
         target.value = source.key.repeat ? 1.f : 0.f;
+        target.action = proteus_sdl2_map_key_action(source.key.keysym.scancode);
         return true;
     case SDL_MOUSEMOTION:
         target.type = PROTEUS_INPUT_MOUSE_MOVE;
@@ -55,18 +90,21 @@ bool translate_event(const SDL_Event& source, ProteusInputEvent& target) {
         target.device_id = source.cbutton.which;
         target.control = static_cast<int32_t>(source.cbutton.button);
         target.value = source.cbutton.state == SDL_PRESSED ? 1.f : 0.f;
+        target.action = proteus_sdl2_map_controller_button_action(source.cbutton.button);
         return true;
     case SDL_CONTROLLERAXISMOTION:
         target.type = PROTEUS_INPUT_CONTROLLER_AXIS;
         target.device_id = source.caxis.which;
         target.control = static_cast<int32_t>(source.caxis.axis);
         target.value = std::max(-1.f, std::min(1.f, static_cast<float>(source.caxis.value) / 32767.f));
+        target.action = proteus_sdl2_map_controller_axis_action(source.caxis.axis, source.caxis.value);
         return true;
     case SDL_JOYAXISMOTION:
         target.type = PROTEUS_INPUT_CONTROLLER_AXIS;
         target.device_id = source.jaxis.which;
         target.control = static_cast<int32_t>(source.jaxis.axis);
         target.value = std::max(-1.f, std::min(1.f, static_cast<float>(source.jaxis.value) / 32767.f));
+        target.action = proteus_sdl2_map_controller_axis_action(source.jaxis.axis, source.jaxis.value);
         return true;
     case SDL_JOYBUTTONDOWN:
     case SDL_JOYBUTTONUP:
@@ -75,6 +113,8 @@ bool translate_event(const SDL_Event& source, ProteusInputEvent& target) {
         target.device_id = source.jbutton.which;
         target.control = static_cast<int32_t>(source.jbutton.button);
         target.value = source.jbutton.state == SDL_PRESSED ? 1.f : 0.f;
+        target.action = source.jbutton.button == 0 ? PROTEUS_ACTION_ACCEPT
+            : source.jbutton.button == 1 ? PROTEUS_ACTION_CANCEL : PROTEUS_ACTION_NONE;
         return true;
     case SDL_JOYDEVICEADDED:
         target.type = PROTEUS_INPUT_CONTROLLER_ADDED;
@@ -103,6 +143,15 @@ bool translate_event(const SDL_Event& source, ProteusInputEvent& target) {
 
 int proteus_sdl2_init(void) { return SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER); }
 void proteus_sdl2_shutdown(void) { quit_requested = 0; SDL_Quit(); }
+uint32_t proteus_sdl2_map_key_action(int32_t scancode) {
+    return action_for_key(static_cast<SDL_Scancode>(scancode));
+}
+uint32_t proteus_sdl2_map_controller_button_action(int32_t button) {
+    return action_for_controller_button(button);
+}
+uint32_t proteus_sdl2_map_controller_axis_action(int32_t axis, int16_t value) {
+    return action_for_axis(axis, value);
+}
 int proteus_sdl2_poll_quit(void) {
     SDL_Event event;
     while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_QUIT, SDL_QUIT) == 1) quit_requested = 1;

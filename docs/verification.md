@@ -744,3 +744,25 @@ queued input.
 - This is not a controller profile/action-map service. Sensor APIs, mappings,
   remapping, rumble, speaker routes, Android NDK sensors, and native WPAD, VPAD,
   and `cellPad` adapters remain open.
+
+## SceneTree input actions and sample menu integration (2026-12-14)
+
+Added portable up/down/left/right/accept/cancel action values to the SDL2 input
+payload, with shared SDL key, GameController button, and vertical-axis mapping
+functions. `SceneTree` now focuses its first enabled visible button, moves focus
+on directional actions, activates on accept, and dispatches mouse/touch clicks.
+The SDL2 UI renderer highlights focus. The C++ testbed menu now adapts SDL
+keyboard, mapped GameController, raw joystick, mouse, and touch events into that
+same SceneTree path; separate menu-only focus/activation branches were removed.
+
+- The native Release Engine built and passed CTest 9/9. Scene input checks use
+  explicit failure conditions (not `assert`, which Release disables).
+- The Engine package installed to a temporary prefix; the menu template
+  configured and linked against it. `SDL_VIDEODRIVER=dummy
+  SDL_AUDIODRIVER=dummy ./build/proteus-menu-input/proteus_game_testbed
+  --menu --no-splash --frames 5` exited 0, rendered five software frames, and
+  started its WAV sample.
+- Wii, Wii U, and PS3 Engine builds compiled the updated SDL input, SceneTree,
+  and SDL2 UI archives. No console sample was relinked or run, and no physical
+  controller was tested. The keyboard/gamepad menu path is covered by the
+  platform-neutral SceneTree test and SDL mapping checks, not hardware evidence.

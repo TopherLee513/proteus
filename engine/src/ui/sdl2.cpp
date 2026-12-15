@@ -160,7 +160,7 @@ bool Sdl2UiRenderer::draw(const Node& root, std::string& error) {
         } else if (const auto* button = dynamic_cast<const Button*>(&node)) {
             SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
                 static_cast<int>(child_size.x), static_cast<int>(child_size.y)};
-            const auto color = button->hovered ? button->hover_color : button->normal_color;
+            const auto color = (button->hovered || button->focused) ? button->hover_color : button->normal_color;
             SDL_SetRenderDrawColor(renderer, color_channel(color.r), color_channel(color.g),
                 color_channel(color.b), color_channel(color.a));
             if (SDL_RenderFillRect(renderer, &rectangle) != 0) {

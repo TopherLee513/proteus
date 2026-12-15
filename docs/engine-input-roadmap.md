@@ -7,8 +7,12 @@ The Engine now exposes an initial stable C event ABI in
 quit, keyboard, mouse, touch, SDL GameController and raw joystick events;
 controller axes are normalized to `[-1, 1]`, and touch events preserve device
 and contact IDs. The host regression test uses SDL's virtual joystick to
-verify the event queue, stable add IDs and axis normalization. This
-is an event-polling slice, not a complete input service: there is no gamepad
+verify the event queue, stable add IDs and axis normalization. SDL key,
+GameController button and vertical-axis values map into portable navigation,
+accept and cancel actions. `SceneTree` dispatches these actions to enabled UI
+buttons, tracks initial/current focus, and activates on accept; mouse and touch
+events use the same scene dispatch method. The sample menu uses that path.
+This is an initial event/action slice, not a complete input service: there is no gamepad
 profile database, action map, persistent device registry, sensor API, remapping
 UI, haptics API, or controller-output routing. No physical controller or
 console input hardware was tested by this change.

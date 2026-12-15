@@ -80,6 +80,21 @@ bool hit_button(Node& node, Vector2 point, Vector2 parent_position, Vector2 pare
 
 } // namespace
 
+SceneTree::SceneTree(std::unique_ptr<Node> root) : root_(std::move(root)) {
+    if (!root_) return;
+    auto find_first_button = [&](auto&& self, Node& node) -> Button* {
+        if (!node.visible) return nullptr;
+        if (auto* button = dynamic_cast<Button*>(&node); button && button->enabled) return button;
+        for (const auto& child : node.children())
+            if (auto* button = self(self, *child)) return button;
+        return nullptr;
+    };
+    if (auto* first = find_first_button(find_first_button, *root_)) {
+        first->focused = true;
+        focused_button_index_ = 0;
+    }
+}
+
 bool SceneTree::pointer_down(Vector2 position) {
     Vector2 size{};
     if (const auto* ui = root_ ? dynamic_cast<const NodeUI*>(root_.get()) : nullptr) size = ui->size;
@@ -88,6 +103,65 @@ bool SceneTree::pointer_down(Vector2 position) {
 
 bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size) {
     return root_ && hit_button(*root_, position, {}, viewport_size, true);
+}
+
+bool SceneTree::dispatch_input(const ProteusInputEvent& event, Vector2 viewport_size) {
+    if (!root_) return false;
+
+    if (event.type == PROTEUS_INPUT_MOUSE_BUTTON_DOWN)
+        return pointer_down({event.x, event.y}, viewport_size);
+    if (event.type == PROTEUS_INPUT_TOUCH_DOWN)
+        return pointer_down({event.x * viewport_size.x, event.y * viewport_size.y}, viewport_size);
+
+    const bool action_event = event.type == PROTEUS_INPUT_KEY_DOWN ||
+        event.type == PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN ||
+        event.type == PROTEUS_INPUT_CONTROLLER_AXIS;
+    if (!action_event) return false;
+
+    std::vector<Button*> buttons;
+    auto collect = [&](auto&& self, Node& node) -> void {
+        if (!node.visible) return;
+        if (auto* button = dynamic_cast<Button*>(&node)) {
+            if (button->enabled) buttons.push_back(button);
+        }
+        for (const auto& child : node.children()) self(self, *child);
+    };
+    collect(collect, *root_);
+    if (buttons.empty()) {
+        focused_button_index_ = -1;
+        return false;
+    }
+    if (focused_button_index_ < 0 || focused_button_index_ >= static_cast<int>(buttons.size()) ||
+        !buttons[static_cast<size_t>(focused_button_index_)]->focused) {
+        focused_button_index_ = -1;
+        for (size_t i = 0; i < buttons.size(); ++i) {
+            if (buttons[i]->focused) {
+                focused_button_index_ = static_cast<int>(i);
+                break;
+            }
+        }
+    }
+    auto set_focus = [&](int index) {
+        focused_button_index_ = (index + static_cast<int>(buttons.size())) % static_cast<int>(buttons.size());
+        for (size_t i = 0; i < buttons.size(); ++i)
+            buttons[i]->focused = static_cast<int>(i) == focused_button_index_;
+    };
+
+    if (event.action == PROTEUS_ACTION_UP || event.action == PROTEUS_ACTION_LEFT) {
+        set_focus(focused_button_index_ < 0 ? static_cast<int>(buttons.size()) - 1 : focused_button_index_ - 1);
+        return true;
+    }
+    if (event.action == PROTEUS_ACTION_DOWN || event.action == PROTEUS_ACTION_RIGHT) {
+        set_focus(focused_button_index_ < 0 ? 0 : focused_button_index_ + 1);
+        return true;
+    }
+    if (event.action == PROTEUS_ACTION_ACCEPT) {
+        if (focused_button_index_ < 0) set_focus(0);
+        if (buttons[static_cast<size_t>(focused_button_index_)]->pressed)
+            buttons[static_cast<size_t>(focused_button_index_)]->pressed();
+        return true;
+    }
+    return false;
 }
 
 void SceneTree::update(real_t delta_seconds) {

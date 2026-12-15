@@ -1,6 +1,7 @@
 #pragma once
 
 #include <proteus/types.hpp>
+#include <proteus/input.h>
 
 #include <functional>
 #include <memory>
@@ -118,6 +119,7 @@ public:
     Color normal_color{0.24f, 0.08f, 0.10f, 1};
     Color hover_color{0.48f, 0.12f, 0.14f, 1};
     bool hovered = false;
+    bool focused = false;
     std::function<void()> pressed;
 };
 
@@ -148,17 +150,19 @@ public:
 /** Resolve a UI control's rectangle against its parent's logical rectangle. */
 Rect2 resolve_control_rect(const NodeUI& control, Vector2 parent_position, Vector2 parent_size);
 
-/** Utility for dispatching pointer/touch input against UI buttons in tree order. */
+/** Dispatches semantic navigation/accept actions and pointer input to UI buttons. */
 class SceneTree {
 public:
-    explicit SceneTree(std::unique_ptr<Node> root) : root_(std::move(root)) {}
+    explicit SceneTree(std::unique_ptr<Node> root);
     Node* root() const { return root_.get(); }
     bool pointer_down(Vector2 position);
     bool pointer_down(Vector2 position, Vector2 viewport_size);
+    bool dispatch_input(const ProteusInputEvent& event, Vector2 viewport_size);
     void update(real_t delta_seconds);
 
 private:
     std::unique_ptr<Node> root_;
+    int focused_button_index_ = -1;
 };
 
 } // namespace proteus

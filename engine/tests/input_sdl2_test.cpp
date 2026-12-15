@@ -30,25 +30,38 @@ int main() {
         key.key.keysym.mod = KMOD_SHIFT;
         push(key);
         require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_KEY_DOWN &&
-            event.control == SDL_SCANCODE_RETURN && (event.modifiers & KMOD_SHIFT),
+            event.control == SDL_SCANCODE_RETURN && (event.modifiers & KMOD_SHIFT) &&
+            event.action == PROTEUS_ACTION_ACCEPT,
             "Keyboard event translation failed");
+        require(proteus_sdl2_map_key_action(SDL_SCANCODE_UP) == PROTEUS_ACTION_UP &&
+            proteus_sdl2_map_controller_button_action(SDL_CONTROLLER_BUTTON_A) == PROTEUS_ACTION_ACCEPT &&
+            proteus_sdl2_map_controller_button_action(SDL_CONTROLLER_BUTTON_DPAD_DOWN) == PROTEUS_ACTION_DOWN &&
+            proteus_sdl2_map_controller_axis_action(SDL_CONTROLLER_AXIS_LEFTY, -16000) == PROTEUS_ACTION_UP &&
+            proteus_sdl2_map_controller_axis_action(SDL_CONTROLLER_AXIS_RIGHTY, 16000) == PROTEUS_ACTION_DOWN &&
+            proteus_sdl2_map_controller_axis_action(SDL_CONTROLLER_AXIS_LEFTX, 32767) == PROTEUS_ACTION_NONE,
+            "SDL controls did not map to portable semantic actions");
 
         SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
-        const int virtual_device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_UNKNOWN, 1, 1, 0);
+        const int virtual_device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_UNKNOWN, 2, 1, 0);
         require(virtual_device >= 0, "SDL could not attach a virtual joystick");
         const SDL_JoystickID virtual_instance = SDL_JoystickGetDeviceInstanceID(virtual_device);
         require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_CONTROLLER_ADDED &&
             event.device_id == virtual_instance, "Controller-added event did not provide its session ID");
         SDL_Joystick* joystick = SDL_JoystickOpen(virtual_device);
         require(joystick != nullptr, "SDL could not open its virtual joystick");
+        SDL_JoystickUpdate();
         SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
         require(SDL_JoystickSetVirtualAxis(joystick, 0, -32768) == 0,
             "SDL could not set the virtual joystick axis");
         SDL_JoystickUpdate();
-        require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_CONTROLLER_AXIS &&
-            event.device_id == SDL_JoystickInstanceID(joystick) && event.control == 0 &&
-            std::fabs(event.value + 1.f) < .0001f,
-            "Joystick axis translation or normalization failed");
+        bool axis_seen = false;
+        for (int attempt = 0; attempt < 16 && !axis_seen; ++attempt) {
+            if (proteus_sdl2_poll_event(&event) != 1) break;
+            axis_seen = event.type == PROTEUS_INPUT_CONTROLLER_AXIS && event.control == 0 &&
+                event.device_id == SDL_JoystickInstanceID(joystick) &&
+                std::fabs(event.value + 1.f) < .0001f && event.action == PROTEUS_ACTION_NONE;
+        }
+        require(axis_seen, "Joystick axis translation or normalization failed");
         SDL_JoystickClose(joystick);
         SDL_JoystickDetachVirtual(virtual_device);
         SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);

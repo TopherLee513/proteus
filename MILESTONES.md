@@ -63,7 +63,8 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Verify native sample with files, controller and audio; prioritize PS3 system backend next.
 - [ ] Stabilize the Proteus-owned Godot-inspired math/value types, `Array`, `Dictionary`, `Variant`, component attachments, and Node2D/Node3D/NodeUI scene tree.
 - [ ] Validate `TextureRect`/`Button` SDL2 UI, WAV `AudioStreamPlayer`, optional MP3, and explicit unavailable `VideoStreamPlayer` behavior on Linux, Wii, Wii U, and PS3.
-- [ ] Load the Editor's bounded scene document in the runtime or generate equivalent build sources; demonstrate a controller-operable main menu without dropping unsupported resources.
+- [x] Add SDL keyboard and mapped controller action dispatch to SceneTree; focus and activate UI buttons, and use the path in the sample menu (host behavior tested; console hardware input remains unverified).
+- [ ] Load the Editor's bounded scene document in the runtime or generate equivalent build sources; validate a controller-operable main menu across target consoles without dropping unsupported resources.
 - [ ] Implement Wii U GamePad viewport rendering and input/audio routing. Scene metadata can author `WiiUGamePadViewport`; non-Wii-U package staging strips its subtree, but runtime DRC presentation is not implemented.
 - [x] Establish Lua as an optional SDK/application dependency and add a PS3 target compile/link probe; runtime integration and bindings remain open.
 
@@ -244,7 +245,7 @@ above do not close all of M1, M2, or M3.
 
 
 ## v0.0.3 — SDL2 target backend and portlibs registry
-- Use SDL2 for portable target lifecycle, window/rendering, input and audio; native graphics backends remain optional. The bridge now exposes a C event-polling API for keyboard, mouse, touch, GameController, and joystick events; window/rendering and audio remain separate work. Console presets enable it; bare builds can opt in with `-DPROTEUS_BUILD_SDL2=ON`. Do not inject SDL2 into unrelated projects.
+- Use SDL2 for portable target lifecycle, window/rendering, input and audio; native graphics backends remain optional. The bridge now exposes a C event-polling API for keyboard, mouse, touch, GameController, and joystick events, plus semantic navigation/accept actions. Full input profiles and platform-specific behavior remain open. Backend availability and readiness are tracked separately per feature and SDK. Console presets enable it; bare builds can opt in with `-DPROTEUS_BUILD_SDL2=ON`. Do not inject SDL2 into unrelated projects.
 - Keep host SDL2/ImGui separate. Prefer SDK/community SDL2 ports and preserve platform link dependencies and startup requirements.
 - Install CMake Find modules alongside toolchains. Prefer upstream config packages, then target pkg-config metadata where supported, then rooted header/library lookup. Use CMake built-in FindZLIB, FindPNG, FindJPEG, FindFreetype and FindThreads instead of duplicating them.
 - Track successful Workbench/CLI CMake installs per platform using install_manifest.txt; expose `proteus list-installed PLATFORM` and GUI Installed portlibs. Missing files are reported. Direct external installs are not automatically registered.

@@ -68,6 +68,68 @@ static std::string sample_asset(const char *name) {
 #endif
 }
 
+#if PROTEUS_TESTBED_HAS_UI
+static ProteusInputEvent scene_input_event(const SDL_Event& source) {
+    ProteusInputEvent event{};
+    switch (source.type) {
+    case SDL_KEYDOWN:
+    case SDL_KEYUP:
+        event.type = source.type == SDL_KEYDOWN ? PROTEUS_INPUT_KEY_DOWN : PROTEUS_INPUT_KEY_UP;
+        event.control = static_cast<int32_t>(source.key.keysym.scancode);
+        event.modifiers = static_cast<uint32_t>(source.key.keysym.mod);
+        event.value = source.key.repeat ? 1.0f : 0.0f;
+        event.action = proteus_sdl2_map_key_action(event.control);
+        break;
+    case SDL_MOUSEBUTTONDOWN:
+        event.type = PROTEUS_INPUT_MOUSE_BUTTON_DOWN;
+        event.control = source.button.button;
+        event.x = static_cast<float>(source.button.x);
+        event.y = static_cast<float>(source.button.y);
+        break;
+    case SDL_FINGERDOWN:
+        event.type = PROTEUS_INPUT_TOUCH_DOWN;
+        event.device_id = source.tfinger.touchId;
+        event.contact_id = source.tfinger.fingerId;
+        event.x = source.tfinger.x;
+        event.y = source.tfinger.y;
+        event.value = source.tfinger.pressure;
+        break;
+    case SDL_CONTROLLERBUTTONDOWN:
+        event.type = PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN;
+        event.device_id = source.cbutton.which;
+        event.control = source.cbutton.button;
+        event.value = 1.0f;
+        event.action = proteus_sdl2_map_controller_button_action(event.control);
+        break;
+    case SDL_JOYBUTTONDOWN:
+        event.type = PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN;
+        event.device_id = source.jbutton.which;
+        event.control = source.jbutton.button;
+        event.value = 1.0f;
+        event.action = source.jbutton.button == 0 ? PROTEUS_ACTION_ACCEPT
+            : source.jbutton.button == 1 ? PROTEUS_ACTION_CANCEL : PROTEUS_ACTION_NONE;
+        break;
+    case SDL_CONTROLLERAXISMOTION:
+        event.type = PROTEUS_INPUT_CONTROLLER_AXIS;
+        event.device_id = source.caxis.which;
+        event.control = source.caxis.axis;
+        event.value = static_cast<float>(source.caxis.value) / 32767.0f;
+        event.action = proteus_sdl2_map_controller_axis_action(event.control, source.caxis.value);
+        break;
+    case SDL_JOYAXISMOTION:
+        event.type = PROTEUS_INPUT_CONTROLLER_AXIS;
+        event.device_id = source.jaxis.which;
+        event.control = source.jaxis.axis;
+        event.value = static_cast<float>(source.jaxis.value) / 32767.0f;
+        event.action = proteus_sdl2_map_controller_axis_action(event.control, source.jaxis.value);
+        break;
+    default:
+        break;
+    }
+    return event;
+}
+#endif
+
 using Matrix4 = std::array<float, 16>;
 
 static Matrix4 multiply(const Matrix4 &a, const Matrix4 &b) {
@@ -331,10 +393,7 @@ int main(int argc, char **argv) {
 #if PROTEUS_TESTBED_HAS_UI
     std::unique_ptr<proteus::SceneTree> menu_tree;
     std::unique_ptr<proteus::Sdl2UiRenderer> ui_renderer;
-    proteus::Button *menu_start = nullptr;
-    proteus::Button *menu_exit = nullptr;
     bool menu_active = false;
-    int menu_focus = 0;
 #endif
     int network_open = 0;
     int failed = 0;
@@ -382,7 +441,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Window/input initialization failed: %s\n", SDL_GetError());
         return 1;
     }
-    if (argc <= 1 || options.sample || options.menu) {
+    if (argc <= 1 || options.sample) {
 #if PROTEUS_TESTBED_HAS_GFX3D && !PROTEUS_TESTBED_HAS_GLTF_IMPORT
         default_model_path = sample_asset("model.obj");
         options.model = default_model_path.c_str();
@@ -677,14 +736,13 @@ int main(int argc, char **argv) {
         start->text = "Start";
         start->position = proteus::make_vector2(280, 205);
         start->size = proteus::make_vector2(240, 58);
-        menu_start = start.get();
+        start->focused = true;
         start->pressed = [&]() { menu_active = false; observed_input = 1; };
         root->add_child(std::move(start));
         auto exit = std::make_unique<proteus::Button>("ExitButton");
         exit->text = "Exit";
         exit->position = proteus::make_vector2(280, 278);
         exit->size = proteus::make_vector2(240, 58);
-        menu_exit = exit.get();
         exit->pressed = [&]() { running = 0; observed_input = 1; };
         root->add_child(std::move(exit));
         menu_tree = std::make_unique<proteus::SceneTree>(std::move(root));
@@ -695,7 +753,6 @@ int main(int argc, char **argv) {
             failed = 1;
         } else {
             menu_active = true;
-            menu_start->hovered = true;
             printf("Sample main menu created from Proteus NodeUI, TextureRect, and Button nodes\n");
             if (menu_audio->autoplay) {
                 if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0 ||
@@ -710,6 +767,9 @@ int main(int argc, char **argv) {
 
     while (running) {
         while (SDL_PollEvent(&event)) {
+#if PROTEUS_TESTBED_HAS_UI
+            const ProteusInputEvent scene_event = scene_input_event(event);
+#endif
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE))
                 running = 0;
@@ -718,24 +778,10 @@ int main(int argc, char **argv) {
             if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_UP) pitch_offset -= 0.12f;
             if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_DOWN) pitch_offset += 0.12f;
 #if PROTEUS_TESTBED_HAS_UI
-            if (menu_active && event.type == SDL_KEYDOWN &&
-                (event.key.keysym.sym == SDLK_UP || event.key.keysym.sym == SDLK_DOWN)) {
-                menu_focus = 1 - menu_focus;
-                menu_start->hovered = menu_focus == 0;
-                menu_exit->hovered = menu_focus == 1;
-            }
-            if (menu_active && event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_RETURN)
-                (menu_focus == 0 ? menu_start : menu_exit)->pressed();
-            if (menu_active && event.type == SDL_MOUSEBUTTONDOWN)
-                menu_tree->pointer_down(proteus::make_vector2(static_cast<float>(event.button.x), static_cast<float>(event.button.y)));
-            if (menu_active && event.type == SDL_FINGERDOWN) {
+            if (menu_active && scene_event.type != PROTEUS_INPUT_NONE) {
                 int width = 800, height = 480;
                 SDL_GetRendererOutputSize(renderer, &width, &height);
-                menu_tree->pointer_down(proteus::make_vector2(event.tfinger.x * width, event.tfinger.y * height));
-            }
-            if (menu_active && event.type == SDL_JOYBUTTONDOWN) {
-                if (event.jbutton.button == 0) (menu_focus == 0 ? menu_start : menu_exit)->pressed();
-                else if (event.jbutton.button == 1) menu_exit->pressed();
+                menu_tree->dispatch_input(scene_event, proteus::make_vector2(static_cast<float>(width), static_cast<float>(height)));
             }
 #endif
             if (event.type == SDL_JOYDEVICEADDED && !joystick)

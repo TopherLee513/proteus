@@ -26,10 +26,22 @@ typedef enum ProteusInputEventType {
     PROTEUS_INPUT_TOUCH_MOVE = 14
 } ProteusInputEventType;
 
+/** Semantic actions shared by native adapters and UI scene dispatch. */
+typedef enum ProteusInputAction {
+    PROTEUS_ACTION_NONE = 0,
+    PROTEUS_ACTION_UP = 1,
+    PROTEUS_ACTION_DOWN = 2,
+    PROTEUS_ACTION_LEFT = 3,
+    PROTEUS_ACTION_RIGHT = 4,
+    PROTEUS_ACTION_ACCEPT = 5,
+    PROTEUS_ACTION_CANCEL = 6
+} ProteusInputAction;
+
 /**
- * Platform-neutral event payload. `control` is an SDL scancode, mouse button,
- * controller button, or controller axis according to `type`. Controller axis
- * `value` is normalized to [-1, 1] for axes; mouse coordinates are logical
+ * SDL2-backed event payload with portable semantic `action` values.
+ * `control` preserves the SDL scancode, mouse button, controller button, or
+ * controller axis according to `type`. Controller axis `value` is normalized
+ * to [-1, 1]; mouse coordinates are logical
  * pixels and touch coordinates are normalized to [0, 1]. Device IDs are
  * session-local SDL instance IDs, stable from add through remove. On touch
  * events `device_id` is the SDL touch ID and `contact_id` is the finger ID.
@@ -43,6 +55,7 @@ typedef struct ProteusInputEvent {
     float x;
     float y;
     int64_t contact_id;
+    uint32_t action;
 } ProteusInputEvent;
 
 #ifdef __cplusplus

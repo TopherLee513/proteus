@@ -35,6 +35,9 @@ properties["size"] = proteus::make_vector2(640, 360);
 `proteus/scene.hpp` adds `Node`, `Node2D`, `Node3D`, `NodeUI`, `Control`,
 `TextureRect`, and `Button`, with owned children, parent links, arbitrary
 `Component` attachments, and pointer/touch hit dispatch through `SceneTree`.
+`SceneTree::dispatch_input` also handles portable navigation and accept
+actions, tracks an initially focused button, and activates it from keyboard or
+mapped controller input. The SDL2 renderer highlights the focused button.
 `NodeUI` exposes logical-pixel `position`, `size`, custom minimum size,
 normalized left/top/right/bottom anchors, and pixel offsets; `Button::pressed` is
 a callback. The SDL2 UI renderer resolves anchors against its parent control or
@@ -44,9 +47,11 @@ the complete Godot node lifecycle.
 `Proteus::proteus-ui-sdl2` provides a renderer for `TextureRect` and `Button`.
 It loads image resources with the available SDL2_image port, draws button
 backgrounds and borders through SDL_Renderer, and draws labels through
-SDL2_ttf when present. `SceneTree::pointer_down` accepts coordinates supplied
-by SDL mouse/touch events or a controller cursor/selection system. The sample
-main menu is in `templates/proteus-game-testbed` and runs with `--menu`.
+SDL2_ttf when present. `SceneTree::pointer_down` accepts logical coordinates
+from SDL mouse or touch events. Controller selection uses semantic directional
+actions rather than a simulated pointer. The sample menu in
+`templates/proteus-game-testbed` adapts SDL keyboard, GameController, raw
+joystick, mouse, and touch events to the same SceneTree dispatch path.
 
 ```cpp
 auto root = std::make_unique<proteus::Control>("MainMenu");
@@ -105,7 +110,7 @@ renderer currently targets SDL_Renderer; there is not yet a native GX/GX2/RSX
 UI renderer or a verified accelerated renderer on every console. A compiled
 SDL2 target is not hardware validation.
 
-Next: validate the linked menu sample on Linux, Wii, Wii U, and PS3; add
-controller focus navigation and event-driven scene processing; implement a
+Next: validate the linked menu sample and live controller input on Linux, Wii,
+Wii U, and PS3; implement event-driven scene processing; implement a
 bounded runtime scene loader and render tests; then evaluate dedicated GX,
 GX2, and RSX UI adapters and per-target video codecs.
