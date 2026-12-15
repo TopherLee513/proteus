@@ -82,6 +82,11 @@ VPAD button/touch samples into display-selected SceneTree events. Wii U GX2
 display passes exist, but the scene tree is not yet drawn by a native GX2 UI
 renderer.
 
+`load_scene_json_file` uses the scene file's parent directory as the default
+resource root. Pass the project root explicitly when scene files live in a
+subdirectory but assets are resolved from the project root. The JSON-string
+loader continues to use only the caller-supplied resource root.
+
 `Node3D`, `MeshInstance3D`, `Camera3D`, and `DirectionalLight3D` instantiate as
 typed runtime nodes. `Node3D` scene properties `position` and `scale` are
 serialized as finite comma-separated triples, and `rotation_quaternion` as a

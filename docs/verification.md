@@ -1660,3 +1660,14 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   from PATH; no SDL2 `android-project` containing `SDLActivity.java` or
   matching Android Engine prefix was found. The template's API-35 APK command
   therefore cannot be exercised in this environment without those components.
+
+## File-based scene resource roots (2026-12-15)
+
+- `load_scene_json_file` now resolves relative media under the scene file's
+  parent directory when the caller omits a resource root. An explicit project
+  root still takes precedence. The host `scene_json_runtime_load` test covers
+  both paths; the JSON-string loader retains its explicit-root semantics. The
+  complete host Engine CTest suite passed 23/23 after this change.
+- The modified runtime loader compiled as `proteus-scene-json` for Wii and Wii
+  U with devkitPPC, and for PS3 with PPU GCC 7.2.0. These are module compile
+  results; the cross builds did not run the host parser test or link a game.

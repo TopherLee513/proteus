@@ -24,7 +24,11 @@ std::unique_ptr<Node> load_scene_json(const std::string& json,
                                       std::string& error,
                                       const std::string& resource_root = {});
 
-/** Read a bounded scene document from a file and load it with the same rules. */
+/** Read a bounded scene document from a file and load it with the same rules.
+ * If `resource_root` is empty, project-relative resources resolve from the
+ * scene file's parent directory. Pass a root explicitly to resolve them from
+ * the project root instead.
+ */
 std::unique_ptr<Node> load_scene_json_file(const std::string& path,
                                            std::string& error,
                                            const std::string& resource_root = {});

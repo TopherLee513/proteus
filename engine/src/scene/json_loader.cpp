@@ -348,7 +348,18 @@ std::unique_ptr<Node> load_scene_json_file(const std::string& path, std::string&
         error = "Could not read scene document: " + path;
         return {};
     }
-    return load_scene_json(json, error, resource_root);
+    std::string effective_root = resource_root;
+    if (effective_root.empty()) {
+        const auto separator = path.find_last_of("/\\");
+        if (separator != std::string::npos) {
+            // Preserve filesystem roots (POSIX `/` and Windows `C:\\`).
+            if (separator == 0) effective_root = path.substr(0, 1);
+            else if (separator == 2 && path.size() > 2 && path[1] == ':')
+                effective_root = path.substr(0, 3);
+            else effective_root = path.substr(0, separator);
+        }
+    }
+    return load_scene_json(json, error, effective_root);
 }
 
 } // namespace proteus

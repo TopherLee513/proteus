@@ -1,6 +1,8 @@
 #include <proteus/scene_json.hpp>
 
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 
@@ -139,6 +141,28 @@ int main() {
         const auto malformed_id = load(R"({"schema_version":1,"root":{"type":"Node","name":"Root","id":"not-a-uuid"}})", error);
         require(!malformed_id && error.find("UUID") != std::string::npos,
             "Malformed scene editor ID was accepted");
+        const auto resource_dir = std::filesystem::current_path() / "scene-json-resource-root-test";
+        std::filesystem::create_directories(resource_dir / "scenes");
+        const auto scene_path = resource_dir / "scenes" / "main.scene.json";
+        {
+            std::ofstream scene_file(scene_path, std::ios::binary);
+            scene_file << R"({"schema_version":1,"root":{"type":"Control","name":"Root","children":[{"type":"TextureRect","name":"Logo","texture":"assets/logo.png"}]}})";
+            require(static_cast<bool>(scene_file), "Could not create file-based scene fixture");
+        }
+        auto file_scene = proteus::load_scene_json_file(scene_path.string(), error);
+        const auto* file_texture = file_scene && !file_scene->children().empty()
+            ? dynamic_cast<const proteus::TextureRect*>(file_scene->children()[0].get()) : nullptr;
+        require(file_texture && file_texture->texture_path ==
+                (resource_dir / "scenes" / "assets" / "logo.png").string(),
+            "File-based scene resources did not default to the scene directory");
+        auto override_scene = proteus::load_scene_json_file(scene_path.string(), error,
+            (resource_dir / "project").string());
+        const auto* override_texture = override_scene && !override_scene->children().empty()
+            ? dynamic_cast<const proteus::TextureRect*>(override_scene->children()[0].get()) : nullptr;
+        require(override_texture && override_texture->texture_path ==
+                (resource_dir / "project" / "assets" / "logo.png").string(),
+            "Explicit scene resource root was not preserved");
+        std::filesystem::remove_all(resource_dir);
         const std::string oversized(16u * 1024u * 1024u + 1u, ' ');
         const auto too_large = load(oversized, error);
         require(!too_large && error.find("16 MiB") != std::string::npos,
