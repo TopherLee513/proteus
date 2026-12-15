@@ -119,6 +119,9 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "Node") return std::make_unique<Node>(name);
     if (type == "Node2D") return std::make_unique<Node2D>(name);
     if (type == "Node3D") return std::make_unique<Node3D>(name);
+    if (type == "MeshInstance3D") return std::make_unique<MeshInstance3D>(name);
+    if (type == "Camera3D") return std::make_unique<Camera3D>(name);
+    if (type == "DirectionalLight3D") return std::make_unique<DirectionalLight3D>(name);
     if (type == "Control") return std::make_unique<Control>(name);
     if (type == "WiiUGamePadViewport") return std::make_unique<WiiUGamePadViewport>(name);
     if (type == "TextureRect") return std::make_unique<TextureRect>(name);
@@ -180,6 +183,22 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
             parse_components(*rotation, value, 1, "rotation", name);
             node2d->rotation = value[0];
         }
+    }
+    if (auto* node3d = dynamic_cast<Node3D*>(node.get())) {
+        float position[3]{};
+        float scale[3]{1, 1, 1};
+        float rotation[4]{0, 0, 0, 1};
+        load_vector(node->properties, "position", position, name);
+        load_vector(node->properties, "scale", scale, name);
+        load_vector(node->properties, "rotation_quaternion", rotation, name);
+        node3d->transform = transform_from_trs(
+            {position[0], position[1], position[2]},
+            {rotation[0], rotation[1], rotation[2], rotation[3]},
+            {scale[0], scale[1], scale[2]});
+    }
+    if (auto* mesh = dynamic_cast<MeshInstance3D*>(node.get())) {
+        if (const auto* path = property(node->properties, "mesh"))
+            mesh->mesh_path = resolve_resource(resource_root, *path, name, "mesh");
     }
     if (auto* ui = dynamic_cast<NodeUI*>(node.get())) {
         float position[2]{};

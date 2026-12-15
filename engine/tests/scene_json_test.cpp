@@ -30,7 +30,9 @@ int main() {
               {"type":"AudioStreamPlayer","name":"Music","stream":"assets/music.wav",
                "autoplay":"true","looping":"false","output_route":"main"},
               {"type":"VideoStreamPlayer","name":"Intro","stream":"assets/intro.mp4"},
-              {"type":"Label","name":"Title","text":"Proteus Game","position":"12,300","size":"200,32"}
+              {"type":"Label","name":"Title","text":"Proteus Game","position":"12,300","size":"200,32"},
+              {"type":"Node3D","name":"Transform","position":"4,5,6","scale":"2,3,4","rotation_quaternion":"0,0,0.70710678,0.70710678"},
+              {"type":"MeshInstance3D","name":"Mesh","mesh":"assets/sample.glb","position":"1,2,3"}
             ]
           }
         })json";
@@ -42,7 +44,7 @@ int main() {
         auto* root_ui = dynamic_cast<proteus::NodeUI*>(root.get());
         require(root_ui && root_ui->size.x == 640 && root_ui->size.y == 480,
             "Root Control geometry was not loaded");
-        require(root->children().size() == 5, "Scene child count changed");
+        require(root->children().size() == 7, "Scene child count changed");
         require(root->editor_id == "00000000-0000-4000-8000-000000000001" &&
                 root->children()[0]->editor_id == "00000000-0000-4000-8000-000000000002",
             "Stable editor node IDs were not preserved by the runtime loader");
@@ -75,6 +77,21 @@ int main() {
         auto* label = dynamic_cast<proteus::Label*>(root->children()[4].get());
         require(label && label->text == "Proteus Game" && label->position.x == 12 &&
                 label->size.y == 32, "Label properties were not loaded");
+        auto* transformed = dynamic_cast<proteus::Node3D*>(root->children()[5].get());
+        require(transformed && transformed->transform.origin.x == 4 &&
+                transformed->transform.origin.y == 5 && transformed->transform.origin.z == 6 &&
+                transformed->transform.basis.rows[0].x < .001f &&
+                transformed->transform.basis.rows[0].y > 1.99f &&
+                transformed->transform.basis.rows[1].x < -2.99f &&
+                transformed->transform.basis.rows[1].y < .001f &&
+                transformed->transform.basis.rows[2].z == 4,
+            "Node3D position, quaternion rotation, or scale was not instantiated");
+        auto* mesh = dynamic_cast<proteus::MeshInstance3D*>(root->children()[6].get());
+        require(mesh && mesh->class_name() == std::string("MeshInstance3D") &&
+                mesh->mesh_path == "/project/assets/sample.glb" &&
+                mesh->transform.origin.x == 1 && mesh->transform.origin.y == 2 &&
+                mesh->transform.origin.z == 3,
+            "MeshInstance3D type, resource reference, or transform was not preserved");
 
         const auto multi_display = load(R"({"schema_version":1,"root":{"type":"Control","name":"Root","children":[{"type":"WiiUGamePadViewport","name":"DRC","size":"854,480","children":[{"type":"Button","name":"Inventory","position":"12,16","size":"96,40"}]}]}})", error);
         require(multi_display && multi_display->children().size() == 1 &&

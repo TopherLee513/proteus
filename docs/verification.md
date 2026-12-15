@@ -1591,3 +1591,16 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
 - No Wii U audio link/runtime or physical speaker test was run.
 - Next step: validate device mix layout against the exact SDL/WUT backend
   revision, then add a native WAV playback adapter and link/runtime probe.
+
+## Runtime Node3D scene transforms (2026-12-15)
+
+- The Engine scene loader now instantiates `Node3D`, `MeshInstance3D`,
+  `Camera3D`, and `DirectionalLight3D`. Position, scale, and quaternion
+  rotation are composed into `Transform3D`; mesh paths resolve beneath the
+  project resource root and reject traversal.
+- `scene_json_runtime_load` passed with a rotated, non-uniformly scaled node
+  and a project-relative mesh reference. Full Engine CTest passed 21/21.
+- `proteus-gui` rebuilt with the 3D Inspector controls, and
+  `project_manifest` passed. Wii Engine libraries rebuilt with devkitPPC 16.2.
+  This validates parser behavior and compilation only; scene-node rendering,
+  parent transform propagation, and interactive Editor input remain open.

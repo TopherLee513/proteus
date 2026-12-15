@@ -237,6 +237,7 @@ See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for p
 - [x] Add Scene Inspector move-up/down and indent/outdent operations with index-path tracking; host tests cover reorder, reparent in/out, and root rejection.
 - [x] Add persistent UUID node IDs with legacy-scene migration and runtime preservation; manager and Engine parser tests cover identity, uniqueness, and round-trip.
 - [ ] Define serialized transforms and resource ownership for each node family, and add crash-safe dirty-state recovery; interactive editor validation remains open.
+- [x] Serialize Node3D position, scale, and quaternion rotation in schema-v1 string properties; runtime instantiation and Editor Inspector controls now cover Node3D, MeshInstance3D, Camera3D, and DirectionalLight3D. Runtime parser test covers TRS composition; model/resource-reference ownership and visual Editor validation remain open.
 - [ ] Add Engine-side scene instantiation, resource ownership/lifecycle, and renderer-backed viewport preview after runtime contracts are defined.
 - [ ] Validate create/save/reopen and malformed-scene diagnostics interactively; run schema and parser checks on the host.
 

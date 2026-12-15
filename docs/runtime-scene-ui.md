@@ -82,6 +82,15 @@ VPAD button/touch samples into display-selected SceneTree events. Wii U GX2
 display passes exist, but the scene tree is not yet drawn by a native GX2 UI
 renderer.
 
+`Node3D`, `MeshInstance3D`, `Camera3D`, and `DirectionalLight3D` instantiate as
+typed runtime nodes. `Node3D` scene properties `position` and `scale` are serialized as finite
+comma-separated triples, and `rotation_quaternion` as a finite `(x,y,z,w)`
+quadruple. The runtime instantiates these values into its `Transform3D` basis
+and origin. The Editor Inspector exposes the same fields for `Node3D`,
+`MeshInstance3D`, `Camera3D`, and `DirectionalLight3D`. This is local TRS data;
+parent transform propagation, Euler editing, resource ownership, and rendered
+3D scene-node integration are still pending.
+
 The project initializer writes a runtime-loadable UI scene using `Control`,
 `TextureRect`, `AudioStreamPlayer`, `Label`, and `Button`, with `texture` and
 `stream` resource fields matching the runtime parser. When scene JSON, SDL UI,

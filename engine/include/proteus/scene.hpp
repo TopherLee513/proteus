@@ -89,6 +89,33 @@ public:
     Transform3D transform;
 };
 
+/** Scene node reserved for mesh resource instances and local TRS data. */
+class MeshInstance3D : public Node3D {
+public:
+    using Node3D::Node3D;
+    const char* class_name() const override { return "MeshInstance3D"; }
+    std::string mesh_path;
+};
+
+/** Scene camera node; projection is authored independently from its transform. */
+class Camera3D : public Node3D {
+public:
+    using Node3D::Node3D;
+    const char* class_name() const override { return "Camera3D"; }
+    real_t field_of_view_degrees = 75;
+    real_t near_plane = 0.05f;
+    real_t far_plane = 4000;
+};
+
+/** Directional light node with a portable color and intensity description. */
+class DirectionalLight3D : public Node3D {
+public:
+    using Node3D::Node3D;
+    const char* class_name() const override { return "DirectionalLight3D"; }
+    Color color{};
+    real_t energy = 1;
+};
+
 /** UI node data. Coordinates and sizes are in logical pixels. */
 class NodeUI : public Node {
 public:

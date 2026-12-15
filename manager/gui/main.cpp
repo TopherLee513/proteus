@@ -42,6 +42,16 @@ bool edit_vec2(const char* label, std::string& serialized) {
     return true;
 }
 
+bool edit_vec3(const char* label, std::string& serialized) {
+    float values[3]{};
+    std::sscanf(serialized.c_str(), "%f,%f,%f", &values[0], &values[1], &values[2]);
+    if (!ImGui::InputFloat3(label, values, "%.2f")) return false;
+    char buffer[128];
+    std::snprintf(buffer, sizeof(buffer), "%.3f,%.3f,%.3f", values[0], values[1], values[2]);
+    serialized = buffer;
+    return true;
+}
+
 bool edit_vec4(const char* label, std::string& serialized) {
     float values[4]{};
     std::sscanf(serialized.c_str(), "%f,%f,%f,%f", &values[0], &values[1], &values[2], &values[3]);
@@ -1005,6 +1015,13 @@ int main() {
                                     ImGui::TextDisabled("Anchors are normalized to the parent control; offsets use pixels.");
                                     ImGui::TreePop();
                                 }
+                            }
+                            if (node->type == "Node3D" || node->type == "MeshInstance3D" ||
+                                node->type == "Camera3D" || node->type == "DirectionalLight3D") {
+                                if (edit_vec3("Position", node->properties["position"])) markSceneChanged();
+                                if (edit_vec3("Scale", node->properties["scale"])) markSceneChanged();
+                                if (edit_vec4("Rotation quaternion (x,y,z,w)", node->properties["rotation_quaternion"])) markSceneChanged();
+                                ImGui::TextDisabled("Rotation is stored as a quaternion; the default is identity.");
                             }
                             if (node->type == "WiiUGamePadViewport") {
                                 ImGui::TextDisabled("Wii U only: this subtree is omitted from non-Wii U exports.");
