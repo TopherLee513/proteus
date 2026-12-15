@@ -1116,10 +1116,23 @@ int main() {
                                 ImGui::TextDisabled("Rotation is stored as a quaternion; the default is identity.");
                             }
                             if (node->type == "Camera3D") {
-                                editSceneFloat("Field of view (degrees)", "field_of_view_degrees", 75.0f);
+                                auto& projection = node->properties["projection"];
+                                if (projection.empty()) projection = "perspective";
+                                const char* projectionModes[] = {"perspective", "orthographic"};
+                                int projectionMode = projection == "orthographic" ? 1 : 0;
+                                if (ImGui::Combo("Projection", &projectionMode,
+                                        projectionModes, 2)) {
+                                    projection = projectionModes[projectionMode];
+                                    markSceneChanged();
+                                }
+                                if (projectionMode == 0)
+                                    editSceneFloat("Field of view (degrees)",
+                                        "field_of_view_degrees", 75.0f);
+                                else
+                                    editSceneFloat("Orthographic size", "orthographic_size", 10.0f);
                                 editSceneFloat("Near plane", "near_plane", 0.05f);
                                 editSceneFloat("Far plane", "far_plane", 4000.0f);
-                                ImGui::TextDisabled("Perspective camera looks along local -Z. First visible Camera3D drives scene rendering.");
+                                ImGui::TextDisabled("Camera looks along local -Z. First visible Camera3D drives scene rendering.");
                             }
                             if (node->type == "WiiUGamePadViewport") {
                                 ImGui::TextDisabled("Wii U only: this subtree is omitted from non-Wii U exports.");

@@ -1735,3 +1735,16 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   results: `proteus-gfx-sdl2` compiled for Wii, Wii U, and PS3 in the existing
   SDK build trees. These are static-library compile checks; no console sample
   was linked or run for this change.
+
+## Orthographic Camera3D projection (2026-12-15)
+
+- Runtime `Camera3D` now selects perspective (default) or orthographic
+  projection. Orthographic cameras use a validated positive vertical
+  `orthographic_size`; JSON loading rejects unknown modes and invalid sizes.
+  The Editor Inspector shows a projection selector and the matching projection
+  size control.
+- Rebuilt the scene loader and renderer tests. `scene_json_runtime_load`,
+  `scene_gltf_render` (including an orthographic software-raster image check),
+  and `scene_gltf_depth` passed 3/3; the full Engine suite passed 23/23. The
+  `proteus-gui` target rebuilt successfully. Console camera rendering remains
+  compile-only and unverified at runtime.

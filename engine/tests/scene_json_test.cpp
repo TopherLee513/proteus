@@ -99,6 +99,19 @@ int main() {
         require(camera && camera->field_of_view_degrees == 60 && camera->near_plane == .1f &&
                 camera->far_plane == 200 && camera->transform.origin.z == 2,
             "Camera3D transform or perspective values were not instantiated");
+        auto orthographic = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","children":[{"type":"Camera3D","name":"MapCamera","projection":"orthographic","orthographic_size":"24","near_plane":"0.2","far_plane":"500"}]}})", error);
+        require(orthographic != nullptr, error.c_str());
+        auto* map_camera = dynamic_cast<proteus::Camera3D*>(orthographic->children()[0].get());
+        require(map_camera && map_camera->projection == proteus::Camera3DProjection::Orthographic &&
+                map_camera->orthographic_size == 24 && map_camera->near_plane == .2f &&
+                map_camera->far_plane == 500,
+            "Camera3D orthographic projection settings were not instantiated");
+        auto invalid_projection = load(R"({"schema_version":1,"root":{"type":"Camera3D","name":"BadCamera","projection":"fisheye"}})", error);
+        require(invalid_projection == nullptr && error.find("unknown projection mode") != std::string::npos,
+            "Camera3D accepted an unknown projection mode");
+        auto invalid_orthographic = load(R"({"schema_version":1,"root":{"type":"Camera3D","name":"BadCamera","projection":"orthographic","orthographic_size":"0"}})", error);
+        require(invalid_orthographic == nullptr && error.find("invalid projection values") != std::string::npos,
+            "Camera3D accepted a non-positive orthographic size");
 
         auto hierarchy = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","position":"1,0,0","rotation_quaternion":"0,0,0.70710678,0.70710678","children":[{"type":"Node3D","name":"Parent","scale":"2,2,2","children":[{"type":"MeshInstance3D","name":"Child","position":"1,0,0"}]}]}})", error);
         require(hierarchy != nullptr, error.c_str());

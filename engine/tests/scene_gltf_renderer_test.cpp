@@ -117,6 +117,19 @@ int main() {
                 pixels.data(), surface->w * 4) == 0, SDL_GetError());
         require(pixels != close_camera_pixels,
             "Camera3D transform did not change the projected glTF output");
+        main_camera->projection = proteus::Camera3DProjection::Orthographic;
+        main_camera->orthographic_size = 2.0f;
+        require(proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+                renderer.draw(root, error), error.c_str());
+        SDL_RenderPresent(native_renderer);
+        require(SDL_RenderReadPixels(native_renderer, nullptr, SDL_PIXELFORMAT_RGBA32,
+                pixels.data(), surface->w * 4) == 0, SDL_GetError());
+        require(pixels != close_camera_pixels,
+            "Orthographic Camera3D did not produce a distinct projected image");
+        main_camera->orthographic_size = 0;
+        require(!renderer.draw(root, error) && error.find("orthographic size") != std::string::npos,
+            "Camera3D renderer accepted an invalid orthographic size");
+        main_camera->projection = proteus::Camera3DProjection::Perspective;
 
         const auto fixture_dir = std::filesystem::temp_directory_path() /
             "proteus-sdl-depth-fallback";

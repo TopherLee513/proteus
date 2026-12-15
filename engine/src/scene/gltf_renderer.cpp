@@ -89,12 +89,15 @@ bool inverse_affine(const Matrix4& matrix, Matrix4& inverse) {
 
 bool make_camera_view_projection(const Camera3D& camera, float aspect, Matrix4& result,
                                  std::string& error) {
-    if (!std::isfinite(aspect) || aspect <= 0 ||
-        !std::isfinite(camera.field_of_view_degrees) || camera.field_of_view_degrees <= 0 ||
-        camera.field_of_view_degrees >= 180 || !std::isfinite(camera.near_plane) ||
+    if (camera.projection != Camera3DProjection::Perspective &&
+        camera.projection != Camera3DProjection::Orthographic) {
+        error = "Camera3D has an unknown projection mode";
+        return false;
+    }
+    if (!std::isfinite(aspect) || aspect <= 0 || !std::isfinite(camera.near_plane) ||
         !std::isfinite(camera.far_plane) || camera.near_plane <= 0 ||
         camera.far_plane <= camera.near_plane) {
-        error = "Camera3D has invalid perspective or clipping-plane values";
+        error = "Camera3D has invalid viewport or clipping-plane values";
         return false;
     }
     Matrix4 view{};
@@ -102,16 +105,36 @@ bool make_camera_view_projection(const Camera3D& camera, float aspect, Matrix4& 
         error = "Camera3D global transform is singular and cannot define a view";
         return false;
     }
-    constexpr float degrees_to_radians = 0.01745329251994329577f;
-    const float focal = 1.0f / std::tan(camera.field_of_view_degrees * degrees_to_radians * 0.5f);
+    Matrix4 projection{};
     const float near_plane = camera.near_plane;
     const float far_plane = camera.far_plane;
-    Matrix4 projection{};
-    projection[0] = focal / aspect;
-    projection[5] = focal;
-    projection[10] = (far_plane + near_plane) / (near_plane - far_plane);
-    projection[11] = -1.0f;
-    projection[14] = (2.0f * far_plane * near_plane) / (near_plane - far_plane);
+    if (camera.projection == Camera3DProjection::Perspective) {
+        if (!std::isfinite(camera.field_of_view_degrees) ||
+            camera.field_of_view_degrees <= 0 || camera.field_of_view_degrees >= 180) {
+            error = "Camera3D has an invalid field of view";
+            return false;
+        }
+        constexpr float degrees_to_radians = 0.01745329251994329577f;
+        const float focal = 1.0f / std::tan(
+            camera.field_of_view_degrees * degrees_to_radians * 0.5f);
+        projection[0] = focal / aspect;
+        projection[5] = focal;
+        projection[10] = (far_plane + near_plane) / (near_plane - far_plane);
+        projection[11] = -1.0f;
+        projection[14] = (2.0f * far_plane * near_plane) / (near_plane - far_plane);
+    } else {
+        if (!std::isfinite(camera.orthographic_size) || camera.orthographic_size <= 0) {
+            error = "Camera3D has an invalid orthographic size";
+            return false;
+        }
+        const float half_height = camera.orthographic_size * 0.5f;
+        const float half_width = half_height * aspect;
+        projection[0] = 1.0f / half_width;
+        projection[5] = 1.0f / half_height;
+        projection[10] = -2.0f / (far_plane - near_plane);
+        projection[14] = -(far_plane + near_plane) / (far_plane - near_plane);
+        projection[15] = 1.0f;
+    }
     result = multiply(projection, view);
     error.clear();
     return true;

@@ -100,11 +100,14 @@ public:
 };
 
 /** Scene camera node; projection is authored independently from its transform. */
+enum class Camera3DProjection { Perspective, Orthographic };
 class Camera3D : public Node3D {
 public:
     using Node3D::Node3D;
     const char* class_name() const override { return "Camera3D"; }
+    Camera3DProjection projection = Camera3DProjection::Perspective;
     real_t field_of_view_degrees = 75;
+    real_t orthographic_size = 10;
     real_t near_plane = 0.05f;
     real_t far_plane = 4000;
 };
