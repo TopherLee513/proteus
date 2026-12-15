@@ -204,6 +204,7 @@ runtime support.
 - [x] Expose mapped controller open/close, stable instance-ID query, sensor capability query, and sensor enable calls. Linux virtual-controller test verifies lifecycle and explicit unsupported-sensor reporting; real sensor activation remains unverified.
 - [x] Expose basic SDL controller rumble capability and duration calls; Linux virtual-controller test verifies absent output is reported unsupported. Physical haptic strength/timing remain unverified.
 - [x] Add an SDL-independent C action-map evaluator with device/control/modifier filters, ordered bindings, normalized axis dead zones, scale and invert; integrate remapped navigation/accept actions into SceneTree. Linux unit tests and an installed-package consumer cover matching, releases, dead zones, invalid input, and C/C++ linking; persistence and Editor profile controls remain open.
+- [x] Add an optional Android NDK sensor adapter for accelerometer and gyroscope queues, availability, sampling, and samples with explicit nanosecond monotonic timestamps. NDK arm64 compile/link passes; batching is explicitly unsupported at API 24, and device sensor delivery and coordinate transforms remain unverified.
 
 See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for platform capability notes and API references.
 

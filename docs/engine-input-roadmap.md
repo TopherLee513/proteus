@@ -42,6 +42,19 @@ use bindings to remap keyboard/controller navigation and accept input; mouse
 and touch still use pointer dispatch. Bindings are not yet persisted or exposed
 in the Editor.
 
+Android builds can opt into `Proteus::proteus-input-android` (enabled by
+default under the Android NDK toolchain). Its separate C header,
+`proteus/input_android.h`, provides an `ALooper`-backed event queue for the
+accelerometer and gyroscope. The application owns and pumps the looper; queue
+reads yield sensor IDs, xyz values, and Android monotonic timestamps in
+nanoseconds. Acceleration uses m/s^2 and angular velocity uses radians/second.
+This keeps Android's clock units explicit instead of squeezing them into the
+SDL millisecond field. Availability and sampling calls compile/link with NDK
+r25b for arm64-v8a; no phone or emulator sensor stream has been tested and no
+coordinate-system transform or permission/lifecycle integration is provided.
+Sampling uses API 24-compatible enable/rate calls; nonzero event batching is
+reported unsupported at the current minimum Android API.
+
 The audio C API currently opens one SDL_mixer device and plays one WAV or MP3
 at a time. It has no bus mixer, spatial audio, independent output routes, or
 controller speaker path. Wii U TV/GamePad display presentation is not in the

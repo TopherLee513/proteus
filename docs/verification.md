@@ -1172,3 +1172,24 @@ binding persistence and Editor controls remain future work.
 - Host `scene_input_dispatch` tests remapped down and accept behavior. The
   `proteus-scene` library, including its new input dependency, builds for Wii,
   Wii U, and PS3; those are compile checks only.
+
+## Android NDK motion-sensor adapter (2026-12-15)
+
+Added the optional `Proteus::proteus-input-android` target and C API in
+`proteus/input_android.h`. The adapter attaches to an application-owned
+`ALooper`, reports accelerometer/gyroscope availability, registers a requested
+sampling interval, and reads bounded sample batches. Nonzero batching latency
+is explicitly unsupported at the current Android API floor. Samples
+preserve the NDK sensor handle and nanosecond timestamp; acceleration is in
+m/s^2 and angular velocity in radians/second. Android's sensor clock is kept
+separate from `ProteusInputEventV2.timestamp_ms`.
+
+- Reconfigured the existing Android arm64-v8a NDK r25b Engine build with
+  `-DPROTEUS_ENGINE_BUILD_ANDROID_INPUT=ON` and built
+  `proteus-input-android`; NDK Clang compiled both the adapter and its
+  dependency, then linked both static archives.
+- Compiled a C-language API consumer and linked it into an arm64-v8a Android
+  executable against the installed NDK API 24 stubs and the NDK `libandroid` link stub.
+- Sensor delivery, looper integration in an application, device orientation
+  transforms, background lifecycle, emulator behavior, and APK packaging are
+  unverified. This is compile/link evidence only.
