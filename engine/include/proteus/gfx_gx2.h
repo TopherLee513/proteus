@@ -35,7 +35,9 @@ ProteusGfxGx2Result proteus_gfx_gx2_wiiu_display_size(
 
 /** Begin a WHBGfx frame. The application owns WHBGfxInit/Shutdown and ProcUI
  * lifecycle handling. Call begin_display/end_display for each output rendered
- * this frame, then end_frame once after all display passes.
+ * this frame, then end_frame once after all display passes. A WHBGfx frame
+ * cannot overlap an offscreen render-target pass because this API does not
+ * save and restore GX2 color/depth bindings.
  */
 ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_frame(void);
 /** Bind and clear the selected WHBGfx TV or GamePad color/depth buffers. The
@@ -165,8 +167,10 @@ ProteusGfxGx2Result proteus_gfx_gx2_render_target_create(
     uint32_t width, uint32_t height, ProteusGfxGx2RenderTarget **target_out);
 void proteus_gfx_gx2_render_target_destroy(ProteusGfxGx2RenderTarget *target);
 /** Bind the target color/depth surfaces, set matching viewport/scissor, and
- * clear color plus depth. This changes global GX2 state. Call end before
- * sampling; then explicitly bind the desired display color/depth buffers.
+ * clear color plus depth. This changes global GX2 state. Offscreen passes
+ * cannot overlap a WHBGfx frame or another offscreen pass. Call end before
+ * sampling; then begin a WHBGfx frame or explicitly bind the desired display
+ * color/depth buffers.
  */
 ProteusGfxGx2Result proteus_gfx_gx2_render_target_begin(
     ProteusGfxGx2RenderTarget *target, const float clear_rgba[4]);

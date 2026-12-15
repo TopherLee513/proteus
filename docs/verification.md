@@ -1376,12 +1376,21 @@ responsible for WHBGfx and ProcUI initialization/lifecycle, scene selection,
 input routing and audio routing. The new API is not yet connected to
 `WiiUGamePadViewport` scene traversal.
 
+The GX2 adapter now rejects overlapping offscreen render-target and WHBGfx
+display passes before changing global render bindings. The APIs do not yet save
+and restore nested color/depth state, so an offscreen pass must complete before
+`wiiu_begin_frame`; callers can then sample its texture in TV/GamePad passes.
+
 - Configured a fresh Wii U build with `PROTEUS_ENGINE_BUILD_GX2_RENDERER=ON`,
   `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON`, and `PROTEUS_ENGINE_ENABLE_GLTF=OFF`
   (the default glTF FetchContent source was unavailable without network access).
   devkitPPC GCC/G++ 16.2.0 compiled and linked
   `proteus_gx2_geometry_link_probe.elf`, which references the display size,
   frame and pass APIs.
+- Rebuilt and installed the Engine with the transition guards, then configured
+  and linked `tests/console-render` as an independent Wii U C/C++ consumer. Its
+  probe references the public render-target and display APIs from both
+  languages; both outputs are 32-bit big-endian PowerPC ELF executables.
 - No target or emulator execution was performed. TV/DRC scanout, frame pacing,
   ProcUI suspension/reacquisition, and rendering pixels remain unverified.
 

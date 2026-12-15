@@ -1,5 +1,7 @@
 #include <proteus/gfx_gx2.h>
 
+extern "C" int proteus_gx2_external_c_abi_link(void);
+
 int main() {
     auto * volatile create_target = &proteus_gfx_gx2_render_target_create;
     auto * volatile destroy_target = &proteus_gfx_gx2_render_target_destroy;
@@ -8,5 +10,5 @@ int main() {
     auto * volatile target_texture = &proteus_gfx_gx2_render_target_texture;
     auto * volatile target_memory = &proteus_gfx_gx2_render_target_memory_bytes;
     return !create_target || !destroy_target || !begin_target || !end_target ||
-           !target_texture || !target_memory;
+           !target_texture || !target_memory || !proteus_gx2_external_c_abi_link();
 }

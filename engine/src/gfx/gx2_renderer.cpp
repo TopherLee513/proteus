@@ -1,4 +1,5 @@
 #include <proteus/gfx_gx2.h>
+#include "gx2_state.hpp"
 
 #include <gx2/draw.h>
 #include <gx2/enum.h>
@@ -178,7 +179,12 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_display_size(
 }
 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_frame(void) {
-    if (wiiu_frame_open || wiiu_display_open) return PROTEUS_GFX_GX2_INVALID_STATE;
+    // A WHBGfx frame owns the display color/depth bindings. Starting one while
+    // an offscreen pass is active would make the later end call invalidate the
+    // wrong surface or leave the display pass with an unexpected target.
+    if (!proteus::gfx::gx2::can_begin_wiiu_frame(
+            wiiu_frame_open, wiiu_display_open, active_render_target != nullptr))
+        return PROTEUS_GFX_GX2_INVALID_STATE;
     WHBGfxBeginRender();
     wiiu_frame_open = true;
     return PROTEUS_GFX_GX2_OK;
@@ -186,7 +192,9 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_frame(void) {
 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_display(
     ProteusGfxGx2WiiUDisplay display, const float clear_rgba[4]) {
-    if (!wiiu_frame_open || wiiu_display_open) return PROTEUS_GFX_GX2_INVALID_STATE;
+    if (!proteus::gfx::gx2::can_begin_wiiu_display(
+            wiiu_frame_open, wiiu_display_open, active_render_target != nullptr))
+        return PROTEUS_GFX_GX2_INVALID_STATE;
     if (!clear_rgba || (display != PROTEUS_GFX_GX2_WIIU_TV &&
                         display != PROTEUS_GFX_GX2_WIIU_GAMEPAD))
         return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
@@ -470,7 +478,12 @@ extern "C" void proteus_gfx_gx2_render_target_destroy(ProteusGfxGx2RenderTarget 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_render_target_begin(
     ProteusGfxGx2RenderTarget *target, const float clear_rgba[4]) {
     if (!target || !clear_rgba) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
-    if (active_render_target) return PROTEUS_GFX_GX2_UNSUPPORTED;
+    // Offscreen targets and WHBGfx display passes both mutate global GX2
+    // color/depth bindings. The current API has no stack to restore nested
+    // surfaces, so reject the transition before changing GPU state.
+    if (!proteus::gfx::gx2::can_begin_render_target(
+            wiiu_frame_open, wiiu_display_open, active_render_target != nullptr))
+        return PROTEUS_GFX_GX2_INVALID_STATE;
     for (unsigned i = 0; i < 4; ++i)
         if (!std::isfinite(clear_rgba[i])) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     GX2SetColorBuffer(&target->color, GX2_RENDER_TARGET_0);
