@@ -77,6 +77,19 @@ attempting output. The adapter compiles and links against the installed PS3Dev
 rumble has been verified on hardware. Port initialization remains the
 application's responsibility.
 
+GameCube and Wii builds with libogc detected can enable the native
+`Proteus::proteus-input-pad` target. It scans all four PAD channels once per
+call, reports per-channel held/pressed/released controls, normalized sticks,
+analog trigger values and basic motor rumble. Wii builds also enable
+`Proteus::proteus-input-wpad`: it reports remote and supported Classic/Nunchuk
+button masks, calibrated extension sticks/triggers, libogc gravity/orientation
+values, IR position/validity, expansion type and battery code, plus rumble.
+Applications own PAD/WPAD initialization; WPAD data-format selection is an
+explicit API call. The channel scans compile and link against libogc for Wii
+and GameCube, but pairing, sensor units/orientation, IR calibration, expansion
+behavior, rumble, battery interpretation and hardware execution remain
+unverified. WPAD speaker control and streamed speaker audio are not included.
+
 The audio C API currently opens one SDL_mixer device and plays one WAV or MP3
 at a time. It has no bus mixer, spatial audio, independent output routes, or
 controller speaker path. Wii U TV/GamePad display presentation is not in the

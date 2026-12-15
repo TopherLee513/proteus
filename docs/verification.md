@@ -1234,3 +1234,23 @@ and drives the small and large rumble motors only when supported.
 - This is compile/link evidence only. The probe was not run; no controller,
   pressure mode, SIXAXIS calibration/units, rumble behavior, hot-plug, or
   hardware path was tested.
+
+## GameCube PAD and Wii PAD/WPAD adapters (2026-12-15)
+
+Added libogc C APIs in `proteus/input_libogc.h`. The GameCube/Wii PAD adapter
+scans four wired controller channels and returns button edges, normalized
+sticks, trigger values, and motor control. Wii additionally builds the WPAD
+adapter for four remote channels, maps remote/Classic/Nunchuk button masks,
+uses libogc's calibrated expansion stick ranges, and exposes extension axes,
+Classic shoulder values, gravity/orientation values, IR validity/coordinates,
+expansion type, battery code, and rumble. WPAD format selection is explicit;
+applications initialize libogc.
+
+- Fresh Wii build with devkitPPC GCC/G++ 16.2.0 autodetected both libogc
+  headers and built `proteus-input-pad` and `proteus-input-wpad`; both C-source
+  link probes produced PowerPC ELFs.
+- Fresh GameCube build autodetected `ogc/pad.h` and built
+  `proteus-input-pad`; the C-source link probe produced a PowerPC ELF.
+- These are compile/link checks only. Probes were not run; no pairing, actual
+  pad state, analog calibration, WPAD sensor units, IR setup, rumble, speaker,
+  battery interpretation, emulator, or hardware behavior was verified.
