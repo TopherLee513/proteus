@@ -13,10 +13,12 @@
 
 Homebrew export artifacts are verified for Wii, Wii U, and PS3. Wii WAD and Wii U WUP installers, plus emulator/physical hardware installation and execution, remain unverified. SDK detection and library inventory are reported separately from compiler and linker results. See the [verification record](../verification.md) for details.
 
-The SDL2 input bridge exposes mapping insertion/file loading and timestamped
-motion events. Linux virtual-joystick mapping and synthetic accelerometer
-translation pass. The bridge compiles against Wii, Wii U, and PS3 SDL2 ports;
-console sensor delivery, mappings, and physical sensor behavior remain
+The SDL2 input bridge exposes mapping insertion/file loading, mapped controller
+handles, sensor capability/enable calls, timestamped motion events, and basic
+rumble capability/output. Linux virtual-joystick mapping/lifecycle and
+unsupported sensor/rumble reporting plus synthetic accelerometer translation
+pass. The bridge compiles against Wii, Wii U, and PS3 SDL2 ports; console sensor
+delivery, mappings, haptics, and physical controller behavior remain
 unverified.
 
 Cross-target package lookup checks existing SDK/community portlib prefixes

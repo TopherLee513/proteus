@@ -1140,3 +1140,12 @@ following SDL's controller sensor units.
   verifies SDL recognizes it as a GameController. Wii, Wii U, and PS3 SDL2
   bridge targets recompiled successfully after adding these APIs; no physical
   controller mapping was tested there.
+- Added controller open/close, instance-ID, sensor-capability, and sensor
+  enable APIs. The Linux virtual-device test verifies its mapped handle returns
+  the expected instance ID and that the absent accelerometer is reported as
+  unsupported. The same bridge target compiles for Wii, Wii U, and PS3; this is
+  not evidence of controller enumeration or sensor support on console.
+- Added basic controller rumble capability and output calls. The Linux virtual
+  controller reports rumble as unsupported, and CTest confirms the bridge
+  returns its explicit unsupported status. The API compiles for Wii, Wii U,
+  and PS3, but no target rumble behavior was tested.

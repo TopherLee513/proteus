@@ -173,6 +173,84 @@ int proteus_sdl2_load_controller_mappings(const char *path) {
     if (!path || !*path) return -1;
     return SDL_GameControllerAddMappingsFromFile(path);
 }
+void *proteus_sdl2_controller_open(int64_t device_id) {
+    if (device_id < 0) return nullptr;
+    const int count = SDL_NumJoysticks();
+    for (int device_index = 0; device_index < count; ++device_index) {
+        if (device_instance_id(device_index) == device_id)
+            return SDL_GameControllerOpen(device_index);
+    }
+    return nullptr;
+}
+void proteus_sdl2_controller_close(void *controller) {
+    if (controller) SDL_GameControllerClose(static_cast<SDL_GameController *>(controller));
+}
+int32_t proteus_sdl2_controller_instance_id(void *controller) {
+    if (!controller) return -1;
+    SDL_Joystick *joystick = SDL_GameControllerGetJoystick(static_cast<SDL_GameController *>(controller));
+    return joystick ? static_cast<int32_t>(SDL_JoystickInstanceID(joystick)) : -1;
+}
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+namespace {
+int sdl_sensor_type(uint32_t sensor) {
+    if (sensor == PROTEUS_CONTROLLER_SENSOR_ACCELEROMETER) return SDL_SENSOR_ACCEL;
+    if (sensor == PROTEUS_CONTROLLER_SENSOR_GYROSCOPE) return SDL_SENSOR_GYRO;
+    return -1;
+}
+}
+#endif
+int proteus_sdl2_controller_has_sensor(void *controller, uint32_t sensor) {
+    if (!controller) return -1;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    const int type = sdl_sensor_type(sensor);
+    if (type < 0) return -1;
+    return SDL_GameControllerHasSensor(static_cast<SDL_GameController *>(controller),
+        static_cast<SDL_SensorType>(type)) == SDL_TRUE ? 1 : 0;
+#else
+    return sensor == PROTEUS_CONTROLLER_SENSOR_ACCELEROMETER ||
+        sensor == PROTEUS_CONTROLLER_SENSOR_GYROSCOPE ? 0 : -1;
+#endif
+}
+int proteus_sdl2_controller_set_sensor_enabled(void *controller, uint32_t sensor, int enabled) {
+    if (!controller || (enabled != 0 && enabled != 1)) return -1;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    const int type = sdl_sensor_type(sensor);
+    if (type < 0) return -1;
+    auto *native = static_cast<SDL_GameController *>(controller);
+    if (SDL_GameControllerHasSensor(native, static_cast<SDL_SensorType>(type)) != SDL_TRUE) return 1;
+    return SDL_GameControllerSetSensorEnabled(native, static_cast<SDL_SensorType>(type),
+        enabled ? SDL_TRUE : SDL_FALSE) == 0 ? 0 : -1;
+#else
+    (void)sensor;
+    (void)enabled;
+    return sensor == PROTEUS_CONTROLLER_SENSOR_ACCELEROMETER ||
+        sensor == PROTEUS_CONTROLLER_SENSOR_GYROSCOPE ? 1 : -1;
+#endif
+}
+int proteus_sdl2_controller_has_rumble(void *controller) {
+    if (!controller) return -1;
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    return SDL_GameControllerHasRumble(static_cast<SDL_GameController *>(controller)) == SDL_TRUE ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+int proteus_sdl2_controller_rumble(void *controller, uint16_t low_frequency,
+                                   uint16_t high_frequency, uint32_t duration_ms) {
+    if (!controller) return -1;
+#if SDL_VERSION_ATLEAST(2, 0, 9)
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    if (SDL_GameControllerHasRumble(static_cast<SDL_GameController *>(controller)) != SDL_TRUE) return 1;
+#endif
+    return SDL_GameControllerRumble(static_cast<SDL_GameController *>(controller),
+        low_frequency, high_frequency, duration_ms) == 0 ? 0 : 1;
+#else
+    (void)low_frequency;
+    (void)high_frequency;
+    (void)duration_ms;
+    return 1;
+#endif
+}
 int proteus_sdl2_poll_quit(void) {
     SDL_Event event;
     while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_QUIT, SDL_QUIT) == 1) quit_requested = 1;

@@ -39,6 +39,12 @@ typedef enum ProteusInputAction {
     PROTEUS_ACTION_CANCEL = 6
 } ProteusInputAction;
 
+/** Sensor identifiers accepted by controller sensor APIs. */
+typedef enum ProteusControllerSensor {
+    PROTEUS_CONTROLLER_SENSOR_ACCELEROMETER = 1,
+    PROTEUS_CONTROLLER_SENSOR_GYROSCOPE = 2
+} ProteusControllerSensor;
+
 /**
  * SDL2-backed event payload with portable semantic `action` values.
  * `control` preserves the SDL scancode, mouse button, controller button, or

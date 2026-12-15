@@ -66,7 +66,8 @@ int main() {
         require(virtual_device >= 0, "SDL could not attach a virtual joystick");
         const SDL_JoystickID virtual_instance = SDL_JoystickGetDeviceInstanceID(virtual_device);
         require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_CONTROLLER_ADDED &&
-            event.device_id == virtual_instance, "Controller-added event did not provide its session ID");
+            event.device_id == virtual_instance,
+            "Controller-added event did not provide its session ID");
         SDL_JoystickGUID virtual_guid = SDL_JoystickGetDeviceGUID(virtual_device);
         char guid_text[33]{};
         SDL_JoystickGetGUIDString(virtual_guid, guid_text, sizeof(guid_text));
@@ -75,6 +76,19 @@ int main() {
         require(proteus_sdl2_add_controller_mapping(mapping.c_str()) >= 0 &&
             SDL_IsGameController(virtual_device) == SDL_TRUE,
             "SDL controller profile mapping was not installed for the virtual device");
+        void* controller = proteus_sdl2_controller_open(virtual_instance);
+        require(controller != nullptr &&
+            proteus_sdl2_controller_instance_id(controller) == virtual_instance,
+            "Mapped virtual controller did not open with its stable instance ID");
+        require(proteus_sdl2_controller_has_sensor(controller,
+                    PROTEUS_CONTROLLER_SENSOR_ACCELEROMETER) == 0 &&
+                proteus_sdl2_controller_set_sensor_enabled(controller,
+                    PROTEUS_CONTROLLER_SENSOR_ACCELEROMETER, 1) == 1,
+            "Absent virtual-controller sensor was not reported as unsupported");
+        require(proteus_sdl2_controller_has_rumble(controller) == 0 &&
+                proteus_sdl2_controller_rumble(controller, 0xffff, 0xffff, 100) == 1,
+            "Absent virtual-controller rumble was not reported as unsupported");
+        proteus_sdl2_controller_close(controller);
         SDL_Joystick* joystick = SDL_JoystickOpen(virtual_device);
         require(joystick != nullptr, "SDL could not open its virtual joystick");
         SDL_JoystickUpdate();
