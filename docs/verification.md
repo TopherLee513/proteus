@@ -1254,3 +1254,20 @@ applications initialize libogc.
 - These are compile/link checks only. Probes were not run; no pairing, actual
   pad state, analog calibration, WPAD sensor units, IR setup, rumble, speaker,
   battery interpretation, emulator, or hardware behavior was verified.
+
+## Fixed-function GX 3D colored geometry (2026-12-15)
+
+Extended the opt-in libogc GX geometry adapter with indexed colored 3D
+triangles. It accepts caller-provided row-major libogc `Mtx` (3x4 position)
+and `Mtx44` (4x4 perspective) matrices, configures a GX perspective projection,
+and enables depth compare/write. It requires the application to configure an
+EFB depth buffer and clobbers documented GX state. UVs are ignored; there is
+no texture/material path in this API.
+
+- Fresh GameCube and Wii CMake builds enabled native clear plus
+  `PROTEUS_ENGINE_BUILD_GX_3D=ON`. devkitPPC GCC/G++ 16.2.0 compiled
+  `gx_renderer.cpp` and linked the C-source `proteus_gx_3d_link_probe` to
+  PowerPC ELFs on both targets.
+- The probes were not run. Matrix convention at runtime, depth-buffer setup,
+  clipping, raster output, state restoration, and hardware rendering remain
+  unverified.

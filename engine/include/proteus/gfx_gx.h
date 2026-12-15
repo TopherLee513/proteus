@@ -33,6 +33,26 @@ ProteusGfxGxResult proteus_gfx_gx_draw_triangles_2d(
     const uint32_t *indices,
     uint32_t index_count);
 
+/**
+ * Submit indexed vertex-colored 3D triangles through the GX fixed-function
+ * transform and depth pipeline. The caller supplies matrices as flat arrays
+ * matching libogc `Mtx` row-major 3x4 and `Mtx44` row-major 4x4 storage. The
+ * GX EFB must have a depth buffer configured by the caller. This function
+ * clobbers projection/position matrices, viewport, vertex descriptors, color
+ * channel, TEV, depth, blend, and cull state; callers must restore state.
+ * Vertices and indices are borrowed for the call; UVs are ignored. There is no
+ * texture/material support in this adapter yet.
+ */
+ProteusGfxGxResult proteus_gfx_gx_draw_triangles_3d(
+    uint32_t framebuffer_width,
+    uint32_t framebuffer_height,
+    const ProteusGfxVertex3D *vertices,
+    uint32_t vertex_count,
+    const uint32_t *indices,
+    uint32_t index_count,
+    const float position_matrix_row_major[12],
+    const float projection_matrix_row_major[16]);
+
 #ifdef __cplusplus
 }
 #endif
