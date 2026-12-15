@@ -16,5 +16,11 @@ int main() {
         can_begin_render_target(true, false, false) ||
         can_begin_render_target(false, true, false) ||
         can_begin_render_target(false, false, true)) return EXIT_FAILURE;
+    int active_view = 0;
+    int separate_view = 0;
+    if (!is_render_target_feedback(&active_view, &active_view) ||
+        is_render_target_feedback(&active_view, &separate_view) ||
+        is_render_target_feedback(nullptr, &active_view) ||
+        is_render_target_feedback(&active_view, nullptr)) return EXIT_FAILURE;
     return EXIT_SUCCESS;
 }

@@ -49,6 +49,12 @@ ProteusGfxGx2RenderTarget *active_render_target = nullptr;
 bool wiiu_frame_open = false;
 bool wiiu_display_open = false;
 ProteusGfxGx2WiiUDisplay wiiu_active_display = PROTEUS_GFX_GX2_WIIU_TV;
+
+bool samples_active_render_target(const ProteusGfxGx2Texture *texture) {
+    return active_render_target && texture &&
+        proteus::gfx::gx2::is_render_target_feedback(
+            &active_render_target->texture, texture);
+}
 }
 
 namespace {
@@ -615,6 +621,7 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(
     if (!opaque_group || !mesh || !texture || !texture->native.surface.image) {
         return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     }
+    if (samples_active_render_target(texture)) return PROTEUS_GFX_GX2_INVALID_STATE;
     auto *group = static_cast<WHBGfxShaderGroup *>(opaque_group);
     if (!valid_shader_group(group) ||
         !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->vertices)) ||
@@ -643,6 +650,7 @@ ProteusGfxGx2Result draw_mesh_mvp(void *opaque_group, const ProteusGfxGx2Mesh *m
         (texture && !texture->native.surface.image)) {
         return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     }
+    if (samples_active_render_target(texture)) return PROTEUS_GFX_GX2_INVALID_STATE;
     for (uint32_t i = 0; i < 16; ++i) {
         if (!std::isfinite(mvp_column_major[i])) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     }

@@ -1380,6 +1380,9 @@ The GX2 adapter now rejects overlapping offscreen render-target and WHBGfx
 display passes before changing global render bindings. The APIs do not yet save
 and restore nested color/depth state, so an offscreen pass must complete before
 `wiiu_begin_frame`; callers can then sample its texture in TV/GamePad passes.
+Textured GX2 draws also reject sampling the texture view of the currently bound
+offscreen target, preventing a read/write feedback loop while allowing a
+different completed target to be sampled.
 
 - Configured a fresh Wii U build with `PROTEUS_ENGINE_BUILD_GX2_RENDERER=ON`,
   `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON`, and `PROTEUS_ENGINE_ENABLE_GLTF=OFF`
@@ -1391,6 +1394,10 @@ and restore nested color/depth state, so an offscreen pass must complete before
   and linked `tests/console-render` as an independent Wii U C/C++ consumer. Its
   probe references the public render-target and display APIs from both
   languages; both outputs are 32-bit big-endian PowerPC ELF executables.
+- The shared GX2 state test covers permitted target-to-display sequencing,
+  rejection of overlapping pass states, active-target feedback rejection, and
+  sampling a separate target view. `ctest --test-dir build/engine-native -R
+  gx2_display_target_state --output-on-failure` passed.
 - No target or emulator execution was performed. TV/DRC scanout, frame pacing,
   ProcUI suspension/reacquisition, and rendering pixels remain unverified.
 

@@ -183,7 +183,10 @@ ProteusGfxGx2Texture *proteus_gfx_gx2_render_target_texture(
 uint64_t proteus_gfx_gx2_render_target_memory_bytes(
     const ProteusGfxGx2RenderTarget *target);
 
-/** Draw a mesh with the prepared textured shader group and RGBA8 texture. */
+/** Draw a mesh with the prepared textured shader group and RGBA8 texture.
+ * Sampling the texture view of the currently bound render target is rejected
+ * with INVALID_STATE to avoid a GX2 read/write feedback loop.
+ */
 ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(
     void *whb_shader_group, const ProteusGfxGx2Mesh *mesh,
     const ProteusGfxGx2Texture *texture);
@@ -195,7 +198,10 @@ ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_mvp(
     void *whb_shader_group, const ProteusGfxGx2Mesh *mesh,
     const float mvp_column_major[16]);
 
-/** Textured object-space draw using the `uMvp` block and `uTexture` sampler. */
+/** Textured object-space draw using the `uMvp` block and `uTexture` sampler.
+ * Sampling the texture view of the currently bound render target is rejected
+ * with INVALID_STATE to avoid a GX2 read/write feedback loop.
+ */
 ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_mvp(
     void *whb_shader_group, const ProteusGfxGx2Mesh *mesh,
     const ProteusGfxGx2Texture *texture, const float mvp_column_major[16]);
