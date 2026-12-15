@@ -660,6 +660,16 @@ and compiled `proteus-engine`, `proteus-scene`, and
 static library compilation only; SDL2-backed application linking, APK
 packaging, and device sensor delivery remain unverified.
 
+## Native regression check and SDL2 SDK fixture update (2026-12-15)
+
+Rebuilt the native Engine and ran its complete CTest suite: 18/18 passed. The
+manager build and 15-test suite exposed that `find_sdl2_target_prefix` still
+used a minimal SDL header predating the bridge's event/controller API. Replaced
+that inline stub with an isolated test fixture header and static library that
+model the SDL surface consumed by the bridge. The focused test then passed.
+The other 14 checks in that full manager run passed; a complete second manager
+suite run after updating the fixture has not yet been performed.
+
 ## Platform-scoped scene export filtering
 
 Added `WiiUGamePadViewport` to the Editor's child-node choices and scene schema.

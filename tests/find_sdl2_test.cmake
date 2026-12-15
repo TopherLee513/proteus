@@ -8,36 +8,13 @@ set(_src "${TEST_ROOT}/src")
 set(_build "${TEST_ROOT}/build")
 file(MAKE_DIRECTORY "${_sdk}/include/SDL2" "${_sdk}/lib" "${_src}")
 
-# This tiny SDL2-shaped static library lives in the SDK tree so the test checks
-# real include propagation and symbol resolution through the Proteus bridge.
-file(WRITE "${_sdk}/include/SDL2/SDL.h" [=[
-#pragma once
-typedef unsigned int Uint32;
-typedef struct SDL_Surface SDL_Surface;
-typedef struct SDL_Event { unsigned int type; } SDL_Event;
-#define SDL_INIT_VIDEO 0x00000020u
-#define SDL_INIT_AUDIO 0x00000010u
-#define SDL_INIT_GAMECONTROLLER 0x00002000u
-#define SDL_QUIT 0x100u
-#define SDL_BYTEORDER 1234
-#ifdef __cplusplus
-extern "C" {
-#endif
-int SDL_Init(Uint32 flags);
-void SDL_Quit(void);
-int SDL_PollEvent(SDL_Event *event);
-const char *SDL_GetError(void);
-#ifdef __cplusplus
-}
-#endif
-]=])
-file(WRITE "${_sdk}/sdl2.c" [=[
-#include <SDL.h>
-int SDL_Init(Uint32 flags) { return flags == 0; }
-void SDL_Quit(void) {}
-int SDL_PollEvent(SDL_Event *event) { (void)event; return 0; }
-const char *SDL_GetError(void) { return "fixture"; }
-]=])
+# This small SDL2-shaped archive lives in the SDK tree. Its header models the
+# SDL2 event/controller APIs consumed by the current bridge so the test checks
+# both target include propagation and symbol resolution without host SDL.
+configure_file("${CMAKE_CURRENT_LIST_DIR}/fixtures/sdl2/SDL.h"
+  "${_sdk}/include/SDL2/SDL.h" COPYONLY)
+configure_file("${CMAKE_CURRENT_LIST_DIR}/fixtures/sdl2/sdl2.c"
+  "${_sdk}/sdl2.c" COPYONLY)
 foreach(_component image mixer ttf net)
   if(_component STREQUAL "image")
     set(_header SDL_image.h)
