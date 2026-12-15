@@ -84,9 +84,12 @@ renderer.
 
 The project initializer writes a runtime-loadable UI scene using `Control`,
 `TextureRect`, `AudioStreamPlayer`, `Label`, and `Button`, with `texture` and
-`stream` resource fields matching the runtime parser. The generated C++ entry
-point still creates its SDL window directly; automatic `proteus.project`
-main-scene startup and autoplay processing are not yet wired in.
+`stream` resource fields matching the runtime parser. When scene JSON, SDL UI,
+image, and font targets are installed, generated CMake apps load the project's
+main scene through SDL_RWops, render it, and start its first autoplay audio
+node. Without those optional targets, CMake selects the SDL asset fallback.
+This startup path has passed a Linux dummy-driver smoke run; Android APK assets
+and console execution remain unverified.
 
 The testbed's `--menu` loads `scenes/main.scene.json` through the installed
 Engine package when that target is present. `--scene` selects another document

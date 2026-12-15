@@ -829,8 +829,7 @@ initializer now creates a `Control` scene using runtime-supported `TextureRect`,
 `AudioStreamPlayer`, `Label`, and `Button` nodes. It uses the loader's `texture`
 and `stream` resource fields; the prior generated `Window`/`Sprite2D` nodes and
 `resource` fields could not be loaded by the runtime. The checked-in testbed
-scene includes a title Label. The generated C++ project still does not start
-`proteus.project`'s main scene automatically.
+scene includes a title Label.
 
 - `project_manifest` and `scene_json_runtime_load` passed; the SDL UI display
   routing test passed. The installed package testbed configured earlier was
@@ -839,6 +838,28 @@ scene includes a title Label. The generated C++ project still does not start
 - `proteus-scene-json` and `proteus-ui-sdl2` compiled for Wii, Wii U, and PS3.
   These are compile/archive results only; text appearance, target font ports,
   audio output, full sample linking, and hardware execution remain unverified.
+
+## Generated project main-scene startup
+
+When the installed Engine exports scene JSON, SDL UI, SDL2_image, and SDL2_ttf
+targets, generated projects now load `scenes/main.scene.json` through SDL_RWops,
+set up the bundled font, render the loaded UI scene, and start its first
+autoplay `AudioStreamPlayer`. Generated CMake stages both `assets/` and
+`scenes/`; it initializes SDL audio on demand so an unavailable audio device
+does not prevent the display from opening, and disposes renderer-owned
+resources before destroying SDL.
+
+- `project_manifest` checks scene feature detection, staged scene files, audio
+  initialization, and generated load/render code.
+- Generated a fresh project with `proteus --init`, configured and compiled it
+  against an independently installed Engine package, then ran
+  `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./proteus_app --frames 5`.
+  It exited 0 and logged the loaded scene and started autoplay audio.
+- The CMake fallback still builds when scene JSON/UI/image/font targets are not
+  all installed. Android APK asset packaging and console execution are not
+  verified by this Linux run.
+- Full native CTest suites passed after this change: Engine 21/21 and Workbench
+  15/15.
 
 ### PS3 JsonCpp source build follow-up
 

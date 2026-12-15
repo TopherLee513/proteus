@@ -11,7 +11,7 @@ namespace proteus {
  * Load Proteus scene schema version 1 from a JSON string.
  *
  * Supported runtime classes are Node, Node2D, Node3D, Control,
- * WiiUGamePadViewport, TextureRect, Button, AudioStreamPlayer, and
+ * WiiUGamePadViewport, TextureRect, Button, Label, AudioStreamPlayer, and
  * VideoStreamPlayer. Other editor node types fail with an explicit error.
  * The GamePad viewport is retained for display routing; non-Wii-U exports
  * should strip that subtree. String properties not consumed by these types

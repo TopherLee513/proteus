@@ -77,11 +77,13 @@ The initializer generates `CMakeLists.txt`, `src/main.cpp`,
 `scenes/main.scene.json`, and an `assets/` directory. The CMake target links
 `Proteus::proteus-engine`; build it with `proteus engine-project-build linux
 --name proteus-app --source <project-root>` after reviewing the generated
-source. The scene is an Editor document; the Engine runtime does not load it
-automatically from the generated `src/main.cpp`. The runtime JSON API can load
-the initializer's `Control`, `TextureRect`, `AudioStreamPlayer`, `Label`, and
-`Button` nodes when called by an application; wiring project metadata to
-automatic main-scene startup remains open.
+source. The generated `src/main.cpp` loads the scene automatically when the
+optional scene JSON, SDL UI, image, and font targets are installed. In that configuration,
+the generated app loads and renders the initializer's `Control`, `TextureRect`,
+`AudioStreamPlayer`, `Label`, and `Button` scene and starts its first autoplay
+audio node. Otherwise it builds the SDL asset fallback. The Linux generated
+project path is smoke-tested; Android APK assets and console execution remain
+unverified.
 
 ## Scene and node model
 
