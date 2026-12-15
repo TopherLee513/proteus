@@ -7,6 +7,7 @@
 | `Proteus::proteus-imgui-sdl2` | `proteus/imgui_sdl2.h` and `imgui.h` | Dear ImGui context, SDL events, frame lifecycle and draw-list rendering through SDLRenderer2. |
 | `Proteus::proteus-gfx-clear` | `proteus/gfx_clear.h` | Clear-color state and native color clear through GX on Wii/GameCube, GX2 on Wii U, or RSX on PS3. |
 | `Proteus::proteus-gfx-gx2` | `proteus/gfx_gx2.h` | Experimental Wii U WUT adapter for indexed clip-space colored or RGBA8-textured triangles using caller-loaded shader groups and managed mesh/texture resources. |
+| `Proteus::proteus-gfx-rsx` | `proteus/gfx_rsx.h` | Experimental PS3 adapter for embedded Cg shaders, indexed clip-space RGBA8 color meshes, viewport/scissor/depth/alpha state, and RSX memory-backed geometry. |
 | `Proteus::proteus-raylib-gx` / `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
 
 The SDL layers need a target SDL2 port that implements the functions they use.
@@ -107,6 +108,53 @@ all its draws. For textured draws, load shader group 1, call
 `proteus_gfx_gx2_draw_mesh_textured_mvp()` with a column-major MVP matrix.
 Release textures after GPU work completes. These calls assume the app has set
 up its own render target and valid GX2 output buffers.
+
+### Experimental PS3 RSX color meshes
+
+Enable `PROTEUS_ENGINE_BUILD_RSX_RENDERER=ON` together with
+`PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` in a PS3 Engine build. CMake discovers
+the host-side PSL1GHT `cgcomp` and `bin2s` tools from `PS3DEV`/`PSL1GHT` or
+accepts explicit `PROTEUS_RSX_CGCOMP` and `PROTEUS_RSX_BIN2S` paths. The build
+compiles the checked-in `.vcg`/`.fcg` color shaders, embeds their binaries, and
+assembles them with the selected PPU compiler. It does not download the
+proprietary Cg toolkit. The generated shader object is linked into
+`Proteus::proteus-gfx-rsx`.
+
+The caller owns the RSX context, bound A8R8G8B8 surface, depth surface, display
+setup, command submission, synchronization, and presentation. Create a
+pipeline for a live context, create a mesh from clip-space `ProteusGfxVertex3D`
+vertices and triangle indices, optionally call
+`proteus_gfx_rsx_set_render_state()`, then submit it with
+`proteus_gfx_rsx_draw_mesh()`. Mesh positions are already in clip space; vertex
+RGBA8 is passed through the embedded shaders. The render-state call changes
+global RSX state and does not restore it. Destroy meshes and pipelines when no
+longer needed. The adapter does not currently report shader/mesh allocations
+as a unified memory budget.
+
+Build the adapter and an installed-package consumer with:
+
+```sh
+cmake -S engine -B build/engine-ps3-rsx -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=ps3 -DPROTEUS_WORKSPACE="$PWD/build/ps3-rsx-workspace" \
+  -DPROTEUS_ENGINE_ENABLE_GLTF=OFF \
+  -DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON \
+  -DPROTEUS_ENGINE_BUILD_RSX_RENDERER=ON \
+  -DPROTEUS_ENGINE_BUILD_TESTS=OFF -DPROTEUS_ENGINE_BUILD_EXAMPLES=OFF
+cmake --build build/engine-ps3-rsx --parallel 2
+cmake --install build/engine-ps3-rsx
+cmake -S tests/console-render -B build/rsx-consumer-ps3 -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=ps3 -DPROTEUS_WORKSPACE="$PWD/build/ps3-rsx-workspace" \
+  -DPROBE=rsx
+cmake --build build/rsx-consumer-ps3 --parallel 2
+```
+
+The adapter and consumer have compile/link evidence only. The SDK compiler
+produced nonempty shader binaries, but the consumer was not executed; GPU cache
+visibility, raster output, state interaction, emulator behavior, and physical
+PS3 rendering remain unverified. The consumer probe is a link check and is not
+a safe rendering sample to run because it does not initialize RSX.
 
 ## Build the Engine and use it from a separate project
 

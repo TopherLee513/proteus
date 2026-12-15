@@ -20,10 +20,13 @@ set(PROTEUS_ENGINE_IMGUI_SOURCE "" CACHE PATH "Reviewed Dear ImGui v1.91.9b sour
 option(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR "Build the native GX, GX2, or RSX color-clear adapter" OFF)
 option(PROTEUS_ENGINE_BUILD_GX_2D "Build the GX fixed-function colored 2D triangle adapter" OFF)
 option(PROTEUS_ENGINE_BUILD_GX2_RENDERER "Build the experimental native GX2 geometry renderer" OFF)
+option(PROTEUS_ENGINE_BUILD_RSX_RENDERER "Build the experimental native PS3 RSX geometry renderer" OFF)
 option(PROTEUS_ENGINE_BUILD_GX2_SHADER_ASSETS
   "Compile the reference GX2 GLSL shader pairs with a host CafeGLSL compiler" OFF)
 set(PROTEUS_GX2_GLSL_COMPILER "" CACHE FILEPATH
   "Absolute path to a host CafeGLSL glslcompiler executable")
+set(PROTEUS_RSX_CGCOMP "" CACHE FILEPATH "Absolute path to PSL1GHT's host cgcomp shader compiler")
+set(PROTEUS_RSX_BIN2S "" CACHE FILEPATH "Absolute path to PSL1GHT's host bin2s data embedder")
 set(PROTEUS_ENGINE_HAS_LUA OFF)
 set(PROTEUS_ENGINE_HAS_OPENGL OFF)
 if(PROTEUS_ENGINE_ENABLE_LUA)
@@ -394,6 +397,58 @@ if(PROTEUS_ENGINE_BUILD_GX2_RENDERER)
   add_executable(proteus_gx2_geometry_link_probe tests/gfx_gx2_link_probe.cpp)
   target_link_libraries(proteus_gx2_geometry_link_probe PRIVATE proteus-gfx-gx2)
   message(STATUS "Proteus Engine: experimental GX2 clip-space geometry renderer enabled")
+endif()
+
+if(PROTEUS_ENGINE_BUILD_RSX_RENDERER)
+  string(TOLOWER "${PROTEUS_PLATFORM}" rsx_renderer_platform)
+  if(NOT PROTEUS_ENGINE_BUILD_NATIVE_CLEAR OR NOT CMAKE_CROSSCOMPILING OR
+     NOT rsx_renderer_platform STREQUAL "ps3")
+    message(FATAL_ERROR
+      "PROTEUS_ENGINE_BUILD_RSX_RENDERER requires native clear and a PS3 cross toolchain")
+  endif()
+  if(NOT PROTEUS_RSX_CGCOMP)
+    find_program(_proteus_rsx_cgcomp NAMES cgcomp HINTS "$ENV{PS3DEV}/bin" "$ENV{PSL1GHT}/bin"
+      NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+    set(PROTEUS_RSX_CGCOMP "${_proteus_rsx_cgcomp}")
+  endif()
+  if(NOT PROTEUS_RSX_BIN2S)
+    find_program(_proteus_rsx_bin2s NAMES bin2s HINTS "$ENV{PS3DEV}/bin" "$ENV{PSL1GHT}/bin"
+      NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+    set(PROTEUS_RSX_BIN2S "${_proteus_rsx_bin2s}")
+  endif()
+  set(rsx_shader_dir "${CMAKE_CURRENT_SOURCE_DIR}/shaders/rsx")
+  set(rsx_vertex_source "${rsx_shader_dir}/color.vcg")
+  set(rsx_fragment_source "${rsx_shader_dir}/color.fcg")
+  set(rsx_vertex_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_color.vpo")
+  set(rsx_fragment_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_color.fpo")
+  set(rsx_shader_assembly "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_shaders.s")
+  set(rsx_shader_object "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_shaders.o")
+  add_custom_command(OUTPUT "${rsx_vertex_binary}" "${rsx_fragment_binary}"
+      "${rsx_shader_assembly}" "${rsx_shader_object}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/rsx"
+    COMMAND "${PROTEUS_RSX_CGCOMP}" -v "${rsx_vertex_source}" "${rsx_vertex_binary}"
+    COMMAND "${PROTEUS_RSX_CGCOMP}" -f "${rsx_fragment_source}" "${rsx_fragment_binary}"
+    COMMAND "${CMAKE_COMMAND}"
+      "-DRSX_BIN2S=${PROTEUS_RSX_BIN2S}"
+      "-DRSX_VERTEX_BINARY=${rsx_vertex_binary}"
+      "-DRSX_FRAGMENT_BINARY=${rsx_fragment_binary}"
+      "-DRSX_ASSEMBLY_OUTPUT=${rsx_shader_assembly}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedRsxShaders.cmake"
+    COMMAND "${CMAKE_C_COMPILER}" -c "${rsx_shader_assembly}" -o "${rsx_shader_object}"
+    DEPENDS "${rsx_vertex_source}" "${rsx_fragment_source}"
+      "${PROTEUS_RSX_CGCOMP}" "${PROTEUS_RSX_BIN2S}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedRsxShaders.cmake"
+    COMMENT "Compiling, embedding, and assembling Proteus RSX color shaders"
+    VERBATIM)
+  set_source_files_properties("${rsx_shader_object}" PROPERTIES
+    EXTERNAL_OBJECT TRUE GENERATED TRUE)
+  proteus_engine_library(proteus-gfx-rsx src/gfx/rsx_renderer.cpp "${rsx_shader_object}")
+  target_compile_features(proteus-gfx-rsx PRIVATE cxx_std_17)
+  target_include_directories(proteus-gfx-rsx PRIVATE "${PROTEUS_RSX_INCLUDE}")
+  target_link_libraries(proteus-gfx-rsx PUBLIC rsx gcm_sys)
+  add_executable(proteus_rsx_geometry_link_probe tests/gfx_rsx_link_probe.cpp)
+  target_link_libraries(proteus_rsx_geometry_link_probe PRIVATE proteus-gfx-rsx)
+  message(STATUS "Proteus Engine: experimental PS3 RSX geometry renderer enabled")
 endif()
 
 if(TARGET SDL2::SDL2 AND

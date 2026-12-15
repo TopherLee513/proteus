@@ -959,3 +959,33 @@ complete resource lifetime management remain caller-owned.
   shader compilation/loading, rendered output, emulator, or hardware test was
   performed. The adapter remains experimental and does not add GX2 geometry
   to the generic capability query.
+
+## Experimental PS3 RSX indexed color mesh slice (2026-12-15)
+
+Added the opt-in `Proteus::proteus-gfx-rsx` adapter and C ABI for an indexed
+clip-space RGBA8 vertex-color mesh. The caller supplies a live PSL1GHT RSX
+context and bound render surface. The adapter creates a pipeline from embedded
+Cg vertex/fragment programs, copies mesh data into RSX-addressable allocations,
+sets viewport/scissor/depth/alpha state, and submits indexed triangles. Shader
+assets are built from checked-in `.vcg`/`.fcg` sources through the selected
+PSL1GHT host `cgcomp` and `bin2s` programs; CMake assembles the generated source
+with the selected PPU compiler. No proprietary toolkit acquisition or build
+was attempted.
+
+- With PS3Dev PPU GCC 7.2.0, configured the Engine using
+  `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON`,
+  `PROTEUS_ENGINE_BUILD_RSX_RENDERER=ON`, and
+  `PROTEUS_ENGINE_ENABLE_GLTF=OFF`. The glTF option was disabled because its
+  pinned source was not present locally and network fetches were unavailable.
+- Built the full configured Engine and `proteus_rsx_geometry_link_probe`.
+  `cgcomp` emitted nonempty 160-byte `.vpo` and 80-byte `.fpo` shader binaries;
+  `bin2s` embedded them, PPU GCC assembled them, and the PS3 linker produced a
+  statically linked 64-bit big-endian PowerPC ELF.
+- Installed the Engine to a clean temporary PS3 workspace and configured and
+  linked a separate `PROBE=rsx` consumer against the exported
+  `Proteus::proteus-gfx-rsx` target. Its output is also a statically linked
+  64-bit big-endian PowerPC ELF.
+- The probe was not executed. No shader loading on hardware, RSX cache
+  visibility, draw output, emulator run, package build, or physical PS3 test
+  was performed. RSX resource lifetime, memory budgets, and global state
+  restoration are still open.

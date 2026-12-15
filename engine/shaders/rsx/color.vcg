@@ -1,0 +1,5 @@
+void main(float3 position : POSITION, float4 color : COLOR0,
+          out float4 outPosition : POSITION, out float4 outColor : COLOR0) {
+    outPosition = float4(position, 1.0);
+    outColor = color;
+}
