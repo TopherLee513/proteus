@@ -3,9 +3,13 @@
 #include <gx2/draw.h>
 #include <gx2/enum.h>
 #include <gx2/mem.h>
+#include <gx2/sampler.h>
 #include <gx2/shaders.h>
+#include <gx2/surface.h>
+#include <gx2/texture.h>
 #include <gx2r/buffer.h>
 #include <gx2r/draw.h>
+#include <coreinit/memdefaultheap.h>
 #include <whb/gfx.h>
 
 #include <cstddef>
@@ -19,6 +23,11 @@ struct ProteusGfxGx2Mesh {
     GX2RBuffer vertices{};
     GX2RBuffer indices{};
     uint32_t index_count = 0;
+};
+
+struct ProteusGfxGx2Texture {
+    GX2Texture native{};
+    GX2Sampler sampler{};
 };
 
 namespace {
@@ -35,7 +44,8 @@ bool validate_geometry(const ProteusGfxVertex3D *vertices, uint32_t vertex_count
     }
     for (uint32_t i = 0; i < vertex_count; ++i) {
         if (!std::isfinite(vertices[i].x) || !std::isfinite(vertices[i].y) ||
-            !std::isfinite(vertices[i].z)) {
+            !std::isfinite(vertices[i].z) || !std::isfinite(vertices[i].u) ||
+            !std::isfinite(vertices[i].v)) {
             return false;
         }
     }
@@ -47,6 +57,47 @@ void bind_shader_group(WHBGfxShaderGroup *group) {
     GX2SetVertexShader(group->vertexShader);
     GX2SetPixelShader(group->pixelShader);
     GX2SetFetchShader(&group->fetchShader);
+}
+
+const GX2SamplerVar *find_pixel_sampler(const GX2PixelShader *shader, const char *name);
+
+ProteusGfxGx2Result prepare_shader_group(void *opaque_group, bool textured) {
+    if (!opaque_group) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    auto *group = static_cast<WHBGfxShaderGroup *>(opaque_group);
+    if (!group->vertexShader || !group->pixelShader || group->fetchShaderProgram ||
+        group->fetchShader.program) {
+        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    }
+    if (textured && !find_pixel_sampler(group->pixelShader, "uTexture")) {
+        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    }
+    if (!WHBGfxInitShaderAttribute(group, "aPosition", 0,
+                                   static_cast<uint32_t>(offsetof(ProteusGfxVertex3D, x)),
+                                   GX2_ATTRIB_FORMAT_FLOAT_32_32_32) ||
+        !WHBGfxInitShaderAttribute(group, "aColor", 0,
+                                   static_cast<uint32_t>(offsetof(ProteusGfxVertex3D, rgba)),
+                                   GX2_ATTRIB_FORMAT_UNORM_8_8_8_8) ||
+        (textured && !WHBGfxInitShaderAttribute(
+            group, "aUv", 0, static_cast<uint32_t>(offsetof(ProteusGfxVertex3D, u)),
+            GX2_ATTRIB_FORMAT_FLOAT_32_32)) ||
+        !WHBGfxInitFetchShader(group)) {
+        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    }
+    return PROTEUS_GFX_GX2_OK;
+}
+
+const GX2SamplerVar *find_pixel_sampler(const GX2PixelShader *shader, const char *name) {
+    if (!shader || !name || (shader->samplerVarCount && !shader->samplerVars)) return nullptr;
+    for (uint32_t i = 0; i < shader->samplerVarCount; ++i) {
+        if (shader->samplerVars[i].name && std::strcmp(shader->samplerVars[i].name, name) == 0) {
+            return &shader->samplerVars[i];
+        }
+    }
+    return nullptr;
+}
+
+bool valid_shader_group(const WHBGfxShaderGroup *group) {
+    return group && group->vertexShader && group->pixelShader && group->fetchShader.program;
 }
 
 void release_mesh_buffers(ProteusGfxGx2Mesh *mesh) {
@@ -78,21 +129,83 @@ bool create_buffer(GX2RBuffer *buffer, GX2RResourceFlags binding,
 } // namespace
 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_prepare_color_shader(void *opaque_group) {
-    if (!opaque_group) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
-    auto *group = static_cast<WHBGfxShaderGroup *>(opaque_group);
-    if (!group->vertexShader || !group->pixelShader || group->fetchShaderProgram ||
-        group->fetchShader.program) {
-        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    return prepare_shader_group(opaque_group, false);
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_prepare_textured_shader(void *opaque_group) {
+    return prepare_shader_group(opaque_group, true);
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_create_rgba8(
+    const uint8_t *pixels, uint32_t width, uint32_t height,
+    uint32_t pitch_bytes, ProteusGfxGx2Texture **texture_out) {
+    if (texture_out) *texture_out = nullptr;
+    const uint64_t row_bytes = static_cast<uint64_t>(width) * 4u;
+    if (!pixels || !texture_out || !width || !height || pitch_bytes < row_bytes ||
+        pitch_bytes % 4u || static_cast<uint64_t>(pitch_bytes) * height >
+            std::numeric_limits<std::size_t>::max() || row_bytes * height >
+            std::numeric_limits<uint32_t>::max()) {
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     }
-    if (!WHBGfxInitShaderAttribute(group, "aPosition", 0,
-                                   static_cast<uint32_t>(offsetof(ProteusGfxVertex3D, x)),
-                                   GX2_ATTRIB_FORMAT_FLOAT_32_32_32) ||
-        !WHBGfxInitShaderAttribute(group, "aColor", 0,
-                                   static_cast<uint32_t>(offsetof(ProteusGfxVertex3D, rgba)),
-                                   GX2_ATTRIB_FORMAT_UNORM_8_8_8_8) ||
-        !WHBGfxInitFetchShader(group)) {
-        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    auto *texture = new (std::nothrow) ProteusGfxGx2Texture;
+    if (!texture) return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+
+    auto &surface = texture->native.surface;
+    surface.dim = GX2_SURFACE_DIM_TEXTURE_2D;
+    surface.width = width;
+    surface.height = height;
+    surface.depth = 1;
+    surface.mipLevels = 1;
+    surface.format = GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8;
+    surface.aa = GX2_AA_MODE1X;
+    surface.use = GX2_SURFACE_USE_TEXTURE;
+    surface.tileMode = GX2_TILE_MODE_LINEAR_ALIGNED;
+    texture->native.viewNumMips = 1;
+    texture->native.viewNumSlices = 1;
+    texture->native.compMap = 0x00010203;
+    GX2CalcSurfaceSizeAndAlignment(&surface);
+    const uint64_t destination_bytes = static_cast<uint64_t>(surface.pitch) * 4u * height;
+    if (!surface.imageSize || !surface.alignment || surface.pitch < width ||
+        destination_bytes > surface.imageSize ||
+        surface.alignment > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+        delete texture;
+        return PROTEUS_GFX_GX2_RESOURCE_ERROR;
     }
+    GX2InitTextureRegs(&texture->native);
+    surface.image = MEMAllocFromDefaultHeapEx(surface.imageSize,
+                                               static_cast<int32_t>(surface.alignment));
+    if (!surface.image) {
+        delete texture;
+        return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+    }
+    std::memset(surface.image, 0, surface.imageSize);
+    auto *destination = static_cast<uint8_t *>(surface.image);
+    for (uint32_t y = 0; y < height; ++y) {
+        std::memcpy(destination + static_cast<std::size_t>(y) *
+                        static_cast<std::size_t>(surface.pitch) * 4u,
+                    pixels + static_cast<std::size_t>(y) * pitch_bytes,
+                    static_cast<std::size_t>(row_bytes));
+    }
+    GX2Invalidate(GX2_INVALIDATE_MODE_CPU_TEXTURE, surface.image, surface.imageSize);
+    GX2InitSampler(&texture->sampler, GX2_TEX_CLAMP_MODE_CLAMP,
+                   GX2_TEX_XY_FILTER_MODE_LINEAR);
+    *texture_out = texture;
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" void proteus_gfx_gx2_texture_destroy(ProteusGfxGx2Texture *texture) {
+    if (!texture) return;
+    if (texture->native.surface.image) MEMFreeToDefaultHeap(texture->native.surface.image);
+    delete texture;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_memory_bytes(
+    const ProteusGfxGx2Texture *texture, uint32_t *bytes_out) {
+    if (bytes_out) *bytes_out = 0;
+    if (!texture || !bytes_out || !texture->native.surface.image) {
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    }
+    *bytes_out = texture->native.surface.imageSize;
     return PROTEUS_GFX_GX2_OK;
 }
 
@@ -103,7 +216,7 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_triangles_clip(
         return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     }
     auto *group = static_cast<WHBGfxShaderGroup *>(opaque_group);
-    if (!group->vertexShader || !group->pixelShader || !group->fetchShader.program) {
+    if (!valid_shader_group(group)) {
         return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
     }
 
@@ -168,7 +281,7 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_clip(
     void *opaque_group, const ProteusGfxGx2Mesh *mesh) {
     if (!opaque_group || !mesh) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     auto *group = static_cast<WHBGfxShaderGroup *>(opaque_group);
-    if (!group->vertexShader || !group->pixelShader || !group->fetchShader.program ||
+    if (!valid_shader_group(group) ||
         !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->vertices)) ||
         !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->indices))) {
         return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
@@ -176,6 +289,31 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_clip(
     bind_shader_group(group);
     GX2RSetAttributeBuffer(const_cast<GX2RBuffer *>(&mesh->vertices), 0,
                            sizeof(ProteusGfxVertex3D), 0);
+    GX2RDrawIndexed(GX2_PRIMITIVE_MODE_TRIANGLES,
+                    const_cast<GX2RBuffer *>(&mesh->indices), GX2_INDEX_TYPE_U32,
+                    mesh->index_count, 0, 0, 1);
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(
+    void *opaque_group, const ProteusGfxGx2Mesh *mesh,
+    const ProteusGfxGx2Texture *texture) {
+    if (!opaque_group || !mesh || !texture || !texture->native.surface.image) {
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    }
+    auto *group = static_cast<WHBGfxShaderGroup *>(opaque_group);
+    if (!valid_shader_group(group) ||
+        !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->vertices)) ||
+        !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->indices))) {
+        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    }
+    const GX2SamplerVar *sampler = find_pixel_sampler(group->pixelShader, "uTexture");
+    if (!sampler) return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    bind_shader_group(group);
+    GX2RSetAttributeBuffer(const_cast<GX2RBuffer *>(&mesh->vertices), 0,
+                           sizeof(ProteusGfxVertex3D), 0);
+    GX2SetPixelTexture(&texture->native, sampler->location);
+    GX2SetPixelSampler(&texture->sampler, sampler->location);
     GX2RDrawIndexed(GX2_PRIMITIVE_MODE_TRIANGLES,
                     const_cast<GX2RBuffer *>(&mesh->indices), GX2_INDEX_TYPE_U32,
                     mesh->index_count, 0, 0, 1);

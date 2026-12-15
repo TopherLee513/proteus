@@ -310,36 +310,51 @@ if(PROTEUS_ENGINE_BUILD_GX2_SHADER_ASSETS)
       "Set PROTEUS_GX2_GLSL_COMPILER to an existing absolute host CafeGLSL glslcompiler path")
   endif()
   set(gx2_shader_source_dir "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gx2")
-  set(gx2_shader_binary "${CMAKE_CURRENT_BINARY_DIR}/gx2/proteus_basic.gsh")
-  set(gx2_shader_manifest "${CMAKE_CURRENT_BINARY_DIR}/gx2/proteus_basic.manifest.txt")
+  set(gx2_shader_binary "${CMAKE_CURRENT_BINARY_DIR}/gx2/proteus_shaders.gsh")
+  set(gx2_shader_manifest "${CMAKE_CURRENT_BINARY_DIR}/gx2/proteus_shaders.manifest.txt")
   set(gx2_vertex_shader "${gx2_shader_source_dir}/basic.vert")
   set(gx2_pixel_shader "${gx2_shader_source_dir}/basic.frag")
-  foreach(shader_source IN ITEMS "${gx2_vertex_shader}" "${gx2_pixel_shader}")
+  set(gx2_textured_vertex_shader "${gx2_shader_source_dir}/textured.vert")
+  set(gx2_textured_pixel_shader "${gx2_shader_source_dir}/textured.frag")
+  foreach(shader_source IN ITEMS "${gx2_vertex_shader}" "${gx2_pixel_shader}"
+      "${gx2_textured_vertex_shader}" "${gx2_textured_pixel_shader}")
     if(NOT EXISTS "${shader_source}")
       message(FATAL_ERROR "Missing Proteus GX2 shader source: ${shader_source}")
     endif()
   endforeach()
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    "${gx2_vertex_shader}" "${gx2_pixel_shader}" "${PROTEUS_GX2_GLSL_COMPILER}")
+    "${gx2_vertex_shader}" "${gx2_pixel_shader}"
+    "${gx2_textured_vertex_shader}" "${gx2_textured_pixel_shader}"
+    "${PROTEUS_GX2_GLSL_COMPILER}")
   file(SHA256 "${PROTEUS_GX2_GLSL_COMPILER}" gx2_compiler_sha256)
   file(SHA256 "${gx2_vertex_shader}" gx2_vertex_sha256)
   file(SHA256 "${gx2_pixel_shader}" gx2_pixel_sha256)
+  file(SHA256 "${gx2_textured_vertex_shader}" gx2_textured_vertex_sha256)
+  file(SHA256 "${gx2_textured_pixel_shader}" gx2_textured_pixel_sha256)
   file(WRITE "${gx2_shader_manifest}"
-    "format=GFD/GX2 shader pair\n"
+    "format=GFD/GX2 shader set\n"
+    "shader_pairs=2\n"
     "compiler=CafeGLSL\n"
     "compiler_sha256=${gx2_compiler_sha256}\n"
     "uniform_mode=block\n"
     "vertex=basic.vert\n"
     "vertex_sha256=${gx2_vertex_sha256}\n"
     "pixel=basic.frag\n"
-    "pixel_sha256=${gx2_pixel_sha256}\n")
+    "pixel_sha256=${gx2_pixel_sha256}\n"
+    "textured_vertex=textured.vert\n"
+    "textured_vertex_sha256=${gx2_textured_vertex_sha256}\n"
+    "textured_pixel=textured.frag\n"
+    "textured_pixel_sha256=${gx2_textured_pixel_sha256}\n")
   add_custom_command(OUTPUT "${gx2_shader_binary}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/gx2"
     COMMAND "${PROTEUS_GX2_GLSL_COMPILER}"
       -vs "${gx2_vertex_shader}" -ps "${gx2_pixel_shader}"
+      -vs "${gx2_textured_vertex_shader}" -ps "${gx2_textured_pixel_shader}"
       --uniform-mode block -o "${gx2_shader_binary}"
-    DEPENDS "${gx2_vertex_shader}" "${gx2_pixel_shader}" "${PROTEUS_GX2_GLSL_COMPILER}"
-    COMMENT "Compiling Proteus reference shader pair for GX2 with CafeGLSL"
+    DEPENDS "${gx2_vertex_shader}" "${gx2_pixel_shader}"
+      "${gx2_textured_vertex_shader}" "${gx2_textured_pixel_shader}"
+      "${PROTEUS_GX2_GLSL_COMPILER}"
+    COMMENT "Compiling Proteus color and textured shader pairs for GX2 with CafeGLSL"
     VERBATIM)
   add_custom_target(proteus-gx2-shader-assets ALL DEPENDS "${gx2_shader_binary}")
   install(FILES "${gx2_shader_binary}" "${gx2_shader_manifest}"

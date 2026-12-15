@@ -6,7 +6,7 @@
 | `Proteus::proteus-gfx-sdl2` | `proteus/gfx_sdl2.h` | RGBA8 texture create/update/destroy, indexed colored/textured 2D triangles, and MVP-transformed 3D triangles submitted to SDL_Renderer. 3D uses painter sorting, without a depth buffer or geometric clipping. |
 | `Proteus::proteus-imgui-sdl2` | `proteus/imgui_sdl2.h` and `imgui.h` | Dear ImGui context, SDL events, frame lifecycle and draw-list rendering through SDLRenderer2. |
 | `Proteus::proteus-gfx-clear` | `proteus/gfx_clear.h` | Clear-color state and native color clear through GX on Wii/GameCube, GX2 on Wii U, or RSX on PS3. |
-| `Proteus::proteus-gfx-gx2` | `proteus/gfx_gx2.h` | Experimental Wii U WUT adapter for indexed clip-space colored triangles using a caller-loaded shader group. |
+| `Proteus::proteus-gfx-gx2` | `proteus/gfx_gx2.h` | Experimental Wii U WUT adapter for indexed clip-space colored or RGBA8-textured triangles using caller-loaded shader groups and managed mesh/texture resources. |
 | `Proteus::proteus-raylib-gx` / `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
 
 The SDL layers need a target SDL2 port that implements the functions they use.
@@ -32,8 +32,8 @@ skinning, and shader pipelines require native backends and are not implemented.
 
 ### Optional Wii U shader asset generation
 
-Wii U projects can opt into compiling the reference vertex/color shader pair
-with an externally supplied host CafeGLSL executable:
+Wii U projects can opt into compiling the reference color and textured shader
+pairs with an externally supplied host CafeGLSL executable:
 
 ```sh
 cmake -S engine -B build/engine-wiiu \
@@ -46,12 +46,13 @@ cmake -S engine -B build/engine-wiiu \
 cmake --build build/engine-wiiu --target proteus-gx2-shader-assets
 ```
 
-The target writes `gx2/proteus_basic.gsh` and a source/compiler hash manifest
-in the build tree; installation stages both under
-`share/proteus/shaders/gx2`. CafeGLSL isn't bundled or downloaded by CMake.
-The asset is not automatically loaded by the renderer API. This hook does
-not initialize GX2 or configure render-target/display state; see the
-experimental triangle adapter below for its narrow caller-loaded shader path.
+The target writes `gx2/proteus_shaders.gsh` and a source/compiler hash
+manifest in the build tree; installation stages both under
+`share/proteus/shaders/gx2`. The GFD file has the color pair at index 0 and
+the textured pair at index 1. CafeGLSL isn't bundled or downloaded by CMake.
+The asset is not automatically loaded by the renderer API. This hook does not
+initialize GX2 or configure render-target/display state; see the experimental
+triangle adapter below for its narrow caller-loaded shader path.
 
 ### Experimental GX2 triangle submission
 
@@ -92,7 +93,11 @@ WHBGfxFreeShaderGroup(&group);
 ```
 
 Check each result in production code and keep the shader group alive through
-all its draws. This example assumes the app has set up its own render pass and
+all its draws. For textured draws, load shader group 1, call
+`proteus_gfx_gx2_prepare_textured_shader()`, create a texture with
+`proteus_gfx_gx2_texture_create_rgba8()`, then submit with
+`proteus_gfx_gx2_draw_mesh_textured_clip()`. Release textures after GPU work
+completes. Both examples assume the app has set up its own render pass and
 valid GX2 output buffers.
 
 ## Build the Engine and use it from a separate project

@@ -6,13 +6,21 @@ int main() {
     // The target is compile/link-only. If deliberately run on a host, both
     // calls return invalid-argument before touching any GX2 function.
     const auto prepare = proteus_gfx_gx2_prepare_color_shader(nullptr);
+    const auto prepare_textured = proteus_gfx_gx2_prepare_textured_shader(nullptr);
     const auto draw = proteus_gfx_gx2_draw_triangles_clip(
         nullptr, vertices, 3, indices, 3);
     ProteusGfxGx2Mesh *mesh = nullptr;
     const auto create = proteus_gfx_gx2_mesh_create(nullptr, 0, nullptr, 0, &mesh);
     const auto memory = proteus_gfx_gx2_mesh_memory_bytes(nullptr, nullptr);
     const auto draw_mesh = proteus_gfx_gx2_draw_mesh_clip(nullptr, nullptr);
+    ProteusGfxGx2Texture *texture = nullptr;
+    const auto create_texture = proteus_gfx_gx2_texture_create_rgba8(nullptr, 0, 0, 0, &texture);
+    const auto draw_textured = proteus_gfx_gx2_draw_mesh_textured_clip(nullptr, nullptr, nullptr);
+    const auto texture_memory = proteus_gfx_gx2_texture_memory_bytes(nullptr, nullptr);
+    proteus_gfx_gx2_texture_destroy(nullptr);
     proteus_gfx_gx2_mesh_destroy(nullptr);
-    return static_cast<int>(prepare) + static_cast<int>(draw) + static_cast<int>(create) +
-           static_cast<int>(memory) + static_cast<int>(draw_mesh);
+    return static_cast<int>(prepare) + static_cast<int>(prepare_textured) +
+           static_cast<int>(draw) + static_cast<int>(create) + static_cast<int>(memory) +
+           static_cast<int>(draw_mesh) + static_cast<int>(create_texture) +
+           static_cast<int>(draw_textured) + static_cast<int>(texture_memory);
 }

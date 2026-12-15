@@ -925,3 +925,26 @@ target.
 - These are compile/link checks. Neither ELF was executed, no authentic
   CafeGLSL `.gsh` was generated, and no pixel output or hardware behavior has
   been verified.
+
+## Wii U GX2 RGBA8 textured mesh slice (2026-12-14)
+
+Extended the experimental GX2 adapter with a second shader pair and C ABI
+functions for caller-loaded textured shader groups, GX2 RGBA8 texture upload,
+texture destruction/byte accounting, and textured draws using GX2R-managed
+meshes. Texture creation accepts row-pitched RGBA8 pixels and allocates
+linear-aligned GX2 surface storage. Color and texture data share the Engine's
+3D vertex layout. Render target setup, clip-space transforms, GPU synchronization,
+presentation, and complete resource lifetime management remain caller-owned.
+
+- Clean-built and linked `proteus-gfx-gx2` and
+  `proteus_gx2_geometry_link_probe.elf` with devkitPPC GCC 16.2.0 and WUT.
+- Installed the updated Engine package and clean-built the independent Wii U
+  `Proteus::proteus-gfx-gx2` consumer. Both outputs are statically linked,
+  32-bit big-endian PowerPC ELFs; neither was executed.
+- Re-ran `proteus-gx2-shader-assets` with the local argument-recording fixture.
+  The generated manifest lists two pairs and hashes all four GLSL files. The
+  `.gsh` is fixture text, not a CafeGLSL binary.
+- Native Engine CTest passed 11/11 tests. No GX2 texture upload, authentic
+  shader compilation/loading, rendered output, emulator, or hardware test was
+  performed. The adapter remains experimental and does not add GX2 geometry
+  to the generic capability query.

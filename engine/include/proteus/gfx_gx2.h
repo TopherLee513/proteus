@@ -17,6 +17,7 @@ typedef enum ProteusGfxGx2Result {
 } ProteusGfxGx2Result;
 
 typedef struct ProteusGfxGx2Mesh ProteusGfxGx2Mesh;
+typedef struct ProteusGfxGx2Texture ProteusGfxGx2Texture;
 
 /** Configure a zero-initialized, caller-loaded WHBGfxShaderGroup for the
  * Proteus GX2 color shader pair. Call once per group. It must contain
@@ -29,6 +30,12 @@ typedef struct ProteusGfxGx2Mesh ProteusGfxGx2Mesh;
  * GFD file through `WHBGfxLoadGFDShaderGroup`.
  */
 ProteusGfxGx2Result proteus_gfx_gx2_prepare_color_shader(void *whb_shader_group);
+
+/** Configure a zero-initialized WUT shader group for the textured shader pair
+ * at GFD index 1. It requires `aPosition` (vec3), `aColor` (vec4), `aUv`
+ * (vec2), and a pixel sampler named `uTexture`.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_prepare_textured_shader(void *whb_shader_group);
 
 /** Draw indexed triangles whose positions are already in GX2 clip space and
  * whose colors are RGBA8. This call binds the group's shaders/fetch shader
@@ -64,6 +71,26 @@ ProteusGfxGx2Result proteus_gfx_gx2_mesh_memory_bytes(
 /** Draw a prepared mesh with the caller's prepared color shader group. */
 ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_clip(
     void *whb_shader_group, const ProteusGfxGx2Mesh *mesh);
+
+/** Create an RGBA8 GX2 texture from CPU pixels. Row pitch is in bytes and may
+ * exceed width * 4. The texture uses linear-aligned storage and linear
+ * filtering. Release it with proteus_gfx_gx2_texture_destroy.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_texture_create_rgba8(
+    const uint8_t *pixels, uint32_t width, uint32_t height,
+    uint32_t pitch_bytes, ProteusGfxGx2Texture **texture_out);
+
+/** Release the GX2 texture allocation. Complete GPU use before destroying it. */
+void proteus_gfx_gx2_texture_destroy(ProteusGfxGx2Texture *texture);
+
+/** Return the image allocation size used by a GX2 texture. */
+ProteusGfxGx2Result proteus_gfx_gx2_texture_memory_bytes(
+    const ProteusGfxGx2Texture *texture, uint32_t *bytes_out);
+
+/** Draw a mesh with the prepared textured shader group and RGBA8 texture. */
+ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(
+    void *whb_shader_group, const ProteusGfxGx2Mesh *mesh,
+    const ProteusGfxGx2Texture *texture);
 
 #ifdef __cplusplus
 }
