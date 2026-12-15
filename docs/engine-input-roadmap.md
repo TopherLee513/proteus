@@ -66,6 +66,17 @@ polling, coordinate orientation, sensor calibration, battery interpretation,
 and rumble have not been validated on hardware. This adapter does not yet
 cover KPAD/Wiimotes, other pads, or the DRC audio route.
 
+PS3 builds with PSL1GHT `io/pad.h` detected can enable the separate
+`Proteus::proteus-input-ps3` adapter. It reads a caller-selected controller
+port and reports mapped digital buttons, normalized sticks, raw pressure-button
+values, raw SIXAXIS fields, and per-device sensor/pressure/rumble capability
+bits. Pressure and sensor modes can be toggled explicitly. Small and large
+motor controls are separate, and unsupported capabilities are reported before
+attempting output. The adapter compiles and links against the installed PS3Dev
+`libio`; no controller behavior, SIXAXIS units/transforms, hot-plug policy, or
+rumble has been verified on hardware. Port initialization remains the
+application's responsibility.
+
 The audio C API currently opens one SDL_mixer device and plays one WAV or MP3
 at a time. It has no bus mixer, spatial audio, independent output routes, or
 controller speaker path. Wii U TV/GamePad display presentation is not in the

@@ -1215,3 +1215,22 @@ duration up to one second at WUT's 120 Hz resolution.
   The probe was not run. No GamePad, touch coordinate orientation, calibration,
   sensor output, rumble, battery code interpretation, DRC audio, KPAD/Wiimote,
   packaging, or hardware behavior was tested.
+
+## PS3 cellPad input adapter (2026-12-15)
+
+Added optional `Proteus::proteus-input-ps3` with C ABI
+`proteus/input_ps3.h`. CMake enables it by default when the PS3 profile finds
+PSL1GHT `io/pad.h`; it is absent from other targets. The adapter reads a
+specified controller port and maps digital controls, normalizes analog sticks
+with Y positive upward, preserves pressure and SIXAXIS fields as raw values,
+reports pressure/sensor/rumble capability bits, toggles pressure/sensor modes,
+and drives the small and large rumble motors only when supported.
+
+- Configured a fresh PS3 build through `cmake/toolchains/Proteus.cmake` using
+  `/home/topher/bin/ps3dev/ps3.toolchain.cmake`, PPU GCC/G++ 7.2.0, and
+  `/home/topher/bin/ps3dev/ppu/lib/libio.a`. The SDK header detection enabled
+  the option by default; `proteus-input-ps3` compiled and the C-source
+  `proteus_ps3_input_link_probe` linked successfully.
+- This is compile/link evidence only. The probe was not run; no controller,
+  pressure mode, SIXAXIS calibration/units, rumble behavior, hot-plug, or
+  hardware path was tested.
