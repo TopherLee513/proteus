@@ -1348,3 +1348,24 @@ renderer or automatic VPAD event bridge.
 - No Wii U binary was run. VPAD event integration, native GX2 scene drawing,
   DRC scanout, audio routing, ProcUI lifecycle transitions, and hardware output
   remain unverified.
+
+## VPAD sample to SceneTree input router (2026-12-15)
+
+Added `WiiUSceneInputRouter` as a portable C++ layer over the existing
+`ProteusWiiUInputState` sample. A/B and D-pad presses map to accept/cancel and
+navigation by default; matched user action bindings override those defaults.
+Callers choose a display target for button events, while calibrated touchscreen
+down events default to `WiiUGamePadViewport`. The router rejects invalid touch
+coordinates, emits only one down per continuous contact, and re-arms on release.
+It consumes sampled data and does not call WUT or poll hardware itself.
+
+- CTest `wiiu_scene_input_routing` passed using synthetic samples for default
+  actions, per-display buttons, custom mapping, calibrated touch, duplicate
+  contact suppression, invalid coordinates, and contact re-arming.
+- `proteus-scene` compiled with the router for Wii U using devkitPPC 16.2.0,
+  Wii using devkitPPC 16.2.0, and PS3 using PPU GCC 7.2.0. The PS3 configure
+  explicitly disabled scene JSON because JsonCpp is not provided by that SDK
+  configuration; the scene/input library itself compiled.
+- No physical VPAD test was run. Stick-axis navigation, input event timing,
+  hardware touch calibration and GamePad audio are not established by these
+  results.

@@ -198,8 +198,14 @@ full-scene root and not as a normal SDL window. Keep one main `SceneTree`; the
 runtime now recognizes a `WiiUGamePadViewport` node with a separate `Control`
 subtree for the DRC layout. SceneTree input dispatch can target that subtree
 independently, and the SDL renderer can draw it in a separate preview surface.
-The GX2 adapter exposes WHBGfx TV/DRC display passes, but a native GX2 scene UI
-renderer and GamePad audio route are still missing.
+`WiiUSceneInputRouter` translates portable VPAD samples: A/B/D-pad buttons use
+default semantic actions, user bindings can override matching buttons, and
+callers choose whether buttons go to TV or GamePad UI. Calibrated touch defaults
+to GamePad UI and generates one down event per contact. A typical loop polls
+`proteus_wiiu_input_poll()` and passes successful samples to
+`WiiUSceneInputRouter::dispatch()` with the TV and DRC viewport sizes. The GX2
+adapter exposes WHBGfx TV/DRC display passes, but a native GX2 scene UI renderer
+and GamePad audio route are still missing.
 
 Mark the node and subtree with a `requires_platform: ["wiiu"]` constraint.
 Wii U builds compile the concrete viewport/audio adapter; other platform
@@ -214,9 +220,10 @@ The Editor can author a `WiiUGamePadViewport` node. Console export staging
 removes that node and its entire child subtree on non-Wii-U targets, while Wii U
 staging preserves it. Arbitrary nodes can use a `requires_platform` string
 property for the same filtering rule. The runtime loader/input dispatch and
-SDL preview now recognize this node; GX2 display passes compile and link.
-End-to-end scene rendering, DRC input adapter mapping, audio buses, ProcUI
-reacquisition, and hardware/emulator verification remain open.
+SDL preview now recognize this node; VPAD sample routing and GX2 display passes
+compile and link. End-to-end scene rendering, physical VPAD delivery, GamePad
+audio buses, ProcUI reacquisition, and hardware/emulator verification remain
+open.
 
 - **Wii Remote speaker:** add an effect-only controller-output API over WPAD.
   Encode/stream short PCM effects, limit duration/rate, expose device speaker

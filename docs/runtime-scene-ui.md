@@ -76,8 +76,10 @@ properties; rejects unknown runtime node types; and limits documents to 16 MiB,
 traverse above the supplied resource root. This is a bounded runtime loader,
 not full Editor-to-game export. The GamePad viewport is represented in the
 runtime tree, and the SDL UI renderer and SceneTree can select its subtree for
-secondary-display preview and input routing. Wii U GX2 display passes exist,
-but the scene tree is not yet drawn by a native GX2 UI renderer.
+secondary-display preview and input routing. `WiiUSceneInputRouter` translates
+VPAD button/touch samples into display-selected SceneTree events. Wii U GX2
+display passes exist, but the scene tree is not yet drawn by a native GX2 UI
+renderer.
 
 The testbed's `--menu` loads `scenes/main.scene.json` through the installed
 Engine package when that target is present. `--scene` selects another document

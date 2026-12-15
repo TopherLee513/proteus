@@ -71,13 +71,14 @@ typedef struct ProteusInputBinding {
 } ProteusInputBinding;
 
 /**
- * SDL2-backed event payload with portable semantic `action` values.
- * `control` preserves the SDL scancode, mouse button, controller button, or
- * controller axis according to `type`. Controller axis `value` is normalized
- * to [-1, 1]; mouse coordinates are logical
- * pixels and touch coordinates are normalized to [0, 1]. Device IDs are
- * session-local SDL instance IDs, stable from add through remove. On touch
- * events `device_id` is the SDL touch ID and `contact_id` is the finger ID.
+ * Portable event payload with a semantic `action` value. The platform adapter
+ * defines `control`; SDL uses scancodes, mouse/controller buttons, and axes,
+ * while native adapters may use their documented control IDs. Controller axis
+ * `value` is normalized to [-1, 1]; mouse coordinates are logical pixels and
+ * touch coordinates are normalized to [0, 1]. SDL device IDs are session-local
+ * instance IDs, stable from add through remove. Native adapters document their
+ * own device IDs. SDL touch events use `device_id` for the touch ID and
+ * `contact_id` for the finger ID.
  */
 typedef struct ProteusInputEvent {
     uint32_t type;

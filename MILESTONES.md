@@ -64,11 +64,12 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Stabilize the Proteus-owned Godot-inspired math/value types, `Array`, `Dictionary`, `Variant`, component attachments, and Node2D/Node3D/NodeUI scene tree.
 - [ ] Validate `TextureRect`/`Button` SDL2 UI, WAV `AudioStreamPlayer`, optional MP3, and explicit unavailable `VideoStreamPlayer` behavior on Linux, Wii, Wii U, and PS3.
 - [x] Add SDL keyboard and mapped controller action dispatch to SceneTree; focus and activate UI buttons, and use the path in the sample menu (host behavior tested; console hardware input remains unverified).
+- [x] Add a portable VPAD-sample-to-SceneTree router with default A/B/D-pad actions, user binding overrides, selectable primary/GamePad targets, and calibrated GamePad touch; synthetic host samples pass, and the router compiles for Wii, Wii U, and PS3. Hardware input remains unverified.
 - [x] Compile and link the sample menu through the installed Engine package for Linux, Wii, Wii U, and PS3; target execution and console packaging remain open.
 - [x] Add bounded schema-v1 runtime scene JSON loading for supported runtime nodes; host unit tests and Linux/Wii/Wii U/PS3 installed-consumer compile/link pass. PS3 builds the pinned JsonCpp 1.9.6 sources into the optional Engine target because its SDK has no JsonCpp package.
 - [x] Read testbed scene documents through SDL_RWops so Android APK scenes can use SDL's asset layer; Linux dummy-driver load verified, Android Engine JSON library cross-compiled, APK sample remains unverified without target SDL2.
 - [ ] Load the Editor's bounded scene document in the runtime or generate equivalent build sources; validate a controller-operable main menu across target consoles without dropping unsupported resources.
-- [ ] Implement Wii U GamePad viewport rendering and input/audio routing. Runtime scene loading, per-display SceneTree input selection, SDL subtree preview, and GX2 WHBGfx TV/DRC passes now compile/test; native GX2 UI drawing, VPAD-to-SceneTree event bridging, GamePad speaker routing, and target output validation remain open.
+- [ ] Implement Wii U GamePad viewport rendering and input/audio routing. Runtime scene loading, per-display SceneTree input selection, SDL subtree preview, VPAD sample routing, and GX2 WHBGfx TV/DRC passes now compile/test; native GX2 UI drawing, live hardware input, GamePad speaker routing, and target output validation remain open.
 - [x] Establish Lua as an optional SDK/application dependency and add a PS3 target compile/link probe; runtime integration and bindings remain open.
 
 ## M6 — Native graphics abstraction
