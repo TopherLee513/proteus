@@ -1131,6 +1131,21 @@ selection with the caller.
   resource retirement are untested on PS3. No emulator or hardware run was
   performed.
 
+## RSX render-target clear pass (2026-12-15)
+
+Added `proteus_gfx_rsx_render_target_begin_clear()` so a reused offscreen
+target can begin with a caller-selected finite RGBA color and far-depth/stencil
+clear. It clamps and packs RGBA into the PS3 A8R8G8B8 clear word, binds the
+target surface, and sets viewport/depth state before issuing the clear. The
+existing begin call remains available when callers need to preserve contents.
+The color packing helper is shared with the native RSX clear adapter and has a
+host unit test for rounding, clamping, and channel order.
+
+- The native Engine CTest suite passed 19/19, including `rsx_color_packing`.
+- PS3Dev PPU GCC/G++ 7.2.0 rebuilt the RSX renderer and its link probe, and
+  the installed `Proteus::proteus-gfx-rsx` consumer linked with the new symbol.
+- No PS3 binary execution, rendered-pixel, emulator, or hardware test was run.
+
 ## SDL2 controller motion events (2026-12-15)
 
 Added accelerometer and gyroscope event kinds for SDL2 2.0.14 or newer. The

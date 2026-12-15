@@ -4,6 +4,7 @@ int main() {
     const auto render_target_create = &proteus_gfx_rsx_render_target_create;
     const auto render_target_destroy = &proteus_gfx_rsx_render_target_destroy;
     const auto render_target_begin = &proteus_gfx_rsx_render_target_begin;
+    const auto render_target_begin_clear = &proteus_gfx_rsx_render_target_begin_clear;
     const auto render_target_end = &proteus_gfx_rsx_render_target_end;
     const auto render_target_texture = &proteus_gfx_rsx_render_target_texture;
     const auto render_target_memory = &proteus_gfx_rsx_render_target_memory_bytes;
@@ -17,7 +18,7 @@ int main() {
     proteus_gfx_rsx_mesh_destroy(nullptr);
     proteus_gfx_rsx_pipeline_destroy(nullptr);
     return !(render_target_create && render_target_destroy && render_target_begin &&
-           render_target_end && render_target_texture && render_target_memory) ||
+           render_target_end && render_target_begin_clear && render_target_texture && render_target_memory) ||
            static_cast<int>(create) + static_cast<int>(mesh_create) +
            static_cast<int>(state) + static_cast<int>(draw) + static_cast<int>(bytes);
 }

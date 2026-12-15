@@ -1,6 +1,9 @@
 #include <proteus/gfx_clear.h>
 #include <cmath>
 #include <cstdint>
+#if defined(PROTEUS_GFX_RSX)
+#include "rsx_color.hpp"
+#endif
 
 #if defined(PROTEUS_GFX_GX)
 #include <ogc/gx.h>
@@ -50,7 +53,7 @@ ProteusGfxClearResult proteus_gfx_clear_color(ProteusGfxClear *state, float r, f
     return PROTEUS_GFX_CLEAR_OK;
 }
 
-#if defined(PROTEUS_GFX_GX) || defined(PROTEUS_GFX_RSX)
+#if defined(PROTEUS_GFX_GX)
 static uint32_t color_byte(float channel) {
     return (uint32_t)(clamp_color(channel) * 255.0f + 0.5f);
 }
@@ -72,8 +75,7 @@ ProteusGfxClearResult proteus_gfx_clear(ProteusGfxClear *state, uint32_t mask) {
     GX2ClearColor(static_cast<GX2ColorBuffer *>(state->native_target), clamp_color(rgba[0]), clamp_color(rgba[1]),
                   clamp_color(rgba[2]), clamp_color(rgba[3]));
 #elif defined(PROTEUS_GFX_RSX)
-    const uint32_t argb = (color_byte(rgba[3]) << 24) | (color_byte(rgba[0]) << 16) |
-                          (color_byte(rgba[1]) << 8) | color_byte(rgba[2]);
+    const uint32_t argb = proteus::gfx::rsx::pack_argb(rgba[0], rgba[1], rgba[2], rgba[3]);
     rsxSetClearColor(static_cast<gcmContextData *>(state->native_target), argb);
     rsxClearSurface(static_cast<gcmContextData *>(state->native_target), GCM_CLEAR_R | GCM_CLEAR_G | GCM_CLEAR_B | GCM_CLEAR_A);
 #endif

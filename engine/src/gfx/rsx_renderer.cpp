@@ -1,4 +1,5 @@
 #include <proteus/gfx_rsx.h>
+#include "rsx_color.hpp"
 
 #include <rsx/rsx.h>
 
@@ -354,6 +355,31 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin(
     const auto state = proteus_gfx_rsx_set_render_state(context, 0, 0,
         target->surface.width, target->surface.height, 1, 0);
     if (state != PROTEUS_GFX_RSX_OK) return state;
+    target->active = true;
+    active_render_target = target;
+    active_render_target_context = context;
+    return PROTEUS_GFX_RSX_OK;
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin_clear(
+    void *opaque_context, ProteusGfxRsxRenderTarget *target,
+    const float clear_rgba[4]) {
+    if (!opaque_context || !target || !clear_rgba)
+        return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    for (unsigned i = 0; i < 4; ++i)
+        if (!std::isfinite(clear_rgba[i])) return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    if (active_render_target) return PROTEUS_GFX_RSX_UNSUPPORTED;
+    auto *context = static_cast<gcmContextData *>(opaque_context);
+    rsxSetSurface(context, &target->surface);
+    const auto state = proteus_gfx_rsx_set_render_state(context, 0, 0,
+        target->surface.width, target->surface.height, 1, 0);
+    if (state != PROTEUS_GFX_RSX_OK) return state;
+    const uint32_t color = proteus::gfx::rsx::pack_argb(
+        clear_rgba[0], clear_rgba[1], clear_rgba[2], clear_rgba[3]);
+    rsxSetClearColor(context, color);
+    rsxSetClearDepthStencil(context, 0xffffff00u);
+    rsxClearSurface(context, GCM_CLEAR_Z | GCM_CLEAR_S | GCM_CLEAR_R | GCM_CLEAR_G |
+        GCM_CLEAR_B | GCM_CLEAR_A);
     target->active = true;
     active_render_target = target;
     active_render_target_context = context;

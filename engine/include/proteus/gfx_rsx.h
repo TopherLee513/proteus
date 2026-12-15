@@ -63,6 +63,13 @@ void proteus_gfx_rsx_render_target_destroy(ProteusGfxRsxRenderTarget *target);
  */
 ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin(
     void *rsx_context, ProteusGfxRsxRenderTarget *target);
+/** Bind the target and clear its RGBA color and 24-bit depth/stencil surface.
+ * `clear_rgba` must contain finite values and is clamped to [0,1]. Depth is
+ * cleared to the far value used by the backend's LESS depth test.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin_clear(
+    void *rsx_context, ProteusGfxRsxRenderTarget *target,
+    const float clear_rgba[4]);
 ProteusGfxRsxResult proteus_gfx_rsx_render_target_end(
     void *rsx_context, ProteusGfxRsxRenderTarget *target);
 ProteusGfxRsxTexture *proteus_gfx_rsx_render_target_texture(
