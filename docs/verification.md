@@ -861,3 +861,20 @@ scene and resource paths.
   are missing in this workspace, so the APK template could not be linked or
   launched. APK asset behavior remains an intended path, not verified runtime
   evidence.
+
+## Linux OpenGL 3.3 reference renderer (2026-12-14)
+
+Added optional `Proteus::proteus-gfx-opengl`, an SDL-window-bound GL 3.3 core
+renderer. Its C ABI owns the `SDL_GLContext`, while the caller owns the SDL
+window. The renderer supports RGBA8 textures, indexed vertex-colored/textured
+2D triangles in top-left pixel coordinates, MVP 3D triangles with depth test,
+optional alpha blending, clear, and buffer swap. It is an explicit reference
+subset, not a compatibility implementation for arbitrary OpenGL applications.
+
+- Native Engine build produced `libproteus-gfx-opengl.a`.
+- `gfx_opengl_reference` passed under SDL's offscreen driver and Mesa. It
+  rendered colored 2D, textured 2D, and 3D MVP triangles, then verified output
+  pixels with `glReadPixels`.
+- Installed the Engine package and built/ran an independent consumer against
+  `Proteus::proteus-gfx-opengl`; the external pixel test passed.
+- Native CTest passed 11/11. No physical GPU or console execution is claimed.
