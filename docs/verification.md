@@ -763,6 +763,9 @@ same SceneTree path; separate menu-only focus/activation branches were removed.
   --menu --no-splash --frames 5` exited 0, rendered five software frames, and
   started its WAV sample.
 - Wii, Wii U, and PS3 Engine builds compiled the updated SDL input, SceneTree,
-  and SDL2 UI archives. No console sample was relinked or run, and no physical
+  and SDL2 UI archives. The installed Engine package was then consumed by clean
+  sample configure/link builds for all three targets. The resulting artifacts
+  were 32-bit big-endian PowerPC ELFs for Wii/Wii U and a 64-bit big-endian
+  PowerPC ELF for PS3. No console sample was run or packaged, and no physical
   controller was tested. The keyboard/gamepad menu path is covered by the
-  platform-neutral SceneTree test and SDL mapping checks, not hardware evidence.
+  SceneTree test and SDL mapping checks, not hardware evidence.
