@@ -1641,3 +1641,22 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   module builds passed; CMake reported expected SDK package deprecation and
   static-library conversion warnings. No console consumer link or runtime was
   performed by these commands.
+
+## Android NDK dispatcher and APK prerequisites (2026-12-15)
+
+- With `ANDROID_NDK_ROOT=/home/topher/bin/android-ndk-r25b` (NDK 25.1.8937393),
+  configured a minimal CMake project using the public
+  `cmake/toolchains/Proteus.cmake`, `PROTEUS_PLATFORM=android`,
+  `ANDROID_ABI=arm64-v8a`, `ANDROID_PLATFORM=android-24`, and an explicit
+  writable `PROTEUS_WORKSPACE=/tmp/proteus-android-workspace`. The dispatcher
+  selected the NDK's `build/cmake/android.toolchain.cmake`; C++17 compile and
+  executable link passed. `file` identified the output as an AArch64 Android
+  PIE ELF with `/system/bin/linker64`. The target executable was not run.
+- The first probe using the default `~/.local/proteus` overlay could not create
+  that prefix because the current execution environment mounts it read-only;
+  using a temporary Proteus workspace allowed the cross-build to proceed.
+- APK packaging remains unverified. The local SDK only has Android platforms
+  19 and 30–33, while the template requests platform 35; `gradle` is absent
+  from PATH; no SDL2 `android-project` containing `SDLActivity.java` or
+  matching Android Engine prefix was found. The template's API-35 APK command
+  therefore cannot be exercised in this environment without those components.

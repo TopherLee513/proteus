@@ -23,6 +23,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Propagate dispatcher variables through try_compile; test repeated inclusion, paths with spaces and missing SDKs.
 - [x] Reject build directory reuse across incompatible targets/ABIs; generate a readable resolved toolchain fingerprint with compiler IDs/versions.
 - [x] Test with fake SDK fixtures, native compiler, actual cross compiler and linked executable where available.
+- [x] Resolve `ANDROID_NDK_ROOT` through the public dispatcher and compile/link a minimal arm64 Android executable with NDK r25b; the Android binary was inspected as AArch64 ELF and was not run on a device.
 - [x] Prove host-only sentinel library cannot satisfy cross target find_package/find_library; prove target library can.
 - [ ] Document direct CMake use without Workbench or Runtime; commit verified dispatcher.
 
