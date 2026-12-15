@@ -960,17 +960,20 @@ complete resource lifetime management remain caller-owned.
   performed. The adapter remains experimental and does not add GX2 geometry
   to the generic capability query.
 
-## Experimental PS3 RSX indexed color mesh slice (2026-12-15)
+## Experimental PS3 RSX indexed color and texture slice (2026-12-15)
 
-Added the opt-in `Proteus::proteus-gfx-rsx` adapter and C ABI for an indexed
-clip-space RGBA8 vertex-color mesh. The caller supplies a live PSL1GHT RSX
-context and bound render surface. The adapter creates a pipeline from embedded
-Cg vertex/fragment programs, copies mesh data into RSX-addressable allocations,
-sets viewport/scissor/depth/alpha state, and submits indexed triangles. Shader
-assets are built from checked-in `.vcg`/`.fcg` sources through the selected
-PSL1GHT host `cgcomp` and `bin2s` programs; CMake assembles the generated source
-with the selected PPU compiler. No proprietary toolkit acquisition or build
-was attempted.
+Extended the opt-in `Proteus::proteus-gfx-rsx` adapter and C ABI with indexed
+clip-space RGBA8 vertex-color and textured meshes plus RGBA8 CPU texture upload.
+The caller supplies a live PSL1GHT RSX context and bound render surface. The
+adapter copies mesh/texture data into RSX-addressable allocations, pads texture
+rows, converts RGBA bytes to A8R8G8B8 words, sets viewport/scissor/depth/alpha
+state, binds a linear-filtered clamp-to-edge texture and submits indexed
+triangles. Shader assets are built from checked-in `.vcg`/`.fcg` sources through
+the selected PSL1GHT host `cgcomp` and `bin2s` programs; CMake assembles the
+generated source with the selected PPU compiler. The [PSL1GHT README](https://github.com/ps3dev/PSL1GHT)
+documents NVIDIA Cg Toolkit as a separately installed dependency for its
+shader workflow. This workspace's installed `cgcomp` compiled these assets;
+no toolkit acquisition or build was attempted.
 
 - With PS3Dev PPU GCC 7.2.0, configured the Engine using
   `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON`,
@@ -978,14 +981,20 @@ was attempted.
   `PROTEUS_ENGINE_ENABLE_GLTF=OFF`. The glTF option was disabled because its
   pinned source was not present locally and network fetches were unavailable.
 - Built the full configured Engine and `proteus_rsx_geometry_link_probe`.
-  `cgcomp` emitted nonempty 160-byte `.vpo` and 80-byte `.fpo` shader binaries;
+  `cgcomp` emitted nonempty color shader binaries (160-byte `.vpo`, 80-byte
+  `.fpo`) and textured shader binaries (192-byte `.vpo`, 128-byte `.fpo`).
   `bin2s` embedded them, PPU GCC assembled them, and the PS3 linker produced a
   statically linked 64-bit big-endian PowerPC ELF.
 - Installed the Engine to a clean temporary PS3 workspace and configured and
   linked a separate `PROBE=rsx` consumer against the exported
   `Proteus::proteus-gfx-rsx` target. Its output is also a statically linked
   64-bit big-endian PowerPC ELF.
-- The probe was not executed. No shader loading on hardware, RSX cache
-  visibility, draw output, emulator run, package build, or physical PS3 test
-  was performed. RSX resource lifetime, memory budgets, and global state
-  restoration are still open.
+- The probe was not executed. No shader loading on hardware, RSX texture cache
+  visibility, texture channel output, draw output, emulator run, package build,
+  or physical PS3 test was performed. RSX resource lifetime, shader memory
+  accounting, and global state restoration remain open.
+- After a clean rebuild of the RSX target, the standalone target link probe
+  passed. The remaining PS3 Engine targets, including SDL UI, completed after
+  their longer GCC 7.2 compile; the updated Engine package installed to a clean
+  temporary prefix. A separately configured consumer then linked against the
+  exported `Proteus::proteus-gfx-rsx` target and installed archive.

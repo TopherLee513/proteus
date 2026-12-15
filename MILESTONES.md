@@ -84,7 +84,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add colored/textured GX2 mesh draw entry points using column-major MVP uniform blocks and two more optional shader pairs; Wii U compile/link probe passes, authentic shader compilation and target transforms remain unverified.
 - [ ] Complete the native GX2 backend; render-target ownership, state restoration, authentic shader compilation/loading, resource lifetime tests, and display validation remain open.
 - [ ] Establish native shader packaging, resource lifetime tests and memory budgets.
-- [x] Start an experimental PS3 RSX indexed color-mesh slice with SDK `cgcomp` Cg assets, RSX memory-backed vertex/index data, viewport/scissor/depth/blend setup, and an installed package consumer link probe. Target rendering, shader/material expansion, state restoration, and GPU lifetime remain unverified.
+- [x] Add an experimental PS3 RSX indexed clip-space colored and RGBA8-textured mesh path with SDK `cgcomp` Cg assets, RSX-memory resources, viewport/scissor/depth/blend setup, and an installed package consumer link probe. Target rendering, authentic redistributable shader workflow, state restoration, and GPU lifetime remain unverified.
 
 ## M7 — Graphics compatibility
 - [ ] Implement documented OpenGL/GLES subset with explicit unsupported operations.

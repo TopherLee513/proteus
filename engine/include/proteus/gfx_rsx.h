@@ -17,6 +17,7 @@ typedef enum ProteusGfxRsxResult {
 
 typedef struct ProteusGfxRsxPipeline ProteusGfxRsxPipeline;
 typedef struct ProteusGfxRsxMesh ProteusGfxRsxMesh;
+typedef struct ProteusGfxRsxTexture ProteusGfxRsxTexture;
 
 /** Load Proteus' embedded clip-space vertex-color shaders into a caller-owned
  * PSL1GHT RSX context. The context and its display/render surface remain owned
@@ -35,9 +36,21 @@ ProteusGfxRsxResult proteus_gfx_rsx_mesh_create(
 void proteus_gfx_rsx_mesh_destroy(ProteusGfxRsxMesh *mesh);
 uint64_t proteus_gfx_rsx_mesh_memory_bytes(const ProteusGfxRsxMesh *mesh);
 
-/** Set viewport/scissor and simple depth/alpha state on the borrowed context.
- * A depth surface must already be bound if depth testing is enabled. This
- * changes global RSX state and does not restore the previous state.
+/** Upload tightly packed or row-pitched RGBA8 pixels into RSX memory. The
+ * adapter converts channels to the PS3 A8R8G8B8 texture word layout and pads
+ * rows for linear RSX textures. Query the padded allocation size with
+ * proteus_gfx_rsx_texture_memory_bytes(). Destroy only after GPU reads complete.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_texture_create_rgba8(
+    const uint8_t *pixels, uint32_t width, uint32_t height,
+    uint32_t pitch_bytes, ProteusGfxRsxTexture **texture_out);
+void proteus_gfx_rsx_texture_destroy(ProteusGfxRsxTexture *texture);
+uint64_t proteus_gfx_rsx_texture_memory_bytes(const ProteusGfxRsxTexture *texture);
+
+/** Set viewport/scissor (each extent is limited to 4096 pixels) and simple
+ * depth/alpha state on the borrowed context. A depth surface must already be
+ * bound if depth testing is enabled. This changes global RSX state and does
+ * not restore the previous state.
  */
 ProteusGfxRsxResult proteus_gfx_rsx_set_render_state(
     void *rsx_context, uint16_t x, uint16_t y, uint16_t width, uint16_t height,
@@ -49,6 +62,15 @@ ProteusGfxRsxResult proteus_gfx_rsx_set_render_state(
 ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh(
     void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
     const ProteusGfxRsxMesh *mesh);
+
+/** Draw a mesh with the pipeline's embedded texture shader and texture unit 0.
+ * Mesh UVs are normalized texture coordinates; the sampler clamps to edge
+ * with linear filtering. The caller retains ownership of the mesh, texture,
+ * pipeline, and RSX context until queued GPU work completes.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured(
+    void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
+    const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture);
 
 #ifdef __cplusplus
 }

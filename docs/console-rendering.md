@@ -117,7 +117,11 @@ the host-side PSL1GHT `cgcomp` and `bin2s` tools from `PS3DEV`/`PSL1GHT` or
 accepts explicit `PROTEUS_RSX_CGCOMP` and `PROTEUS_RSX_BIN2S` paths. The build
 compiles the checked-in `.vcg`/`.fcg` color shaders, embeds their binaries, and
 assembles them with the selected PPU compiler. It does not download the
-proprietary Cg toolkit. The generated shader object is linked into
+proprietary Cg toolkit. PSL1GHT's upstream documentation says other setups may
+require NVIDIA's separately installed Cg toolkit; this workspace's installed
+`cgcomp` compiled all four shader stages, which is evidence for this SDK
+installation only ([PSL1GHT README](https://github.com/ps3dev/PSL1GHT)). The
+generated shader object is linked into
 `Proteus::proteus-gfx-rsx`.
 
 The caller owns the RSX context, bound A8R8G8B8 surface, depth surface, display
@@ -126,10 +130,15 @@ pipeline for a live context, create a mesh from clip-space `ProteusGfxVertex3D`
 vertices and triangle indices, optionally call
 `proteus_gfx_rsx_set_render_state()`, then submit it with
 `proteus_gfx_rsx_draw_mesh()`. Mesh positions are already in clip space; vertex
-RGBA8 is passed through the embedded shaders. The render-state call changes
-global RSX state and does not restore it. Destroy meshes and pipelines when no
-longer needed. The adapter does not currently report shader/mesh allocations
-as a unified memory budget.
+RGBA8 is passed through the embedded shaders. For a textured draw, create a
+texture with `proteus_gfx_rsx_texture_create_rgba8()` from RGBA8 CPU pixels and
+call `proteus_gfx_rsx_draw_mesh_textured()`; the adapter converts the input
+channels to the PS3 A8R8G8B8 memory word layout and pads rows for linear texture
+storage. The mesh UV fields are sampled with clamp-to-edge and linear filtering.
+The render-state call changes global RSX state and does not restore it. Destroy
+meshes, textures, and pipelines only after queued GPU work has finished. Mesh
+and texture allocation sizes can be queried, but the adapter does not yet
+report shader allocations or a combined budget.
 
 Build the adapter and an installed-package consumer with:
 
@@ -152,9 +161,9 @@ cmake --build build/rsx-consumer-ps3 --parallel 2
 
 The adapter and consumer have compile/link evidence only. The SDK compiler
 produced nonempty shader binaries, but the consumer was not executed; GPU cache
-visibility, raster output, state interaction, emulator behavior, and physical
-PS3 rendering remain unverified. The consumer probe is a link check and is not
-a safe rendering sample to run because it does not initialize RSX.
+visibility, raster output, texture channel order, state interaction, emulator
+behavior, and physical PS3 rendering remain unverified. The consumer probe
+only references API symbols and does not initialize or call RSX.
 
 ## Build the Engine and use it from a separate project
 

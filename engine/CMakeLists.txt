@@ -419,23 +419,33 @@ if(PROTEUS_ENGINE_BUILD_RSX_RENDERER)
   set(rsx_shader_dir "${CMAKE_CURRENT_SOURCE_DIR}/shaders/rsx")
   set(rsx_vertex_source "${rsx_shader_dir}/color.vcg")
   set(rsx_fragment_source "${rsx_shader_dir}/color.fcg")
+  set(rsx_textured_vertex_source "${rsx_shader_dir}/textured.vcg")
+  set(rsx_textured_fragment_source "${rsx_shader_dir}/textured.fcg")
   set(rsx_vertex_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_color.vpo")
   set(rsx_fragment_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_color.fpo")
+  set(rsx_textured_vertex_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_textured.vpo")
+  set(rsx_textured_fragment_binary "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_textured.fpo")
   set(rsx_shader_assembly "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_shaders.s")
   set(rsx_shader_object "${CMAKE_CURRENT_BINARY_DIR}/rsx/proteus_rsx_shaders.o")
   add_custom_command(OUTPUT "${rsx_vertex_binary}" "${rsx_fragment_binary}"
+      "${rsx_textured_vertex_binary}" "${rsx_textured_fragment_binary}"
       "${rsx_shader_assembly}" "${rsx_shader_object}"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/rsx"
     COMMAND "${PROTEUS_RSX_CGCOMP}" -v "${rsx_vertex_source}" "${rsx_vertex_binary}"
     COMMAND "${PROTEUS_RSX_CGCOMP}" -f "${rsx_fragment_source}" "${rsx_fragment_binary}"
+    COMMAND "${PROTEUS_RSX_CGCOMP}" -v "${rsx_textured_vertex_source}" "${rsx_textured_vertex_binary}"
+    COMMAND "${PROTEUS_RSX_CGCOMP}" -f "${rsx_textured_fragment_source}" "${rsx_textured_fragment_binary}"
     COMMAND "${CMAKE_COMMAND}"
       "-DRSX_BIN2S=${PROTEUS_RSX_BIN2S}"
       "-DRSX_VERTEX_BINARY=${rsx_vertex_binary}"
       "-DRSX_FRAGMENT_BINARY=${rsx_fragment_binary}"
+      "-DRSX_TEXTURED_VERTEX_BINARY=${rsx_textured_vertex_binary}"
+      "-DRSX_TEXTURED_FRAGMENT_BINARY=${rsx_textured_fragment_binary}"
       "-DRSX_ASSEMBLY_OUTPUT=${rsx_shader_assembly}"
       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedRsxShaders.cmake"
     COMMAND "${CMAKE_C_COMPILER}" -c "${rsx_shader_assembly}" -o "${rsx_shader_object}"
     DEPENDS "${rsx_vertex_source}" "${rsx_fragment_source}"
+      "${rsx_textured_vertex_source}" "${rsx_textured_fragment_source}"
       "${PROTEUS_RSX_CGCOMP}" "${PROTEUS_RSX_BIN2S}"
       "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedRsxShaders.cmake"
     COMMENT "Compiling, embedding, and assembling Proteus RSX color shaders"

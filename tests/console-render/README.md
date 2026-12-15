@@ -48,3 +48,12 @@ installed package, configure a separate probe with `-DPROBE=lua` and link
 also pass `-DPROTEUS_LUA_INCLUDE_DIR=/path/to/lua/src` and
 `-DPROTEUS_LUA_LIBRARY=/path/to/liblua.a`. This verifies target compilation
 and link integration only; the target executable is never run on the host.
+
+For the experimental PS3 native renderer, build/install the Engine with
+`PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` and
+`PROTEUS_ENGINE_BUILD_RSX_RENDERER=ON`. CMake finds PSL1GHT's host `cgcomp`
+and `bin2s` from `PS3DEV`/`PSL1GHT`, or accepts explicit
+`PROTEUS_RSX_CGCOMP` and `PROTEUS_RSX_BIN2S` paths. Then configure this project
+with `-DPROBE=rsx`. The probe references the exported color and textured mesh,
+texture, and state symbols and links a PS3 ELF; it does not create an RSX
+context or perform GPU work.
