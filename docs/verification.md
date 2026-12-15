@@ -1369,3 +1369,19 @@ It consumes sampled data and does not call WUT or poll hardware itself.
 - No physical VPAD test was run. Stick-axis navigation, input event timing,
   hardware touch calibration and GamePad audio are not established by these
   results.
+
+## Wii U GamePad audio route investigation (2026-12-15)
+
+The installed devkitPro WUT headers expose `AXSetVoiceDeviceMix` and device
+types for TV and DRC, so native per-voice routing is available below SDL2.
+However, the installed SDL2 port provides headers and libraries without its
+Wii U backend source, and WUT leaves device channel indexing undocumented.
+An SDL Wii U audio patch found during research configures separate TV/DRC mix
+arrays, but it is not an authoritative description of the current port. The
+Proteus SDL audio helper therefore continues to reject non-main output routes
+instead of silently routing GamePad audio to TV or assuming channel semantics.
+
+- No Proteus AX voice adapter or GamePad speaker output is implemented.
+- No Wii U audio link/runtime or physical speaker test was run.
+- Next step: validate device mix layout against the exact SDL/WUT backend
+  revision, then add a native WAV playback adapter and link/runtime probe.
