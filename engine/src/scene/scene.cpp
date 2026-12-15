@@ -5,6 +5,18 @@
 
 namespace proteus {
 
+Transform3D Node3D::global_transform() const {
+    std::vector<const Node3D*> ancestry;
+    for (const Node* current = this; current; current = current->parent())
+        if (const auto* spatial = dynamic_cast<const Node3D*>(current))
+            ancestry.push_back(spatial);
+
+    Transform3D result;
+    for (auto it = ancestry.rbegin(); it != ancestry.rend(); ++it)
+        result = compose_transform(result, (*it)->transform);
+    return result;
+}
+
 Node* Node::add_child(std::unique_ptr<Node> child) {
     if (!child || child.get() == this || child->parent_) return nullptr;
     child->parent_ = this;

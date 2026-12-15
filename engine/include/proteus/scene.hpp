@@ -87,6 +87,8 @@ public:
     using Node::Node;
     const char* class_name() const override { return "Node3D"; }
     Transform3D transform;
+    /** Compose this local transform with every Node3D ancestor. */
+    Transform3D global_transform() const;
 };
 
 /** Scene node reserved for mesh resource instances and local TRS data. */

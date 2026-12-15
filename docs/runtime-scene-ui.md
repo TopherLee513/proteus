@@ -89,9 +89,10 @@ finite `(x,y,z,w)` quadruple. The runtime instantiates these values into its
 `Transform3D` basis and origin. The Editor Inspector exposes the same fields
 for `Node3D`, `MeshInstance3D`, `Camera3D`, and `DirectionalLight3D`. A mesh
 path is resolved and retained on `MeshInstance3D`; it is not loaded or drawn
-by the scene runtime yet. This is local TRS data; parent transform
-propagation, Euler editing, resource ownership, and rendered 3D scene-node
-integration are still pending.
+by the scene runtime yet. `Node3D::global_transform()` composes the local TRS
+with all `Node3D` ancestors, including across generic `Node` parents; detached
+nodes return their local transform. Parent-aware rendering, Euler editing,
+resource ownership, and rendered 3D scene-node integration are still pending.
 
 The project initializer writes a runtime-loadable UI scene using `Control`,
 `TextureRect`, `AudioStreamPlayer`, `Label`, and `Button`, with `texture` and

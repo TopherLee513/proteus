@@ -93,6 +93,22 @@ int main() {
                 mesh->transform.origin.z == 3,
             "MeshInstance3D type, resource reference, or transform was not preserved");
 
+        auto hierarchy = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","position":"1,0,0","rotation_quaternion":"0,0,0.70710678,0.70710678","children":[{"type":"Node3D","name":"Parent","scale":"2,2,2","children":[{"type":"MeshInstance3D","name":"Child","position":"1,0,0"}]}]}})", error);
+        require(hierarchy != nullptr, error.c_str());
+        auto* world = dynamic_cast<proteus::Node3D*>(hierarchy.get());
+        auto* child = dynamic_cast<proteus::Node3D*>(world->children()[0]->children()[0].get());
+        const auto world_transform = child->global_transform();
+        require(std::abs(world_transform.origin.x - 1) < .001f &&
+                std::abs(world_transform.origin.y - 2) < .001f &&
+                std::abs(world_transform.origin.z) < .001f &&
+                std::abs(world_transform.basis.rows[0].y - 2) < .001f,
+            "Nested Node3D transforms did not compose parent translation, rotation, and scale");
+        auto detached = world->children()[0]->remove_child(child);
+        const auto detached_transform = child->global_transform();
+        require(detached && std::abs(detached_transform.origin.x - 1) < .001f &&
+                detached_transform.origin.y == 0,
+            "Detached Node3D kept a stale ancestor transform");
+
         const auto multi_display = load(R"({"schema_version":1,"root":{"type":"Control","name":"Root","children":[{"type":"WiiUGamePadViewport","name":"DRC","size":"854,480","children":[{"type":"Button","name":"Inventory","position":"12,16","size":"96,40"}]}]}})", error);
         require(multi_display && multi_display->children().size() == 1 &&
                 dynamic_cast<proteus::WiiUGamePadViewport*>(multi_display->children()[0].get()),

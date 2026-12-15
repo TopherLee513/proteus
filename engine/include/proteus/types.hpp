@@ -71,6 +71,20 @@ struct Transform3D {
     Vector3 origin;
 };
 
+/** Transform a vector by a Godot-style basis whose rows store local axes. */
+inline Vector3 transform_vector(const Basis& basis, Vector3 value) {
+    return basis.rows[0] * value.x + basis.rows[1] * value.y + basis.rows[2] * value.z;
+}
+
+/** Compose a parent transform with a local transform. */
+inline Transform3D compose_transform(const Transform3D& parent, const Transform3D& local) {
+    Transform3D result;
+    for (std::size_t axis = 0; axis < 3; ++axis)
+        result.basis.rows[axis] = transform_vector(parent.basis, local.basis.rows[axis]);
+    result.origin = parent.origin + transform_vector(parent.basis, local.origin);
+    return result;
+}
+
 // Column-major 4x4. CPU-side only; each graphics backend builds its own GPU matrix.
 struct Projection {
     Vector4 columns[4]{};

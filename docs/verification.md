@@ -1602,5 +1602,9 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   and a project-relative mesh reference. Full Engine CTest passed 21/21.
 - `proteus-gui` rebuilt with the 3D Inspector controls, and
   `project_manifest` passed. Wii Engine libraries rebuilt with devkitPPC 16.2.
-  This validates parser behavior and compilation only; scene-node rendering,
-  parent transform propagation, and interactive Editor input remain open.
+  This validates parser behavior and compilation only; scene-node rendering
+  and interactive Editor input remain open.
+- Nested `Node3D` transforms now compose local position/rotation/scale through
+  intervening generic `Node` parents. The runtime parser test checks a
+  translated, rotated, scaled hierarchy and verifies that detaching a node
+  drops its former ancestor transform.
