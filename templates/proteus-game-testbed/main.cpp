@@ -12,6 +12,9 @@
 #if PROTEUS_TESTBED_HAS_SCENE_JSON
 #include <proteus/scene_json.hpp>
 #endif
+#if PROTEUS_TESTBED_HAS_SCENE_GLTF
+#include <proteus/scene_gltf_renderer.hpp>
+#endif
 #if PROTEUS_TESTBED_HAS_GLTF_IMPORT
 #include <proteus/gltf_import.hpp>
 #endif
@@ -445,6 +448,10 @@ int main(int argc, char **argv) {
     std::unique_ptr<proteus::Sdl2UiRenderer> ui_renderer;
     bool menu_active = false;
 #endif
+#if PROTEUS_TESTBED_HAS_SCENE_GLTF
+    ProteusGfxDevice *scene_gfx_device = nullptr;
+    std::unique_ptr<proteus::SceneGltfRenderer> scene_gltf_renderer;
+#endif
     int network_open = 0;
     int failed = 0;
     int running = 1;
@@ -822,6 +829,16 @@ int main(int argc, char **argv) {
             scene_exit->pressed = [&]() { running = 0; observed_input = 1; };
             menu_tree = std::make_unique<proteus::SceneTree>(std::move(root));
             ui_renderer = std::make_unique<proteus::Sdl2UiRenderer>(renderer);
+#if PROTEUS_TESTBED_HAS_SCENE_GLTF
+            if (find_scene_node<proteus::MeshInstance3D>(*menu_tree->root(), "SampleMesh")) {
+                if (proteus_gfx_create_sdl2(renderer, &scene_gfx_device) != PROTEUS_GFX_OK) {
+                    fprintf(stderr, "Could not create SceneGltfRenderer graphics device\n");
+                    failed = 1;
+                } else {
+                    scene_gltf_renderer = std::make_unique<proteus::SceneGltfRenderer>(scene_gfx_device);
+                }
+            }
+#endif
             std::string ui_error;
             if (!ui_renderer->set_font(options.font ? options.font : sample_asset("DejaVuSans.ttf"), 24, ui_error)) {
                 fprintf(stderr, "Main menu font setup failed: %s\n", ui_error.c_str());
@@ -887,6 +904,18 @@ int main(int argc, char **argv) {
                     break;
                 }
                 std::string ui_error;
+#if PROTEUS_TESTBED_HAS_SCENE_GLTF
+                if (scene_gltf_renderer) {
+                    constexpr float sample_view_projection[16] = {
+                        1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+                    if (!scene_gltf_renderer->draw(*menu_tree->root(),
+                            sample_view_projection, ui_error)) {
+                        fprintf(stderr, "Main menu 3D scene render failed: %s\n", ui_error.c_str());
+                        failed = 1;
+                        break;
+                    }
+                }
+#endif
                 if (!ui_renderer->draw(*menu_tree->root(), ui_error)) {
                     fprintf(stderr, "Main menu render failed: %s\n", ui_error.c_str());
                     failed = 1;
@@ -975,6 +1004,10 @@ int main(int argc, char **argv) {
 #if PROTEUS_TESTBED_HAS_UI
     ui_renderer.reset();
     if (options.menu) proteus::stop_audio_stream();
+#endif
+#if PROTEUS_TESTBED_HAS_SCENE_GLTF
+    scene_gltf_renderer.reset();
+    if (scene_gfx_device) proteus_gfx_destroy(scene_gfx_device);
 #endif
 
     if (image_texture) SDL_DestroyTexture(image_texture);

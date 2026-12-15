@@ -1608,3 +1608,27 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   intervening generic `Node` parents. The runtime parser test checks a
   translated, rotated, scaled hierarchy and verifies that detaching a node
   drops its former ancestor transform.
+
+## Scene glTF renderer module (2026-12-15)
+
+- Added `Proteus::proteus-scene-gltf`, which imports and caches glTF models,
+  creates indexed Proteus graphics meshes and external base-color textures,
+  and draws visible `MeshInstance3D` descendants with composed glTF and scene
+  transforms. It requires an explicit caller-provided view-projection matrix.
+- Native `scene_gltf_render` passed with the bundled model and mascot texture
+  on an SDL software renderer; pixel readback confirmed raster output. Full
+  Engine CTest passed 22/22 with cgltf 1.15 supplied from
+  `/tmp/proteus-cgltf-src`.
+- Installed the Engine to `/tmp/proteus-scene-gltf-install`; an independent
+  CMake consumer found `ProteusEngine`, included the public renderer header,
+  linked `Proteus::proteus-scene-gltf`, and built successfully.
+- Configured and built `templates/proteus-game-testbed` as an independent
+  consumer of that install, then ran its menu for three frames with SDL's
+  dummy video/audio drivers. The scene and WAV startup paths completed without
+  errors; this smoke run does not verify visible output on a display.
+- `proteus-scene-gltf` compiled for Wii, Wii U, and PS3 using the installed
+  SDK toolchains. The PS3 compile first exposed missing `std::lround` and
+  `std::to_string` support in its libstdc++; the renderer now uses portable
+  scalar rounding and generic diagnostics, and the PS3 compile then passed.
+  These are module compile results; no console application link or runtime was
+  performed. SDL 3D remains painter-sorted and has no depth buffer.
