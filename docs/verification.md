@@ -1717,6 +1717,8 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   rather than relying on scene-tree order. Depth-tested profiles keep their
   existing submission path.
 - Rebuilt `proteus_scene_gltf_renderer_test`; `scene_gltf_render` and
-  `scene_gltf_depth` passed 2/2. The fallback is an approximate painter
-  solution; intersecting geometry and transparent sorting still need depth
-  buffers or a more detailed ordering model.
+  `scene_gltf_depth` passed 2/2. The SDL pixel regression compares a near-only
+  blue mesh against the same near mesh layered over a farther red mesh, proving
+  the nearer opaque instance wins independent of tree order. The fallback is
+  an approximate painter solution; intersecting geometry and transparent
+  sorting still need depth buffers or a more detailed ordering model.
