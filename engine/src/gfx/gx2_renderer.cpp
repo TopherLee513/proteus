@@ -3,6 +3,7 @@
 #include <gx2/draw.h>
 #include <gx2/enum.h>
 #include <gx2/mem.h>
+#include <gx2/registers.h>
 #include <gx2/sampler.h>
 #include <gx2/shaders.h>
 #include <gx2/surface.h>
@@ -127,6 +128,37 @@ bool create_buffer(GX2RBuffer *buffer, GX2RResourceFlags binding,
 }
 
 } // namespace
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_set_render_state(
+    const ProteusGfxGx2RenderState *state) {
+    if (!state || !std::isfinite(state->viewport_x) ||
+        !std::isfinite(state->viewport_y) || !std::isfinite(state->viewport_width) ||
+        !std::isfinite(state->viewport_height) || !std::isfinite(state->viewport_near_z) ||
+        !std::isfinite(state->viewport_far_z) || state->viewport_width <= 0.0f ||
+        state->viewport_height <= 0.0f || state->viewport_near_z < 0.0f ||
+        state->viewport_far_z > 1.0f || state->viewport_near_z >= state->viewport_far_z ||
+        !state->scissor_width || !state->scissor_height || state->depth_test > 1u ||
+        state->depth_write > 1u || state->alpha_blend > 1u) {
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    }
+    GX2SetViewport(state->viewport_x, state->viewport_y,
+                   state->viewport_width, state->viewport_height,
+                   state->viewport_near_z, state->viewport_far_z);
+    GX2SetScissor(state->scissor_x, state->scissor_y,
+                  state->scissor_width, state->scissor_height);
+    GX2SetDepthOnlyControl(state->depth_test ? GX2_ENABLE : GX2_DISABLE,
+                           state->depth_write ? GX2_ENABLE : GX2_DISABLE,
+                           GX2_COMPARE_FUNC_LESS);
+    GX2SetColorControl(GX2_LOGIC_OP_COPY,
+                       state->alpha_blend ? 1u : 0u,
+                       GX2_DISABLE, GX2_ENABLE);
+    GX2SetBlendControl(GX2_RENDER_TARGET_0,
+                       GX2_BLEND_MODE_SRC_ALPHA, GX2_BLEND_MODE_INV_SRC_ALPHA,
+                       GX2_BLEND_COMBINE_MODE_ADD, GX2_ENABLE,
+                       GX2_BLEND_MODE_ONE, GX2_BLEND_MODE_INV_SRC_ALPHA,
+                       GX2_BLEND_COMBINE_MODE_ADD);
+    return PROTEUS_GFX_GX2_OK;
+}
 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_prepare_color_shader(void *opaque_group) {
     return prepare_shader_group(opaque_group, false);

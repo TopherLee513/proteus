@@ -19,7 +19,7 @@ set(PROTEUS_JSONCPP_SOURCE_DIR "" CACHE PATH "Existing JsonCpp 1.9.6 checkout to
 set(PROTEUS_ENGINE_IMGUI_SOURCE "" CACHE PATH "Reviewed Dear ImGui v1.91.9b source for target-side SDL2 support")
 option(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR "Build the native GX, GX2, or RSX color-clear adapter" OFF)
 option(PROTEUS_ENGINE_BUILD_GX_2D "Build the GX fixed-function colored 2D triangle adapter" OFF)
-option(PROTEUS_ENGINE_BUILD_GX2_RENDERER "Build the experimental native GX2 clip-space color renderer" OFF)
+option(PROTEUS_ENGINE_BUILD_GX2_RENDERER "Build the experimental native GX2 geometry renderer" OFF)
 option(PROTEUS_ENGINE_BUILD_GX2_SHADER_ASSETS
   "Compile the reference GX2 GLSL shader pair with a host CafeGLSL compiler" OFF)
 set(PROTEUS_GX2_GLSL_COMPILER "" CACHE FILEPATH
@@ -378,7 +378,7 @@ if(PROTEUS_ENGINE_BUILD_GX2_RENDERER)
   target_link_libraries(proteus-gfx-gx2 PUBLIC wut)
   add_executable(proteus_gx2_geometry_link_probe tests/gfx_gx2_link_probe.cpp)
   target_link_libraries(proteus_gx2_geometry_link_probe PRIVATE proteus-gfx-gx2)
-  message(STATUS "Proteus Engine: experimental GX2 clip-space color renderer enabled")
+  message(STATUS "Proteus Engine: experimental GX2 clip-space geometry renderer enabled")
 endif()
 
 if(TARGET SDL2::SDL2 AND

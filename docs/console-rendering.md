@@ -58,7 +58,11 @@ triangle adapter below for its narrow caller-loaded shader path.
 
 Enable `-DPROTEUS_ENGINE_BUILD_GX2_RENDERER=ON` together with
 `-DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` in a Wii U Engine build. The adapter
-does not initialize WHB/GX2, render targets, viewport, depth or blend state.
+does not initialize WHB/GX2 or render targets. Applications can use
+`proteus_gfx_gx2_set_render_state()` to set the viewport, mandatory scissor,
+depth test/write, and standard source-alpha blending for color target 0. This
+changes global GX2 state without restoring it. Depth testing requires an
+already-bound and cleared depth buffer.
 The app loads the generated GFD shader pair with WUT, zero-initializes and
 retains its `WHBGfxShaderGroup`, then calls
 `proteus_gfx_gx2_prepare_color_shader()` once and
@@ -71,9 +75,9 @@ reports the SDK's allocation sizes, and `proteus_gfx_gx2_draw_mesh_clip()`
 submits the mesh. This follows WUT's [GX2R buffer API](https://github.com/devkitPro/wut/blob/master/include/gx2r/buffer.h).
 Destroy meshes explicitly with
 `proteus_gfx_gx2_mesh_destroy()`. Draw calls leave GX2 state changed. The app
-owns the shader group, render target, viewport, depth/blend state,
-synchronization, presentation, and total memory budget. The actual CafeGLSL
-output and console pixels are not yet verified.
+owns the shader group, render target, synchronization, presentation, and total
+memory budget. The actual CafeGLSL output and console pixels are not yet
+verified.
 
 ```cpp
 WHBGfxShaderGroup group{};

@@ -1,6 +1,7 @@
 #include <proteus/gfx_gx2.h>
 
 int main() {
+    const auto state = proteus_gfx_gx2_set_render_state(nullptr);
     ProteusGfxVertex3D vertices[3]{};
     const uint32_t indices[3] = {0, 1, 2};
     // The target is compile/link-only. If deliberately run on a host, both
@@ -19,7 +20,7 @@ int main() {
     const auto texture_memory = proteus_gfx_gx2_texture_memory_bytes(nullptr, nullptr);
     proteus_gfx_gx2_texture_destroy(nullptr);
     proteus_gfx_gx2_mesh_destroy(nullptr);
-    return static_cast<int>(prepare) + static_cast<int>(prepare_textured) +
+    return static_cast<int>(state) + static_cast<int>(prepare) + static_cast<int>(prepare_textured) +
            static_cast<int>(draw) + static_cast<int>(create) + static_cast<int>(memory) +
            static_cast<int>(draw_mesh) + static_cast<int>(create_texture) +
            static_cast<int>(draw_textured) + static_cast<int>(texture_memory);

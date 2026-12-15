@@ -19,6 +19,33 @@ typedef enum ProteusGfxGx2Result {
 typedef struct ProteusGfxGx2Mesh ProteusGfxGx2Mesh;
 typedef struct ProteusGfxGx2Texture ProteusGfxGx2Texture;
 
+/** Caller-selected GX2 draw state for color target 0. Scissor is always set.
+ * A depth buffer must already be bound and cleared when depth_test is set.
+ * Fields use GX2 screen coordinates and a [0,1] viewport depth interval.
+ */
+typedef struct ProteusGfxGx2RenderState {
+    float viewport_x;
+    float viewport_y;
+    float viewport_width;
+    float viewport_height;
+    float viewport_near_z;
+    float viewport_far_z;
+    uint32_t scissor_x;
+    uint32_t scissor_y;
+    uint32_t scissor_width;
+    uint32_t scissor_height;
+    uint8_t depth_test;
+    uint8_t depth_write;
+    uint8_t alpha_blend;
+} ProteusGfxGx2RenderState;
+
+/** Set viewport, scissor, depth test/write, and standard source-alpha blend
+ * state for color target 0. This changes global GX2 state and does not restore
+ * previous values. Values are validated before any GX2 state is changed.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_set_render_state(
+    const ProteusGfxGx2RenderState *state);
+
 /** Configure a zero-initialized, caller-loaded WHBGfxShaderGroup for the
  * Proteus GX2 color shader pair. Call once per group. It must contain
  * attributes named `aPosition` (vec3) and `aColor` (vec4), and must remain
