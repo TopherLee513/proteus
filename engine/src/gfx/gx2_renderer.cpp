@@ -45,6 +45,9 @@ struct ProteusGfxGx2RenderTarget {
 
 namespace {
 ProteusGfxGx2RenderTarget *active_render_target = nullptr;
+bool wiiu_frame_open = false;
+bool wiiu_display_open = false;
+ProteusGfxGx2WiiUDisplay wiiu_active_display = PROTEUS_GFX_GX2_WIIU_TV;
 }
 
 namespace {
@@ -159,6 +162,74 @@ bool create_buffer(GX2RBuffer *buffer, GX2RResourceFlags binding,
 }
 
 } // namespace
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_display_size(
+    ProteusGfxGx2WiiUDisplay display, uint32_t *width_out, uint32_t *height_out) {
+    if (!width_out || !height_out ||
+        (display != PROTEUS_GFX_GX2_WIIU_TV && display != PROTEUS_GFX_GX2_WIIU_GAMEPAD))
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    const GX2ColorBuffer *color = display == PROTEUS_GFX_GX2_WIIU_TV
+        ? WHBGfxGetTVColourBuffer() : WHBGfxGetDRCColourBuffer();
+    if (!color || !color->surface.width || !color->surface.height || !color->surface.image)
+        return PROTEUS_GFX_GX2_INVALID_STATE;
+    *width_out = color->surface.width;
+    *height_out = color->surface.height;
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_frame(void) {
+    if (wiiu_frame_open || wiiu_display_open) return PROTEUS_GFX_GX2_INVALID_STATE;
+    WHBGfxBeginRender();
+    wiiu_frame_open = true;
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_display(
+    ProteusGfxGx2WiiUDisplay display, const float clear_rgba[4]) {
+    if (!wiiu_frame_open || wiiu_display_open) return PROTEUS_GFX_GX2_INVALID_STATE;
+    if (!clear_rgba || (display != PROTEUS_GFX_GX2_WIIU_TV &&
+                        display != PROTEUS_GFX_GX2_WIIU_GAMEPAD))
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    for (uint32_t i = 0; i < 4; ++i)
+        if (!std::isfinite(clear_rgba[i]) || clear_rgba[i] < 0.0f || clear_rgba[i] > 1.0f)
+            return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+
+    GX2ColorBuffer *color = display == PROTEUS_GFX_GX2_WIIU_TV
+        ? WHBGfxGetTVColourBuffer() : WHBGfxGetDRCColourBuffer();
+    GX2DepthBuffer *depth = display == PROTEUS_GFX_GX2_WIIU_TV
+        ? WHBGfxGetTVDepthBuffer() : WHBGfxGetDRCDepthBuffer();
+    if (!color || !depth || !color->surface.image || !depth->surface.image ||
+        !color->surface.width || !color->surface.height)
+        return PROTEUS_GFX_GX2_INVALID_STATE;
+    if (display == PROTEUS_GFX_GX2_WIIU_TV) WHBGfxBeginRenderTV();
+    else WHBGfxBeginRenderDRC();
+    GX2SetColorBuffer(color, GX2_RENDER_TARGET_0);
+    GX2SetDepthBuffer(depth);
+    GX2SetViewport(0.0f, 0.0f, static_cast<float>(color->surface.width),
+                   static_cast<float>(color->surface.height), 0.0f, 1.0f);
+    GX2SetScissor(0, 0, color->surface.width, color->surface.height);
+    GX2ClearColor(color, clear_rgba[0], clear_rgba[1], clear_rgba[2], clear_rgba[3]);
+    GX2ClearDepthStencilEx(depth, depth->depthClear, depth->stencilClear,
+                           GX2_CLEAR_FLAGS_DEPTH | GX2_CLEAR_FLAGS_STENCIL);
+    wiiu_active_display = display;
+    wiiu_display_open = true;
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_end_display(void) {
+    if (!wiiu_frame_open || !wiiu_display_open) return PROTEUS_GFX_GX2_INVALID_STATE;
+    if (wiiu_active_display == PROTEUS_GFX_GX2_WIIU_TV) WHBGfxFinishRenderTV();
+    else WHBGfxFinishRenderDRC();
+    wiiu_display_open = false;
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_end_frame(void) {
+    if (!wiiu_frame_open || wiiu_display_open) return PROTEUS_GFX_GX2_INVALID_STATE;
+    WHBGfxFinishRender();
+    wiiu_frame_open = false;
+    return PROTEUS_GFX_GX2_OK;
+}
 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_set_render_state(
     const ProteusGfxGx2RenderState *state) {

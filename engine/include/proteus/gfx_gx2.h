@@ -14,12 +14,39 @@ typedef enum ProteusGfxGx2Result {
     PROTEUS_GFX_GX2_INVALID_SHADER_GROUP = 2,
     PROTEUS_GFX_GX2_OUT_OF_MEMORY = 3,
     PROTEUS_GFX_GX2_RESOURCE_ERROR = 4,
-    PROTEUS_GFX_GX2_UNSUPPORTED = 5
+    PROTEUS_GFX_GX2_UNSUPPORTED = 5,
+    PROTEUS_GFX_GX2_INVALID_STATE = 6
 } ProteusGfxGx2Result;
 
 typedef struct ProteusGfxGx2Mesh ProteusGfxGx2Mesh;
 typedef struct ProteusGfxGx2Texture ProteusGfxGx2Texture;
 typedef struct ProteusGfxGx2RenderTarget ProteusGfxGx2RenderTarget;
+
+typedef enum ProteusGfxGx2WiiUDisplay {
+    PROTEUS_GFX_GX2_WIIU_TV = 0,
+    PROTEUS_GFX_GX2_WIIU_GAMEPAD = 1
+} ProteusGfxGx2WiiUDisplay;
+
+/** Query the dimensions of a WHBGfx-owned Wii U TV or GamePad display buffer.
+ * WHBGfxInit must have succeeded before calling this function.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_wiiu_display_size(
+    ProteusGfxGx2WiiUDisplay display, uint32_t *width_out, uint32_t *height_out);
+
+/** Begin a WHBGfx frame. The application owns WHBGfxInit/Shutdown and ProcUI
+ * lifecycle handling. Call begin_display/end_display for each output rendered
+ * this frame, then end_frame once after all display passes.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_frame(void);
+/** Bind and clear the selected WHBGfx TV or GamePad color/depth buffers. The
+ * call uses the SDK-reported surface size and clobbers GX2 render state.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_display(
+    ProteusGfxGx2WiiUDisplay display, const float clear_rgba[4]);
+/** Copy the current output to its TV or GamePad scan buffer. */
+ProteusGfxGx2Result proteus_gfx_gx2_wiiu_end_display(void);
+/** Finish/swap the WHBGfx frame after all requested display passes end. */
+ProteusGfxGx2Result proteus_gfx_gx2_wiiu_end_frame(void);
 
 /** Caller-selected GX2 draw state for color target 0. Scissor is always set.
  * A depth buffer must already be bound and cleared when depth_test is set.

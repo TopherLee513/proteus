@@ -1308,3 +1308,23 @@ state.
   destroy APIs.
 - These probes were not executed. Blending math, sampled pixels, EFB setup,
   state restoration, and hardware output remain unverified.
+
+## Wii U GX2 TV and GamePad display passes (2026-12-15)
+
+Added a GX2 display-pass API over WUT WHBGfx's TV and DRC render contexts. It
+queries each SDK-owned color surface's dimensions, starts one WHBGfx frame,
+selects the corresponding display context, binds and clears its color/depth
+buffers, copies each completed pass to its matching scan buffer, and finishes
+the frame after the caller has rendered the desired outputs. The app remains
+responsible for WHBGfx and ProcUI initialization/lifecycle, scene selection,
+input routing and audio routing. The new API is not yet connected to
+`WiiUGamePadViewport` scene traversal.
+
+- Configured a fresh Wii U build with `PROTEUS_ENGINE_BUILD_GX2_RENDERER=ON`,
+  `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON`, and `PROTEUS_ENGINE_ENABLE_GLTF=OFF`
+  (the default glTF FetchContent source was unavailable without network access).
+  devkitPPC GCC/G++ 16.2.0 compiled and linked
+  `proteus_gx2_geometry_link_probe.elf`, which references the display size,
+  frame and pass APIs.
+- No target or emulator execution was performed. TV/DRC scanout, frame pacing,
+  ProcUI suspension/reacquisition, and rendering pixels remain unverified.

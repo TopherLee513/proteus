@@ -153,6 +153,22 @@ owns the shader group, render target, synchronization, presentation, and total
 memory budget. The actual CafeGLSL output and console pixels are not yet
 verified.
 
+#### Wii U TV and GamePad display passes
+
+When the application has initialized WUT `WHBGfx` and is handling ProcUI
+foreground/release events, the GX2 adapter can begin a frame, render a TV pass,
+render a separate GamePad pass, and finish the frame. Call
+`proteus_gfx_gx2_wiiu_display_size()` after WHBGfx initialization to get the
+SDK-selected surface dimensions; the TV surface can vary with system video
+mode, while the DRC surface is normally 854x480. Begin each pass with
+`proteus_gfx_gx2_wiiu_begin_display()`, which binds and clears the WHBGfx-owned
+color/depth buffers; draw using the existing GX2 shader and mesh calls, then end
+the pass to copy its color buffer to the matching scan buffer. End the frame
+once after all desired passes. The caller owns `WHBGfxInit/Shutdown`, ProcUI,
+input dispatch, scene selection, and audio routing. This adapter does not yet
+connect `WiiUGamePadViewport` scene nodes to a pass, and it has only been
+cross-compiled and linked; no DRC output has been run on a Wii U or emulator.
+
 ```cpp
 WHBGfxShaderGroup group{};
 if (!WHBGfxLoadGFDShaderGroup(&group, 0, gfd_bytes)) {

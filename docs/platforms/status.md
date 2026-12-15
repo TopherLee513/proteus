@@ -11,6 +11,13 @@
 | Android | NDK r25b and its CMake toolchain are present. `ANDROID_NDK_ROOT` discovery, Proteus toolchain resolution, arm64-v8a CMake configuration, and Engine core/scene plus optional scene-JSON/JsonCpp 1.9.6 and Android NDK accelerometer/gyroscope adapter compilation are verified. The testbed reads scene files through SDL_RWops for APK asset support and the Linux menu path passes; SDL2 and its Android project are not available in this workspace, so Android sample/APK linking and execution remain unverified. Sensor delivery has not been tested on device or emulator. This host also lacks Gradle and Android SDK platform 35. |
 | Switch, 3DS, PSP, Vita, PS2, PS4, Dreamcast, Xbox 360, Windows | Experimental wrappers. Target compilation and linking are unverified in the publication audit. |
 
+The Wii U GX2 adapter now exposes separate WHBGfx TV and GamePad display
+passes with surface-size queries, color/depth binding and clearing, scan-buffer
+copy, and frame completion. These calls compiled and linked in the fresh Wii U
+GX2 probe using devkitPPC GCC/G++ 16.2.0. They require the application to own
+WHBGfx initialization and ProcUI foreground handling; scene viewport routing,
+DRC input/audio, and actual scanout remain unverified.
+
 Homebrew export artifacts are verified for Wii, Wii U, and PS3. Wii WAD and Wii U WUP installers, plus emulator/physical hardware installation and execution, remain unverified. SDK detection and library inventory are reported separately from compiler and linker results. See the [verification record](../verification.md) for details.
 
 The SDL2 input bridge exposes mapping insertion/file loading, mapped controller
