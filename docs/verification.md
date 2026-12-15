@@ -901,3 +901,22 @@ not execute during CMake toolchain evaluation and does not bundle CafeGLSL.
 - The real CafeGLSL compiler is absent from the installed SDK, so authentic
   shader compilation, WUT shader loading, rendered pixels, and Wii U hardware
   validation remain open.
+
+## Wii U GX2 indexed triangle adapter (2026-12-14)
+
+Added optional `Proteus::proteus-gfx-gx2`, a narrow WUT adapter that prepares
+a caller-loaded `WHBGfxShaderGroup` for the `aPosition`/`aColor` layout and
+submits indexed, clip-space colored triangles. The caller still owns WUT/GX2
+initialization, GFD loading, target/viewport/depth/blend state, group lifetime,
+synchronization, and presentation. `proteus_gfx_get_capabilities()` continues
+to report only color clear; the renderer is a separate experimental target.
+
+- Enabled `PROTEUS_ENGINE_BUILD_GX2_RENDERER` with devkitPPC GCC 16.2.0 and
+  WUT, then built and linked `proteus-gfx-gx2` plus
+  `proteus_gx2_geometry_link_probe.elf` as 32-bit big-endian PowerPC ELFs.
+- Installed the Engine package and configured/built a separate Wii U CMake
+  consumer against `Proteus::proteus-gfx-gx2`; the consumer linked to a
+  statically linked 32-bit big-endian PowerPC ELF.
+- These are compile/link checks. Neither ELF was executed, no authentic
+  CafeGLSL `.gsh` was generated, and no pixel output or hardware behavior has
+  been verified.

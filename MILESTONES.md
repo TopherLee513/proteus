@@ -79,7 +79,8 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add SDL2 indexed colored/textured 2D triangles and a basic 3D MVP projection with painter-order submission; Linux pixel tests pass and console SDL ports compile/link the consumer.
 - [x] Implement an optional Linux OpenGL 3.3 reference renderer with colored/textured 2D triangles and depth-tested 3D MVP triangles; Mesa offscreen pixel test and installed consumer pass.
 - [x] Add opt-in Wii U build-time CafeGLSL shader-pair generation with compiler/source fingerprints and installable `.gsh` output; CMake command wiring passes a local fixture compiler, while actual CafeGLSL compilation and GX2 loading remain unverified.
-- [ ] Implement the native GX2 backend; GX2 geometry, depth/blend/scissor, and shader packaging remain open.
+- [x] Add an experimental WUT GX2 indexed clip-space colored-triangle adapter consuming caller-loaded `WHBGfxShaderGroup`; Wii U compile/link probe and independently installed consumer pass, with runtime rendering unverified.
+- [ ] Complete the native GX2 backend; textured geometry, MVP transforms, depth/blend/scissor ownership, authentic shader compilation/loading, and display validation remain open.
 - [ ] Establish native shader packaging, resource lifetime tests and memory budgets.
 - [ ] Start RSX backend with the same vertical slice; avoid Wii U-specific assumptions in public API.
 

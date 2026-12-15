@@ -6,6 +6,7 @@
 | `Proteus::proteus-gfx-sdl2` | `proteus/gfx_sdl2.h` | RGBA8 texture create/update/destroy, indexed colored/textured 2D triangles, and MVP-transformed 3D triangles submitted to SDL_Renderer. 3D uses painter sorting, without a depth buffer or geometric clipping. |
 | `Proteus::proteus-imgui-sdl2` | `proteus/imgui_sdl2.h` and `imgui.h` | Dear ImGui context, SDL events, frame lifecycle and draw-list rendering through SDLRenderer2. |
 | `Proteus::proteus-gfx-clear` | `proteus/gfx_clear.h` | Clear-color state and native color clear through GX on Wii/GameCube, GX2 on Wii U, or RSX on PS3. |
+| `Proteus::proteus-gfx-gx2` | `proteus/gfx_gx2.h` | Experimental Wii U WUT adapter for indexed clip-space colored triangles using a caller-loaded shader group. |
 | `Proteus::proteus-raylib-gx` / `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
 
 The SDL layers need a target SDL2 port that implements the functions they use.
@@ -14,11 +15,12 @@ SDK's SDL2 fork. The native clear adapter takes a borrowed, ready GX XFB, GX2
 color buffer, or RSX context. GX copies the current EFB into the supplied XFB
 as part of its clear operation. The RSX caller binds an A8R8G8B8 surface first.
 Callers own display setup, submission, synchronization, and presentation.
-`proteus_gfx_get_capabilities()` reports which native backend was compiled and
-the currently implemented `PROTEUS_GFX_FEATURE_COLOR_CLEAR` bit. It does not
-report geometry or other unsupported features as available. The native
-GX/GX2/RSX adapter supports color clear only. Depth, stencil, shader
-translation, and native GPU geometry are outside this implementation.
+`proteus_gfx_get_capabilities()` reports which native clear backend was
+compiled and the currently implemented `PROTEUS_GFX_FEATURE_COLOR_CLEAR`
+bit. It does not report geometry or other unsupported features as available.
+The GX/GX2/RSX clear adapter only clears; the separate experimental GX2 target
+below adds one narrow draw path. Depth, stencil, shader translation, and
+general native GPU geometry remain outside the implemented API.
 
 The SDL2 geometry target uses `SDL_RenderGeometry` (SDL 2.0.18 or newer). The
 2D path supports indexed colored or textured triangles. The initial 3D path
@@ -37,6 +39,8 @@ with an externally supplied host CafeGLSL executable:
 cmake -S engine -B build/engine-wiiu \
   -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
   -DPROTEUS_PLATFORM=wiiu -DPROTEUS_WORKSPACE="$PWD/build/console-layers" \
+  -DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON \
+  -DPROTEUS_ENGINE_BUILD_GX2_RENDERER=ON \
   -DPROTEUS_ENGINE_BUILD_GX2_SHADER_ASSETS=ON \
   -DPROTEUS_GX2_GLSL_COMPILER=/absolute/path/to/glslcompiler
 cmake --build build/engine-wiiu --target proteus-gx2-shader-assets
@@ -45,9 +49,41 @@ cmake --build build/engine-wiiu --target proteus-gx2-shader-assets
 The target writes `gx2/proteus_basic.gsh` and a source/compiler hash manifest
 in the build tree; installation stages both under
 `share/proteus/shaders/gx2`. CafeGLSL isn't bundled or downloaded by CMake.
-The generated shader pair is not yet loaded by the Engine renderer, and this
-hook doesn't implement GX2 geometry, texture, depth, blend, or display
-submission.
+The asset is not automatically loaded by the renderer API. This hook does
+not initialize GX2 or configure render-target/display state; see the
+experimental triangle adapter below for its narrow caller-loaded shader path.
+
+### Experimental GX2 triangle submission
+
+Enable `-DPROTEUS_ENGINE_BUILD_GX2_RENDERER=ON` together with
+`-DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` in a Wii U Engine build. The adapter
+does not initialize WHB/GX2, render targets, viewport, depth or blend state.
+The app loads the generated GFD shader pair with WUT, zero-initializes and
+retains its `WHBGfxShaderGroup`, then calls
+`proteus_gfx_gx2_prepare_color_shader()` once and
+`proteus_gfx_gx2_draw_triangles_clip()` for indexed triangle batches. Positions
+must already be GX2 clip-space coordinates; RGBA8 vertex colors are supported.
+The draw call binds the shader/fetch state and invalidates CPU-written vertex
+and index ranges, then leaves the GX2 state changed. The app owns the shader
+group lifetime, display setup, render target, viewport, depth/blend state,
+synchronization, and presentation. The actual CafeGLSL output and console
+pixels are not yet verified.
+
+```cpp
+WHBGfxShaderGroup group{};
+if (!WHBGfxLoadGFDShaderGroup(&group, 0, gfd_bytes)) {
+    // Handle invalid or unavailable shader asset.
+}
+if (proteus_gfx_gx2_prepare_color_shader(&group) == PROTEUS_GFX_GX2_OK) {
+    proteus_gfx_gx2_draw_triangles_clip(&group, vertices, vertex_count,
+                                         indices, index_count);
+}
+WHBGfxFreeShaderGroup(&group);
+```
+
+Check each result in production code and keep the shader group alive through
+all its draws. This example assumes the app has set up its own render pass and
+valid GX2 output buffers.
 
 ## Build the Engine and use it from a separate project
 
