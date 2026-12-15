@@ -232,6 +232,15 @@ bool scene_node_equal(const SceneNode& left, const SceneNode& right) {
     return true;
 }
 
+SceneNode* scene_node_at_path(SceneDocument& scene, const std::vector<std::size_t>& path) {
+    SceneNode* node = &scene.root;
+    for (const auto index : path) {
+        if (index >= node->children.size()) return nullptr;
+        node = &node->children[index];
+    }
+    return node;
+}
+
 fs::path scene_file_path(const fs::path& project_root, const std::string& relative_path) {
     validate_relative_path(relative_path, "scene path");
     std::error_code error;
@@ -290,6 +299,58 @@ bool SceneHistory::can_redo() const noexcept { return !snapshots_.empty() && cur
 
 bool scene_documents_equal(const SceneDocument& left, const SceneDocument& right) {
     return left.schema_version == right.schema_version && scene_node_equal(left.root, right.root);
+}
+
+bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
+                     SceneNodeMove operation) {
+    if (node_path.empty() || !scene_node_at_path(scene, node_path)) return false;
+    auto parent_path = node_path;
+    const std::size_t index = parent_path.back();
+    parent_path.pop_back();
+    SceneNode* parent = scene_node_at_path(scene, parent_path);
+    if (!parent || index >= parent->children.size()) return false;
+
+    if (operation == SceneNodeMove::Up || operation == SceneNodeMove::Down) {
+        const std::size_t target = operation == SceneNodeMove::Up
+            ? (index == 0 ? index : index - 1) : index + 1;
+        if ((operation == SceneNodeMove::Up && index == 0) || target >= parent->children.size())
+            return false;
+        std::swap(parent->children[index], parent->children[target]);
+        node_path.back() = target;
+        return true;
+    }
+
+    if (operation == SceneNodeMove::IntoPreviousSibling) {
+        if (index == 0) return false;
+        const std::size_t new_parent_index = index - 1;
+        SceneNode moving = std::move(parent->children[index]);
+        parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(index));
+        SceneNode& new_parent = parent->children[new_parent_index];
+        const std::size_t child_index = new_parent.children.size();
+        new_parent.children.push_back(std::move(moving));
+        node_path = parent_path;
+        node_path.push_back(new_parent_index);
+        node_path.push_back(child_index);
+        return true;
+    }
+
+    if (operation == SceneNodeMove::OutToGrandparent) {
+        if (parent_path.empty()) return false;
+        auto grandparent_path = parent_path;
+        const std::size_t parent_index = grandparent_path.back();
+        grandparent_path.pop_back();
+        SceneNode* grandparent = scene_node_at_path(scene, grandparent_path);
+        if (!grandparent || parent_index >= grandparent->children.size()) return false;
+        SceneNode moving = std::move(parent->children[index]);
+        parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(index));
+        const std::size_t new_index = parent_index + 1;
+        grandparent->children.insert(grandparent->children.begin() +
+            static_cast<std::ptrdiff_t>(new_index), std::move(moving));
+        node_path = std::move(grandparent_path);
+        node_path.push_back(new_index);
+        return true;
+    }
+    return false;
 }
 
 SceneDocument load_scene_document(const fs::path& project_root, const std::string& relative_path) {

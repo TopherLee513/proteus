@@ -940,6 +940,20 @@ int main() {
                         auto* node = scene_node_at(activeScene, selectedNodePath);
                         if (node) {
                             ImGui::TextUnformatted("Node Properties");
+                            ImGui::BeginDisabled(selectedNodePath.empty());
+                            if (ImGui::SmallButton("Up") &&
+                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::Up)) markSceneChanged();
+                            ImGui::SameLine();
+                            if (ImGui::SmallButton("Down") &&
+                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::Down)) markSceneChanged();
+                            ImGui::SameLine();
+                            if (ImGui::SmallButton("Indent") &&
+                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::IntoPreviousSibling)) markSceneChanged();
+                            ImGui::SameLine();
+                            if (ImGui::SmallButton("Outdent") &&
+                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::OutToGrandparent)) markSceneChanged();
+                            ImGui::EndDisabled();
+                            node = scene_node_at(activeScene, selectedNodePath);
                             if (edit("Name", node->name)) markSceneChanged();
                             const bool rootNode = selectedNodePath.empty();
                             const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};

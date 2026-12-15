@@ -1460,6 +1460,21 @@ saved scene; recording a new edit after undo discards the redo branch.
 - The full Workbench/Engine integration suite in `build/proteus-gui` passed
   15/15 tests, including the Engine native build and Engine CTest integration.
 
+## Proteus Editor scene hierarchy operations (2026-12-15)
+
+Added Scene Inspector actions to move a selected node up/down among siblings,
+indent it under its previous sibling, or outdent it to immediately after its
+parent. Root movement and operations without a valid sibling/parent are
+rejected. The shared host operation updates the selected index path to keep
+pointing at the moved node, and GUI mutations are recorded by the scene undo
+history.
+
+- `project_manifest_test` covers sibling reorder, indent/outdent structure and
+  updated selection paths, plus root rejection.
+- The GUI was rebuilt and the full Workbench/Engine CTest suite passed 15/15.
+  Drag-and-drop reparenting, stable node IDs, interactive layout behavior, and
+  crash recovery remain open.
+
 ## Wii U GamePad audio route investigation (2026-12-15)
 
 The installed devkitPro WUT headers expose `AXSetVoiceDeviceMix` and device

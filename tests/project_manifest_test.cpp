@@ -98,6 +98,25 @@ int main() {
             "Recording after undo did not discard stale redo snapshots");
         require(!history.record(branchEdit), "Scene history recorded an unchanged snapshot");
 
+        SceneDocument hierarchy;
+        hierarchy.root.children.push_back(SceneNode{"Node2D", "First", {}, {}});
+        hierarchy.root.children.push_back(SceneNode{"Node2D", "Second", {}, {}});
+        hierarchy.root.children.push_back(SceneNode{"Node2D", "Third", {}, {}});
+        std::vector<std::size_t> movingPath{2};
+        require(move_scene_node(hierarchy, movingPath, SceneNodeMove::Up) && movingPath == std::vector<std::size_t>{1} &&
+                hierarchy.root.children[1].name == "Third",
+            "Scene node move-up did not preserve the selected node");
+        require(move_scene_node(hierarchy, movingPath, SceneNodeMove::IntoPreviousSibling) &&
+                movingPath == std::vector<std::size_t>({0, 0}) &&
+                hierarchy.root.children[0].children[0].name == "Third",
+            "Scene node indent did not reparent under the previous sibling");
+        require(move_scene_node(hierarchy, movingPath, SceneNodeMove::OutToGrandparent) &&
+                movingPath == std::vector<std::size_t>{1} && hierarchy.root.children[1].name == "Third",
+            "Scene node outdent did not place the node after its previous parent");
+        std::vector<std::size_t> rootPath;
+        require(!move_scene_node(hierarchy, rootPath, SceneNodeMove::Down),
+            "Scene root was allowed to move");
+
         loaded.title = "Renamed Sample";
         save_project_metadata(projectRoot, loaded);
         require(load_project_metadata(projectRoot).title == "Renamed Sample", "Manifest save did not persist changes");

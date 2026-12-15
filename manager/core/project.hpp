@@ -55,6 +55,12 @@ private:
     std::vector<SceneDocument> snapshots_;
 };
 
+enum class SceneNodeMove { Up, Down, IntoPreviousSibling, OutToGrandparent };
+
+/** Move a non-root scene node and update its index path to follow the node. */
+bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
+                     SceneNodeMove operation);
+
 /** Structural equality used by scene dirty-state and undo tracking. */
 bool scene_documents_equal(const SceneDocument& left, const SceneDocument& right);
 

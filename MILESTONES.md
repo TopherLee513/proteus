@@ -232,7 +232,8 @@ See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for p
 - [x] Add validated scene loading and atomic saving to the shared host project service; reject unknown node types and unsafe relative paths.
 - [x] Add Editor Scene → New/Save and a Scene Tree that adds child nodes, selects nodes, and shows name/type in Node Inspector.
 - [x] Add bounded scene snapshot undo/redo to the Editor, with Ctrl+Z/Ctrl+Y and Scene menu actions; host tests cover undo, redo, unchanged snapshots, and redo-branch invalidation. Interactive keyboard/focus behavior remains to verify.
-- [ ] Add node move/reparent, stable node IDs, transforms, resource references, and crash-safe dirty-state recovery; snapshot undo/redo exists but needs interactive validation.
+- [x] Add Scene Inspector move-up/down and indent/outdent operations with index-path tracking; host tests cover reorder, reparent in/out, and root rejection.
+- [ ] Add stable node IDs, transforms, resource references, and crash-safe dirty-state recovery; undo/redo exists but still needs interactive validation.
 - [ ] Add Engine-side scene instantiation, resource ownership/lifecycle, and renderer-backed viewport preview after runtime contracts are defined.
 - [ ] Validate create/save/reopen and malformed-scene diagnostics interactively; run schema and parser checks on the host.
 
