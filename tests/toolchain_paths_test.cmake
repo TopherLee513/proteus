@@ -92,6 +92,60 @@ foreach(_expected "platform=wiiu" "abi=" "sdk_root=${_sdk}" "sdk_toolchain=${_ve
   endif()
 endforeach()
 
+# A common CMake build type is title-cased while the managed profile defaults
+# to lowercase. Re-running configure must accept the same profile identity.
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  -S "${_project}" -B "${_build}"
+  "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"
+  -DPROTEUS_PLATFORM=wiiu
+  "-DPROTEUS_SDK_ROOT=${_sdk}"
+  "-DPROTEUS_SDK_TOOLCHAIN=${_vendor_toolchain}"
+  "-DPROTEUS_WORKSPACE=${_workspace}"
+  "-DEXPECTED_HOST_PREFIX=${_host_prefix}"
+  "-DEXPECTED_SDK=${_sdk}"
+  "-DEXPECTED_VENDOR_TOOLCHAIN=${_vendor_toolchain}"
+  "-DEXPECTED_WORKSPACE=${_workspace}"
+  "-DCMAKE_PROJECT_INCLUDE=${_project_hook}"
+  -DCMAKE_BUILD_TYPE=Release -DPROTEUS_PROFILE=Release
+  RESULT_VARIABLE _profile_result OUTPUT_VARIABLE _profile_stdout ERROR_VARIABLE _profile_stderr)
+if(NOT _profile_result EQUAL 0)
+  message(FATAL_ERROR "CMake Release and Proteus release profiles should be equivalent\n${_profile_stdout}\n${_profile_stderr}")
+endif()
+
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  -S "${_project}" -B "${_build}"
+  "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"
+  -DPROTEUS_PLATFORM=wiiu
+  "-DPROTEUS_SDK_ROOT=${_sdk}"
+  "-DPROTEUS_SDK_TOOLCHAIN=${_vendor_toolchain}"
+  "-DPROTEUS_WORKSPACE=${_workspace}"
+  -DCMAKE_BUILD_TYPE=Release -DPROTEUS_PROFILE=debug
+  RESULT_VARIABLE _mismatch_result OUTPUT_VARIABLE _mismatch_stdout ERROR_VARIABLE _mismatch_stderr)
+if(_mismatch_result EQUAL 0)
+  message(FATAL_ERROR "Dispatcher accepted an incompatible debug/Release profile reuse")
+endif()
+string(CONCAT _mismatch_output "${_mismatch_stdout}" "${_mismatch_stderr}")
+if(NOT _mismatch_output MATCHES "PROTEUS_PROFILE must match CMAKE_BUILD_TYPE")
+  message(FATAL_ERROR "Profile mismatch was not rejected explicitly\n${_mismatch_output}")
+endif()
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  -S "${_project}" -B "${_build}"
+  "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"
+  -DPROTEUS_PLATFORM=wiiu
+  "-DPROTEUS_SDK_ROOT=${_sdk}"
+  "-DPROTEUS_SDK_TOOLCHAIN=${_vendor_toolchain}"
+  "-DPROTEUS_WORKSPACE=${_workspace}"
+  "-DEXPECTED_HOST_PREFIX=${_host_prefix}"
+  "-DEXPECTED_SDK=${_sdk}"
+  "-DEXPECTED_VENDOR_TOOLCHAIN=${_vendor_toolchain}"
+  "-DEXPECTED_WORKSPACE=${_workspace}"
+  "-DCMAKE_PROJECT_INCLUDE=${_project_hook}"
+  -DCMAKE_BUILD_TYPE=Release -DPROTEUS_PROFILE=release
+  RESULT_VARIABLE _restore_result OUTPUT_VARIABLE _restore_stdout ERROR_VARIABLE _restore_stderr)
+if(NOT _restore_result EQUAL 0)
+  message(FATAL_ERROR "Could not restore the original profile after negative test\n${_restore_stdout}\n${_restore_stderr}")
+endif()
+
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${_build}" --parallel 2
   RESULT_VARIABLE _build_result OUTPUT_VARIABLE _build_stdout ERROR_VARIABLE _build_stderr)
 if(NOT _build_result EQUAL 0)

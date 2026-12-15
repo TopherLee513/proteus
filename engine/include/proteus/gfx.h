@@ -26,6 +26,7 @@ typedef enum ProteusGfxBackendId {
 #define PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D UINT64_C(2)
 #define PROTEUS_GFX_CAP_TEXTURED_TRIANGLES_2D UINT64_C(4)
 #define PROTEUS_GFX_CAP_MVP_TRIANGLES_3D UINT64_C(8)
+#define PROTEUS_GFX_CAP_ALPHA_BLEND UINT64_C(16)
 #define PROTEUS_GFX_CAP_PRESENT UINT64_C(32)
 #define PROTEUS_GFX_CAP_DEPTH_TEST UINT64_C(64)
 #define PROTEUS_GFX_CAP_PROGRAMMABLE_PIPELINES UINT64_C(128)
@@ -41,6 +42,11 @@ typedef struct ProteusGfxCapabilitiesV1 {
     uint64_t unsupported;
 } ProteusGfxCapabilitiesV1;
 
+typedef enum ProteusGfxBlendMode {
+    PROTEUS_GFX_BLEND_DISABLED = 0,
+    PROTEUS_GFX_BLEND_ALPHA = 1
+} ProteusGfxBlendMode;
+
 /** Borrow an initialized SDL_Renderer. The device never destroys it.
  * SDL renderer operations are immediate; SDL owns backend synchronization and
  * the caller retains responsibility for renderer/window lifetime.
@@ -54,8 +60,9 @@ void proteus_gfx_destroy(ProteusGfxDevice *device);
 ProteusGfxResult proteus_gfx_get_capabilities_v1(
     const ProteusGfxDevice *device, ProteusGfxCapabilitiesV1 *capabilities);
 
-/** Create/update/destroy device-associated RGBA8 textures. Texture handles
- * must be destroyed before the borrowed SDL_Renderer is destroyed.
+/** Create/update/destroy device-associated RGBA8 textures. Destroy the device
+ * or its textures before destroying the borrowed SDL_Renderer. Device teardown
+ * releases any outstanding textures.
  */
 ProteusGfxResult proteus_gfx_texture_create_rgba8(
     ProteusGfxDevice *device, const uint8_t *pixels, uint32_t width,
@@ -68,6 +75,12 @@ void proteus_gfx_texture_destroy(ProteusGfxDevice *device, void *texture);
 /** Clear the borrowed SDL renderer to an RGBA8 color. */
 ProteusGfxResult proteus_gfx_clear_rgba8(
     ProteusGfxDevice *device, const uint8_t rgba[4]);
+
+/** Select disabled or standard source-alpha blending for untextured draws and
+ * facade-owned textures. The setting updates the borrowed SDL renderer state.
+ */
+ProteusGfxResult proteus_gfx_set_blend_mode(
+    ProteusGfxDevice *device, ProteusGfxBlendMode mode);
 
 /** Submit indexed triangles. A null texture selects vertex colors. The 3D
  * path uses painter ordering and has no depth buffer or geometric clipping.

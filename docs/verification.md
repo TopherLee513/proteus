@@ -680,6 +680,10 @@ file. Nested `try_compile` configurations do not emit competing records.
   with spaces, checks the preexisting project hook still runs, reads the
   fingerprint contents, builds a linked static consumer, and checks that a
   missing SDK fails explicitly.
+- The same fixture now also reconfigures a `release` Proteus overlay with
+  `CMAKE_BUILD_TYPE=Release` successfully, then confirms that an actual
+  `PROTEUS_PROFILE=debug`/Release mismatch is rejected. The focused rerun
+  passed after normalizing the profile comparison case-insensitively.
 - Sample resolved fingerprint hash:
   `5c5f3dd3d2eab561f5341082387011d63cfd6c6e8bb294d2cd97af3a7aebcfab`.
 - Full manager/Engine CTest run passed 15/15 tests in 500.92 seconds after the
@@ -1026,18 +1030,20 @@ fence; it does not create a surface or present to a window.
 Added `Proteus::proteus-gfx` and public C header `proteus/gfx.h`. Version 1
 borrows an initialized SDL_Renderer and reports its dimensions and supported
 and unsupported feature masks. It provides RGBA8 texture create/update/destroy,
-clear, indexed colored/textured 2D and painter-sorted MVP 3D triangle calls,
-and present. It does not claim depth testing, programmable pipelines, or an
-SDL-level GPU-idle wait; those capability bits are explicitly unavailable.
+clear, selectable source-alpha blending, indexed colored/textured 2D and
+painter-sorted MVP 3D triangle calls, and present. Device teardown releases
+outstanding facade textures. It does not claim depth testing, programmable
+pipelines, or an SDL-level GPU-idle wait; those capability bits are explicitly
+unavailable.
 
 - Native Engine full build and CTest passed 12/12. The new software-renderer
   test checked reported capabilities, rejected a texture used with the wrong
-  device, verified clear and triangle pixels, and confirmed idle-wait reports
-  unsupported.
+  device, verified clear, colored, textured, and blended pixels, and confirmed
+  idle-wait reports unsupported.
 - Installed the package to a clean Linux prefix; a separately configured
-  `PROBE=facade` consumer compiled and linked against the exported target.
+  `PROBE=facade` consumer compiled as C and linked against the exported target.
 - Built and installed the full Engine package, then configured and linked an
-  independent consumer with the selected SDK toolchain on Wii (devkitPPC GCC
+  independent C-source consumer with the selected SDK toolchain on Wii (devkitPPC GCC
   16.2.0, 32-bit big-endian PowerPC ELF), Wii U (devkitPPC GCC 16.2.0,
   32-bit big-endian PowerPC ELF), and PS3 (PS3Dev GCC 7.2.0, 64-bit
   big-endian PowerPC ELF). The facade is available because each package found

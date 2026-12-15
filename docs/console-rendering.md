@@ -31,8 +31,10 @@ general native GPU geometry remain outside the implemented API.
 Create a facade device from an initialized, borrowed `SDL_Renderer`; the
 device reports output dimensions and a feature mask, then exposes RGBA8
 texture ownership, clear, indexed draw, and present calls. Textures are
-facade-owned handles and must be destroyed before their device and renderer.
-The SDL renderer itself remains caller-owned. The facade is included in
+facade-owned handles; device teardown releases outstanding textures. The SDL
+renderer itself remains caller-owned and must outlive its facade device. The
+facade can select disabled or standard source-alpha blending when the active
+renderer supports it, and reports that capability per device. It is included in
 console Engine packages when their SDL2 fork is available and the consumer
 link probe can verify C ABI availability per platform.
 

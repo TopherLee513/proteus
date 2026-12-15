@@ -12,7 +12,14 @@ static bool pixel_is(SDL_Surface *surface, int x, int y, uint8_t r, uint8_t g, u
     uint8_t actual_r = 0, actual_g = 0, actual_b = 0, actual_a = 0;
     SDL_GetRGBA(pixel, surface->format, &actual_r, &actual_g, &actual_b, &actual_a);
     SDL_UnlockSurface(surface);
-    return actual_r == r && actual_g == g && actual_b == b;
+    if (actual_r != r || actual_g != g || actual_b != b) {
+        std::cerr << "pixel mismatch at " << x << ',' << y << ": got "
+                  << static_cast<int>(actual_r) << ',' << static_cast<int>(actual_g) << ','
+                  << static_cast<int>(actual_b) << " expected " << static_cast<int>(r) << ','
+                  << static_cast<int>(g) << ',' << static_cast<int>(b) << "\n";
+        return false;
+    }
+    return true;
 }
 
 int main() {
@@ -32,7 +39,8 @@ int main() {
     caps.struct_size = sizeof(caps);
     const uint64_t expected = PROTEUS_GFX_CAP_RGBA8_TEXTURES |
         PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D | PROTEUS_GFX_CAP_TEXTURED_TRIANGLES_2D |
-        PROTEUS_GFX_CAP_MVP_TRIANGLES_3D | PROTEUS_GFX_CAP_PRESENT;
+        PROTEUS_GFX_CAP_MVP_TRIANGLES_3D | PROTEUS_GFX_CAP_ALPHA_BLEND |
+        PROTEUS_GFX_CAP_PRESENT;
     if (proteus_gfx_get_capabilities_v1(device, &caps) != PROTEUS_GFX_OK ||
         caps.api_version != 1 || caps.backend != PROTEUS_GFX_BACKEND_ID_SDL2 ||
         caps.width != 32 || caps.height != 32 || caps.supported != expected ||
@@ -70,6 +78,11 @@ int main() {
         {28, 4, 0, 0, {255, 255, 255, 255}},
         {16, 28, 0, 0, {255, 255, 255, 255}}
     };
+    const ProteusGfxVertex2D translucent_triangle[] = {
+        {4, 4, 0, 0, {255, 0, 0, 128}},
+        {28, 4, 0, 0, {255, 0, 0, 128}},
+        {16, 28, 0, 0, {255, 0, 0, 128}}
+    };
     const uint32_t indices[] = {0, 1, 2};
     const bool rendered = proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
         proteus_gfx_draw_triangles_2d(device, nullptr, triangle, 3, indices, 3) == PROTEUS_GFX_OK &&
@@ -77,7 +90,11 @@ int main() {
         pixel_is(surface, 16, 12, 255, 0, 0) && pixel_is(surface, 1, 1, 12, 24, 36) &&
         proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
         proteus_gfx_draw_triangles_2d(device, texture, textured_triangle, 3, indices, 3) == PROTEUS_GFX_OK &&
-        proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 12, 0, 0, 255);
+        proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 12, 0, 0, 255) &&
+        proteus_gfx_set_blend_mode(device, PROTEUS_GFX_BLEND_ALPHA) == PROTEUS_GFX_OK &&
+        proteus_gfx_clear_rgba8(device, clear) == PROTEUS_GFX_OK &&
+        proteus_gfx_draw_triangles_2d(device, nullptr, translucent_triangle, 3, indices, 3) == PROTEUS_GFX_OK &&
+        proteus_gfx_present(device) == PROTEUS_GFX_OK && pixel_is(surface, 16, 12, 132, 11, 17);
 
     proteus_gfx_texture_destroy(device, texture);
     proteus_gfx_destroy(device);
