@@ -743,7 +743,9 @@ endif()
 if(PROTEUS_ENGINE_HAS_SDL2 AND TARGET "${SDL2_mixer_TARGET}")
   proteus_engine_library(proteus-sdl2-mixer src/mixer/mixer.cpp)
   target_compile_features(proteus-sdl2-mixer PRIVATE cxx_std_17)
-  target_link_libraries(proteus-sdl2-mixer PRIVATE ${SDL2_mixer_TARGET})
+  # Some console SDL2_mixer package configs omit their SDL2 dependency. Keep
+  # the SDL2 archive after the mixer archive for static linkers.
+  target_link_libraries(proteus-sdl2-mixer PRIVATE ${SDL2_mixer_TARGET} ${SDL2_TARGET})
   set(PROTEUS_ENGINE_HAS_MIXER ON)
 else()
   message(STATUS "Proteus Engine: SDL2_mixer not found for this toolchain")

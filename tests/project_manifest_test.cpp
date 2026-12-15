@@ -41,13 +41,14 @@ int main() {
         const auto initialScene = load_scene_document(projectRoot, loaded.main_scene);
         require(initialScene.root.id.size() == 36 && !initialScene.requires_save,
             "Initialized project scene did not persist a stable root UUID");
-        require(initialScene.root.type == "Control" && initialScene.root.children.size() == 4,
+        require(initialScene.root.type == "Control" && initialScene.root.children.size() == 5,
             "Initialized sample scene is not a supported UI scene");
         require(initialScene.root.children[0].type == "TextureRect" &&
                 initialScene.root.children[0].properties.at("texture") == "assets/mascot.png" &&
                 initialScene.root.children[1].properties.at("stream") == "assets/sound.wav" &&
                 initialScene.root.children[2].type == "Label" &&
-                initialScene.root.children[3].type == "Button",
+                initialScene.root.children[3].type == "Button" &&
+                initialScene.root.children[4].name == "Exit",
             "Initialized sample scene uses runtime-unsupported node or resource fields");
 
         std::ifstream cmake(projectRoot / "CMakeLists.txt");
@@ -63,6 +64,8 @@ int main() {
         require(cmakeText.find("PROTEUS_SAMPLE_HAS_RUNTIME_SCENE=1") != std::string::npos &&
                 cmakeText.find("${CMAKE_CURRENT_SOURCE_DIR}/scenes") != std::string::npos,
             "Generated CMake app does not enable and stage its runtime scene when dependencies exist");
+        require(cmakeText.find("LINK_GROUP:RESCAN,SDL2_mixer::SDL2_mixer-static,SDL2::SDL2-static") != std::string::npos,
+            "Generated CMake app does not rescan static SDL audio link dependencies");
         std::ifstream source(projectRoot / "src/main.cpp");
         const std::string sourceText((std::istreambuf_iterator<char>(source)), std::istreambuf_iterator<char>());
         require(sourceText.find("SDL_CreateWindow") != std::string::npos &&
@@ -70,8 +73,10 @@ int main() {
             "Generated app does not create its default SDL2 window and renderer");
         require(sourceText.find("SDL_InitSubSystem(SDL_INIT_AUDIO)") != std::string::npos &&
                 sourceText.find("load_start_scene") != std::string::npos &&
-                sourceText.find("scene_renderer->draw") != std::string::npos,
-            "Generated app does not initialize audio, load, and render its main scene");
+                sourceText.find("scene_renderer->draw") != std::string::npos &&
+                sourceText.find("scene_tree->dispatch_input") != std::string::npos &&
+                sourceText.find("Start selected") != std::string::npos,
+            "Generated app does not load, render, and route input through its main scene");
         require(sourceText.find("--frames") != std::string::npos &&
                 sourceText.find("PROTEUS_SAMPLE_HAS_IMAGE") != std::string::npos &&
                 sourceText.find("PROTEUS_SAMPLE_HAS_TTF") != std::string::npos,

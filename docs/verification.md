@@ -844,7 +844,9 @@ scene includes a title Label.
 When the installed Engine exports scene JSON, SDL UI, SDL2_image, and SDL2_ttf
 targets, generated projects now load `scenes/main.scene.json` through SDL_RWops,
 set up the bundled font, render the loaded UI scene, and start its first
-autoplay `AudioStreamPlayer`. Generated CMake stages both `assets/` and
+autoplay `AudioStreamPlayer`. Keyboard, mouse/touch, GameController, and
+joystick events are translated and sent to `SceneTree`; the starter Start and
+Exit buttons have callbacks. Generated CMake stages both `assets/` and
 `scenes/`; it initializes SDL audio on demand so an unavailable audio device
 does not prevent the display from opening, and disposes renderer-owned
 resources before destroying SDL.
@@ -855,9 +857,22 @@ resources before destroying SDL.
   against an independently installed Engine package, then ran
   `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./proteus_app --frames 5`.
   It exited 0 and logged the loaded scene and started autoplay audio.
+- `SceneTree` keyboard/controller navigation, pointer activation, and button
+  callbacks are covered by `scene_input_dispatch`. The generated app's own
+  SDL-to-SceneTree loop compiles; no synthetic event has yet been injected
+  through the complete generated process, and no physical console controller
+  was tested.
 - The CMake fallback still builds when scene JSON/UI/image/font targets are not
   all installed. Android APK asset packaging and console execution are not
   verified by this Linux run.
+- A fresh generated project configured against the scene-capable installed
+  Linux Engine and ran with SDL dummy drivers for five frames. It loaded the
+  main scene and started its WAV audio. A Wii generated-project configure and
+  link also passed with devkitPPC 16.2 and the devkitPro Wii SDL2 portlibs; the
+  output is a statically linked PowerPC ELF. Its SDL2_mixer/SDL2 archives are
+  wrapped in a GNU linker rescan group to resolve the mixer port's static
+  dependency. This is compile/link evidence only; it was not run in Dolphin or
+  on hardware.
 - Full native CTest suites passed after this change: Engine 21/21 and Workbench
   15/15.
 
