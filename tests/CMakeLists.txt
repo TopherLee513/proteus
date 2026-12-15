@@ -124,9 +124,12 @@ else()
 endif()
 
 set(engine_build ${CMAKE_BINARY_DIR}/engine-native)
+# Keep this generic configure/build smoke test offline-safe; optional importer
+# dependency acquisition is covered by its own pinned-source workflow.
 add_test(NAME engine-native-configure
   COMMAND ${CMAKE_COMMAND} -S ${PROJECT_SOURCE_DIR}/engine -B ${engine_build}
     -DPROTEUS_ENGINE_BUILD_TESTS=ON -DPROTEUS_ENGINE_BUILD_EXAMPLES=ON
+    -DPROTEUS_ENGINE_ENABLE_GLTF=OFF
     -DCMAKE_BUILD_TYPE=Release)
 add_test(NAME engine-native-build
   COMMAND ${CMAKE_COMMAND} --build ${engine_build} --parallel 2)

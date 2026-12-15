@@ -17,6 +17,7 @@ if(PROTEUS_SDK_TOOLCHAIN)
 else()
   set(_sdk_hash native)
 endif()
+set(PROTEUS_SDK_TOOLCHAIN_SHA256 "${_sdk_hash}" CACHE INTERNAL "Selected SDK toolchain file hash" FORCE)
 # Compiler detection can populate variables on later evaluations; use stable identity for directory guard.
 string(SHA256 _identity "${_p}|${PROTEUS_ABI}|${PROTEUS_SDK_ROOT}|${PROTEUS_SDK_TOOLCHAIN}|${_sdk_hash}|${PROTEUS_PROFILE}|${PROTEUS_WORKSPACE}|${PROTEUS_TOOLCHAIN_ID}")
 if(DEFINED PROTEUS_BUILD_IDENTITY AND NOT PROTEUS_BUILD_IDENTITY STREQUAL _identity)

@@ -10,6 +10,8 @@ set(_host_prefix "${TEST_ROOT}/host sentinel prefix")
 set(_vendor_toolchain "${_sdk}/cmake/vendor WiiU toolchain.cmake")
 file(MAKE_DIRECTORY "${_sdk}/cmake" "${_sdk}/portlibs/wiiu/lib/cmake/TargetFixture"
   "${_project}" "${_host_prefix}/lib/cmake/HostOnlyFixture")
+set(_project_hook "${TEST_ROOT}/existing project hook.cmake")
+file(WRITE "${_project_hook}" "file(WRITE \"${TEST_ROOT}/project-hook-was-called\" \"yes\\n\")\n")
 file(WRITE "${_sdk}/portlibs/wiiu/lib/libproteus_target_fixture.a" "target sentinel")
 file(WRITE "${_host_prefix}/lib/libproteus_host_only.a" "host sentinel")
 file(WRITE "${_sdk}/portlibs/wiiu/lib/cmake/TargetFixture/TargetFixtureConfig.cmake"
@@ -71,10 +73,24 @@ execute_process(COMMAND "${CMAKE_COMMAND}"
   "-DEXPECTED_SDK=${_sdk}"
   "-DEXPECTED_VENDOR_TOOLCHAIN=${_vendor_toolchain}"
   "-DEXPECTED_WORKSPACE=${_workspace}"
+  "-DCMAKE_PROJECT_INCLUDE=${_project_hook}"
   RESULT_VARIABLE _result OUTPUT_VARIABLE _stdout ERROR_VARIABLE _stderr)
 if(NOT _result EQUAL 0)
   message(FATAL_ERROR "Dispatcher failed with paths containing spaces or repeated inclusion\n${_stdout}\n${_stderr}")
 endif()
+set(_fingerprint "${_build}/proteus-toolchain-fingerprint.txt")
+if(NOT EXISTS "${_fingerprint}" OR NOT EXISTS "${TEST_ROOT}/project-hook-was-called")
+  message(FATAL_ERROR "Dispatcher did not write its resolved fingerprint or preserve CMAKE_PROJECT_INCLUDE")
+endif()
+file(READ "${_fingerprint}" _fingerprint_contents)
+foreach(_expected "platform=wiiu" "abi=" "sdk_root=${_sdk}" "sdk_toolchain=${_vendor_toolchain}"
+    "sdk_toolchain_sha256=" "c_compiler=${C_COMPILER}" "cxx_compiler=${CXX_COMPILER}"
+    "cxx_compiler_id=" "fingerprint_sha256=")
+  string(FIND "${_fingerprint_contents}" "${_expected}" _found)
+  if(_found LESS 0)
+    message(FATAL_ERROR "Toolchain fingerprint lacks '${_expected}'\n${_fingerprint_contents}")
+  endif()
+endforeach()
 
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${_build}" --parallel 2
   RESULT_VARIABLE _build_result OUTPUT_VARIABLE _build_stdout ERROR_VARIABLE _build_stderr)

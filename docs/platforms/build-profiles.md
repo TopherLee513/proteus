@@ -44,6 +44,11 @@ profile. Console profiles should record the SDK source commit or release, C and
 C++ compiler versions, sysroot identity, and exact portlib roots. Do not reuse
 one build directory after changing any of those values.
 
+Proteus toolchain builds write `proteus-toolchain-fingerprint.txt` into the
+binary directory after `project()` identifies the compilers. It records the
+resolved platform, ABI/profile, SDK/toolchain paths and hashes, sysroot,
+compiler paths/IDs/versions, and Android ABI/API fields where applicable.
+
 The Android APK template is at `templates/android-apk`. It requires JDK 17,
 Gradle 8.9 or compatible, SDK platform 35, NDK, CMake 3.22.1, a matching
 installed Proteus Engine/SDL2 package, and SDL2's Android Java project. Set

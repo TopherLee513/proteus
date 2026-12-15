@@ -100,3 +100,13 @@ The future Proteus Engine Editor is a separate product layer built with Proteus 
 Follow [MILESTONES.md](MILESTONES.md) and [the Editor roadmap](docs/editor-roadmap.md) for sequencing. The early Editor bootstrap is a product shell and project-build vertical slice; it does not waive the Runtime/Workbench alpha gates or start Godot integration. The Workbench alpha still requires reproducible Linux and Wii U build workflows. The runtime alpha still requires a Linux reference and a physical Wii U sample, including the GX2 vertical slice. PS3 is the next priority console.
 
 Use [verification.md](docs/verification.md) for recorded results and [platform status](docs/platforms/status.md) for current support. [AGENTS.md](AGENTS.md) defines engineering constraints and acceptance criteria.
+
+## Feature branch progress (2026-12-14)
+
+Current branch: `feature/engine-suite-roadmap`, pushed from `dev-beta` at
+`316f889`. The first incremental M1 follow-up emits a compiler/SDK fingerprint
+after `project()`, preserves a preexisting CMake project hook, and has a passing
+regression fixture for paths containing spaces. The full configured CTest suite
+passes 15/15 after the native Engine smoke workflow was made offline-safe.
+Remaining M1 items and all Runtime/Workbench alpha gates remain open; this is
+not a declaration that the whole toolchain or platform suite is complete.

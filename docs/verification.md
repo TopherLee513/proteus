@@ -651,6 +651,27 @@ packaging, or device execution. The first probe also confirmed that a custom
 `PROTEUS_WORKSPACE` is needed in the restricted build environment; the normal
 default remains `~/.local/proteus`.
 
+## M1 resolved toolchain fingerprint
+
+The public dispatcher now preserves an existing `CMAKE_PROJECT_INCLUDE` hook
+and writes `proteus-toolchain-fingerprint.txt` after `project()` enables C/C++.
+The record includes normalized target, ABI/profile, SDK and vendor toolchain
+paths, sysroot, compiler paths, compiler IDs/versions, and a SHA-256 over that
+configuration. It is a build-directory diagnostic, not an installed package
+file. Nested `try_compile` configurations do not emit competing records.
+
+- `ctest --test-dir build/proteus-cli -R toolchain_paths_and_idempotence
+  --output-on-failure` passed. The fixture uses SDK/toolchain/workspace paths
+  with spaces, checks the preexisting project hook still runs, reads the
+  fingerprint contents, builds a linked static consumer, and checks that a
+  missing SDK fails explicitly.
+- Sample resolved fingerprint hash:
+  `5c5f3dd3d2eab561f5341082387011d63cfd6c6e8bb294d2cd97af3a7aebcfab`.
+- Full manager/Engine CTest run passed 15/15 tests in 500.92 seconds after the
+  native Engine fixture was made offline-safe by disabling optional cgltf
+  fetching in that generic smoke test. The earlier run passed 13/15; its only
+  failures were the expected cgltf Git fetch attempts with DNS unavailable.
+
 ## Runtime value types, scene nodes, and SDL2 UI (2026-12-14)
 
 Added Proteus-owned C++17 `Vector2/3/4` math helpers, packed value arrays,

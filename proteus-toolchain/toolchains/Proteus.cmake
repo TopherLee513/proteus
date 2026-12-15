@@ -14,6 +14,7 @@ string(TOLOWER "${PROTEUS_PLATFORM}" _p)
 if(_p STREQUAL "psvita")
   set(_p vita)
 endif()
+set(PROTEUS_RESOLVED_PLATFORM "${_p}" CACHE INTERNAL "Canonical Proteus platform" FORCE)
 set(_ids gamecube wii wiiu ps3 ps4 psp vita android linux windows xbox xbox360-libxenon xbox360-xsdk switch 3ds ps2 dreamcast)
 set(_wrappers GameCube Wii WiiU PS3 PS4 PSP Vita Android Linux Windows Xbox Xbox360LibXenon Xbox360XSDK Switch Nintendo3DS PS2 Dreamcast)
 list(FIND _ids "${_p}" _index)
@@ -56,3 +57,12 @@ list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/../modules")
 list(REMOVE_DUPLICATES CMAKE_MODULE_PATH)
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES PROTEUS_PLATFORM PROTEUS_WORKSPACE PROTEUS_SDK_ROOT PROTEUS_SDK_TOOLCHAIN PROTEUS_PORTLIB_ROOT PROTEUS_PORTLIB_ROOTS PROTEUS_SDK_PORTLIB_ROOTS PROTEUS_ABI PROTEUS_PROFILE PROTEUS_TOOLCHAIN_ID ANDROID_ABI ANDROID_PLATFORM)
 list(REMOVE_DUPLICATES CMAKE_TRY_COMPILE_PLATFORM_VARIABLES)
+
+# Emit compiler IDs/versions after project() has enabled languages. Preserve
+# an existing project hook and avoid wrapping ourselves on repeated toolchain
+# evaluation, including nested try_compile projects.
+set(_proteus_project_fingerprint_module "${CMAKE_CURRENT_LIST_DIR}/../modules/ProteusFingerprint.cmake")
+if(NOT CMAKE_PROJECT_INCLUDE STREQUAL _proteus_project_fingerprint_module)
+  set(PROTEUS_CHAINED_PROJECT_INCLUDE "${CMAKE_PROJECT_INCLUDE}")
+  set(CMAKE_PROJECT_INCLUDE "${_proteus_project_fingerprint_module}")
+endif()
