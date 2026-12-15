@@ -15,7 +15,11 @@
 ProteusGfxClearResult proteus_gfx_get_capabilities(ProteusGfxCapabilities *capabilities) {
     if (!capabilities) return PROTEUS_GFX_CLEAR_INVALID_ARGUMENT;
 #if defined(PROTEUS_GFX_GX)
-    *capabilities = {PROTEUS_GFX_BACKEND_GX, PROTEUS_GFX_FEATURE_COLOR_CLEAR};
+    uint32_t features = PROTEUS_GFX_FEATURE_COLOR_CLEAR;
+#if defined(PROTEUS_GFX_GX_2D)
+    features |= PROTEUS_GFX_FEATURE_COLORED_2D_TRIANGLES;
+#endif
+    *capabilities = {PROTEUS_GFX_BACKEND_GX, features};
 #elif defined(PROTEUS_GFX_GX2)
     *capabilities = {PROTEUS_GFX_BACKEND_GX2, PROTEUS_GFX_FEATURE_COLOR_CLEAR};
 #else

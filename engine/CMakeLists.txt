@@ -17,6 +17,7 @@ set(PROTEUS_CGLTF_SOURCE_DIR "" CACHE PATH "Existing cgltf checkout (v1.15) for 
 set(PROTEUS_JSONCPP_SOURCE_DIR "" CACHE PATH "Existing JsonCpp 1.9.6 checkout to build into the Engine when no SDK package exists")
 set(PROTEUS_ENGINE_IMGUI_SOURCE "" CACHE PATH "Reviewed Dear ImGui v1.91.9b source for target-side SDL2 support")
 option(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR "Build the native GX, GX2, or RSX color-clear adapter" OFF)
+option(PROTEUS_ENGINE_BUILD_GX_2D "Build the GX fixed-function colored 2D triangle adapter" OFF)
 set(PROTEUS_ENGINE_HAS_LUA OFF)
 if(PROTEUS_ENGINE_ENABLE_LUA)
   include(FetchContent)
@@ -234,6 +235,12 @@ if(PROTEUS_ENGINE_IMGUI_SOURCE)
     DESTINATION "${imgui_headers}")
 endif()
 
+if(PROTEUS_ENGINE_BUILD_GX_2D AND
+   (NOT PROTEUS_ENGINE_BUILD_NATIVE_CLEAR OR NOT CMAKE_CROSSCOMPILING OR
+    NOT PROTEUS_PLATFORM MATCHES "^(gamecube|wii)$"))
+  message(FATAL_ERROR "PROTEUS_ENGINE_BUILD_GX_2D requires native clear and a GameCube/Wii cross toolchain")
+endif()
+
 if(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR)
   string(TOLOWER "${PROTEUS_PLATFORM}" gfx_platform)
   if(NOT CMAKE_CROSSCOMPILING OR NOT gfx_platform MATCHES "^(gamecube|wii|wiiu|ps3)$")
@@ -249,6 +256,12 @@ if(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR)
     target_include_directories(proteus-gfx-clear PRIVATE "${PROTEUS_GX_INCLUDE}")
     target_compile_definitions(proteus-gfx-clear PRIVATE PROTEUS_GFX_GX)
     target_link_libraries(proteus-gfx-clear PRIVATE ogc)
+    if(PROTEUS_ENGINE_BUILD_GX_2D)
+      target_sources(proteus-gfx-clear PRIVATE src/gfx/gx_renderer.cpp)
+      target_compile_definitions(proteus-gfx-clear PRIVATE PROTEUS_GFX_GX_2D)
+      add_executable(proteus_gx_geometry_link_probe tests/gfx_gx_link_probe.cpp)
+      target_link_libraries(proteus_gx_geometry_link_probe PRIVATE proteus-gfx-clear)
+    endif()
   elseif(gfx_platform STREQUAL "wiiu")
     find_path(PROTEUS_GX2_INCLUDE gx2/clear.h
       HINTS "${WUT_ROOT}/include" "${PROTEUS_SDK_ROOT}/wut/include"

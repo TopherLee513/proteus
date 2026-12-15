@@ -1,5 +1,6 @@
 #ifndef PROTEUS_GFX_SDL2_H
 #define PROTEUS_GFX_SDL2_H
+#include <proteus/gfx_geometry.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -13,20 +14,6 @@ typedef enum ProteusGfxSdl2Result {
     PROTEUS_GFX_SDL2_UNSUPPORTED = 2,
     PROTEUS_GFX_SDL2_RENDER_ERROR = 3
 } ProteusGfxSdl2Result;
-
-/** 2D vertex. UV coordinates are normalized to [0, 1] over the texture. */
-typedef struct ProteusGfxVertex2D {
-    float x, y;
-    float u, v;
-    uint8_t rgba[4];
-} ProteusGfxVertex2D;
-
-/** 3D vertex in right-handed coordinates with OpenGL clip-space conventions. */
-typedef struct ProteusGfxVertex3D {
-    float x, y, z;
-    float u, v;
-    uint8_t rgba[4];
-} ProteusGfxVertex3D;
 
 /** Create an RGBA8 texture owned by the caller. pitch_bytes must be at least
  * width * 4. Release it with proteus_gfx_sdl2_destroy_texture.

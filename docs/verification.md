@@ -819,3 +819,23 @@ no SDK directories or upstream sources are modified. When a vendor
 - Native CTest remains 10/10. PS3 target execution and JSON scene parsing on
   console hardware remain unverified. Source builds require the caller to
   supply the pinned checkout; CMake does not fetch it automatically yet.
+
+## GX fixed-function colored 2D geometry (2026-12-14)
+
+Added opt-in `PROTEUS_ENGINE_BUILD_GX_2D` support to the native GX target.
+`proteus_gfx_gx_draw_triangles_2d` accepts indexed `ProteusGfxVertex2D` data,
+sets a pixel-space orthographic projection, and submits vertex colors through
+GX's fixed-function vertex/channel/TEV pipeline. It requires caller-initialized
+libogc GX and an open EFB frame; the API documents its state clobbers. It does
+not implement texture sampling, blending, depth, clipping, state restoration,
+or presentation. GX2 and RSX remain clear-only.
+
+- Built `proteus-gfx-clear` with `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` and
+  `PROTEUS_ENGINE_BUILD_GX_2D=ON` for Wii and GameCube using devkitPPC GCC
+  16.2.0.
+- Linked `proteus_gx_geometry_link_probe` for both targets. Both outputs are
+  32-bit big-endian PowerPC ELFs; `powerpc-eabi-nm` confirms the archive exports
+  `proteus_gfx_gx_draw_triangles_2d` and `proteus_gfx_get_capabilities`.
+- This is compile/link evidence only. No target code was run and no GX frame
+  was captured; visual correctness, presentation integration, and hardware
+  behavior remain unverified.

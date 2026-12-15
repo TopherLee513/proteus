@@ -24,6 +24,7 @@ typedef uint32_t ProteusGfxBackend;
 
 /** Features reported by the current native adapter. */
 #define PROTEUS_GFX_FEATURE_COLOR_CLEAR UINT32_C(1)
+#define PROTEUS_GFX_FEATURE_COLORED_2D_TRIANGLES UINT32_C(2)
 
 /** Capabilities reported by the selected native clear adapter. */
 typedef struct ProteusGfxCapabilities {
@@ -32,7 +33,8 @@ typedef struct ProteusGfxCapabilities {
 } ProteusGfxCapabilities;
 
 /** Write the backend and implemented features of this Engine package.
- * Current GX, GX2, and RSX adapters report color clear only.
+ * All native adapters report color clear. GX also reports colored 2D
+ * triangles when the optional GX renderer is compiled into the package.
  */
 ProteusGfxClearResult proteus_gfx_get_capabilities(ProteusGfxCapabilities *capabilities);
 
