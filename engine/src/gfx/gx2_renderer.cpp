@@ -61,8 +61,9 @@ void bind_shader_group(WHBGfxShaderGroup *group) {
 }
 
 const GX2SamplerVar *find_pixel_sampler(const GX2PixelShader *shader, const char *name);
+const GX2UniformBlock *find_vertex_uniform_block(const GX2VertexShader *shader, const char *name);
 
-ProteusGfxGx2Result prepare_shader_group(void *opaque_group, bool textured) {
+ProteusGfxGx2Result prepare_shader_group(void *opaque_group, bool textured, bool mvp = false) {
     if (!opaque_group) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     auto *group = static_cast<WHBGfxShaderGroup *>(opaque_group);
     if (!group->vertexShader || !group->pixelShader || group->fetchShaderProgram ||
@@ -70,6 +71,11 @@ ProteusGfxGx2Result prepare_shader_group(void *opaque_group, bool textured) {
         return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
     }
     if (textured && !find_pixel_sampler(group->pixelShader, "uTexture")) {
+        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    }
+    const GX2UniformBlock *mvp_block = mvp
+        ? find_vertex_uniform_block(group->vertexShader, "ProteusTransforms") : nullptr;
+    if (mvp && (!mvp_block || mvp_block->size != sizeof(float) * 16u)) {
         return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
     }
     if (!WHBGfxInitShaderAttribute(group, "aPosition", 0,
@@ -93,6 +99,15 @@ const GX2SamplerVar *find_pixel_sampler(const GX2PixelShader *shader, const char
         if (shader->samplerVars[i].name && std::strcmp(shader->samplerVars[i].name, name) == 0) {
             return &shader->samplerVars[i];
         }
+    }
+    return nullptr;
+}
+
+const GX2UniformBlock *find_vertex_uniform_block(const GX2VertexShader *shader, const char *name) {
+    if (!shader || !name || (shader->uniformBlockCount && !shader->uniformBlocks)) return nullptr;
+    for (uint32_t i = 0; i < shader->uniformBlockCount; ++i) {
+        const GX2UniformBlock &block = shader->uniformBlocks[i];
+        if (block.name && std::strcmp(block.name, name) == 0) return &block;
     }
     return nullptr;
 }
@@ -146,6 +161,7 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_set_render_state(
                    state->viewport_near_z, state->viewport_far_z);
     GX2SetScissor(state->scissor_x, state->scissor_y,
                   state->scissor_width, state->scissor_height);
+    GX2SetRasterizerClipControlEx(GX2_ENABLE, GX2_ENABLE, GX2_DISABLE);
     GX2SetDepthOnlyControl(state->depth_test ? GX2_ENABLE : GX2_DISABLE,
                            state->depth_write ? GX2_ENABLE : GX2_DISABLE,
                            GX2_COMPARE_FUNC_LESS);
@@ -166,6 +182,14 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_prepare_color_shader(void *opaque
 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_prepare_textured_shader(void *opaque_group) {
     return prepare_shader_group(opaque_group, true);
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_prepare_mvp_color_shader(void *opaque_group) {
+    return prepare_shader_group(opaque_group, false, true);
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_prepare_mvp_textured_shader(void *opaque_group) {
+    return prepare_shader_group(opaque_group, true, true);
 }
 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_create_rgba8(
@@ -350,4 +374,62 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(
                     const_cast<GX2RBuffer *>(&mesh->indices), GX2_INDEX_TYPE_U32,
                     mesh->index_count, 0, 0, 1);
     return PROTEUS_GFX_GX2_OK;
+}
+
+namespace {
+
+ProteusGfxGx2Result draw_mesh_mvp(void *opaque_group, const ProteusGfxGx2Mesh *mesh,
+                                  const ProteusGfxGx2Texture *texture,
+                                  const float mvp_column_major[16]) {
+    if (!opaque_group || !mesh || !mvp_column_major ||
+        (texture && !texture->native.surface.image)) {
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    }
+    for (uint32_t i = 0; i < 16; ++i) {
+        if (!std::isfinite(mvp_column_major[i])) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    }
+    auto *group = static_cast<WHBGfxShaderGroup *>(opaque_group);
+    if (!valid_shader_group(group) ||
+        !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->vertices)) ||
+        !GX2RBufferExists(const_cast<GX2RBuffer *>(&mesh->indices))) {
+        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    }
+    const GX2UniformBlock *block = find_vertex_uniform_block(
+        group->vertexShader, "ProteusTransforms");
+    if (!block || block->size != sizeof(float) * 16u) {
+        return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+    }
+    const GX2SamplerVar *sampler = texture
+        ? find_pixel_sampler(group->pixelShader, "uTexture") : nullptr;
+    if (texture && !sampler) return PROTEUS_GFX_GX2_INVALID_SHADER_GROUP;
+
+    alignas(16) float matrix[16];
+    std::memcpy(matrix, mvp_column_major, sizeof(matrix));
+    bind_shader_group(group);
+    GX2SetVertexUniformBlock(block->offset, block->size, matrix);
+    GX2RSetAttributeBuffer(const_cast<GX2RBuffer *>(&mesh->vertices), 0,
+                           sizeof(ProteusGfxVertex3D), 0);
+    if (texture) {
+        GX2SetPixelTexture(&texture->native, sampler->location);
+        GX2SetPixelSampler(&texture->sampler, sampler->location);
+    }
+    GX2RDrawIndexed(GX2_PRIMITIVE_MODE_TRIANGLES,
+                    const_cast<GX2RBuffer *>(&mesh->indices), GX2_INDEX_TYPE_U32,
+                    mesh->index_count, 0, 0, 1);
+    return PROTEUS_GFX_GX2_OK;
+}
+
+} // namespace
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_mvp(
+    void *opaque_group, const ProteusGfxGx2Mesh *mesh,
+    const float mvp_column_major[16]) {
+    return draw_mesh_mvp(opaque_group, mesh, nullptr, mvp_column_major);
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_mvp(
+    void *opaque_group, const ProteusGfxGx2Mesh *mesh,
+    const ProteusGfxGx2Texture *texture, const float mvp_column_major[16]) {
+    if (!texture) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    return draw_mesh_mvp(opaque_group, mesh, texture, mvp_column_major);
 }

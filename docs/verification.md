@@ -928,15 +928,16 @@ target.
 
 ## Wii U GX2 RGBA8 textured mesh slice (2026-12-14)
 
-Extended the experimental GX2 adapter with a second shader pair and C ABI
+Extended the experimental GX2 adapter with additional shader pairs and C ABI
 functions for caller-loaded textured shader groups, GX2 RGBA8 texture upload,
 texture destruction/byte accounting, and textured draws using GX2R-managed
 meshes. Texture creation accepts row-pitched RGBA8 pixels and allocates
 linear-aligned GX2 surface storage. Color and texture data share the Engine's
-3D vertex layout. A state setter configures viewport/scissor, depth test/write,
-and source-alpha blend for color target 0. Render target setup, clip-space
-transforms, GPU synchronization, presentation, and complete resource lifetime
-management remain caller-owned.
+3D vertex layout. A state setter configures viewport/scissor, full-Z clipping, depth test/write,
+and source-alpha blend for color target 0. Two further shader pairs and draw
+calls accept column-major MVP matrices through a `ProteusTransforms` vertex
+uniform block. Render target setup, GPU synchronization, presentation, and
+complete resource lifetime management remain caller-owned.
 
 - Clean-built and linked `proteus-gfx-gx2` and
   `proteus_gx2_geometry_link_probe.elf` with devkitPPC GCC 16.2.0 and WUT.
@@ -945,6 +946,12 @@ management remain caller-owned.
   32-bit big-endian PowerPC ELFs; neither was executed.
 - Rebuilt the adapter's compile/link probe and refreshed the installed consumer
   after adding the render-state setter; both resolve the new C ABI symbol.
+- Rebuilt the Wii U adapter and link probe after adding the MVP color and
+  textured entry points. Shader source and uniform layout were compile-checked
+  as CMake inputs, not run through CafeGLSL.
+- Re-ran the opt-in shader target with the local fixture and confirmed its
+  manifest reports four shader pairs and records the MVP vertex-source hashes.
+  Its `.gsh` remains fixture text.
 - Re-ran `proteus-gx2-shader-assets` with the local argument-recording fixture.
   The generated manifest lists two pairs and hashes all four GLSL files. The
   `.gsh` is fixture text, not a CafeGLSL binary.

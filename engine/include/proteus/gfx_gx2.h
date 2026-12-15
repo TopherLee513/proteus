@@ -21,7 +21,8 @@ typedef struct ProteusGfxGx2Texture ProteusGfxGx2Texture;
 
 /** Caller-selected GX2 draw state for color target 0. Scissor is always set.
  * A depth buffer must already be bound and cleared when depth_test is set.
- * Fields use GX2 screen coordinates and a [0,1] viewport depth interval.
+ * Fields use GX2 screen coordinates and a [0,1] viewport depth interval. The
+ * call selects full OpenGL-style [-w,w] clip-space Z rather than half-Z.
  */
 typedef struct ProteusGfxGx2RenderState {
     float viewport_x;
@@ -39,9 +40,10 @@ typedef struct ProteusGfxGx2RenderState {
     uint8_t alpha_blend;
 } ProteusGfxGx2RenderState;
 
-/** Set viewport, scissor, depth test/write, and standard source-alpha blend
- * state for color target 0. This changes global GX2 state and does not restore
- * previous values. Values are validated before any GX2 state is changed.
+/** Set viewport, scissor, full-Z clipping, depth test/write, and standard
+ * source-alpha blend state for color target 0. This changes global GX2 state
+ * and does not restore previous values. Values are validated before any GX2
+ * state is changed.
  */
 ProteusGfxGx2Result proteus_gfx_gx2_set_render_state(
     const ProteusGfxGx2RenderState *state);
@@ -63,6 +65,17 @@ ProteusGfxGx2Result proteus_gfx_gx2_prepare_color_shader(void *whb_shader_group)
  * (vec2), and a pixel sampler named `uTexture`.
  */
 ProteusGfxGx2Result proteus_gfx_gx2_prepare_textured_shader(void *whb_shader_group);
+
+/** Configure the GX2 MVP color shader pair at GFD index 2. It has the same
+ * attributes as the color pair and requires a std140 `ProteusTransforms`
+ * vertex uniform block containing one mat4 `uMvp`.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_prepare_mvp_color_shader(void *whb_shader_group);
+
+/** Configure the textured MVP shader pair at GFD index 3. It requires the
+ * position/color/UV attributes, `uTexture` sampler, and the same `uMvp` block.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_prepare_mvp_textured_shader(void *whb_shader_group);
 
 /** Draw indexed triangles whose positions are already in GX2 clip space and
  * whose colors are RGBA8. This call binds the group's shaders/fetch shader
@@ -118,6 +131,18 @@ ProteusGfxGx2Result proteus_gfx_gx2_texture_memory_bytes(
 ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(
     void *whb_shader_group, const ProteusGfxGx2Mesh *mesh,
     const ProteusGfxGx2Texture *texture);
+
+/** Draw a mesh after multiplying its object-space positions by a column-major
+ * 4x4 model-view-projection matrix through the group's `uMvp` uniform block.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_mvp(
+    void *whb_shader_group, const ProteusGfxGx2Mesh *mesh,
+    const float mvp_column_major[16]);
+
+/** Textured object-space draw using the `uMvp` block and `uTexture` sampler. */
+ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_mvp(
+    void *whb_shader_group, const ProteusGfxGx2Mesh *mesh,
+    const ProteusGfxGx2Texture *texture, const float mvp_column_major[16]);
 
 #ifdef __cplusplus
 }

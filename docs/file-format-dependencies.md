@@ -2,10 +2,11 @@
 
 **Status: dependency research plus an optional GX2 shader packaging hook.**
 The Engine does not bundle CafeGLSL. A Wii U cross build can opt in to calling
-an explicitly selected host `glslcompiler` to generate color and textured
-`.gsh` pairs plus a fingerprint manifest; the compiler is absent from the local
-WUT installation, so only the build-command wiring has been fixture-tested. The existing Proteus
-cgltf importer remains the only Engine parser slice in this plan. Godot-specific
+an explicitly selected host `glslcompiler` to generate clip-space and MVP
+color/textured `.gsh` pairs plus a fingerprint manifest; the compiler is absent
+from the local WUT installation, so only the build-command wiring has been
+fixture-tested. The existing Proteus cgltf importer remains the only Engine
+parser slice in this plan. Godot-specific
 work remains behind the Runtime and Workbench alpha gates in
 [AGENTS.md](../AGENTS.md).
 

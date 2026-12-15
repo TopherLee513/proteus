@@ -75,13 +75,14 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Define capabilities, resources, pipelines, commands, synchronization and presentation interfaces.
 - [x] Add caller-owned color-clear adapters for GX (Wii/GameCube), GX2, and RSX; compile/link evidence is tracked per SDK, with presentation still caller-owned.
 - [x] Add a GX fixed-function indexed vertex-colored 2D triangle API and cross-target link probe for Wii/GameCube. Textures, blending, clipping, state restoration, presentation, and target rendering validation remain open.
-- [x] Report the selected native backend and implemented clear capability through the stable C ABI; GX/GX2/RSX geometry features remain unsupported.
+- [x] Report the selected native backend and implemented clear capability through the stable C ABI; experimental GX/GX2 draw adapters remain separate from generic capability claims.
 - [x] Add SDL2 indexed colored/textured 2D triangles and a basic 3D MVP projection with painter-order submission; Linux pixel tests pass and console SDL ports compile/link the consumer.
 - [x] Implement an optional Linux OpenGL 3.3 reference renderer with colored/textured 2D triangles and depth-tested 3D MVP triangles; Mesa offscreen pixel test and installed consumer pass.
-- [x] Add opt-in Wii U build-time CafeGLSL shader-pair generation with compiler/source fingerprints and installable `.gsh` output; CMake command wiring passes a local fixture compiler, while actual CafeGLSL compilation and GX2 loading remain unverified.
+- [x] Add opt-in Wii U build-time CafeGLSL generation for four color/textured clip-space/MVP shader pairs with compiler/source fingerprints and installable `.gsh` output; CMake command wiring passes a local fixture compiler, while actual CafeGLSL compilation and GX2 loading remain unverified.
 - [x] Add an experimental WUT GX2 indexed clip-space colored/textured-triangle adapter consuming caller-loaded `WHBGfxShaderGroup`, with GX2R-managed meshes, RGBA8 textures, and allocation-size reporting; Wii U compile/link probes pass, with runtime rendering and GPU lifetime unverified.
-- [x] Add opt-in GX2 viewport/scissor, depth test/write, and source-alpha blend state setup for color target 0; WUT compile/link probe passes, state behavior remains unverified on target.
-- [ ] Complete the native GX2 backend; MVP transforms, render-target ownership, state restoration, authentic shader compilation/loading, resource lifetime tests, and display validation remain open.
+- [x] Add opt-in GX2 viewport/scissor, full-Z clip convention, depth test/write, and source-alpha blend state setup for color target 0; WUT compile/link probe passes, state behavior remains unverified on target.
+- [x] Add colored/textured GX2 mesh draw entry points using column-major MVP uniform blocks and two more optional shader pairs; Wii U compile/link probe passes, authentic shader compilation and target transforms remain unverified.
+- [ ] Complete the native GX2 backend; render-target ownership, state restoration, authentic shader compilation/loading, resource lifetime tests, and display validation remain open.
 - [ ] Establish native shader packaging, resource lifetime tests and memory budgets.
 - [ ] Start RSX backend with the same vertical slice; avoid Wii U-specific assumptions in public API.
 

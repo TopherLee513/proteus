@@ -48,8 +48,9 @@ cmake --build build/engine-wiiu --target proteus-gx2-shader-assets
 
 The target writes `gx2/proteus_shaders.gsh` and a source/compiler hash
 manifest in the build tree; installation stages both under
-`share/proteus/shaders/gx2`. The GFD file has the color pair at index 0 and
-the textured pair at index 1. CafeGLSL isn't bundled or downloaded by CMake.
+`share/proteus/shaders/gx2`. The GFD file has clip-space color and textured
+pairs at indices 0 and 1, and MVP color and textured pairs at indices 2 and 3.
+CafeGLSL isn't bundled or downloaded by CMake.
 The asset is not automatically loaded by the renderer API. This hook does not
 initialize GX2 or configure render-target/display state; see the experimental
 triangle adapter below for its narrow caller-loaded shader path.
@@ -60,9 +61,9 @@ Enable `-DPROTEUS_ENGINE_BUILD_GX2_RENDERER=ON` together with
 `-DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` in a Wii U Engine build. The adapter
 does not initialize WHB/GX2 or render targets. Applications can use
 `proteus_gfx_gx2_set_render_state()` to set the viewport, mandatory scissor,
-depth test/write, and standard source-alpha blending for color target 0. This
-changes global GX2 state without restoring it. Depth testing requires an
-already-bound and cleared depth buffer.
+full OpenGL-style Z clipping, depth test/write, and standard source-alpha
+blending for color target 0. This changes global GX2 state without restoring
+it. Depth testing requires an already-bound and cleared depth buffer.
 The app loads the generated GFD shader pair with WUT, zero-initializes and
 retains its `WHBGfxShaderGroup`, then calls
 `proteus_gfx_gx2_prepare_color_shader()` once and
@@ -100,9 +101,12 @@ Check each result in production code and keep the shader group alive through
 all its draws. For textured draws, load shader group 1, call
 `proteus_gfx_gx2_prepare_textured_shader()`, create a texture with
 `proteus_gfx_gx2_texture_create_rgba8()`, then submit with
-`proteus_gfx_gx2_draw_mesh_textured_clip()`. Release textures after GPU work
-completes. Both examples assume the app has set up its own render pass and
-valid GX2 output buffers.
+`proteus_gfx_gx2_draw_mesh_textured_clip()`. For object-space draws, load pair
+2 or 3, prepare it with the corresponding `prepare_mvp_*` function, and call
+`proteus_gfx_gx2_draw_mesh_mvp()` or
+`proteus_gfx_gx2_draw_mesh_textured_mvp()` with a column-major MVP matrix.
+Release textures after GPU work completes. These calls assume the app has set
+up its own render target and valid GX2 output buffers.
 
 ## Build the Engine and use it from a separate project
 
