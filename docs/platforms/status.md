@@ -21,6 +21,11 @@ pass. The bridge compiles against Wii, Wii U, and PS3 SDL2 ports; console sensor
 delivery, mappings, haptics, and physical controller behavior remain
 unverified.
 
+The SDL-independent `Proteus::proteus-input` action-map library and its
+`proteus-scene` dependency compile for Wii, Wii U, and PS3. Linux C/C++ tests
+cover the action-map ABI and remapped SceneTree input; profiles are not yet
+persisted or managed in the Editor.
+
 Cross-target package lookup checks existing SDK/community portlib prefixes
 before appending the Proteus-managed `platforms/<target>` prefix. The dispatcher
 records detected prefixes in `PROTEUS_SDK_PORTLIB_ROOTS`; see

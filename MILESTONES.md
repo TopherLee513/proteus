@@ -203,6 +203,7 @@ runtime support.
 - [x] Expose SDL GameController mapping-string and mapping-database file APIs through the C bridge; Linux virtual-joystick test confirms a supplied mapping makes the device recognizable. Persistent profile UI and target port behavior remain open.
 - [x] Expose mapped controller open/close, stable instance-ID query, sensor capability query, and sensor enable calls. Linux virtual-controller test verifies lifecycle and explicit unsupported-sensor reporting; real sensor activation remains unverified.
 - [x] Expose basic SDL controller rumble capability and duration calls; Linux virtual-controller test verifies absent output is reported unsupported. Physical haptic strength/timing remain unverified.
+- [x] Add an SDL-independent C action-map evaluator with device/control/modifier filters, ordered bindings, normalized axis dead zones, scale and invert; integrate remapped navigation/accept actions into SceneTree. Linux unit tests and an installed-package consumer cover matching, releases, dead zones, invalid input, and C/C++ linking; persistence and Editor profile controls remain open.
 
 See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for platform capability notes and API references.
 

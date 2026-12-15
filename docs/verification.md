@@ -1149,3 +1149,26 @@ following SDL's controller sensor units.
   controller reports rumble as unsupported, and CTest confirms the bridge
   returns its explicit unsupported status. The API compiles for Wii, Wii U,
   and PS3, but no target rumble behavior was tested.
+
+## Backend-independent input action maps (2026-12-15)
+
+Added the independently installable `Proteus::proteus-input` library with a
+bounded, allocation-free C evaluator for ordered action bindings. It supports
+exact event type, device/control wildcards, exact modifier chords, button
+press/release values, and normalized axis dead zones with rescaling, inversion,
+and a bounded multiplier. Malformed bindings and normalized axis values outside
+`[-1, 1]` are rejected. SceneTree integrates mapped navigation/accept actions;
+binding persistence and Editor controls remain future work.
+
+- Reconfigured the host Engine offline and built `proteus_input_action_map_test`
+  and `proteus_input_action_map_c_test`; CTest passed both C++ behavior tests
+  and a C-source ABI consumer.
+- Built the full native Engine configuration and passed CTest 15/15. Installed
+  it to `build/input-action-install`; separately configured and ran
+  `tests/console-render` with `PROBE=input`, which linked the installed
+  `Proteus::proteus-input` target and evaluated a keyboard binding.
+- Cross-built `proteus-input` as a static library with devkitPPC GCC 16.2.0 for
+  Wii and Wii U and PS3Dev PPU GCC 7.2.0 for PS3. No target binary was run.
+- Host `scene_input_dispatch` tests remapped down and accept behavior. The
+  `proteus-scene` library, including its new input dependency, builds for Wii,
+  Wii U, and PS3; those are compile checks only.

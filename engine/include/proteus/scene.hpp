@@ -161,6 +161,9 @@ public:
     bool pointer_down(Vector2 position);
     bool pointer_down(Vector2 position, Vector2 viewport_size);
     bool dispatch_input(const ProteusInputEvent& event, Vector2 viewport_size);
+    /** Resolve a user binding before dispatching UI navigation/accept actions. */
+    bool dispatch_input_mapped(const ProteusInputEvent& event, Vector2 viewport_size,
+                               const ProteusInputBinding* bindings, std::size_t binding_count);
     void update(real_t delta_seconds);
 
 private:

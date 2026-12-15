@@ -164,6 +164,22 @@ bool SceneTree::dispatch_input(const ProteusInputEvent& event, Vector2 viewport_
     return false;
 }
 
+bool SceneTree::dispatch_input_mapped(const ProteusInputEvent& event, Vector2 viewport_size,
+                                      const ProteusInputBinding* bindings,
+                                      std::size_t binding_count) {
+    if (event.type == PROTEUS_INPUT_MOUSE_BUTTON_DOWN || event.type == PROTEUS_INPUT_TOUCH_DOWN)
+        return dispatch_input(event, viewport_size);
+    uint32_t action = 0;
+    float value = 0.0f;
+    if (proteus_input_action_map_evaluate(bindings, binding_count, &event, &action, &value) !=
+            PROTEUS_INPUT_MAP_MATCH || action < PROTEUS_ACTION_UP || action > PROTEUS_ACTION_CANCEL)
+        return false;
+    (void)value;
+    ProteusInputEvent mapped = event;
+    mapped.action = action;
+    return dispatch_input(mapped, viewport_size);
+}
+
 void SceneTree::update(real_t delta_seconds) {
     if (root_ && std::isfinite(delta_seconds) && delta_seconds >= 0)
         root_->process(delta_seconds);

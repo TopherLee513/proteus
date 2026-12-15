@@ -69,6 +69,22 @@ int main() {
     event.y = 0.08f;
     require(tree.dispatch_input(event, {320, 240}), "Touch click was not handled");
     require(first_presses == 2, "Touch click did not activate the hit button");
+
+    ProteusInputBinding remapped{};
+    remapped.event_type = PROTEUS_INPUT_KEY_DOWN;
+    remapped.device_id = PROTEUS_INPUT_ANY_DEVICE;
+    remapped.control = 99;
+    remapped.action_id = PROTEUS_ACTION_DOWN;
+    remapped.scale = 1.0f;
+    event = {};
+    event.type = PROTEUS_INPUT_KEY_DOWN;
+    event.control = 99;
+    require(tree.dispatch_input_mapped(event, {320, 240}, &remapped, 1) && second_ref->focused,
+        "SceneTree did not dispatch a user-remapped navigation action");
+
+    remapped.action_id = PROTEUS_ACTION_ACCEPT;
+    require(tree.dispatch_input_mapped(event, {320, 240}, &remapped, 1) && second_presses == 3,
+        "SceneTree did not dispatch a user-remapped accept action");
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
