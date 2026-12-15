@@ -998,3 +998,25 @@ no toolkit acquisition or build was attempted.
   their longer GCC 7.2 compile; the updated Engine package installed to a clean
   temporary prefix. A separately configured consumer then linked against the
   exported `Proteus::proteus-gfx-rsx` target and installed archive.
+
+## Native Vulkan 1.0 offscreen reference (2026-12-15)
+
+Added optional host target `Proteus::proteus-gfx-vulkan`. It compiles checked-in
+GLSL shaders to Vulkan 1.0 SPIR-V with the host `glslangValidator`, embeds
+them into the library, and exposes a C API for indexed clip-space RGBA8
+triangles, synchronous RGBA8 offscreen rendering, and pixel readback. The
+renderer uses an explicit graphics queue, render pass, command buffer, and
+fence; it does not create a surface or present to a window.
+
+- Configured with Vulkan 1.3.275 headers/loader and glslangValidator, then
+  built all Engine targets with `PROTEUS_ENGINE_ENABLE_VULKAN=ON`.
+- CTest `gfx_vulkan_reference` passed on Mesa lavapipe (`llvmpipe`, LLVM
+  20.1.2). It checked a rendered triangle pixel and an untouched clear pixel.
+- Installed the Engine package to a clean temporary Linux prefix. A separately
+  configured `PROBE=vulkan` consumer found the exported Vulkan dependency,
+  compiled, and linked against `Proteus::proteus-gfx-vulkan`.
+- This is host compile/link and software-renderer evidence only. No window
+  presentation, texture sampling, depth testing, Android Vulkan profile,
+  console build, emulator, or hardware test was performed. See
+  [console rendering](console-rendering.md#optional-native-vulkan-offscreen-renderer)
+  for commands and current API limits.

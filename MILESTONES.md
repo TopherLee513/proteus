@@ -88,7 +88,8 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 
 ## M7 — Graphics compatibility
 - [ ] Implement documented OpenGL/GLES subset with explicit unsupported operations.
-- [ ] Implement native Vulkan reference backend where available and portable Vulkan-inspired API.
+- [x] Add an optional native Vulkan 1.0 offscreen reference renderer with indexed clip-space colored triangles and synchronous RGBA8 readback; lavapipe pixel test and installed consumer pass. Swapchain presentation, textures, depth, and cross-platform profiles remain open.
+- [ ] Define a Vulkan-inspired portable facade with an explicit feature matrix; do not imply Vulkan call/API conformance.
 - [ ] Evaluate restricted Vulkan-call facade separately; no full Vulkan or GL conformance claims.
 - [ ] Add shader tooling, capability matrix and renderer lab samples.
 

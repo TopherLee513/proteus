@@ -8,6 +8,7 @@
 | `Proteus::proteus-gfx-clear` | `proteus/gfx_clear.h` | Clear-color state and native color clear through GX on Wii/GameCube, GX2 on Wii U, or RSX on PS3. |
 | `Proteus::proteus-gfx-gx2` | `proteus/gfx_gx2.h` | Experimental Wii U WUT adapter for indexed clip-space colored or RGBA8-textured triangles using caller-loaded shader groups and managed mesh/texture resources. |
 | `Proteus::proteus-gfx-rsx` | `proteus/gfx_rsx.h` | Experimental PS3 adapter for embedded Cg shaders, indexed clip-space RGBA8 color meshes, viewport/scissor/depth/alpha state, and RSX memory-backed geometry. |
+| `Proteus::proteus-gfx-vulkan` | `proteus/gfx_vulkan.h` | Optional native Vulkan 1.0 offscreen RGBA8 renderer with indexed clip-space colored triangles and synchronous pixel readback. |
 | `Proteus::proteus-raylib-gx` / `Proteus::proteus-raylib-gx2` / `Proteus::proteus-raylib-rsx` | `proteus/raylib_native.h` | Accepts raylib `Color` for native color clear. Exported when native clear and a target raylib port are present. |
 
 The SDL layers need a target SDL2 port that implements the functions they use.
@@ -30,6 +31,46 @@ the near/far range or crossing the camera plane, and sorts remaining triangles
 back-to-front. This is a portability fallback for simple meshes; intersecting
 geometry, correct depth testing, perspective-correct interpolation, lighting,
 skinning, and shader pipelines require native backends and are not implemented.
+
+### Optional native Vulkan offscreen renderer
+
+Enable `PROTEUS_ENGINE_ENABLE_VULKAN=ON` for a native host Engine build. CMake
+requires Vulkan development headers/loader and host `glslangValidator`; when
+either is unavailable it reports the backend skipped. The build compiles the
+checked-in GLSL 450 vertex/fragment shaders for Vulkan 1.0, embeds their SPIR-V
+in the Engine library, and exports `Proteus::proteus-gfx-vulkan`. Installed
+consumers discover the Vulkan dependency through `find_dependency(Vulkan)`.
+
+The C API owns a Vulkan instance, selected graphics device and queue, command
+pool/buffer, render pass/pipeline, RGBA8 offscreen target, vertex/index buffers,
+readback memory, and a frame fence. It accepts indexed triangle geometry in
+Vulkan clip space, with Z in `[0,1]` and RGBA8 vertex colors. Each render clears
+the image, draws the triangles with source-alpha blending, copies the image to
+host-visible memory, and waits for completion. `read_pixels()` returns tightly
+packed top-to-bottom RGBA8 rows. See the [Khronos render pass specification](https://docs.vulkan.org/spec/latest/chapters/renderpass.html)
+for attachment operations and [Vulkan synchronization guidance](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/02_Rendering_and_presentation.html)
+for the explicit queue/fence model used by native renderers.
+
+Build, test and install the backend with:
+
+```sh
+cmake -S engine -B build/engine-vulkan -G Ninja \
+  -DPROTEUS_ENGINE_ENABLE_VULKAN=ON \
+  -DPROTEUS_ENGINE_ENABLE_GLTF=OFF \
+  -DPROTEUS_ENGINE_BUILD_TESTS=ON -DPROTEUS_ENGINE_BUILD_EXAMPLES=OFF
+cmake --build build/engine-vulkan --parallel 4
+ctest --test-dir build/engine-vulkan -R gfx_vulkan_reference --output-on-failure
+cmake --install build/engine-vulkan --prefix "$PWD/build/vulkan-workspace/platforms/linux"
+cmake -S tests/console-render -B build/vulkan-consumer -G Ninja \
+  -DCMAKE_PREFIX_PATH="$PWD/build/vulkan-workspace/platforms/linux" -DPROBE=vulkan
+cmake --build build/vulkan-consumer --parallel 2
+```
+
+The reference CTest creates an offscreen triangle, checks a covered green pixel
+and an untouched clear pixel, and reports the selected device. Mesa llvmpipe
+passes in this workspace. This target has no SDL window surface or swapchain,
+depth attachment, texture sampling, public shader/pipeline API, or cross-build
+profile. It is a backend reference, not a Vulkan call compatibility layer.
 
 ### Optional Wii U shader asset generation
 

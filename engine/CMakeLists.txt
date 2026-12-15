@@ -14,6 +14,7 @@ option(PROTEUS_ENGINE_ENABLE_FFMPEG_VIDEO "Build the optional silent FFmpeg-to-S
 option(PROTEUS_ENGINE_ENABLE_LUA "Fetch and build the optional Lua scripting runtime" OFF)
 option(PROTEUS_ENGINE_ENABLE_GLTF "Fetch cgltf and build the glTF 2.0 importer" ON)
 option(PROTEUS_ENGINE_ENABLE_OPENGL "Build the optional native OpenGL 3.3 reference renderer" ON)
+option(PROTEUS_ENGINE_ENABLE_VULKAN "Build the optional native Vulkan offscreen reference renderer" OFF)
 set(PROTEUS_CGLTF_SOURCE_DIR "" CACHE PATH "Existing cgltf checkout (v1.15) for offline Engine builds")
 set(PROTEUS_JSONCPP_SOURCE_DIR "" CACHE PATH "Existing JsonCpp 1.9.6 checkout to build into the Engine when no SDK package exists")
 set(PROTEUS_ENGINE_IMGUI_SOURCE "" CACHE PATH "Reviewed Dear ImGui v1.91.9b source for target-side SDL2 support")
@@ -29,6 +30,7 @@ set(PROTEUS_RSX_CGCOMP "" CACHE FILEPATH "Absolute path to PSL1GHT's host cgcomp
 set(PROTEUS_RSX_BIN2S "" CACHE FILEPATH "Absolute path to PSL1GHT's host bin2s data embedder")
 set(PROTEUS_ENGINE_HAS_LUA OFF)
 set(PROTEUS_ENGINE_HAS_OPENGL OFF)
+set(PROTEUS_ENGINE_HAS_VULKAN OFF)
 if(PROTEUS_ENGINE_ENABLE_LUA)
   include(FetchContent)
   if(NOT FETCHCONTENT_BASE_DIR)
@@ -236,6 +238,52 @@ if(PROTEUS_ENGINE_ENABLE_OPENGL AND NOT CMAKE_CROSSCOMPILING AND PROTEUS_ENGINE_
   else()
     message(STATUS "Proteus Engine: OpenGL development library unavailable; reference renderer skipped")
   endif()
+endif()
+
+if(PROTEUS_ENGINE_ENABLE_VULKAN AND NOT CMAKE_CROSSCOMPILING)
+  find_package(Vulkan QUIET)
+  if(Vulkan_FOUND)
+    find_program(PROTEUS_GLSLANG_VALIDATOR NAMES glslangValidator
+      NO_CMAKE_FIND_ROOT_PATH)
+    if(PROTEUS_GLSLANG_VALIDATOR)
+      set(vulkan_shader_dir "${CMAKE_CURRENT_BINARY_DIR}/vulkan")
+      set(vulkan_vertex_spv "${vulkan_shader_dir}/color.vert.spv")
+      set(vulkan_fragment_spv "${vulkan_shader_dir}/color.frag.spv")
+      set(vulkan_shader_header "${vulkan_shader_dir}/proteus_vulkan_shaders.hpp")
+      add_custom_command(OUTPUT "${vulkan_vertex_spv}" "${vulkan_fragment_spv}"
+          "${vulkan_shader_header}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${vulkan_shader_dir}"
+        COMMAND "${PROTEUS_GLSLANG_VALIDATOR}" --target-env vulkan1.0 -V -S vert
+          "${CMAKE_CURRENT_SOURCE_DIR}/shaders/vulkan/color.vert" -o "${vulkan_vertex_spv}"
+        COMMAND "${PROTEUS_GLSLANG_VALIDATOR}" --target-env vulkan1.0 -V -S frag
+          "${CMAKE_CURRENT_SOURCE_DIR}/shaders/vulkan/color.frag" -o "${vulkan_fragment_spv}"
+        COMMAND "${CMAKE_COMMAND}"
+          "-DVULKAN_VERTEX_SPV=${vulkan_vertex_spv}"
+          "-DVULKAN_FRAGMENT_SPV=${vulkan_fragment_spv}"
+          "-DVULKAN_HEADER_OUTPUT=${vulkan_shader_header}"
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedVulkanShaders.cmake"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/vulkan/color.vert"
+          "${CMAKE_CURRENT_SOURCE_DIR}/shaders/vulkan/color.frag"
+          "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedVulkanShaders.cmake"
+          "${PROTEUS_GLSLANG_VALIDATOR}"
+        COMMENT "Compiling and embedding Proteus Vulkan reference shaders"
+        VERBATIM)
+      set_source_files_properties("${vulkan_shader_header}" PROPERTIES GENERATED TRUE)
+      proteus_engine_library(proteus-gfx-vulkan src/gfx/vulkan_renderer.cpp
+        "${vulkan_shader_header}")
+      target_compile_features(proteus-gfx-vulkan PUBLIC cxx_std_17)
+      target_include_directories(proteus-gfx-vulkan PRIVATE "${vulkan_shader_dir}")
+      target_link_libraries(proteus-gfx-vulkan PUBLIC Vulkan::Vulkan)
+      set(PROTEUS_ENGINE_HAS_VULKAN ON)
+      message(STATUS "Proteus Engine: Vulkan 1.0 offscreen reference renderer enabled")
+    else()
+      message(STATUS "Proteus Engine: glslangValidator unavailable; Vulkan renderer skipped")
+    endif()
+  else()
+    message(STATUS "Proteus Engine: Vulkan development package unavailable; Vulkan renderer skipped")
+  endif()
+elseif(PROTEUS_ENGINE_ENABLE_VULKAN)
+  message(STATUS "Proteus Engine: native Vulkan renderer is disabled for cross builds")
 endif()
 
 if(PROTEUS_ENGINE_IMGUI_SOURCE)
@@ -666,6 +714,11 @@ if(PROTEUS_ENGINE_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
     add_test(NAME gfx_opengl_reference COMMAND proteus_gfx_opengl_test)
     set_tests_properties(gfx_opengl_reference PROPERTIES
       ENVIRONMENT "SDL_VIDEODRIVER=offscreen")
+  endif()
+  if(TARGET proteus-gfx-vulkan)
+    add_executable(proteus_gfx_vulkan_test tests/gfx_vulkan_test.cpp)
+    target_link_libraries(proteus_gfx_vulkan_test PRIVATE proteus-gfx-vulkan)
+    add_test(NAME gfx_vulkan_reference COMMAND proteus_gfx_vulkan_test)
   endif()
   if(PROTEUS_ENGINE_HAS_LUA)
     add_executable(proteus_lua_runtime_test tests/lua_runtime_test.cpp)
