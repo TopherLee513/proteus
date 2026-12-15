@@ -14,6 +14,9 @@ namespace proteus {
  * destroy or clear it before destroying that device.
  * Callers may supply a column-major view-projection matrix or use the first
  * visible Camera3D. The caller owns clear/present.
+ * Backends without depth testing receive visible mesh instances in
+ * far-to-near clip-depth order; this painter fallback is approximate for
+ * intersecting geometry and transparency.
  * Skinning, animation, morph targets, embedded images, and lighting are not
  * implemented. The selected graphics backend reports its own draw limitations.
  */
@@ -44,6 +47,8 @@ private:
     struct Asset;
     bool draw_node(const Node& node, const float view_projection[16],
                    bool ancestors_visible, std::string& error);
+    bool draw_instance(const MeshInstance3D& instance, const float view_projection[16],
+                       std::string& error);
     Asset* asset_for(const std::string& path, std::string& error);
 
     ProteusGfxDevice* device_ = nullptr;

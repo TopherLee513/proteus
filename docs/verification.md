@@ -1709,3 +1709,14 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   progress and has not been counted as a pass. No console binary was run;
   emulator and hardware output remain unverified. Full native Engine CTest
   passed 23/23.
+
+## SDL scene depth fallback (2026-12-15)
+
+- Profiles without `PROTEUS_GFX_CAP_DEPTH_TEST` now collect visible glTF mesh
+  instances and submit them in descending clip-space depth (far-to-near),
+  rather than relying on scene-tree order. Depth-tested profiles keep their
+  existing submission path.
+- Rebuilt `proteus_scene_gltf_renderer_test`; `scene_gltf_render` and
+  `scene_gltf_depth` passed 2/2. The fallback is an approximate painter
+  solution; intersecting geometry and transparent sorting still need depth
+  buffers or a more detailed ordering model.

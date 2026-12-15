@@ -249,6 +249,40 @@ bool SceneGltfRenderer::draw(const Node& root, const float view_projection[16],
             return false;
         }
     }
+    ProteusGfxCapabilitiesV1 capabilities{};
+    capabilities.struct_size = sizeof(capabilities);
+    if (proteus_gfx_get_capabilities_v1(device_, &capabilities) == PROTEUS_GFX_OK &&
+        !(capabilities.supported & PROTEUS_GFX_CAP_DEPTH_TEST)) {
+        struct DrawItem { const MeshInstance3D* instance; float depth; };
+        std::vector<DrawItem> items;
+        const auto collect = [&](const auto& self, const Node& node, bool parent_visible) -> void {
+            const bool visible = parent_visible && node.visible;
+            if (!visible) return;
+            if (const auto* instance = dynamic_cast<const MeshInstance3D*>(&node);
+                instance && !instance->mesh_path.empty()) {
+                const auto world = matrix_from_transform(instance->global_transform());
+                const float x = view_projection[0] * world[12] + view_projection[4] * world[13] +
+                    view_projection[8] * world[14] + view_projection[12];
+                const float y = view_projection[1] * world[12] + view_projection[5] * world[13] +
+                    view_projection[9] * world[14] + view_projection[13];
+                const float z = view_projection[2] * world[12] + view_projection[6] * world[13] +
+                    view_projection[10] * world[14] + view_projection[14];
+                const float w = view_projection[3] * world[12] + view_projection[7] * world[13] +
+                    view_projection[11] * world[14] + view_projection[15];
+                const float depth = std::isfinite(z) && std::isfinite(w) && std::abs(w) > 1e-8f
+                    ? z / w : 0.0f;
+                items.push_back({instance, depth});
+            }
+            for (const auto& child : node.children()) self(self, *child, visible);
+        };
+        collect(collect, root, true);
+        std::stable_sort(items.begin(), items.end(), [](const DrawItem& a, const DrawItem& b) {
+            return a.depth > b.depth;
+        });
+        for (const auto& item : items)
+            if (!draw_instance(*item.instance, view_projection, error)) return false;
+        return true;
+    }
     return draw_node(root, view_projection, true, error);
 }
 
@@ -282,49 +316,57 @@ bool SceneGltfRenderer::draw_node(const Node& node, const float view_projection[
     if (visible) {
         if (const auto* instance = dynamic_cast<const MeshInstance3D*>(&node);
             instance && !instance->mesh_path.empty()) {
-            Asset* asset = asset_for(instance->mesh_path, error);
-            if (!asset) return false;
-            std::vector<Matrix4> node_world;
-            node_world.reserve(asset->model.nodes.size());
-            for (std::size_t i = 0; i < asset->model.nodes.size(); ++i) {
-                const auto& imported = asset->model.nodes[i];
-                Matrix4 local{};
-                std::copy(imported.local_matrix.begin(), imported.local_matrix.end(), local.begin());
-                if (imported.parent >= 0) {
-                    const auto parent = static_cast<std::size_t>(imported.parent);
-                    if (parent >= node_world.size()) {
-                        error = "glTF node hierarchy is not parent-before-child";
-                        return false;
-                    }
-                    node_world.push_back(multiply(node_world[parent], local));
-                } else node_world.push_back(local);
-                if (imported.mesh < 0) continue;
-                if (static_cast<std::size_t>(imported.mesh) >= asset->gpu_meshes.size()) {
-                    error = "glTF node references a missing mesh";
-                    return false;
-                }
-                const auto scene_world = matrix_from_transform(instance->global_transform());
-                const auto model_world = multiply(scene_world, node_world.back());
-                Matrix4 view{};
-                std::copy(view_projection, view_projection + 16, view.begin());
-                const auto complete_mvp = multiply(view, model_world);
-                for (const auto& primitive : asset->gpu_meshes[static_cast<std::size_t>(imported.mesh)]) {
-                    void* texture = nullptr;
-                    if (primitive.material >= 0 &&
-                        static_cast<std::size_t>(primitive.material) < asset->textures.size())
-                        texture = asset->textures[static_cast<std::size_t>(primitive.material)];
-                    const auto result = proteus_gfx_draw_mesh_3d(device_, primitive.mesh,
-                        texture, complete_mvp.data());
-                    if (result != PROTEUS_GFX_OK) {
-                        error = "Graphics backend failed to draw a scene glTF mesh";
-                        return false;
-                    }
-                }
-            }
+            if (!draw_instance(*instance, view_projection, error)) return false;
         }
     }
     for (const auto& child : node.children())
         if (!draw_node(*child, view_projection, visible, error)) return false;
+    return true;
+}
+
+bool SceneGltfRenderer::draw_instance(const MeshInstance3D& instance,
+                                      const float view_projection[16],
+                                      std::string& error) {
+    Asset* asset = asset_for(instance.mesh_path, error);
+    if (!asset) return false;
+    std::vector<Matrix4> node_world;
+    node_world.reserve(asset->model.nodes.size());
+    for (std::size_t i = 0; i < asset->model.nodes.size(); ++i) {
+        const auto& imported = asset->model.nodes[i];
+        Matrix4 local{};
+        std::copy(imported.local_matrix.begin(), imported.local_matrix.end(), local.begin());
+        if (imported.parent >= 0) {
+            const auto parent = static_cast<std::size_t>(imported.parent);
+            if (parent >= node_world.size()) {
+                error = "glTF node hierarchy is not parent-before-child";
+                return false;
+            }
+            node_world.push_back(multiply(node_world[parent], local));
+        } else node_world.push_back(local);
+        if (imported.mesh < 0) continue;
+        if (static_cast<std::size_t>(imported.mesh) >= asset->gpu_meshes.size()) {
+            error = "glTF node references a missing mesh";
+            return false;
+        }
+        const auto scene_world = matrix_from_transform(instance.global_transform());
+        const auto model_world = multiply(scene_world, node_world.back());
+        Matrix4 view{};
+        std::copy(view_projection, view_projection + 16, view.begin());
+        const auto complete_mvp = multiply(view, model_world);
+        for (const auto& primitive : asset->gpu_meshes[static_cast<std::size_t>(imported.mesh)]) {
+            void* texture = nullptr;
+            if (primitive.material >= 0 &&
+                static_cast<std::size_t>(primitive.material) < asset->textures.size())
+                texture = asset->textures[static_cast<std::size_t>(primitive.material)];
+            const auto result = proteus_gfx_draw_mesh_3d(device_, primitive.mesh,
+                texture, complete_mvp.data());
+            if (result != PROTEUS_GFX_OK) {
+                error = "Graphics backend failed to draw a scene glTF mesh";
+                return false;
+            }
+        }
+    }
+    error.clear();
     return true;
 }
 
