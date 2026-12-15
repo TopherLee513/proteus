@@ -1293,3 +1293,18 @@ matrix and EFB depth setup and clobbers GX state.
   GPU, filtering, depth setup, matrix behavior, cache visibility during actual
   rendering, and hardware pixels remain unverified. No target runtime or
   hardware render was tested.
+
+## GX textured 2D triangles and alpha blending (2026-12-15)
+
+Added a fixed-function GX 2D draw call that samples the owned RGBA8 textures,
+modulates by per-vertex color, and uses source-alpha blending over the existing
+EFB color. It uses normalized UVs and an orthographic pixel projection; the
+caller remains responsible for GX initialization, frame lifecycle and restoring
+state.
+
+- Enabled `PROTEUS_ENGINE_BUILD_GX_2D=ON` in the GameCube and Wii GX builds and
+  linked `proteus_gx_geometry_link_probe` against libogc on both with devkitPPC
+  GCC/G++ 16.2.0. The probe now references texture create, textured draw and
+  destroy APIs.
+- These probes were not executed. Blending math, sampled pixels, EFB setup,
+  state restoration, and hardware output remain unverified.

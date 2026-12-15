@@ -55,6 +55,19 @@ ProteusGfxGxResult proteus_gfx_gx_draw_triangles_2d(
     const uint32_t *indices,
     uint32_t index_count);
 
+/** Textured 2D variant. UVs must be finite and use normalized 0..1 coordinates.
+ * The texture is modulated by vertex RGBA and source-alpha blended over the
+ * existing EFB color. GX state clobber matches the colored 2D draw call.
+ */
+ProteusGfxGxResult proteus_gfx_gx_draw_triangles_2d_textured(
+    uint32_t framebuffer_width,
+    uint32_t framebuffer_height,
+    const ProteusGfxVertex2D *vertices,
+    uint32_t vertex_count,
+    const uint32_t *indices,
+    uint32_t index_count,
+    const ProteusGfxGxTexture *texture);
+
 /**
  * Submit indexed vertex-colored 3D triangles through the GX fixed-function
  * transform and depth pipeline. The caller supplies matrices as flat arrays
