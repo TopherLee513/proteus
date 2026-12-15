@@ -206,15 +206,23 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
             else throw std::runtime_error("Node '" + name + "' has an unknown output_route: " + *route);
         }
         if (const auto* device = property(node->properties, "output_device_id")) {
-            try {
-                std::size_t parsed = 0;
-                const auto value = std::stoull(*device, &parsed, 10);
-                if (parsed != device->size() || value > std::numeric_limits<uint32_t>::max())
-                    throw std::out_of_range("device id");
-                audio->output_route.device_id = static_cast<uint32_t>(value);
-            } catch (...) {
-                throw std::runtime_error("Node '" + name + "' has an invalid output_device_id");
+            uint32_t value = 0;
+            bool valid = !device->empty();
+            for (const char digit : *device) {
+                if (digit < '0' || digit > '9') {
+                    valid = false;
+                    break;
+                }
+                const uint32_t number = static_cast<uint32_t>(digit - '0');
+                if (value > (std::numeric_limits<uint32_t>::max() - number) / 10u) {
+                    valid = false;
+                    break;
+                }
+                value = value * 10u + number;
             }
+            if (!valid)
+                throw std::runtime_error("Node '" + name + "' has an invalid output_device_id");
+            audio->output_route.device_id = value;
         }
     }
     if (auto* video = dynamic_cast<VideoStreamPlayer*>(node.get())) {

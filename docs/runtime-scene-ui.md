@@ -65,7 +65,10 @@ root->add_child(std::move(logo));
 ```
 
 The optional `Proteus::proteus-scene-json` package target loads schema-v1
-`.scene.json` documents when JsonCpp is available. It currently instantiates
+`.scene.json` documents when an SDK JsonCpp package is available or the pinned
+JsonCpp 1.9.6 source checkout is supplied through
+`PROTEUS_JSONCPP_SOURCE_DIR`. The source checkout's version is checked and its
+license is installed with the Engine. It currently instantiates
 `Node`, `Node2D`, `Node3D`, `Control`, `TextureRect`, `Button`,
 `AudioStreamPlayer`, and `VideoStreamPlayer`; preserves unconsumed string
 properties; rejects unknown runtime node types; and limits documents to 16 MiB,
@@ -79,6 +82,12 @@ Engine package when that target is present. `--scene` selects another document
 and `--resource-root` overrides its resource base. Otherwise, the testbed uses
 its C++ menu fallback. Android APK asset loading is not yet integrated with
 this file-based loader.
+
+For SDKs without a JsonCpp package (currently PS3Dev), point the Engine build
+at a reviewed JsonCpp 1.9.6 checkout with
+`-DPROTEUS_JSONCPP_SOURCE_DIR=/path/to/jsoncpp-1.9.6`. CMake compiles the
+reader, value, and writer sources into the optional Engine archive and installs
+the JsonCpp license; it does not mutate the SDK or fetch source automatically.
 
 ## Audio and video streams
 

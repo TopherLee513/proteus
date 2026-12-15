@@ -798,3 +798,24 @@ the C++ fallback menu.
 - No Wii/Wii U/PS3 execution, controller check, package build, or hardware test
   was performed. The Android SDL APK path is also unverified; the current
   file-based scene loader is not wired to SDL Android APK asset RWops.
+
+### PS3 JsonCpp source build follow-up
+
+The earlier PS3 limitation is resolved at compile/link time. Engine CMake now
+accepts `PROTEUS_JSONCPP_SOURCE_DIR`, verifies that the checkout identifies as
+JsonCpp 1.9.6, builds its three library translation units into
+`Proteus::proteus-scene-json`, and installs the upstream license. For PS3, the
+Engine applies a local `snprintf` compatibility header to those source files;
+no SDK directories or upstream sources are modified. When a vendor
+`JsonCpp::JsonCpp` package exists, it remains preferred.
+
+- Configured `build/audit-ps3-engine` with the cached pinned JsonCpp 1.9.6 source
+  checkout; `proteus-scene-json` compiled and linked with PS3Dev PPU GCC 7.2.
+- Installed that Engine package and rebuilt
+  `build/audit-ps3-menu-release`; the PS3 testbed linked successfully as a
+  statically linked 64-bit big-endian PowerPC ELF. `powerpc64-ps3-elf-nm -C`
+  confirmed `proteus::load_scene_json_file` and JsonCpp parser symbols are
+  present in the executable.
+- Native CTest remains 10/10. PS3 target execution and JSON scene parsing on
+  console hardware remain unverified. Source builds require the caller to
+  supply the pinned checkout; CMake does not fetch it automatically yet.

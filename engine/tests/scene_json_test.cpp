@@ -68,6 +68,14 @@ int main() {
         const auto traversal = load(R"({"schema_version":1,"root":{"type":"TextureRect","name":"T","texture":"../escape.png"}})", error, "/project");
         require(!traversal && error.find("cannot escape") != std::string::npos,
             "Resource path traversal was accepted");
+        const auto invalid_device = load(R"({"schema_version":1,"root":{"type":"Node","name":"Root","children":[{"type":"AudioStreamPlayer","name":"A","output_device_id":"4294967296"}]}})", error);
+        require(!invalid_device && error.find("output_device_id") != std::string::npos,
+            "Out-of-range audio device id was accepted");
+        auto max_device = load(R"({"schema_version":1,"root":{"type":"Node","name":"Root","children":[{"type":"AudioStreamPlayer","name":"A","output_device_id":"4294967295"}]}})", error);
+        auto* max_audio = max_device && !max_device->children().empty()
+            ? dynamic_cast<proteus::AudioStreamPlayer*>(max_device->children()[0].get()) : nullptr;
+        require(max_audio && max_audio->output_route.device_id == 0xffffffffu,
+            "Maximum 32-bit audio device id was not parsed");
         const auto wrong_version = load(R"({"schema_version":2,"root":{"type":"Node","name":"Root"}})", error);
         require(!wrong_version && error.find("schema_version 1") != std::string::npos,
             "Unsupported scene schema version was accepted");

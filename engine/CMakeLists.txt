@@ -14,6 +14,7 @@ option(PROTEUS_ENGINE_ENABLE_FFMPEG_VIDEO "Build the optional silent FFmpeg-to-S
 option(PROTEUS_ENGINE_ENABLE_LUA "Fetch and build the optional Lua scripting runtime" OFF)
 option(PROTEUS_ENGINE_ENABLE_GLTF "Fetch cgltf and build the glTF 2.0 importer" ON)
 set(PROTEUS_CGLTF_SOURCE_DIR "" CACHE PATH "Existing cgltf checkout (v1.15) for offline Engine builds")
+set(PROTEUS_JSONCPP_SOURCE_DIR "" CACHE PATH "Existing JsonCpp 1.9.6 checkout to build into the Engine when no SDK package exists")
 set(PROTEUS_ENGINE_IMGUI_SOURCE "" CACHE PATH "Reviewed Dear ImGui v1.91.9b source for target-side SDL2 support")
 option(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR "Build the native GX, GX2, or RSX color-clear adapter" OFF)
 set(PROTEUS_ENGINE_HAS_LUA OFF)
@@ -94,6 +95,7 @@ target_compile_features(proteus-scene PUBLIC cxx_std_17)
 target_link_libraries(proteus-scene PUBLIC proteus-engine)
 
 set(PROTEUS_ENGINE_HAS_SCENE_JSON OFF)
+set(PROTEUS_ENGINE_SCENE_JSON_EXTERNAL_JSONCPP OFF)
 if(NOT CMAKE_CROSSCOMPILING)
   find_package(jsoncpp CONFIG QUIET NO_DEFAULT_PATH PATHS "${PROTEUS_HOST_PREFIX}")
 else()
@@ -103,8 +105,45 @@ if(TARGET JsonCpp::JsonCpp)
   proteus_engine_library(proteus-scene-json src/scene/json_loader.cpp)
   target_compile_features(proteus-scene-json PUBLIC cxx_std_17)
   target_link_libraries(proteus-scene-json PUBLIC proteus-scene PRIVATE JsonCpp::JsonCpp)
+  set(PROTEUS_ENGINE_SCENE_JSON_EXTERNAL_JSONCPP ON)
   set(PROTEUS_ENGINE_HAS_SCENE_JSON ON)
   message(STATUS "Proteus Engine: bounded runtime scene JSON enabled with JsonCpp")
+elseif(PROTEUS_JSONCPP_SOURCE_DIR)
+  foreach(_source src/lib_json/json_reader.cpp src/lib_json/json_value.cpp src/lib_json/json_writer.cpp)
+    if(NOT EXISTS "${PROTEUS_JSONCPP_SOURCE_DIR}/${_source}")
+      message(FATAL_ERROR "PROTEUS_JSONCPP_SOURCE_DIR must be a JsonCpp 1.9.6 source checkout")
+    endif()
+  endforeach()
+  if(NOT EXISTS "${PROTEUS_JSONCPP_SOURCE_DIR}/include/json/json.h" OR
+     NOT EXISTS "${PROTEUS_JSONCPP_SOURCE_DIR}/include/json/version.h")
+    message(FATAL_ERROR "PROTEUS_JSONCPP_SOURCE_DIR has no complete JsonCpp public headers")
+  endif()
+  file(STRINGS "${PROTEUS_JSONCPP_SOURCE_DIR}/include/json/version.h" _proteus_jsoncpp_version_line
+    REGEX "^#define JSONCPP_VERSION_STRING \"[0-9]+\\.[0-9]+\\.[0-9]+\"")
+  if(NOT _proteus_jsoncpp_version_line STREQUAL "#define JSONCPP_VERSION_STRING \"1.9.6\"")
+    message(FATAL_ERROR "PROTEUS_JSONCPP_SOURCE_DIR must be the pinned JsonCpp 1.9.6 release")
+  endif()
+  proteus_engine_library(proteus-scene-json
+    src/scene/json_loader.cpp
+    "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_reader.cpp"
+    "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_value.cpp"
+    "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_writer.cpp")
+  target_compile_features(proteus-scene-json PUBLIC cxx_std_17)
+  target_include_directories(proteus-scene-json PRIVATE "${PROTEUS_JSONCPP_SOURCE_DIR}/include")
+  target_link_libraries(proteus-scene-json PUBLIC proteus-scene)
+  if(PROTEUS_PLATFORM STREQUAL "ps3")
+    # PS3Dev GCC 7.2's libstdc++ omits std::snprintf; JsonCpp expects it.
+    set(_proteus_jsoncpp_sources
+      "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_reader.cpp"
+      "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_value.cpp"
+      "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_writer.cpp")
+    set_source_files_properties(${_proteus_jsoncpp_sources} PROPERTIES
+      COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/scene/jsoncpp_ps3_compat.hpp")
+  endif()
+  install(FILES "${PROTEUS_JSONCPP_SOURCE_DIR}/LICENSE"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/ProteusEngine" RENAME JsonCpp-LICENSE)
+  set(PROTEUS_ENGINE_HAS_SCENE_JSON ON)
+  message(STATUS "Proteus Engine: bounded runtime scene JSON enabled from supplied JsonCpp 1.9.6 sources")
 else()
   message(STATUS "Proteus Engine: runtime scene JSON unavailable; install JsonCpp in the selected target prefix")
 endif()

@@ -65,7 +65,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Validate `TextureRect`/`Button` SDL2 UI, WAV `AudioStreamPlayer`, optional MP3, and explicit unavailable `VideoStreamPlayer` behavior on Linux, Wii, Wii U, and PS3.
 - [x] Add SDL keyboard and mapped controller action dispatch to SceneTree; focus and activate UI buttons, and use the path in the sample menu (host behavior tested; console hardware input remains unverified).
 - [x] Compile and link the sample menu through the installed Engine package for Linux, Wii, Wii U, and PS3; target execution and console packaging remain open.
-- [x] Add bounded schema-v1 runtime scene JSON loading for supported runtime nodes; host unit tests and Linux/Wii/Wii U compile/link pass. PS3 scene JSON remains unavailable because its selected portlib prefix has no JsonCpp package.
+- [x] Add bounded schema-v1 runtime scene JSON loading for supported runtime nodes; host unit tests and Linux/Wii/Wii U/PS3 installed-consumer compile/link pass. PS3 builds the pinned JsonCpp 1.9.6 sources into the optional Engine target because its SDK has no JsonCpp package.
 - [ ] Load the Editor's bounded scene document in the runtime or generate equivalent build sources; validate a controller-operable main menu across target consoles without dropping unsupported resources.
 - [ ] Implement Wii U GamePad viewport rendering and input/audio routing. Scene metadata can author `WiiUGamePadViewport`; non-Wii-U package staging strips its subtree, but runtime DRC presentation is not implemented.
 - [x] Establish Lua as an optional SDK/application dependency and add a PS3 target compile/link probe; runtime integration and bindings remain open.
