@@ -78,6 +78,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Report the selected native backend and implemented clear capability through the stable C ABI; GX/GX2/RSX geometry features remain unsupported.
 - [x] Add SDL2 indexed colored/textured 2D triangles and a basic 3D MVP projection with painter-order submission; Linux pixel tests pass and console SDL ports compile/link the consumer.
 - [x] Implement an optional Linux OpenGL 3.3 reference renderer with colored/textured 2D triangles and depth-tested 3D MVP triangles; Mesa offscreen pixel test and installed consumer pass.
+- [x] Add opt-in Wii U build-time CafeGLSL shader-pair generation with compiler/source fingerprints and installable `.gsh` output; CMake command wiring passes a local fixture compiler, while actual CafeGLSL compilation and GX2 loading remain unverified.
 - [ ] Implement the native GX2 backend; GX2 geometry, depth/blend/scissor, and shader packaging remain open.
 - [ ] Establish native shader packaging, resource lifetime tests and memory budgets.
 - [ ] Start RSX backend with the same vertical slice; avoid Wii U-specific assumptions in public API.

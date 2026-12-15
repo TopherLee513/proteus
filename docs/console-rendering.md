@@ -28,6 +28,27 @@ back-to-front. This is a portability fallback for simple meshes; intersecting
 geometry, correct depth testing, perspective-correct interpolation, lighting,
 skinning, and shader pipelines require native backends and are not implemented.
 
+### Optional Wii U shader asset generation
+
+Wii U projects can opt into compiling the reference vertex/color shader pair
+with an externally supplied host CafeGLSL executable:
+
+```sh
+cmake -S engine -B build/engine-wiiu \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=wiiu -DPROTEUS_WORKSPACE="$PWD/build/console-layers" \
+  -DPROTEUS_ENGINE_BUILD_GX2_SHADER_ASSETS=ON \
+  -DPROTEUS_GX2_GLSL_COMPILER=/absolute/path/to/glslcompiler
+cmake --build build/engine-wiiu --target proteus-gx2-shader-assets
+```
+
+The target writes `gx2/proteus_basic.gsh` and a source/compiler hash manifest
+in the build tree; installation stages both under
+`share/proteus/shaders/gx2`. CafeGLSL isn't bundled or downloaded by CMake.
+The generated shader pair is not yet loaded by the Engine renderer, and this
+hook doesn't implement GX2 geometry, texture, depth, blend, or display
+submission.
+
 ## Build the Engine and use it from a separate project
 
 Install the Engine into the matching platform overlay. Set `imgui_src` to a

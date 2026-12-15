@@ -880,3 +880,24 @@ subset, not a compatibility implementation for arbitrary OpenGL applications.
   `Proteus::proteus-gfx-opengl`; the external pixel test passed.
 - Native CTest passed 11/11 after extending the renderer checks. No physical
   GPU or console execution is claimed.
+
+## Wii U GX2 shader asset build hook (2026-12-14)
+
+The devkitPro WUT tree provides GX2 headers and link libraries but no
+`glslcompiler` executable. [CafeGLSL's upstream documentation](https://github.com/Exzap/CafeGLSL)
+describes offline `-vs`/`-ps`/`-o` compilation to a GFD `.gsh` file and recommends
+compiling shader stages together so they share GX2 uniform mode. Proteus now
+has an opt-in `PROTEUS_ENGINE_BUILD_GX2_SHADER_ASSETS` step, restricted to Wii U
+cross builds and an explicit absolute host compiler path. It compiles a small
+color passthrough pair in uniform-block mode and installs the `.gsh` plus a
+manifest recording compiler and source SHA-256 values. This build step does
+not execute during CMake toolchain evaluation and does not bundle CafeGLSL.
+
+- Configured the existing Wii U Engine build with the option enabled and an
+  authored fixture executable implementing the documented CLI arguments.
+- `proteus-gx2-shader-assets` passed; output and manifest were generated. This
+  validates CMake dependency/argument/artifact wiring only. The `.gsh` from
+  this check is a text fixture, not a GPU shader binary.
+- The real CafeGLSL compiler is absent from the installed SDK, so authentic
+  shader compilation, WUT shader loading, rendered pixels, and Wii U hardware
+  validation remain open.

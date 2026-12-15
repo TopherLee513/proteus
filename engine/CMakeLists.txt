@@ -19,6 +19,10 @@ set(PROTEUS_JSONCPP_SOURCE_DIR "" CACHE PATH "Existing JsonCpp 1.9.6 checkout to
 set(PROTEUS_ENGINE_IMGUI_SOURCE "" CACHE PATH "Reviewed Dear ImGui v1.91.9b source for target-side SDL2 support")
 option(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR "Build the native GX, GX2, or RSX color-clear adapter" OFF)
 option(PROTEUS_ENGINE_BUILD_GX_2D "Build the GX fixed-function colored 2D triangle adapter" OFF)
+option(PROTEUS_ENGINE_BUILD_GX2_SHADER_ASSETS
+  "Compile the reference GX2 GLSL shader pair with a host CafeGLSL compiler" OFF)
+set(PROTEUS_GX2_GLSL_COMPILER "" CACHE FILEPATH
+  "Absolute path to a host CafeGLSL glslcompiler executable")
 set(PROTEUS_ENGINE_HAS_LUA OFF)
 set(PROTEUS_ENGINE_HAS_OPENGL OFF)
 if(PROTEUS_ENGINE_ENABLE_LUA)
@@ -290,6 +294,56 @@ if(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR)
     target_compile_definitions(proteus-gfx-clear PRIVATE PROTEUS_GFX_RSX)
     target_link_libraries(proteus-gfx-clear PRIVATE rsx gcm_sys)
   endif()
+endif()
+
+# CafeGLSL is an external, host-executed compiler. Keep it out of toolchain
+# evaluation and invoke it only as an explicit build step for Wii U projects.
+if(PROTEUS_ENGINE_BUILD_GX2_SHADER_ASSETS)
+  string(TOLOWER "${PROTEUS_PLATFORM}" gx2_shader_platform)
+  if(NOT CMAKE_CROSSCOMPILING OR NOT gx2_shader_platform STREQUAL "wiiu")
+    message(FATAL_ERROR "GX2 shader assets require a Wii U cross build")
+  endif()
+  if(NOT IS_ABSOLUTE "${PROTEUS_GX2_GLSL_COMPILER}" OR
+     NOT EXISTS "${PROTEUS_GX2_GLSL_COMPILER}" OR IS_DIRECTORY "${PROTEUS_GX2_GLSL_COMPILER}")
+    message(FATAL_ERROR
+      "Set PROTEUS_GX2_GLSL_COMPILER to an existing absolute host CafeGLSL glslcompiler path")
+  endif()
+  set(gx2_shader_source_dir "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gx2")
+  set(gx2_shader_binary "${CMAKE_CURRENT_BINARY_DIR}/gx2/proteus_basic.gsh")
+  set(gx2_shader_manifest "${CMAKE_CURRENT_BINARY_DIR}/gx2/proteus_basic.manifest.txt")
+  set(gx2_vertex_shader "${gx2_shader_source_dir}/basic.vert")
+  set(gx2_pixel_shader "${gx2_shader_source_dir}/basic.frag")
+  foreach(shader_source IN ITEMS "${gx2_vertex_shader}" "${gx2_pixel_shader}")
+    if(NOT EXISTS "${shader_source}")
+      message(FATAL_ERROR "Missing Proteus GX2 shader source: ${shader_source}")
+    endif()
+  endforeach()
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${gx2_vertex_shader}" "${gx2_pixel_shader}" "${PROTEUS_GX2_GLSL_COMPILER}")
+  file(SHA256 "${PROTEUS_GX2_GLSL_COMPILER}" gx2_compiler_sha256)
+  file(SHA256 "${gx2_vertex_shader}" gx2_vertex_sha256)
+  file(SHA256 "${gx2_pixel_shader}" gx2_pixel_sha256)
+  file(WRITE "${gx2_shader_manifest}"
+    "format=GFD/GX2 shader pair\n"
+    "compiler=CafeGLSL\n"
+    "compiler_sha256=${gx2_compiler_sha256}\n"
+    "uniform_mode=block\n"
+    "vertex=basic.vert\n"
+    "vertex_sha256=${gx2_vertex_sha256}\n"
+    "pixel=basic.frag\n"
+    "pixel_sha256=${gx2_pixel_sha256}\n")
+  add_custom_command(OUTPUT "${gx2_shader_binary}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/gx2"
+    COMMAND "${PROTEUS_GX2_GLSL_COMPILER}"
+      -vs "${gx2_vertex_shader}" -ps "${gx2_pixel_shader}"
+      --uniform-mode block -o "${gx2_shader_binary}"
+    DEPENDS "${gx2_vertex_shader}" "${gx2_pixel_shader}" "${PROTEUS_GX2_GLSL_COMPILER}"
+    COMMENT "Compiling Proteus reference shader pair for GX2 with CafeGLSL"
+    VERBATIM)
+  add_custom_target(proteus-gx2-shader-assets ALL DEPENDS "${gx2_shader_binary}")
+  install(FILES "${gx2_shader_binary}" "${gx2_shader_manifest}"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/proteus/shaders/gx2")
+  message(STATUS "Proteus Engine: CafeGLSL GX2 shader packaging enabled")
 endif()
 
 if(TARGET SDL2::SDL2 AND
