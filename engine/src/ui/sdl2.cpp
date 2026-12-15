@@ -235,6 +235,55 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 return;
 #endif
             }
+        } else if (const auto* label = dynamic_cast<const Label*>(&node)) {
+            if (!label->text.empty()) {
+#if PROTEUS_UI_HAS_TTF
+                if (font_size_ <= 0) {
+                    failure = "Label has text but Sdl2UiRenderer::set_font was not called";
+                    ok = false;
+                    return;
+                }
+                auto text_texture = labels_.find(label->text);
+                if (text_texture == labels_.end()) {
+                    ProteusImage image{};
+                    if (proteus_ttf_render(label->text.c_str(), &image) != 0) {
+                        failure = proteus_ttf_error();
+                        ok = false;
+                        return;
+                    }
+                    SDL_Texture* native_text = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                        SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+                    if (!native_text || SDL_UpdateTexture(native_text, nullptr, image.rgba,
+                                                          image.width * 4) != 0) {
+                        if (native_text) SDL_DestroyTexture(native_text);
+                        proteus_image_free(&image);
+                        failure = SDL_GetError();
+                        ok = false;
+                        return;
+                    }
+                    SDL_SetTextureBlendMode(native_text, SDL_BLENDMODE_BLEND);
+                    text_texture = labels_.emplace(label->text, native_text).first;
+                    proteus_image_free(&image);
+                }
+                int text_width = 0, text_height = 0;
+                SDL_QueryTexture(static_cast<SDL_Texture*>(text_texture->second), nullptr, nullptr,
+                                 &text_width, &text_height);
+                SDL_Rect text_rect{static_cast<int>(position.x),
+                    static_cast<int>(position.y + std::max(0.f,
+                        (child_size.y - static_cast<float>(text_height)) * .5f)),
+                    text_width, text_height};
+                if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(text_texture->second),
+                                   nullptr, &text_rect) != 0) {
+                    failure = SDL_GetError();
+                    ok = false;
+                    return;
+                }
+#else
+                failure = "SDL2_ttf is unavailable; Label text cannot be rendered on this target";
+                ok = false;
+                return;
+#endif
+            }
         }
         for (const auto& child : node.children()) self(self, *child, position, child_size, in_gamepad);
     };

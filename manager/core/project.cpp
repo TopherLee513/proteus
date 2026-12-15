@@ -610,15 +610,18 @@ void initialize_project(const fs::path& input_root, const ProjectMetadata& metad
         "    return sample_failed ? 1 : 0;\n"
         "}\n";
     SceneDocument starterScene;
+    starterScene.root.type = "Control";
     starterScene.root.name = metadata.title;
-    starterScene.root.children.push_back(SceneNode{"Window", "SDL2 Window", {},
-        {{"backend", "Proteus::proteus-sdl2"}}});
-    starterScene.root.children.push_back(SceneNode{"Sprite2D", "Mascot", {},
-        {{"resource", "assets/mascot.png"}}});
+    starterScene.root.properties["size"] = "640,480";
+    starterScene.root.children.push_back(SceneNode{"TextureRect", "Mascot", {},
+        {{"texture", "assets/mascot.png"}, {"position", "250,24"},
+         {"size", "140,140"}, {"aspect_mode", "centered"}}});
     starterScene.root.children.push_back(SceneNode{"AudioStreamPlayer", "Sample Music", {},
-        {{"resource", "assets/sound.wav"}}});
+        {{"stream", "assets/sound.wav"}}});
     starterScene.root.children.push_back(SceneNode{"Label", "Platform and Engine", {},
-        {{"font", "assets/DejaVuSans.ttf"}}});
+        {{"text", "Proteus Engine"}, {"position", "220,174"}, {"size", "200,32"}}});
+    starterScene.root.children.push_back(SceneNode{"Button", "Start", {},
+        {{"text", "Start"}, {"position", "220,224"}, {"size", "200,48"}}});
 
     std::vector<fs::path> created;
     try {

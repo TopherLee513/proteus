@@ -41,6 +41,14 @@ int main() {
         const auto initialScene = load_scene_document(projectRoot, loaded.main_scene);
         require(initialScene.root.id.size() == 36 && !initialScene.requires_save,
             "Initialized project scene did not persist a stable root UUID");
+        require(initialScene.root.type == "Control" && initialScene.root.children.size() == 4,
+            "Initialized sample scene is not a supported UI scene");
+        require(initialScene.root.children[0].type == "TextureRect" &&
+                initialScene.root.children[0].properties.at("texture") == "assets/mascot.png" &&
+                initialScene.root.children[1].properties.at("stream") == "assets/sound.wav" &&
+                initialScene.root.children[2].type == "Label" &&
+                initialScene.root.children[3].type == "Button",
+            "Initialized sample scene uses runtime-unsupported node or resource fields");
 
         std::ifstream cmake(projectRoot / "CMakeLists.txt");
         const std::string cmakeText((std::istreambuf_iterator<char>(cmake)), std::istreambuf_iterator<char>());

@@ -78,7 +78,10 @@ The initializer generates `CMakeLists.txt`, `src/main.cpp`,
 `Proteus::proteus-engine`; build it with `proteus engine-project-build linux
 --name proteus-app --source <project-root>` after reviewing the generated
 source. The scene is an Editor document; the Engine runtime does not load it
-yet.
+automatically from the generated `src/main.cpp`. The runtime JSON API can load
+the initializer's `Control`, `TextureRect`, `AudioStreamPlayer`, `Label`, and
+`Button` nodes when called by an application; wiring project metadata to
+automatic main-scene startup remains open.
 
 ## Scene and node model
 
@@ -116,10 +119,12 @@ The current schema/editor can store `TextureRect`, `AudioStreamPlayer`,
 resource properties. Non-Wii-U export staging removes Wii U-only viewport
 subtrees; Wii U export preserves them. Runtime DRC rendering is not yet
 implemented.
-The C++ runtime now implements `TextureRect` and `Button` rendering through
-`Proteus::proteus-ui-sdl2`, plus stream-player data/APIs with target-dependent
-playback. Other editor node names such as `Sprite2D`, camera, and light remain
-document-only until a matching runtime capability exists. Texture, image,
+The C++ runtime now implements `TextureRect`, `Button`, and `Label` rendering
+through `Proteus::proteus-ui-sdl2`, plus stream-player data/APIs with
+target-dependent playback. Label and button text require SDL2_ttf and a font
+selected by the application. Other editor node names such as `Sprite2D`,
+camera, and light remain document-only until a matching runtime capability
+exists. Texture, image,
 audio, and model files are resources referenced by nodes; a texture resource is
 not necessarily a scene-tree node. Keep node types and resource types distinct
 in the schema, and reject required unsupported types during export.

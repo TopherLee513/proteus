@@ -123,6 +123,7 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "WiiUGamePadViewport") return std::make_unique<WiiUGamePadViewport>(name);
     if (type == "TextureRect") return std::make_unique<TextureRect>(name);
     if (type == "Button") return std::make_unique<Button>(name);
+    if (type == "Label") return std::make_unique<Label>(name);
     if (type == "AudioStreamPlayer") return std::make_unique<AudioStreamPlayer>(name);
     if (type == "VideoStreamPlayer") return std::make_unique<VideoStreamPlayer>(name);
     throw std::runtime_error("Scene node type '" + type + "' has no runtime implementation");
@@ -216,6 +217,9 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
     }
     if (auto* button = dynamic_cast<Button*>(node.get())) {
         if (const auto* text = property(node->properties, "text")) button->text = *text;
+    }
+    if (auto* label = dynamic_cast<Label*>(node.get())) {
+        if (const auto* text = property(node->properties, "text")) label->text = *text;
     }
     if (auto* audio = dynamic_cast<AudioStreamPlayer*>(node.get())) {
         if (const auto* path = property(node->properties, "stream"))

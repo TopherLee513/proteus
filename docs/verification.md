@@ -797,7 +797,7 @@ same SceneTree path; separate menu-only focus/activation branches were removed.
 
 Added optional `Proteus::proteus-scene-json` using JsonCpp. Schema version 1
 loading constructs the runtime-supported Node, Node2D, Node3D, Control,
-TextureRect, Button, AudioStreamPlayer, and VideoStreamPlayer classes. It keeps
+TextureRect, Button, Label, AudioStreamPlayer, and VideoStreamPlayer classes. It keeps
 unconsumed string properties, rejects unsupported node types and invalid
 properties, rejects absolute or parent-traversing media paths, and enforces
 16 MiB / 128-level / 10,000-node bounds. The testbed `--menu` path loads the
@@ -821,6 +821,24 @@ the C++ fallback menu.
 - No Wii/Wii U/PS3 execution, controller check, package build, or hardware test
   was performed. The Android SDL APK path is also unverified; the current
   file-based scene loader is not wired to SDL Android APK asset RWops.
+
+## Runtime Label and starter scene compatibility (2026-12-15)
+
+Added the runtime `Label` node and SDL2_ttf text rendering. The project
+initializer now creates a `Control` scene using runtime-supported `TextureRect`,
+`AudioStreamPlayer`, `Label`, and `Button` nodes. It uses the loader's `texture`
+and `stream` resource fields; the prior generated `Window`/`Sprite2D` nodes and
+`resource` fields could not be loaded by the runtime. The checked-in testbed
+scene includes a title Label. The generated C++ project still does not start
+`proteus.project`'s main scene automatically.
+
+- `project_manifest` and `scene_json_runtime_load` passed; the SDL UI display
+  routing test passed. The installed package testbed configured earlier was
+  rebuilt and ran five dummy-driver frames with `--menu`; it reported that the
+  scene loaded and WAV playback started.
+- `proteus-scene-json` and `proteus-ui-sdl2` compiled for Wii, Wii U, and PS3.
+  These are compile/archive results only; text appearance, target font ports,
+  audio output, full sample linking, and hardware execution remain unverified.
 
 ### PS3 JsonCpp source build follow-up
 

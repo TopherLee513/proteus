@@ -33,7 +33,7 @@ properties["size"] = proteus::make_vector2(640, 360);
 ## Scene and UI nodes
 
 `proteus/scene.hpp` adds `Node`, `Node2D`, `Node3D`, `NodeUI`, `Control`,
-`TextureRect`, and `Button`, with owned children, parent links, arbitrary
+`TextureRect`, `Button`, and `Label`, with owned children, parent links, arbitrary
 `Component` attachments, and pointer/touch hit dispatch through `SceneTree`.
 `SceneTree::dispatch_input` also handles portable navigation and accept
 actions, tracks an initially focused button, and activates it from keyboard or
@@ -44,7 +44,8 @@ a callback. The SDL2 UI renderer resolves anchors against its parent control or
 the viewport and applies the custom minimum size. This is a composition-ready scene tree, not a full archetype ECS or
 the complete Godot node lifecycle.
 
-`Proteus::proteus-ui-sdl2` provides a renderer for `TextureRect` and `Button`.
+`Proteus::proteus-ui-sdl2` provides a renderer for `TextureRect`, `Button`, and
+`Label`.
 It loads image resources with the available SDL2_image port, draws button
 backgrounds and borders through SDL_Renderer, and draws labels through
 SDL2_ttf when present. `SceneTree::pointer_down` accepts logical coordinates
@@ -70,7 +71,7 @@ JsonCpp 1.9.6 source checkout is supplied through
 `PROTEUS_JSONCPP_SOURCE_DIR`. The source checkout's version is checked and its
 license is installed with the Engine. It currently instantiates
 `Node`, `Node2D`, `Node3D`, `Control`, `WiiUGamePadViewport`, `TextureRect`,
-`Button`, `AudioStreamPlayer`, and `VideoStreamPlayer`; preserves unconsumed string
+`Button`, `Label`, `AudioStreamPlayer`, and `VideoStreamPlayer`; preserves unconsumed string
 properties; rejects unknown runtime node types; and limits documents to 16 MiB,
 128 nested levels, and 10,000 nodes. Resource paths must be relative and cannot
 traverse above the supplied resource root. This is a bounded runtime loader,
@@ -80,6 +81,12 @@ secondary-display preview and input routing. `WiiUSceneInputRouter` translates
 VPAD button/touch samples into display-selected SceneTree events. Wii U GX2
 display passes exist, but the scene tree is not yet drawn by a native GX2 UI
 renderer.
+
+The project initializer writes a runtime-loadable UI scene using `Control`,
+`TextureRect`, `AudioStreamPlayer`, `Label`, and `Button`, with `texture` and
+`stream` resource fields matching the runtime parser. The generated C++ entry
+point still creates its SDL window directly; automatic `proteus.project`
+main-scene startup and autoplay processing are not yet wired in.
 
 The testbed's `--menu` loads `scenes/main.scene.json` through the installed
 Engine package when that target is present. `--scene` selects another document

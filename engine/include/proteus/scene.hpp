@@ -145,6 +145,14 @@ public:
     std::function<void()> pressed;
 };
 
+/** Text-only UI control rendered with the font selected by the UI backend. */
+class Label : public NodeUI {
+public:
+    using NodeUI::NodeUI;
+    const char* class_name() const override { return "Label"; }
+    std::string text;
+};
+
 class AudioStreamPlayer : public Node {
 public:
     using Node::Node;

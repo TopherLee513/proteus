@@ -29,7 +29,8 @@ int main() {
                "position":"32,128","size":"180,48"},
               {"type":"AudioStreamPlayer","name":"Music","stream":"assets/music.wav",
                "autoplay":"true","looping":"false","output_route":"main"},
-              {"type":"VideoStreamPlayer","name":"Intro","stream":"assets/intro.mp4"}
+              {"type":"VideoStreamPlayer","name":"Intro","stream":"assets/intro.mp4"},
+              {"type":"Label","name":"Title","text":"Proteus Game","position":"12,300","size":"200,32"}
             ]
           }
         })json";
@@ -41,7 +42,7 @@ int main() {
         auto* root_ui = dynamic_cast<proteus::NodeUI*>(root.get());
         require(root_ui && root_ui->size.x == 640 && root_ui->size.y == 480,
             "Root Control geometry was not loaded");
-        require(root->children().size() == 4, "Scene child count changed");
+        require(root->children().size() == 5, "Scene child count changed");
         require(root->editor_id == "00000000-0000-4000-8000-000000000001" &&
                 root->children()[0]->editor_id == "00000000-0000-4000-8000-000000000002",
             "Stable editor node IDs were not preserved by the runtime loader");
@@ -71,6 +72,9 @@ int main() {
         auto* video = dynamic_cast<proteus::VideoStreamPlayer*>(root->children()[3].get());
         require(video && video->stream.path == "/project/assets/intro.mp4",
             "VideoStreamPlayer properties were not loaded");
+        auto* label = dynamic_cast<proteus::Label*>(root->children()[4].get());
+        require(label && label->text == "Proteus Game" && label->position.x == 12 &&
+                label->size.y == 32, "Label properties were not loaded");
 
         const auto multi_display = load(R"({"schema_version":1,"root":{"type":"Control","name":"Root","children":[{"type":"WiiUGamePadViewport","name":"DRC","size":"854,480","children":[{"type":"Button","name":"Inventory","position":"12,16","size":"96,40"}]}]}})", error);
         require(multi_display && multi_display->children().size() == 1 &&

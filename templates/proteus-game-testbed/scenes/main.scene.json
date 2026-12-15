@@ -6,6 +6,7 @@
     "children": [
       { "type": "TextureRect", "name": "ProteusLogo", "texture": "assets/mascot.png", "position": "330,28", "size": "140,140" },
       { "type": "AudioStreamPlayer", "name": "MenuMusic", "stream": "assets/sound.wav", "autoplay": "true" },
+      { "type": "Label", "name": "PlatformAndEngine", "text": "Proteus Engine", "position": "280,160", "size": "240,32" },
       { "type": "Button", "name": "StartButton", "text": "Start", "position": "280,205", "size": "240,58" },
       { "type": "Button", "name": "ExitButton", "text": "Exit", "position": "280,278", "size": "240,58" }
     ]
