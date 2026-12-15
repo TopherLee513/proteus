@@ -30,12 +30,16 @@ struct SceneNode {
     std::string name = "Node";
     std::vector<SceneNode> children;
     std::map<std::string, std::string> properties;
+    /** Stable editor identity serialized as an optional schema-v1 `id` field. */
+    std::string id;
 };
 
 /** Versioned editor scene document. This is a host-side document model only. */
 struct SceneDocument {
     int schema_version = 1;
     SceneNode root;
+    /** True when a legacy loaded document received generated node IDs. */
+    bool requires_save = false;
 };
 
 /** Bounded snapshot history for reversible scene editing. */
@@ -60,6 +64,9 @@ enum class SceneNodeMove { Up, Down, IntoPreviousSibling, OutToGrandparent };
 /** Move a non-root scene node and update its index path to follow the node. */
 bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
                      SceneNodeMove operation);
+
+/** Assign UUIDs to nodes lacking IDs, preserving existing IDs and rejecting duplicates. */
+bool ensure_scene_node_ids(SceneDocument& scene);
 
 /** Structural equality used by scene dirty-state and undo tracking. */
 bool scene_documents_equal(const SceneDocument& left, const SceneDocument& right);

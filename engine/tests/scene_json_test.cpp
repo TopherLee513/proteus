@@ -20,9 +20,9 @@ int main() {
         const std::string document = R"json({
           "schema_version": 1,
           "root": {
-            "type": "Control", "name": "MainMenu", "size": "640,480",
+            "type": "Control", "name": "MainMenu", "id": "00000000-0000-4000-8000-000000000001", "size": "640,480",
             "children": [
-              {"type":"TextureRect","name":"Logo","texture":"assets/logo.png",
+              {"type":"TextureRect","name":"Logo","id":"00000000-0000-4000-8000-000000000002","texture":"assets/logo.png",
                "position":"24,12","size":"120,90","aspect_mode":"centered",
                "extension_key":"kept"},
               {"type":"Button","name":"Start","text":"Play",
@@ -42,6 +42,9 @@ int main() {
         require(root_ui && root_ui->size.x == 640 && root_ui->size.y == 480,
             "Root Control geometry was not loaded");
         require(root->children().size() == 4, "Scene child count changed");
+        require(root->editor_id == "00000000-0000-4000-8000-000000000001" &&
+                root->children()[0]->editor_id == "00000000-0000-4000-8000-000000000002",
+            "Stable editor node IDs were not preserved by the runtime loader");
         auto* texture = dynamic_cast<proteus::TextureRect*>(root->children()[0].get());
         require(texture && texture->texture_path == "/project/assets/logo.png" &&
             texture->aspect_mode == proteus::TextureRect::AspectMode::KeepCentered &&
@@ -83,6 +86,12 @@ int main() {
         const auto wrong_version = load(R"({"schema_version":2,"root":{"type":"Node","name":"Root"}})", error);
         require(!wrong_version && error.find("schema_version 1") != std::string::npos,
             "Unsupported scene schema version was accepted");
+        const auto duplicate_ids = load(R"({"schema_version":1,"root":{"type":"Node","name":"Root","id":"00000000-0000-4000-8000-000000000001","children":[{"type":"Node","name":"Child","id":"00000000-0000-4000-8000-000000000001"}]}})", error);
+        require(!duplicate_ids && error.find("unique") != std::string::npos,
+            "Duplicate scene editor IDs were accepted");
+        const auto malformed_id = load(R"({"schema_version":1,"root":{"type":"Node","name":"Root","id":"not-a-uuid"}})", error);
+        require(!malformed_id && error.find("UUID") != std::string::npos,
+            "Malformed scene editor ID was accepted");
         const std::string oversized(16u * 1024u * 1024u + 1u, ' ');
         const auto too_large = load(oversized, error);
         require(!too_large && error.find("16 MiB") != std::string::npos,

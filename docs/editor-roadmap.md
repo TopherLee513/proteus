@@ -20,7 +20,7 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 | Proteus Toolchain | Select compiler/SDK, isolate target dependencies, configure target build and packaging profile | Existing CMake dispatcher supports Linux, Wii, Wii U, and PS3 evidence. The Editor selects a Workbench SDK profile but does not yet persist project export profiles. |
 | Proteus Manager | Shared manifest, project, SDK, portlib, process, build, and artifact services for CLI and GUI | `proteus --init` copies sample assets and emits a CMake SDL2-window project; manifest load/save/validation and `engine-project-build` are implemented. Discovery/browser, structured project JSON output, and transactional source portlib builds remain open. |
 | Portlibs Manager | Resolve target SDK packages and Proteus-managed recipes | SDK-native roots and inventory exist. Generic recipe planning/build/install is incomplete; the Editor links to existing inventory/catalog operations without claiming recipe builds. |
-| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | Initial project wizard and dockable workspace compile. The Scene Tree edits schema-v1 scene documents; interactive authoring validation and scene previews remain open. |
+| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | Initial project wizard and dockable workspace compile. Scene v1 supports UUID identities, undo/redo, reorder and indent/outdent; interactive authoring validation and scene previews remain open. |
 
 ## E1.5 — Dockable Editor workspace (implemented; manual interaction check open)
 
@@ -91,10 +91,13 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 
 - The host scene document model uses schema version 1 and supports the root
   choices `Node`, `Node2D`, `Node3D`, and `Control`. The Editor can create/save
-  scenes, add child nodes, rename/change node types, and reopen the tree.
-- This provides the initial project authoring flow. It does not instantiate
-  runtime nodes or show an in-engine preview. Scene schema v1 has no stable IDs,
-  transforms, ownership, signals, or undo/redo; these remain design work.
+  scenes, add child nodes, rename/change node types, reorder/reparent, undo/redo,
+  and reopen the tree. UUID IDs are added to older scene files during load and
+  persisted on save.
+- This provides the initial project authoring flow. Runtime nodes preserve the
+  editor UUID but the Editor does not instantiate them or show an in-engine
+  preview. Scene schema v1 still lacks full transform, ownership, and signal
+  semantics; these remain design work.
 - Preserve Godot's useful workflow concepts while keeping Proteus node classes,
   serialized format, runtime, and assets original. Godot project and scene
   compatibility remains a separate post-alpha integration question.

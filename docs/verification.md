@@ -1475,6 +1475,33 @@ history.
   Drag-and-drop reparenting, stable node IDs, interactive layout behavior, and
   crash recovery remain open.
 
+## Proteus scene node UUID identities (2026-12-15)
+
+Schema-v1 scene nodes now have an optional UUID `id` field. The manager assigns
+IDs to new/default scenes, preserves them during reorder/reparent, and adds
+missing IDs when loading older files; these files show as unsaved until saved
+back with the IDs. Duplicate or malformed IDs are rejected. The Engine's
+runtime loader accepts legacy nodes without IDs and preserves present IDs in
+`Node::editor_id` without treating them as user properties.
+
+- `project_manifest_test` verifies initialized scene IDs, unique IDs across a
+  tree, save/reload stability, automatic ID migration, and duplicate rejection.
+- `scene_json_runtime_load` verifies runtime ID preservation, duplicate and
+  malformed ID rejection, and legacy-file compatibility. Both focused tests
+  passed; `python3 -m json.tool schemas/proteus.scene.schema.json` succeeded.
+- Editor GUI rebuilt successfully. UUID editing and interactive selection
+  persistence were not manually exercised; IDs are ready for those follow-up
+  features, but current selection tracking still uses scene index paths.
+- Fresh Proteus toolchain builds of the `proteus-scene-json` target succeeded
+  for Wii, Wii U, and PS3. Wii/Wii U used the installed devkitPPC GCC/G++
+  16.2.0 toolchain; PS3 used the installed PS3Dev PPU GCC/G++ 7.2.0 toolchain
+  with the pinned JsonCpp source. Each produced a static archive. This confirms
+  compilation and archive linking for the scene JSON module only; it does not
+  validate a full game executable, graphics/audio runtime, emulator, or
+  hardware. A prior attempt to reuse a stale Wii build directory was correctly
+  rejected by the toolchain fingerprint check, so each result used a fresh
+  build directory.
+
 ## Wii U GamePad audio route investigation (2026-12-15)
 
 The installed devkitPro WUT headers expose `AXSetVoiceDeviceMix` and device

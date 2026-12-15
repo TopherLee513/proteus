@@ -14,8 +14,12 @@
       "type": "object",
       "required": ["type", "name"],
       "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
         "type": {
-          "enum": ["Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"]
+          "enum": ["Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport", "Window"]
         },
         "name": { "type": "string", "minLength": 1, "maxLength": 255 },
         "children": {
@@ -24,7 +28,7 @@
         }
       },
       "patternProperties": {
-        "^(?!type$|name$|children$)[A-Za-z_][A-Za-z0-9_]*$": { "type": "string" }
+        "^(?!type$|name$|id$|children$)[A-Za-z_][A-Za-z0-9_]*$": { "type": "string" }
       },
       "additionalProperties": false
     },

@@ -9,6 +9,7 @@
 #include <limits>
 #include <locale>
 #include <sstream>
+#include <set>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -28,6 +29,20 @@ bool valid_property_name(const std::string& name) {
     for (const unsigned char value : name)
         if (!((value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') ||
               (value >= '0' && value <= '9') || value == '_')) return false;
+    return true;
+}
+
+bool valid_editor_id(const std::string& id) {
+    if (id.size() != 36) return false;
+    for (std::size_t i = 0; i < id.size(); ++i) {
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (id[i] != '-') return false;
+        } else {
+            const auto value = static_cast<unsigned char>(id[i]);
+            if (!((value >= '0' && value <= '9') || (value >= 'a' && value <= 'f') ||
+                  (value >= 'A' && value <= 'F'))) return false;
+        }
+    }
     return true;
 }
 
@@ -121,7 +136,8 @@ void load_vector(const std::map<std::string, std::string>& properties, const cha
 }
 
 std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth,
-                                     std::size_t& count, const std::string& resource_root) {
+                                     std::size_t& count, const std::string& resource_root,
+                                     std::set<std::string>& editor_ids) {
     if (depth > max_scene_depth) throw std::runtime_error("Scene node nesting exceeds 128 levels");
     if (++count > max_scene_nodes) throw std::runtime_error("Scene exceeds the 10000-node document limit");
     if (!value.isObject() || !value["type"].isString() || !value["name"].isString())
@@ -134,8 +150,15 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         throw std::runtime_error("Scene node children must be an array");
 
     auto node = make_node(type, name);
+    if (value.isMember("id")) {
+        if (!value["id"].isString() || !valid_editor_id(value["id"].asString()))
+            throw std::runtime_error("Scene node 'id' must be a canonical UUID");
+        node->editor_id = value["id"].asString();
+        if (!editor_ids.insert(node->editor_id).second)
+            throw std::runtime_error("Scene node IDs must be unique within a document");
+    }
     for (const auto& key : value.getMemberNames()) {
-        if (key == "type" || key == "name" || key == "children") continue;
+        if (key == "type" || key == "name" || key == "id" || key == "children") continue;
         if (!valid_property_name(key))
             throw std::runtime_error("Invalid scene property name: " + key);
         if (!value[key].isString())
@@ -234,7 +257,7 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
 
     if (value.isMember("children")) {
         for (const auto& child_json : value["children"]) {
-            auto child = node_from_json(child_json, depth + 1, count, resource_root);
+            auto child = node_from_json(child_json, depth + 1, count, resource_root, editor_ids);
             if (!node->add_child(std::move(child)))
                 throw std::runtime_error("Could not attach a child node to '" + name + "'");
         }
@@ -269,7 +292,8 @@ std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& erro
             if (key != "schema_version" && key != "root")
                 throw std::runtime_error("Unknown scene document field: " + key);
         std::size_t count = 0;
-        auto root = node_from_json(document["root"], 1, count, resource_root);
+        std::set<std::string> editor_ids;
+        auto root = node_from_json(document["root"], 1, count, resource_root, editor_ids);
         if (root->class_name() != std::string("Node") && root->class_name() != std::string("Node2D") &&
             root->class_name() != std::string("Node3D") && root->class_name() != std::string("Control") &&
             root->class_name() != std::string("WiiUGamePadViewport"))

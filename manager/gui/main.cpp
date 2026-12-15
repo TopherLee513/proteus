@@ -177,6 +177,7 @@ int main() {
     bool restoreDefaultLayout = false;
     bool showNewScene = false;
     bool sceneDirty = false;
+    bool sceneRequiresMigrationSave = false;
     std::string newSceneName = "Main Scene";
     std::string newScenePath = "scenes/main.scene.json";
     std::string newSceneRootType = "Node2D";
@@ -221,6 +222,7 @@ int main() {
         activeScene.root.name = metadata.title;
         selectedNodePath.clear();
         sceneDirty = false;
+        sceneRequiresMigrationSave = false;
         sceneHistoryPending = false;
         if (!manifestExists) {
             sceneHistory.reset(activeScene);
@@ -237,8 +239,11 @@ int main() {
                 activeScene = SceneDocument{};
                 activeScene.root.name = metadata.title;
             }
+            sceneRequiresMigrationSave = activeScene.requires_save;
+            activeScene.requires_save = false;
             sceneHistory.reset(activeScene);
             savedScene = activeScene;
+            sceneDirty = sceneRequiresMigrationSave;
         } catch (const std::exception& error) {
             projectError = error.what();
         }
@@ -250,14 +255,14 @@ int main() {
         if (!sceneHistory.undo(activeScene)) return;
         sceneHistoryPending = false;
         selectedNodePath.clear();
-        sceneDirty = !scene_documents_equal(activeScene, savedScene);
+        sceneDirty = sceneRequiresMigrationSave || !scene_documents_equal(activeScene, savedScene);
         status = sceneDirty ? "Scene edit undone" : "Scene restored to saved state";
     };
     auto redoScene = [&]() {
         if (!sceneHistory.redo(activeScene)) return;
         sceneHistoryPending = false;
         selectedNodePath.clear();
-        sceneDirty = !scene_documents_equal(activeScene, savedScene);
+        sceneDirty = sceneRequiresMigrationSave || !scene_documents_equal(activeScene, savedScene);
         status = sceneDirty ? "Scene edit redone" : "Scene restored to saved state";
     };
     auto markSceneChanged = [&]() {
@@ -425,6 +430,7 @@ int main() {
                 if (ImGui::MenuItem("Save Scene", nullptr, false, projectLoaded && sceneDirty)) {
                     try {
                         save_scene_document(projectRoot, metadata.main_scene, activeScene);
+                        sceneRequiresMigrationSave = false;
                         savedScene = activeScene;
                         sceneDirty = false;
                         status = "Scene saved: " + metadata.main_scene;
@@ -436,6 +442,8 @@ int main() {
                         const auto type = parent->type == "Control" ? "Control" :
                             (parent->type == "Node3D" || parent->type == "Camera3D" ? "Node3D" : "Node2D");
                         parent->children.push_back(SceneNode{type, type, {}});
+                        ensure_scene_node_ids(activeScene);
+                        activeScene.requires_save = false;
                         selectedNodePath.push_back(parent->children.size() - 1);
                         markSceneChanged();
                     }
@@ -522,12 +530,15 @@ int main() {
                     SceneDocument created;
                     created.root.type = newSceneRootType;
                     created.root.name = newSceneName.empty() ? newSceneRootType : newSceneName;
+                    ensure_scene_node_ids(created);
                     const auto destination = projectRoot / fs::path(newScenePath);
                     if (fs::exists(destination)) throw std::runtime_error("Scene file already exists: " + newScenePath);
                     save_scene_document(projectRoot, newScenePath, created);
+                    created.requires_save = false;
                     metadata.main_scene = newScenePath;
                     save_project_metadata(projectRoot, metadata);
                     activeScene = std::move(created);
+                    sceneRequiresMigrationSave = false;
                     sceneHistory.reset(activeScene);
                     sceneHistoryPending = false;
                     savedScene = activeScene;
@@ -830,6 +841,8 @@ int main() {
                                 const char* type = parent->type == "Control" ? "Control" :
                                     (parent->type == "Node3D" ? "Node3D" : "Node2D");
                                 parent->children.push_back(SceneNode{type, type, {}});
+                                ensure_scene_node_ids(activeScene);
+                                activeScene.requires_save = false;
                                 selectedNodePath.push_back(parent->children.size() - 1);
                                 markSceneChanged();
                             }
@@ -838,6 +851,7 @@ int main() {
                         if (ImGui::SmallButton("Save") && sceneDirty) {
                             try {
                                 save_scene_document(projectRoot, metadata.main_scene, activeScene);
+                                sceneRequiresMigrationSave = false;
                                 savedScene = activeScene;
                                 sceneDirty = false;
                                 status = "Scene saved";

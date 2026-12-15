@@ -4,7 +4,8 @@ This document records the current ProteusSDK project bootstrap and scene
 builder. The manifest parser, CLI initializer, project creation screen, and
 dockable Editor workspace are implemented. The Editor can create and save
 Proteus scene documents, choose one of four root types, add child nodes,
-rename and change their types, and reopen the tree. Runtime
+rename and change their types, reorder and reparent nodes, undo/redo edits, and
+reopen the tree. Runtime
 scene instantiation and viewport rendering remain unimplemented. The workflow
 is inspired by Godot; this is not Godot project, scene, or API compatibility.
 
@@ -95,10 +96,13 @@ not yet backed by device audio APIs.
 Scene files remain plain text JSON under the project
 root. A save writes through a temporary file and rename. The current editor
 model supports string node properties and preserves them when saving, but it
-does not instantiate nodes or render them. Scene version 1 has no stable node
-IDs, transforms, ownership metadata, signal connections, resource importer, or
-undo/redo yet. It contains a parent/child tree and string resource references. The initial root choices
-are:
+does not yet render them in the Editor viewport. Scene version 1 includes
+optional UUID node IDs; the Editor generates and persists IDs, upgrades legacy
+ID-less files when saved, and preserves IDs across hierarchy moves. Runtime
+loading carries IDs as `Node::editor_id`. The format still lacks transforms for
+all node classes, ownership metadata, signal connections, and a resource
+importer. It contains a parent/child tree and string resource references. The
+initial root choices are:
 
 | Root type | Intended role |
 | --- | --- |
@@ -120,8 +124,7 @@ audio, and model files are resources referenced by nodes; a texture resource is
 not necessarily a scene-tree node. Keep node types and resource types distinct
 in the schema, and reject required unsupported types during export.
 
-Before the scene format becomes stable, specify node identity, ownership and
-destruction, lifecycle order, transforms and coordinate conventions, input
+Before the scene format becomes stable, specify ownership and destruction,+lifecycle order, transforms and coordinate conventions, input
 propagation, serialization defaults, resource import settings, and unknown
 node handling. Scenes should be loadable without the editor, and missing
 optional resources should produce actionable errors. Build/export settings

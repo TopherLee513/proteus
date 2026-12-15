@@ -38,6 +38,9 @@ int main() {
         require(loaded.author == metadata.author, "Project author did not round-trip");
         require(loaded.engine == "ProteusEngine", "Engine identity was not recorded");
         require(!loaded.engine_version.empty(), "Engine version was not recorded");
+        const auto initialScene = load_scene_document(projectRoot, loaded.main_scene);
+        require(initialScene.root.id.size() == 36 && !initialScene.requires_save,
+            "Initialized project scene did not persist a stable root UUID");
 
         std::ifstream cmake(projectRoot / "CMakeLists.txt");
         const std::string cmakeText((std::istreambuf_iterator<char>(cmake)), std::istreambuf_iterator<char>());
@@ -70,13 +73,39 @@ int main() {
         multiDisplay.root.children.push_back(SceneNode{"Button", "Pause", {}, {}});
         save_scene_document(projectRoot, "scenes/multidisplay.scene.json", multiDisplay);
         auto desktopScene = load_scene_document(projectRoot, "scenes/multidisplay.scene.json");
+        require(desktopScene.root.id.size() == 36 && desktopScene.root.children[0].id.size() == 36 &&
+                desktopScene.root.children[0].children[0].id.size() == 36 &&
+                desktopScene.root.children[0].id != desktopScene.root.children[0].children[0].id,
+            "Scene save did not assign unique stable UUIDs to every node");
+        const auto persistedRootId = desktopScene.root.id;
         require(filter_scene_for_platform(desktopScene, "linux") == 4 &&
                 desktopScene.root.children.size() == 1 && desktopScene.root.children[0].name == "Pause",
             "Non-Wii U scene filtering did not remove platform-only subtrees");
         auto wiiuScene = load_scene_document(projectRoot, "scenes/multidisplay.scene.json");
+        require(wiiuScene.root.id == persistedRootId,
+            "Scene node UUID changed across save/reload");
         require(filter_scene_for_platform(wiiuScene, "wiiu") == 2 &&
                 wiiuScene.root.children.size() == 2 && wiiuScene.root.children[0].type == "WiiUGamePadViewport",
             "Wii U scene filtering did not preserve the GamePad viewport subtree");
+
+        fs::create_directories(projectRoot / "scenes");
+        std::ofstream(projectRoot / "scenes/legacy.scene.json")
+            << R"({"schema_version":1,"root":{"type":"Node2D","name":"Legacy","children":[{"type":"Sprite2D","name":"Sprite"}]}})";
+        auto legacyScene = load_scene_document(projectRoot, "scenes/legacy.scene.json");
+        require(legacyScene.requires_save && legacyScene.root.id.size() == 36 &&
+                legacyScene.root.children[0].id.size() == 36,
+            "Legacy scene without UUIDs was not migrated in memory");
+        const auto legacyId = legacyScene.root.id;
+        save_scene_document(projectRoot, "scenes/legacy.scene.json", legacyScene);
+        auto migratedScene = load_scene_document(projectRoot, "scenes/legacy.scene.json");
+        require(!migratedScene.requires_save && migratedScene.root.id == legacyId,
+            "Legacy scene UUID migration did not persist on save");
+        std::ofstream(projectRoot / "scenes/duplicate.scene.json")
+            << R"({"schema_version":1,"root":{"type":"Node","name":"R","id":"00000000-0000-4000-8000-000000000001","children":[{"type":"Node","name":"C","id":"00000000-0000-4000-8000-000000000001"}]}})";
+        bool duplicateRejected = false;
+        try { (void)load_scene_document(projectRoot, "scenes/duplicate.scene.json"); }
+        catch (const std::runtime_error& error) { duplicateRejected = std::string(error.what()).find("unique") != std::string::npos; }
+        require(duplicateRejected, "Scene document accepted duplicate stable node IDs");
 
         SceneHistory history(3);
         history.reset(multiDisplay);

@@ -56,6 +56,8 @@ public:
     }
 
     std::string name;
+    /** Stable UUID from an Editor scene document; empty for legacy/runtime-created nodes. */
+    std::string editor_id;
     bool visible = true;
     /** String properties preserved from scene documents for tools and extensions. */
     std::map<std::string, std::string> properties;

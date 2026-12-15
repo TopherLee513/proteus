@@ -17,6 +17,8 @@ namespace proteus {
  * should strip that subtree. String properties not consumed by these types
  * are retained in Node::properties. Relative media paths are resolved beneath
  * `resource_root`; parent traversal and absolute media paths are rejected.
+ * Optional schema-v1 editor UUIDs are validated, checked for uniqueness, and
+ * preserved as `Node::editor_id`; legacy documents without IDs remain valid.
  */
 std::unique_ptr<Node> load_scene_json(const std::string& json,
                                       std::string& error,

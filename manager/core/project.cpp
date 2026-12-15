@@ -3,16 +3,73 @@
 #include <json/json.h>
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cstdint>
 #include <iomanip>
 #include <fstream>
 #include <regex>
+#include <random>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
 namespace proteus::host {
 namespace {
+std::string generate_scene_node_id() {
+    static std::atomic<std::uint64_t> sequence{0};
+    std::array<std::uint32_t, 4> words{};
+    try {
+        std::random_device random;
+        for (auto& word : words) word = static_cast<std::uint32_t>(random());
+    } catch (...) {
+        const auto tick = static_cast<std::uint64_t>(
+            std::chrono::high_resolution_clock::now().time_since_epoch().count());
+        words[0] = static_cast<std::uint32_t>(tick);
+        words[1] = static_cast<std::uint32_t>(tick >> 32);
+        words[2] = static_cast<std::uint32_t>(sequence.load());
+        words[3] = static_cast<std::uint32_t>(sequence.load() >> 32);
+    }
+    words[3] ^= static_cast<std::uint32_t>(sequence.fetch_add(1));
+    words[1] = (words[1] & 0xffff0fffu) | 0x00004000u;
+    words[2] = (words[2] & 0x3fffffffu) | 0x80000000u;
+    std::ostringstream id;
+    id << std::hex << std::setfill('0') << std::nouppercase
+       << std::setw(8) << words[0] << '-'
+       << std::setw(4) << (words[1] >> 16) << '-'
+       << std::setw(4) << (words[1] & 0xffffu) << '-'
+       << std::setw(4) << (words[2] >> 16) << '-'
+       << std::setw(4) << (words[2] & 0xffffu)
+       << std::setw(8) << words[3];
+    return id.str();
+}
+
+bool valid_scene_node_id(const std::string& id) {
+    if (id.size() != 36) return false;
+    for (std::size_t i = 0; i < id.size(); ++i) {
+        if (i == 8 || i == 13 || i == 18 || i == 23) {
+            if (id[i] != '-') return false;
+        } else if (!std::isxdigit(static_cast<unsigned char>(id[i]))) return false;
+    }
+    return true;
+}
+
+bool ensure_node_ids(SceneNode& node, std::set<std::string>& used, bool& generated) {
+    if (node.id.empty()) {
+        do { node.id = generate_scene_node_id(); } while (!used.insert(node.id).second);
+        generated = true;
+    } else {
+        if (!valid_scene_node_id(node.id))
+            throw std::runtime_error("Scene node id must be a canonical UUID");
+        if (!used.insert(node.id).second)
+            throw std::runtime_error("Scene node IDs must be unique within a document");
+    }
+    for (auto& child : node.children) ensure_node_ids(child, used, generated);
+    return generated;
+}
+
 fs::path project_file(const fs::path& root) {
     return root / "proteus.project";
 }
@@ -166,7 +223,7 @@ bool scene_node_type(const std::string& type) {
     static const std::vector<std::string> types{
         "Node", "Node2D", "Node3D", "Control", "Sprite2D", "MeshInstance3D",
         "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button",
-        "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
+        "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport", "Window"};
     return std::find(types.begin(), types.end(), type) != types.end();
 }
 
@@ -176,12 +233,14 @@ void validate_scene_node(const SceneNode& node, std::size_t depth, std::size_t& 
     if (!scene_node_type(node.type)) throw std::runtime_error("Unsupported scene node type: " + node.type);
     if (node.name.empty() || node.name.size() > 255)
         throw std::runtime_error("Scene node names must contain 1 to 255 characters");
+    if (!valid_scene_node_id(node.id)) throw std::runtime_error("Scene node id must be a canonical UUID");
     for (const auto& property : node.properties) {
         if (property.first.empty() || !(std::isalpha(static_cast<unsigned char>(property.first[0])) || property.first[0] == '_'))
             throw std::runtime_error("Scene property names must start with a letter or underscore");
         for (const unsigned char c : property.first)
             if (!(std::isalnum(c) || c == '_')) throw std::runtime_error("Invalid scene property name: " + property.first);
-        if (property.first == "type" || property.first == "name" || property.first == "children")
+        if (property.first == "type" || property.first == "name" ||
+            property.first == "id" || property.first == "children")
             throw std::runtime_error("Scene property uses a reserved field name: " + property.first);
     }
     for (const auto& child : node.children) validate_scene_node(child, depth + 1, count);
@@ -195,8 +254,13 @@ SceneNode scene_node_from_json(const Json::Value& value, std::size_t depth, std:
     SceneNode node;
     node.type = value["type"].asString();
     node.name = value["name"].asString();
+    if (value.isMember("id")) {
+        if (!value["id"].isString()) throw std::runtime_error("Scene node 'id' must be a UUID string");
+        node.id = value["id"].asString();
+        if (!valid_scene_node_id(node.id)) throw std::runtime_error("Scene node id must be a canonical UUID");
+    }
     for (const auto& key : value.getMemberNames()) {
-        if (key == "type" || key == "name" || key == "children") continue;
+        if (key == "type" || key == "name" || key == "id" || key == "children") continue;
         if (!value[key].isString())
             throw std::runtime_error("Scene node property '" + key + "' must be a string in schema version 1");
         node.properties.emplace(key, value[key].asString());
@@ -216,6 +280,7 @@ Json::Value scene_node_to_json(const SceneNode& node) {
     Json::Value value(Json::objectValue);
     value["type"] = node.type;
     value["name"] = node.name;
+    value["id"] = node.id;
     for (const auto& property : node.properties) value[property.first] = property.second;
     Json::Value children(Json::arrayValue);
     for (const auto& child : node.children) children.append(scene_node_to_json(child));
@@ -224,7 +289,7 @@ Json::Value scene_node_to_json(const SceneNode& node) {
 }
 
 bool scene_node_equal(const SceneNode& left, const SceneNode& right) {
-    if (left.type != right.type || left.name != right.name ||
+    if (left.type != right.type || left.name != right.name || left.id != right.id ||
         left.properties != right.properties || left.children.size() != right.children.size())
         return false;
     for (std::size_t i = 0; i < left.children.size(); ++i)
@@ -301,6 +366,14 @@ bool scene_documents_equal(const SceneDocument& left, const SceneDocument& right
     return left.schema_version == right.schema_version && scene_node_equal(left.root, right.root);
 }
 
+bool ensure_scene_node_ids(SceneDocument& scene) {
+    std::set<std::string> used;
+    bool generated = false;
+    ensure_node_ids(scene.root, used, generated);
+    if (generated) scene.requires_save = true;
+    return generated;
+}
+
 bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
                      SceneNodeMove operation) {
     if (node_path.empty() || !scene_node_at_path(scene, node_path)) return false;
@@ -370,6 +443,7 @@ SceneDocument load_scene_document(const fs::path& project_root, const std::strin
     SceneDocument scene;
     std::size_t count = 0;
     scene.root = scene_node_from_json(value["root"], 1, count);
+    ensure_scene_node_ids(scene);
     std::size_t validationCount = 0;
     validate_scene_node(scene.root, 1, validationCount);
     if (scene.root.type != "Node" && scene.root.type != "Node2D" &&
@@ -381,17 +455,19 @@ SceneDocument load_scene_document(const fs::path& project_root, const std::strin
 void save_scene_document(const fs::path& project_root, const std::string& relative_path,
                          const SceneDocument& scene) {
     if (scene.schema_version != 1) throw std::runtime_error("Unsupported Proteus scene schema version");
+    SceneDocument normalized = scene;
+    ensure_scene_node_ids(normalized);
     std::size_t count = 0;
-    validate_scene_node(scene.root, 1, count);
-    if (scene.root.type != "Node" && scene.root.type != "Node2D" &&
-        scene.root.type != "Node3D" && scene.root.type != "Control")
+    validate_scene_node(normalized.root, 1, count);
+    if (normalized.root.type != "Node" && normalized.root.type != "Node2D" &&
+        normalized.root.type != "Node3D" && normalized.root.type != "Control")
         throw std::runtime_error("Scene root type must be Node, Node2D, Node3D, or Control");
     const auto destination = scene_file_path(project_root, relative_path);
     fs::create_directories(destination.parent_path());
     const auto temporary = fs::path(destination.string() + ".tmp");
     Json::Value value(Json::objectValue);
     value["schema_version"] = scene.schema_version;
-    value["root"] = scene_node_to_json(scene.root);
+    value["root"] = scene_node_to_json(normalized.root);
     Json::StreamWriterBuilder builder;
     builder["indentation"] = "  ";
     {
@@ -533,20 +609,16 @@ void initialize_project(const fs::path& input_root, const ProjectMetadata& metad
         "    SDL_DestroyRenderer(renderer); SDL_DestroyWindow(window); SDL_Quit();\n"
         "    return sample_failed ? 1 : 0;\n"
         "}\n";
-    const auto scene =
-        "{\n"
-        "  \"schema_version\": 1,\n"
-        "  \"root\": {\n"
-        "    \"type\": \"Node\",\n"
-        "    \"name\": \"Proteus Sample\",\n"
-        "    \"children\": [\n"
-        "      { \"type\": \"Window\", \"name\": \"SDL2 Window\", \"backend\": \"Proteus::proteus-sdl2\" },\n"
-        "      { \"type\": \"Sprite2D\", \"name\": \"Mascot\", \"resource\": \"assets/mascot.png\" },\n"
-        "      { \"type\": \"AudioStreamPlayer\", \"name\": \"Sample Music\", \"resource\": \"assets/sound.wav\" },\n"
-        "      { \"type\": \"Label\", \"name\": \"Platform and Engine\", \"font\": \"assets/DejaVuSans.ttf\" }\n"
-        "    ]\n"
-        "  }\n"
-        "}\n";
+    SceneDocument starterScene;
+    starterScene.root.name = metadata.title;
+    starterScene.root.children.push_back(SceneNode{"Window", "SDL2 Window", {},
+        {{"backend", "Proteus::proteus-sdl2"}}});
+    starterScene.root.children.push_back(SceneNode{"Sprite2D", "Mascot", {},
+        {{"resource", "assets/mascot.png"}}});
+    starterScene.root.children.push_back(SceneNode{"AudioStreamPlayer", "Sample Music", {},
+        {{"resource", "assets/sound.wav"}}});
+    starterScene.root.children.push_back(SceneNode{"Label", "Platform and Engine", {},
+        {{"font", "assets/DejaVuSans.ttf"}}});
 
     std::vector<fs::path> created;
     try {
@@ -569,12 +641,8 @@ void initialize_project(const fs::path& input_root, const ProjectMetadata& metad
             if (!output) throw std::runtime_error("Could not write src/main.cpp");
         }
         created.push_back(root / "src" / "main.cpp");
-        {
-            std::ofstream output(root / "scenes" / "main.scene.json");
-            output << scene;
-            if (!output) throw std::runtime_error("Could not write scenes/main.scene.json");
-        }
-        created.push_back(root / "scenes" / "main.scene.json");
+        save_scene_document(root, metadata.main_scene, starterScene);
+        created.push_back(root / fs::path(metadata.main_scene));
         save_project_metadata(root, metadata);
         created.push_back(project_file(root));
     } catch (...) {
