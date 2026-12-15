@@ -3,6 +3,7 @@
 #include <proteus/types.hpp>
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,8 @@ struct MaterialResource {
     real_t metallic = 1.0f;
     real_t roughness = 1.0f;
     std::string base_color_image;
+    std::string base_color_image_mime_type;
+    std::vector<uint8_t> base_color_image_data;
 };
 
 /** Flattened node reference preserving local transform and parent identity. */
@@ -52,7 +55,8 @@ struct Model {
  *
  * Supported mesh data: triangle primitives, POSITION, NORMAL, TEXCOORD_0,
  * COLOR_0, and indices. Materials expose base-color factor and an external
- * base-color image URI. Embedded images, PBR rendering, animation, skinning,
+ * base-color image URI or embedded image bytes (data URI or buffer view).
+ * PBR rendering, animation, skinning,
  * morph targets, and non-triangle primitives are not supported by this slice.
  */
 bool load(const std::string& path, Model& destination, std::string& error);

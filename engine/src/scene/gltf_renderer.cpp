@@ -202,11 +202,20 @@ SceneGltfRenderer::Asset* SceneGltfRenderer::asset_for(const std::string& path,
 #if PROTEUS_SCENE_GLTF_HAS_IMAGE
     for (std::size_t i = 0; i < asset->model.materials.size(); ++i) {
         const auto& material = asset->model.materials[i];
-        if (material.base_color_image.empty()) continue;
+        if (material.base_color_image.empty() && material.base_color_image_data.empty()) continue;
         ProteusImage image{};
-        if (proteus_image_load(material.base_color_image.c_str(), &image) != 0) {
-            error = std::string("Could not load glTF base-color image '") +
-                material.base_color_image + "': " + proteus_image_error();
+        const int image_result = material.base_color_image_data.empty()
+            ? proteus_image_load(material.base_color_image.c_str(), &image)
+            : proteus_image_load_memory(material.base_color_image_data.data(),
+                material.base_color_image_data.size(), &image);
+        if (image_result != 0) {
+            error = material.base_color_image_data.empty()
+                ? std::string("Could not load glTF base-color image '") +
+                    material.base_color_image + "': " + proteus_image_error()
+                : std::string("Could not decode embedded glTF base-color image") +
+                    (material.base_color_image_mime_type.empty() ? "" :
+                        " (" + material.base_color_image_mime_type + ")") +
+                    ": " + proteus_image_error();
             return nullptr;
         }
         const auto result = proteus_gfx_texture_create_rgba8(device_, image.rgba,
@@ -220,7 +229,7 @@ SceneGltfRenderer::Asset* SceneGltfRenderer::asset_for(const std::string& path,
     }
 #else
     for (const auto& material : asset->model.materials) {
-        if (!material.base_color_image.empty()) {
+        if (!material.base_color_image.empty() || !material.base_color_image_data.empty()) {
             error = "This Engine build has no SDL2_image texture loader for glTF materials";
             return nullptr;
         }

@@ -18,7 +18,10 @@ namespace proteus {
  * Backends without depth testing receive visible mesh instances in
  * far-to-near clip-depth order; this painter fallback is approximate for
  * intersecting geometry and transparency.
- * Skinning, animation, morph targets, embedded images, and lighting are not
+ * Base-color images may be external files or embedded bytes (a data URI or a
+ * glTF buffer view) when SDL2_image is available. Visible directional lights
+ * use a Lambert compatibility model with a fixed ambient floor.
+ * Skinning, animation, morph targets, and metallic-roughness PBR are not
  * implemented. The selected graphics backend reports its own draw limitations.
  */
 class SceneGltfRenderer {

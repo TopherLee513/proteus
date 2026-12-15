@@ -53,8 +53,9 @@ Use `--menu` to run the C++ main-menu sample built from Proteus `Node`,
 `TextureRect`, `AudioStreamPlayer`, and `Button` nodes. It draws the mascot and
 Start/Exit controls, accepts mouse/touch, keyboard, and generic joystick button
 input, plays the bundled WAV through SDL queued audio, and enters the existing
-engine test scene on Start. This exercises the Proteus SDL2 UI layer; it does
-not yet load the Editor's `.scene.json` document at runtime. Console ports must
+engine test scene on Start. When the scene JSON target is built, `--menu` loads
+`scenes/main.scene.json` (or the path given to `--scene`). Without that target
+it builds the same menu from C++ nodes. Console ports must
 still be checked on their emulator or hardware, and controller mappings vary
 by SDL2 fork.
 
@@ -63,16 +64,17 @@ imports `assets/model.gltf` through `Proteus::proteus-gltf` and renders its
 textured triangle through `Proteus::proteus-gfx-sdl2`; arrow keys rotate it.
 The same importer accepts `.glb`, external or embedded buffers, node hierarchy
 and local transforms, triangle/strip/fan primitives, positions, normals,
-`TEXCOORD_0`, `COLOR_0`, indices, metallic-roughness factors, and external
-base-color image paths. CMake pins cgltf v1.15. For offline builds, set
+`TEXCOORD_0`, `COLOR_0`, indices, metallic-roughness factors, external
+base-color image paths, and embedded base-color images (`data:` URI or buffer
+view, capped at 32 MiB). CMake pins cgltf v1.15. For offline builds, set
 `-DPROTEUS_CGLTF_SOURCE_DIR=/path/to/cgltf-v1.15`.
 
-This is a static mesh import slice, not full glTF support. Embedded images,
+This is a static mesh import slice, not full glTF support. Metallic-roughness
 PBR shading, alpha modes, animation, skins, morph targets, Draco/meshopt
 decoding, and unknown required extensions are not implemented. Unsupported
-primitive modes are reported and skipped. The SDL 3D projection bridge still
-uses painter-order sorting without depth buffering or clipping; use simple
-non-intersecting geometry until the renderer gains a depth backend. The OBJ
+primitive modes are reported and skipped. The SDL 3D path clips triangles in
+homogeneous coordinates and then painter-sorts them; it still has no depth
+buffer, so intersecting geometry can draw in the wrong order. The OBJ
 fixture and limited reader remain available with `--model path/to/model.obj`.
 
 ```sh

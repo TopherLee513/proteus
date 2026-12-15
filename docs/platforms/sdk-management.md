@@ -160,7 +160,39 @@ and licensing need review.
 
 For LibXenon, the documented build sequence is `build-xenon-toolchain toolchain`,
 then `libxenon`, and optionally `libs`. Pass the same user-owned `PREFIX` each
-time and point `DEVKITXENON` at it. For nxdk, use a recursive checkout and run
+time and point `DEVKITXENON` at it. Commit `6be28d945d6a26919ec451db62c2b23bda0cd6a4`
+is the reviewed checkout used on this workstation
+(`~/.local/proteus/src/libxenon`). That script runs `sudo apt install` unless
+`FREE60_DOCKER_BUILD=true`, and its GCC configure lines hardcode
+`--with-gmp=/opt/local` and `--with-mpfr=/opt/local`. This machine had GMP
+headers but not MPFR/MPC headers, `gcc-multilib`, or passwordless sudo.
+GMP 6.3.0, MPFR 4.2.1, and MPC 1.3.1 are built from the GNU release tarballs
+into `~/.local/proteus/sdks/xenon-host-libs` and bind-mounted over `/opt/local`
+inside a user namespace for the toolchain build. As of this note, that
+toolchain has not produced `xenon-g++`, and no Proteus sample has been linked
+for `xbox360-libxenon`. Do not treat the profile as usable until that link
+exists. The toolchain downloads binutils 2.32, GCC 16.2.0,
+and newlib 3.1.0 from the URLs in that script; those archives are not digest-locked.
+
+ReXGlue is not an Xbox 360 target compiler. v0.15.0 for Linux amd64 is
+installed at `~/.local/proteus/sdks/rexglue-0.15.0/linux-amd64`, with
+`rexglue` on `~/.local/bin`. The zip SHA256 is
+`d017bc343f212b590623a155c4aceec1e26a05d34e4f8667ae23f47c40425fc9`.
+`rexglue --version` prints 0.15.0. It recompiles an Xbox 360 XEX into C++ that
+runs on the PC, and the binary is GPL-2.0-or-later. Do not link it into the
+MIT Proteus Engine. Compiling a ReXGlue project needs Clang 20 or newer; this
+Ubuntu install has Clang 18 and no `clang-20` package. ReXGlue does not
+produce a libXenon ELF or a retail dashboard title.
+
+BadUpdate is a non-persistent software exploit for dashboard 17559. It does
+not survive power-off, and it is not a Proteus deployment target. The stock
+Xbox 360 dashboard does not list or launch arbitrary homebrew as native games.
+A homebrew menu can run only during that powered-on session, from a separate
+loader, and a libXenon ELF is still not a retail game-library entry. Do not
+write or flash a modified NAND from that session. Proteus does not download,
+package, or invoke that exploit.
+
+For nxdk, use a recursive checkout and run
 its activation script before building a sample:
 
 ```sh

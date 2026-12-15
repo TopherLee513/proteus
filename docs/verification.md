@@ -1764,3 +1764,18 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   `proteus-gui` target rebuilt with light controls. `proteus-scene-gltf`
   compiled for Wii, Wii U, and PS3. These are module compile checks; console
   application links and runtime lighting remain unverified.
+
+## Embedded glTF base-color images (2026-12-15)
+
+- The importer accepts a base-color image as an external URI, a `data:` URI
+  with an explicit MIME type and base64 payload, or a glTF buffer view with a
+  MIME type. Embedded payloads are rejected above 32 MiB. The SDL2_image
+  loader decodes those bytes from memory. Image dimensions that overflow the
+  pixel allocation are rejected.
+- `scene_gltf_render` covers both a `data:` PNG and a buffer-view PNG on the
+  software renderer. Configured `build/gltf-images` with
+  `-DPROTEUS_ENGINE_ENABLE_GLTF=ON` and the fetched host prefix. The full
+  Engine suite passed 23/23, including `scene_gltf_render`, `scene_gltf_depth`,
+  and `scene_json_runtime_load`. This is a Linux software-renderer result.
+  Console compile/link and on-hardware rendering were not rerun for this change.
+  The Editor viewport is still a project-status panel, not a live scene view.

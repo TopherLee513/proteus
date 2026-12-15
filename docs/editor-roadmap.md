@@ -16,7 +16,7 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 
 | Component | Editor responsibility | Current state |
 | --- | --- | --- |
-| Proteus Engine | Runtime libraries, C ABI, SDL2 services, scene/resource loading, rendering backends | `proteus --init` now generates a windowed SDL2 starter with optional mascot/font rendering. Engine scene loading/instantiation and Editor viewport rendering are not implemented. |
+| Proteus Engine | Runtime libraries, C ABI, SDL2 services, scene/resource loading, rendering backends | `proteus --init` generates a windowed SDL2 starter. The Engine loads and instantiates bounded `.scene.json` documents, including 2D UI and static glTF meshes. The Editor viewport is still not a live running preview. |
 | Proteus Toolchain | Select compiler/SDK, isolate target dependencies, configure target build and packaging profile | Existing CMake dispatcher supports Linux, Wii, Wii U, and PS3 evidence. The Editor selects a Workbench SDK profile but does not yet persist project export profiles. |
 | Proteus Manager | Shared manifest, project, SDK, portlib, process, build, and artifact services for CLI and GUI | `proteus --init` copies sample assets and emits a CMake SDL2-window project; manifest load/save/validation and `engine-project-build` are implemented. Discovery/browser, structured project JSON output, and transactional source portlib builds remain open. |
 | Portlibs Manager | Resolve target SDK packages and Proteus-managed recipes | SDK-native roots and inventory exist. Generic recipe planning/build/install is incomplete; the Editor links to existing inventory/catalog operations without claiming recipe builds. |
@@ -71,8 +71,8 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
   diagnostics and an explicit repair action.
 - Provide project file list, metadata inspector, initial scene-tree scaffold,
   SDK/compiler status, build controls, and process output.
-- Keep the viewport visibly unavailable until Engine scene loading and rendering
-  are implemented; do not present a fake running preview.
+- Keep the viewport visibly unavailable until it can show a live Engine preview;
+  do not present a fake running preview. Runtime scene loading already exists.
 - Acceptance: compile the GUI, then exercise create/open/save/reload and repair
   flows interactively on Linux.
 

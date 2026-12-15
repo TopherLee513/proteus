@@ -21,6 +21,91 @@ struct DataDeleter {
 };
 using DataPtr = std::unique_ptr<cgltf_data, DataDeleter>;
 
+constexpr std::size_t max_embedded_image_bytes = 32u * 1024u * 1024u;
+
+int base64_value(unsigned char value) {
+    if (value >= 'A' && value <= 'Z') return value - 'A';
+    if (value >= 'a' && value <= 'z') return value - 'a' + 26;
+    if (value >= '0' && value <= '9') return value - '0' + 52;
+    if (value == '+') return 62;
+    if (value == '/') return 63;
+    return -1;
+}
+
+bool decode_data_image(const char* uri, std::string& mime_type,
+                       std::vector<uint8_t>& bytes, std::string& error) {
+    const std::string value = uri ? uri : "";
+    const auto comma = value.find(',');
+    if (value.rfind("data:", 0) != 0 || comma == std::string::npos) {
+        error = "embedded image data URI is malformed";
+        return false;
+    }
+    const auto metadata = value.substr(5, comma - 5);
+    const auto separator = metadata.find(';');
+    if (separator == std::string::npos || metadata.substr(separator) != ";base64" ||
+        separator == 0) {
+        error = "embedded image must use a MIME type and base64 encoding";
+        return false;
+    }
+    mime_type = metadata.substr(0, separator);
+    const auto encoded = value.size() - comma - 1;
+    if (encoded == 0 || encoded % 4 != 0 || encoded > (max_embedded_image_bytes * 4 / 3 + 4)) {
+        error = "embedded image base64 length is invalid or exceeds 32 MiB";
+        return false;
+    }
+    bytes.clear();
+    bytes.reserve(encoded / 4 * 3);
+    for (std::size_t i = comma + 1; i < value.size(); i += 4) {
+        const int a = base64_value(static_cast<unsigned char>(value[i]));
+        const int b = base64_value(static_cast<unsigned char>(value[i + 1]));
+        const bool pad_c = value[i + 2] == '=';
+        const bool pad_d = value[i + 3] == '=';
+        const int c = pad_c ? 0 : base64_value(static_cast<unsigned char>(value[i + 2]));
+        const int d = pad_d ? 0 : base64_value(static_cast<unsigned char>(value[i + 3]));
+        const bool final = i + 4 == value.size();
+        if (a < 0 || b < 0 || c < 0 || d < 0 || (pad_c && !pad_d) ||
+            ((pad_c || pad_d) && !final)) {
+            error = "embedded image contains invalid base64 data";
+            return false;
+        }
+        const uint32_t packed = (static_cast<uint32_t>(a) << 18) |
+            (static_cast<uint32_t>(b) << 12) | (static_cast<uint32_t>(c) << 6) |
+            static_cast<uint32_t>(d);
+        bytes.push_back(static_cast<uint8_t>((packed >> 16) & 0xff));
+        if (!pad_c) bytes.push_back(static_cast<uint8_t>((packed >> 8) & 0xff));
+        if (!pad_d) bytes.push_back(static_cast<uint8_t>(packed & 0xff));
+        if (bytes.size() > max_embedded_image_bytes) {
+            error = "embedded image exceeds 32 MiB";
+            return false;
+        }
+    }
+    return !bytes.empty();
+}
+
+bool copy_buffer_view_image(const cgltf_image* image, std::string& mime_type,
+                            std::vector<uint8_t>& bytes, std::string& error) {
+    if (!image || !image->buffer_view || !image->buffer_view->buffer ||
+        !image->buffer_view->buffer->data) {
+        error = "embedded image buffer view has no loaded buffer";
+        return false;
+    }
+    const auto* view = image->buffer_view;
+    const auto* buffer = view->buffer;
+    if (view->offset > buffer->size || view->size > buffer->size - view->offset ||
+        view->size == 0 || view->size > max_embedded_image_bytes) {
+        error = "embedded image buffer view is outside its buffer or exceeds 32 MiB";
+        return false;
+    }
+    const auto* source = static_cast<const uint8_t*>(buffer->data) + view->offset;
+    bytes.assign(source, source + view->size);
+    mime_type = image->mime_type ? image->mime_type : "";
+    if (mime_type.empty()) {
+        error = "embedded image buffer view is missing its MIME type";
+        return false;
+    }
+    return true;
+}
+
 #if defined(PROTEUS_GLTF_SDL2_IO)
 cgltf_result read_file(const cgltf_memory_options*, const cgltf_file_options*, const char* path,
                       cgltf_size* size, void** output) {
@@ -293,15 +378,35 @@ static bool load_impl(const std::string& path, Model& destination, std::string& 
                 pbr.base_color_factor[2], pbr.base_color_factor[3]};
             material.metallic = pbr.metallic_factor;
             material.roughness = pbr.roughness_factor;
-            if (pbr.base_color_texture.texture && pbr.base_color_texture.texture->image &&
-                pbr.base_color_texture.texture->image->uri) {
-                std::string resolved;
-                std::string uri_error;
-                if (safe_external_uri(asset_root, pbr.base_color_texture.texture->image->uri, &resolved, uri_error))
+            const auto* image = pbr.base_color_texture.texture
+                ? pbr.base_color_texture.texture->image : nullptr;
+            if (image && image->uri) {
+                if (std::string(image->uri).rfind("data:", 0) == 0) {
+                    std::string image_error;
+                    if (!decode_data_image(image->uri, material.base_color_image_mime_type,
+                            material.base_color_image_data, image_error)) {
+                        error = "material '" + material.name + "' embedded base-color image: " + image_error;
+                        return false;
+                    }
+                } else {
+                    std::string resolved;
+                    std::string uri_error;
+                    if (!safe_external_uri(asset_root, image->uri, &resolved, uri_error)) {
+                        error = "material '" + material.name + "' base-color image: " + uri_error;
+                        return false;
+                    }
                     material.base_color_image = std::move(resolved);
-                else imported.warnings.push_back("material '" + material.name + "' base-color image unavailable: " + uri_error);
-            } else if (pbr.base_color_texture.texture && pbr.base_color_texture.texture->image) {
-                imported.warnings.push_back("material '" + material.name + "' uses an embedded image; image decoding is not implemented");
+                }
+            } else if (image && image->buffer_view) {
+                std::string image_error;
+                if (!copy_buffer_view_image(image, material.base_color_image_mime_type,
+                        material.base_color_image_data, image_error)) {
+                    error = "material '" + material.name + "' embedded base-color image: " + image_error;
+                    return false;
+                }
+            } else if (image) {
+                error = "material '" + material.name + "' base-color image has no URI or buffer view";
+                return false;
             }
         }
         imported.materials.push_back(std::move(material));
