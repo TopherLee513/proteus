@@ -16,6 +16,7 @@
 struct ProteusGfxOpenGL {
     SDL_Window *window = nullptr;
     SDL_GLContext context = nullptr;
+    bool depth_buffer = false;
     GLuint program = 0;
     GLuint vao = 0;
     GLuint vertex_buffer = 0;
@@ -201,6 +202,9 @@ extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_create(
         delete renderer;
         return PROTEUS_GFX_OPENGL_UNSUPPORTED;
     }
+    int depth_bits = 0;
+    if (SDL_GL_GetAttribute(SDL_GL_DEPTH_SIZE, &depth_bits) < 0) depth_bits = 0;
+    renderer->depth_buffer = depth_bits > 0;
     if (!create_program(renderer)) {
         SDL_GL_DeleteContext(renderer->context);
         delete renderer;
@@ -237,6 +241,10 @@ extern "C" ProteusGfxOpenGLResult proteus_gfx_opengl_create(
 } catch (...) {
     SDL_SetError("OpenGL renderer allocation failed");
     return PROTEUS_GFX_OPENGL_RENDER_ERROR;
+}
+
+extern "C" int proteus_gfx_opengl_has_depth_buffer(const ProteusGfxOpenGL *renderer) {
+    return renderer && renderer->depth_buffer ? 1 : 0;
 }
 
 extern "C" void proteus_gfx_opengl_destroy(ProteusGfxOpenGL *renderer) {

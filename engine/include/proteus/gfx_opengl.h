@@ -27,6 +27,8 @@ typedef enum ProteusGfxOpenGLResult {
 ProteusGfxOpenGLResult proteus_gfx_opengl_create(void *sdl_window,
                                                  ProteusGfxOpenGL **renderer_out);
 void proteus_gfx_opengl_destroy(ProteusGfxOpenGL *renderer);
+/** Return nonzero only when the SDL window's actual GL framebuffer has depth bits. */
+int proteus_gfx_opengl_has_depth_buffer(const ProteusGfxOpenGL *renderer);
 
 /** Clear the current color buffer and optional depth buffer. */
 ProteusGfxOpenGLResult proteus_gfx_opengl_clear(ProteusGfxOpenGL *renderer,

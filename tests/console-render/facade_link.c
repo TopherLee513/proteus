@@ -2,6 +2,8 @@
 
 static ProteusGfxResult (*volatile create_device)(void *, ProteusGfxDevice **) =
     proteus_gfx_create_sdl2;
+static ProteusGfxResult (*volatile create_opengl)(void *, ProteusGfxDevice **) =
+    proteus_gfx_create_opengl;
 static ProteusGfxResult (*volatile capabilities)(const ProteusGfxDevice *,
     ProteusGfxCapabilitiesV1 *) = proteus_gfx_get_capabilities_v1;
 static ProteusGfxResult (*volatile clear_color)(ProteusGfxDevice *, const uint8_t *) =
@@ -37,7 +39,7 @@ static ProteusGfxResult (*volatile wait_idle)(ProteusGfxDevice *) = proteus_gfx_
 static void (*volatile destroy_device)(ProteusGfxDevice *) = proteus_gfx_destroy;
 
 int main(void) {
-    return create_device && capabilities && clear_color && draw_2d && draw_3d &&
+    return create_device && create_opengl && capabilities && clear_color && draw_2d && draw_3d &&
         mesh_create_2d && mesh_create_3d && mesh_update_2d && mesh_update_3d &&
         mesh_bytes && draw_mesh_2d && draw_mesh_3d &&
         mesh_destroy && set_blend && present && wait_idle && destroy_device ? 0 : 1;

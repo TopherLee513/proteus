@@ -1028,14 +1028,15 @@ fence; it does not create a surface or present to a window.
 ## Versioned portable graphics facade (2026-12-15)
 
 Added `Proteus::proteus-gfx` and public C header `proteus/gfx.h`. Version 1
-borrows an initialized SDL_Renderer and reports its dimensions and supported
-and unsupported feature masks. It provides RGBA8 texture create/update/destroy,
-clear, selectable source-alpha blending, indexed colored/textured 2D and
-painter-sorted MVP 3D triangle calls, copied/updateable 2D/3D mesh resources
-with CPU byte accounting, and present. Device teardown releases outstanding
-facade textures and meshes. It does not claim depth testing, programmable
-pipelines, or an SDL-level GPU-idle wait; those capability bits are explicitly
-unavailable.
+supports a borrowed SDL_Renderer profile and, when the optional native GL
+renderer is built, an SDL window/OpenGL 3.3 profile. It reports dimensions,
+backend identity, and supported/unsupported features. Both profiles provide
+RGBA8 textures, clear, selectable source-alpha blending, indexed 2D/3D draws,
+copied/updateable 2D/3D mesh resources with CPU byte accounting, and
+presentation. Device teardown releases outstanding facade textures and
+meshes. SDL uses painter sorting and reports depth testing unavailable;
+OpenGL reports depth testing. Neither exposes programmable pipelines or a
+portable GPU-idle wait.
 
 - Native Engine full build and CTest passed 12/12. The new software-renderer
   test checked reported capabilities, rejected a texture used with the wrong
@@ -1043,8 +1044,18 @@ unavailable.
   confirmed source-array edits do not alter copied mesh data, checked memory
   accounting, rendered 2D/3D mesh plus clear/color/texture/blend pixels, and
   confirmed idle-wait reports unsupported.
+- With `PROTEUS_ENGINE_ENABLE_OPENGL=ON`, the full Engine build and CTest passed
+  13/13. The OpenGL facade pixel test verified versioned capabilities, textured
+  mesh output, 3D mesh updates, and depth ordering through the unified API on
+  Mesa's offscreen driver.
 - Installed the package to a clean Linux prefix; a separately configured
   `PROBE=facade` consumer compiled as C and linked against the exported target.
+- Installed the OpenGL-enabled package to a separate prefix; the exported
+  facade C consumer linked with the transitive `OpenGL::GL` dependency.
+- Cross-built the SDL-only facade, installed it into isolated Proteus platform
+  prefixes, then compiled and linked an independent C facade consumer for Wii
+  and Wii U (devkitPPC GCC 16.2.0) and PS3 (PS3Dev PPU GCC 7.2.0). These were
+  compile/link checks; no target binary was executed.
 - Built and installed the full Engine package, then configured and linked an
   independent C-source consumer with the selected SDK toolchain on Wii
   (devkitPPC GCC 16.2.0, 32-bit big-endian PowerPC ELF), Wii U (devkitPPC GCC 16.2.0,

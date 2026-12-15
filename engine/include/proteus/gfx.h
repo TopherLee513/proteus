@@ -20,7 +20,8 @@ typedef enum ProteusGfxResult {
 } ProteusGfxResult;
 
 typedef enum ProteusGfxBackendId {
-    PROTEUS_GFX_BACKEND_ID_SDL2 = 1
+    PROTEUS_GFX_BACKEND_ID_SDL2 = 1,
+    PROTEUS_GFX_BACKEND_ID_OPENGL33 = 2
 } ProteusGfxBackendId;
 
 #define PROTEUS_GFX_CAP_RGBA8_TEXTURES UINT64_C(1)
@@ -54,6 +55,12 @@ typedef enum ProteusGfxBlendMode {
  * the caller retains responsibility for renderer/window lifetime.
  */
 ProteusGfxResult proteus_gfx_create_sdl2(void *sdl_renderer, ProteusGfxDevice **device_out);
+/** Create an OpenGL 3.3 device for an SDL_WINDOW_OPENGL window. The facade
+ * owns the GL context and borrows the window; creation may fail if GL 3.3 core
+ * is unavailable. This constructor exists when the Engine package includes
+ * its optional native OpenGL renderer.
+ */
+ProteusGfxResult proteus_gfx_create_opengl(void *sdl_window, ProteusGfxDevice **device_out);
 void proteus_gfx_destroy(ProteusGfxDevice *device);
 
 /** Fill the versioned capability record for this device. Set struct_size to
