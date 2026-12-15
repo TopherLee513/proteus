@@ -1271,3 +1271,25 @@ no texture/material path in this API.
 - The probes were not run. Matrix convention at runtime, depth-buffer setup,
   clipping, raster output, state restoration, and hardware rendering remain
   unverified.
+
+## GX RGBA8 textures and textured 3D draws (2026-12-15)
+
+Added owned RGBA8 texture resources for the libogc GX adapter. Creation converts
+row-major RGBA pixels (including caller-specified row pitch) into GX's 4x4
+tiled, two-plane RGBA8 storage, repeats edge texels for partial tiles, allocates
+32-byte-aligned memory, flushes the CPU data cache, and initializes clamp
+sampling with nearest or linear filtering. Memory usage is queryable; destruction
+waits for queued GX draws before freeing storage. The indexed 3D draw path binds
+the texture and modulates it by vertex color. It continues to require caller
+matrix and EFB depth setup and clobbers GX state.
+
+- Added host CTest `gx_rgba8_texture_tiling` for 1x1 and non-tile-aligned,
+  row-pitched images, edge padding, channel planes, and invalid pitch/dimensions;
+  it passed in `build/resume-engine`.
+- Rebuilt `proteus_gx_3d_link_probe` for GameCube and Wii with
+  `PROTEUS_ENGINE_BUILD_GX_3D=ON`. devkitPPC GCC/G++ 16.2.0 compiled the tiler
+  integration and linked both PowerPC ELFs.
+- The link probes were not executed. GX texture byte order as sampled by the
+  GPU, filtering, depth setup, matrix behavior, cache visibility during actual
+  rendering, and hardware pixels remain unverified. No target runtime or
+  hardware render was tested.

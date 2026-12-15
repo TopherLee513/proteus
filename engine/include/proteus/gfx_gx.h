@@ -11,8 +11,30 @@ extern "C" {
 /** Return values from the GX fixed-function geometry adapter. */
 typedef enum ProteusGfxGxResult {
     PROTEUS_GFX_GX_OK = 0,
-    PROTEUS_GFX_GX_INVALID_ARGUMENT = 1
+    PROTEUS_GFX_GX_INVALID_ARGUMENT = 1,
+    PROTEUS_GFX_GX_RESOURCE_ERROR = 2
 } ProteusGfxGxResult;
+
+typedef struct ProteusGfxGxTexture ProteusGfxGxTexture;
+
+typedef enum ProteusGfxGxFilter {
+    PROTEUS_GFX_GX_FILTER_NEAREST = 0,
+    PROTEUS_GFX_GX_FILTER_LINEAR = 1
+} ProteusGfxGxFilter;
+
+/** Create an owned GX RGBA8 texture from tightly packed or row-pitched RGBA8
+ * pixels. GX's 4x4 tiled texture layout is generated and data cache is flushed.
+ * Set pitch_bytes to zero for tightly packed rows. Texture storage is 32-byte
+ * aligned; supported dimensions are 1..1024.
+ */
+ProteusGfxGxResult proteus_gfx_gx_texture_create_rgba8(
+    const uint8_t *pixels, uint32_t width, uint32_t height,
+    uint32_t pitch_bytes, ProteusGfxGxFilter filter,
+    ProteusGfxGxTexture **texture_out);
+/** Wait for GX to finish queued draws before releasing texture storage. */
+void proteus_gfx_gx_texture_destroy(ProteusGfxGxTexture *texture);
+ProteusGfxGxResult proteus_gfx_gx_texture_memory_bytes(
+    const ProteusGfxGxTexture *texture, uint64_t *bytes_out);
 
 /** Submit indexed, vertex-colored 2D triangles to the caller's current GX
  * frame. This adapter requires initialized libogc GX state and an open EFB
@@ -40,8 +62,7 @@ ProteusGfxGxResult proteus_gfx_gx_draw_triangles_2d(
  * GX EFB must have a depth buffer configured by the caller. This function
  * clobbers projection/position matrices, viewport, vertex descriptors, color
  * channel, TEV, depth, blend, and cull state; callers must restore state.
- * Vertices and indices are borrowed for the call; UVs are ignored. There is no
- * texture/material support in this adapter yet.
+ * Vertices and indices are borrowed for the call; UVs are ignored.
  */
 ProteusGfxGxResult proteus_gfx_gx_draw_triangles_3d(
     uint32_t framebuffer_width,
@@ -52,6 +73,22 @@ ProteusGfxGxResult proteus_gfx_gx_draw_triangles_3d(
     uint32_t index_count,
     const float position_matrix_row_major[12],
     const float projection_matrix_row_major[16]);
+
+/** Textured variant of the GX fixed-function 3D draw. A Proteus-owned RGBA8 GX
+ * texture is sampled and multiplied by vertex RGBA8 color. UVs must be finite.
+ * The GX state clobber and caller-owned EFB depth requirement match the colored
+ * 3D draw function above. No material lighting or mipmaps are provided.
+ */
+ProteusGfxGxResult proteus_gfx_gx_draw_triangles_3d_textured(
+    uint32_t framebuffer_width,
+    uint32_t framebuffer_height,
+    const ProteusGfxVertex3D *vertices,
+    uint32_t vertex_count,
+    const uint32_t *indices,
+    uint32_t index_count,
+    const float position_matrix_row_major[12],
+    const float projection_matrix_row_major[16],
+    const ProteusGfxGxTexture *texture);
 
 #ifdef __cplusplus
 }
