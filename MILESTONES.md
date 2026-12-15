@@ -226,7 +226,7 @@ See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for p
 - [x] Add the pinned cgltf 1.15 Engine importer, convert static glTF scene meshes/transforms/material references into Proteus-owned data, and connect the bundled textured fixture to the SDL sample (Linux, Wii, Wii U, and PS3 compile/link verified; runtime rendering remains unchecked).
 - [x] Add optional `Proteus::proteus-scene-gltf` rendering for static `MeshInstance3D` scene nodes through `Proteus::gfx`, including cached indexed meshes, external base-color textures, glTF node transforms, and Proteus global transforms. Textured software-renderer output passes on Linux; Wii, Wii U, and PS3 module compile passes; console executable linkage and runtime remain unverified.
 - [x] Refresh the Proteus mascot and wordmark, update the embedded Workbench icon and exported launcher icon asset, and add a short SDL2 startup splash to the sample (Linux, Wii, Wii U, and PS3 compile/link verified; display output remains unchecked).
-- [ ] Add a depth-buffered renderer backend; current SDL painter-order drawing does not provide correct general 3D occlusion.
+- [x] Provide a depth-buffered OpenGL facade profile and verify scene glTF occlusion against the SDL painter-order profile; SDL still lacks depth buffering, and console scene rendering has not yet been validated through a common display pipeline.
 - [ ] Run the imported fixture visually on Linux, then compile/link and run it per target before marking console or Android glTF support.
 - [ ] Add runtime scene loading, resource lifecycle, audio mixing and platform input APIs before treating the sample as a full engine showcase.
 

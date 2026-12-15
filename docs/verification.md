@@ -1632,3 +1632,12 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   scalar rounding and generic diagnostics, and the PS3 compile then passed.
   These are module compile results; no console application link or runtime was
   performed. SDL 3D remains painter-sorted and has no depth buffer.
+- Added `scene_gltf_depth`, an offscreen OpenGL regression test that compares
+  a front-only render with far/near/far overlapping glTF instances and confirms
+  identical pixels. This proves depth occlusion for the OpenGL scene path; it
+  does not add depth to SDL or establish console display behavior.
+- Rebuilt `proteus-scene-gltf` with the installed Wii devkitPPC, Wii U devkitPPC,
+  and PS3 PPU toolchains after the facade documentation/header update. All three
+  module builds passed; CMake reported expected SDK package deprecation and
+  static-library conversion warnings. No console consumer link or runtime was
+  performed by these commands.

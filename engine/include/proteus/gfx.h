@@ -104,8 +104,10 @@ ProteusGfxResult proteus_gfx_clear_rgba8(
 ProteusGfxResult proteus_gfx_set_blend_mode(
     ProteusGfxDevice *device, ProteusGfxBlendMode mode);
 
-/** Submit indexed triangles. A null texture selects vertex colors. The 3D
- * path uses painter ordering and has no depth buffer or geometric clipping.
+/** Submit indexed triangles. A null texture selects vertex colors. Depth
+ * behavior depends on the selected device: SDL uses painter ordering, while
+ * the OpenGL profile depth-tests 3D draws when its framebuffer has depth bits.
+ * Neither profile currently exposes general geometric clipping controls.
  */
 ProteusGfxResult proteus_gfx_draw_triangles_2d(
     ProteusGfxDevice *device, void *texture, const ProteusGfxVertex2D *vertices,
