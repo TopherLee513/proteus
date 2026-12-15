@@ -80,8 +80,9 @@ Wii U GamePad viewport) fail explicitly.
 The testbed's `--menu` loads `scenes/main.scene.json` through the installed
 Engine package when that target is present. `--scene` selects another document
 and `--resource-root` overrides its resource base. Otherwise, the testbed uses
-its C++ menu fallback. Android APK asset loading is not yet integrated with
-this file-based loader.
+its C++ menu fallback. Scene documents are read with SDL_RWops, allowing SDL's
+Android APK asset provider to supply packaged scenes; the Android APK sample
+has not been built here because the NDK workspace lacks an Android SDL2 port.
 
 For SDKs without a JsonCpp package (currently PS3Dev), point the Engine build
 at a reviewed JsonCpp 1.9.6 checkout with

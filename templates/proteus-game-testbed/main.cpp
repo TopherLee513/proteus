@@ -69,6 +69,37 @@ static T* find_scene_node(proteus::Node& node, const char* name) {
 }
 #endif
 
+#if PROTEUS_TESTBED_HAS_SCENE_JSON
+static std::unique_ptr<proteus::Node> load_scene_document(const std::string& path,
+                                                          const std::string& resource_root,
+                                                          std::string& error) {
+    SDL_RWops* stream = SDL_RWFromFile(path.c_str(), "rb");
+    if (!stream) {
+        error = std::string("Cannot open scene document: ") + SDL_GetError();
+        return {};
+    }
+    const Sint64 size = SDL_RWsize(stream);
+    if (size < 0 || size > 16 * 1024 * 1024) {
+        SDL_RWclose(stream);
+        error = "Scene document exceeds the 16 MiB limit or could not be sized";
+        return {};
+    }
+    std::string json(static_cast<size_t>(size), '\0');
+    size_t bytes_read = 0;
+    while (bytes_read < json.size()) {
+        const size_t chunk = SDL_RWread(stream, &json[bytes_read], 1, json.size() - bytes_read);
+        if (!chunk) break;
+        bytes_read += chunk;
+    }
+    const int close_result = SDL_RWclose(stream);
+    if (bytes_read != json.size() || close_result != 0) {
+        error = "Could not read the complete scene document";
+        return {};
+    }
+    return proteus::load_scene_json(json, error, resource_root);
+}
+#endif
+
 static std::string sample_asset(const char *name) {
 #ifdef PROTEUS_TESTBED_ASSET_DIR
     return std::string(PROTEUS_TESTBED_ASSET_DIR) + "/" + name;
@@ -741,13 +772,17 @@ int main(int argc, char **argv) {
     if (options.menu) {
         std::unique_ptr<proteus::Node> root;
 #if PROTEUS_TESTBED_HAS_SCENE_JSON
+#if defined(__ANDROID__)
+        const std::string base;
+#else
         char* base_path = SDL_GetBasePath();
         const std::string base = base_path ? base_path : "";
         if (base_path) SDL_free(base_path);
+#endif
         const std::string scene_path = options.scene ? options.scene : base + "scenes/main.scene.json";
         const std::string resource_root = options.resource_root ? options.resource_root : base;
         std::string scene_error;
-        root = proteus::load_scene_json_file(scene_path, scene_error, resource_root);
+        root = load_scene_document(scene_path, resource_root, scene_error);
         if (!root) {
             fprintf(stderr, "Could not load menu scene '%s': %s\n", scene_path.c_str(), scene_error.c_str());
             failed = 1;

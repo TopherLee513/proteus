@@ -839,3 +839,25 @@ or presentation. GX2 and RSX remain clear-only.
 - This is compile/link evidence only. No target code was run and no GX frame
   was captured; visual correctness, presentation integration, and hardware
   behavior remain unverified.
+
+## Android scene JSON and APK asset reader (2026-12-14)
+
+The testbed scene reader now uses `SDL_RWops` with an explicit 16 MiB bound and
+full-read/close checks instead of `std::ifstream`. On Android, it opens
+`scenes/main.scene.json` relative to the APK asset root; packaged media paths
+remain relative to that root. Desktop builds keep their executable-relative
+scene and resource paths.
+
+- The Proteus Engine core, scene tree, and source-built JsonCpp 1.9.6
+  `proteus-scene-json` archive compiled for Android arm64-v8a with NDK r25b
+  (`android-24`). The installed SDK prefix did not provide JsonCpp, so this
+  used the pinned checkout through `PROTEUS_JSONCPP_SOURCE_DIR`.
+- Installed that Engine package and configured/compiled/linked an independent
+  Android arm64-v8a consumer of `Proteus::proteus-scene-json` without an
+  external JsonCpp CMake package.
+- Rebuilt and ran the Linux menu with SDL dummy drivers; SDL_RWops loaded the
+  scene and the WAV asset for five frames.
+- Android SDL2, the SDL Android Java project, Gradle, and the API 35 platform
+  are missing in this workspace, so the APK template could not be linked or
+  launched. APK asset behavior remains an intended path, not verified runtime
+  evidence.
