@@ -13,11 +13,13 @@ typedef enum ProteusGfxGx2Result {
     PROTEUS_GFX_GX2_INVALID_ARGUMENT = 1,
     PROTEUS_GFX_GX2_INVALID_SHADER_GROUP = 2,
     PROTEUS_GFX_GX2_OUT_OF_MEMORY = 3,
-    PROTEUS_GFX_GX2_RESOURCE_ERROR = 4
+    PROTEUS_GFX_GX2_RESOURCE_ERROR = 4,
+    PROTEUS_GFX_GX2_UNSUPPORTED = 5
 } ProteusGfxGx2Result;
 
 typedef struct ProteusGfxGx2Mesh ProteusGfxGx2Mesh;
 typedef struct ProteusGfxGx2Texture ProteusGfxGx2Texture;
+typedef struct ProteusGfxGx2RenderTarget ProteusGfxGx2RenderTarget;
 
 /** Caller-selected GX2 draw state for color target 0. Scissor is always set.
  * A depth buffer must already be bound and cleared when depth_test is set.
@@ -126,6 +128,29 @@ void proteus_gfx_gx2_texture_destroy(ProteusGfxGx2Texture *texture);
 /** Return the image allocation size used by a GX2 texture. */
 ProteusGfxGx2Result proteus_gfx_gx2_texture_memory_bytes(
     const ProteusGfxGx2Texture *texture, uint32_t *bytes_out);
+
+/** Allocate an RGBA8 GX2 color buffer and a D24S8 depth buffer. The color
+ * image is also exposed as a borrowed texture view for later sampling. This
+ * resource owns its GX2 allocations; destroy it only after the GPU has
+ * finished using it. The API does not take ownership of WHB display buffers.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_render_target_create(
+    uint32_t width, uint32_t height, ProteusGfxGx2RenderTarget **target_out);
+void proteus_gfx_gx2_render_target_destroy(ProteusGfxGx2RenderTarget *target);
+/** Bind the target color/depth surfaces, set matching viewport/scissor, and
+ * clear color plus depth. This changes global GX2 state. Call end before
+ * sampling; then explicitly bind the desired display color/depth buffers.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_render_target_begin(
+    ProteusGfxGx2RenderTarget *target, const float clear_rgba[4]);
+/** Wait for queued draws and invalidate color/texture caches before sampling. */
+ProteusGfxGx2Result proteus_gfx_gx2_render_target_end(
+    ProteusGfxGx2RenderTarget *target);
+/** Borrow the target's texture view. Do not pass it to texture_destroy. */
+ProteusGfxGx2Texture *proteus_gfx_gx2_render_target_texture(
+    ProteusGfxGx2RenderTarget *target);
+uint64_t proteus_gfx_gx2_render_target_memory_bytes(
+    const ProteusGfxGx2RenderTarget *target);
 
 /** Draw a mesh with the prepared textured shader group and RGBA8 texture. */
 ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(

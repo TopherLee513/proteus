@@ -1,6 +1,12 @@
 #include <proteus/gfx_gx2.h>
 
 int main() {
+    const auto render_target_create = &proteus_gfx_gx2_render_target_create;
+    const auto render_target_destroy = &proteus_gfx_gx2_render_target_destroy;
+    const auto render_target_begin = &proteus_gfx_gx2_render_target_begin;
+    const auto render_target_end = &proteus_gfx_gx2_render_target_end;
+    const auto render_target_texture = &proteus_gfx_gx2_render_target_texture;
+    const auto render_target_memory = &proteus_gfx_gx2_render_target_memory_bytes;
     const auto state = proteus_gfx_gx2_set_render_state(nullptr);
     ProteusGfxVertex3D vertices[3]{};
     const uint32_t indices[3] = {0, 1, 2};
@@ -25,7 +31,9 @@ int main() {
     const auto texture_memory = proteus_gfx_gx2_texture_memory_bytes(nullptr, nullptr);
     proteus_gfx_gx2_texture_destroy(nullptr);
     proteus_gfx_gx2_mesh_destroy(nullptr);
-    return static_cast<int>(state) + static_cast<int>(prepare) + static_cast<int>(prepare_textured) +
+    return !(render_target_create && render_target_destroy && render_target_begin &&
+           render_target_end && render_target_texture && render_target_memory) ||
+           static_cast<int>(state) + static_cast<int>(prepare) + static_cast<int>(prepare_textured) +
            static_cast<int>(prepare_mvp) + static_cast<int>(prepare_mvp_textured) +
            static_cast<int>(draw) + static_cast<int>(create) + static_cast<int>(memory) +
            static_cast<int>(draw_mesh) + static_cast<int>(create_texture) +

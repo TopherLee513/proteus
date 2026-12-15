@@ -12,12 +12,14 @@ typedef enum ProteusGfxRsxResult {
     PROTEUS_GFX_RSX_OK = 0,
     PROTEUS_GFX_RSX_INVALID_ARGUMENT = 1,
     PROTEUS_GFX_RSX_OUT_OF_MEMORY = 2,
-    PROTEUS_GFX_RSX_RESOURCE_ERROR = 3
+    PROTEUS_GFX_RSX_RESOURCE_ERROR = 3,
+    PROTEUS_GFX_RSX_UNSUPPORTED = 4
 } ProteusGfxRsxResult;
 
 typedef struct ProteusGfxRsxPipeline ProteusGfxRsxPipeline;
 typedef struct ProteusGfxRsxMesh ProteusGfxRsxMesh;
 typedef struct ProteusGfxRsxTexture ProteusGfxRsxTexture;
+typedef struct ProteusGfxRsxRenderTarget ProteusGfxRsxRenderTarget;
 
 /** Load Proteus' embedded clip-space vertex-color shaders into a caller-owned
  * PSL1GHT RSX context. The context and its display/render surface remain owned
@@ -46,6 +48,27 @@ ProteusGfxRsxResult proteus_gfx_rsx_texture_create_rgba8(
     uint32_t pitch_bytes, ProteusGfxRsxTexture **texture_out);
 void proteus_gfx_rsx_texture_destroy(ProteusGfxRsxTexture *texture);
 uint64_t proteus_gfx_rsx_texture_memory_bytes(const ProteusGfxRsxTexture *texture);
+
+/** Allocate an RSX-local A8R8G8B8 color surface and Z24S8 depth surface. The
+ * render target owns these allocations and exposes the color buffer as a
+ * borrowed sampleable texture. The application still owns display buffers and
+ * must rebind its chosen display surface after rendering to this target.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_render_target_create(
+    uint32_t width, uint32_t height, ProteusGfxRsxRenderTarget **target_out);
+void proteus_gfx_rsx_render_target_destroy(ProteusGfxRsxRenderTarget *target);
+/** Bind the color/depth surface and configure viewport/scissor/depth testing.
+ * Command ordering is preserved in the caller's RSX context; caller must keep
+ * target storage alive until queued GPU reads complete.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin(
+    void *rsx_context, ProteusGfxRsxRenderTarget *target);
+ProteusGfxRsxResult proteus_gfx_rsx_render_target_end(
+    void *rsx_context, ProteusGfxRsxRenderTarget *target);
+ProteusGfxRsxTexture *proteus_gfx_rsx_render_target_texture(
+    ProteusGfxRsxRenderTarget *target);
+uint64_t proteus_gfx_rsx_render_target_memory_bytes(
+    const ProteusGfxRsxRenderTarget *target);
 
 /** Set viewport/scissor (each extent is limited to 4096 pixels) and simple
  * depth/alpha state on the borrowed context. A depth surface must already be

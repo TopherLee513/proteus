@@ -62,3 +62,10 @@ and `bin2s` from `PS3DEV`/`PSL1GHT`, or accepts explicit
 with `-DPROBE=rsx`. The probe references the exported color and textured mesh,
 texture, and state symbols and links a PS3 ELF; it does not create an RSX
 context or perform GPU work.
+
+For the experimental Wii U native renderer, build/install the Engine with
+`PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` and
+`PROTEUS_ENGINE_BUILD_GX2_RENDERER=ON`. Configure this project against the
+installed prefix with `-DPROBE=gx2`; it links the exported color/textured
+geometry and owned render-target APIs into a Wii U ELF. The probe does not load
+shaders, allocate GX2 resources, or execute on hardware.

@@ -1074,3 +1074,40 @@ exposes programmable pipelines or a portable GPU-idle wait.
   lifetime under real drivers, emulator behavior, and hardware output remain
   unverified. SDK CMake configs emitted existing warnings that shared SDL
   component targets are converted to static on these targets.
+
+## GX2 and RSX owned render targets (2026-12-15)
+
+Added backend-owned offscreen target resources alongside the portable facade.
+The GX2 target allocates a tiled RGBA8 color surface, D24S8 depth surface and
+the SDK-reported auxiliary storage; it exposes the color surface through a
+borrowed `ProteusGfxGx2Texture` view. Begin binds and clears both buffers. End
+waits for GX2 draws and invalidates color/texture caches before later sampling.
+The RSX target allocates 64-byte-aligned local A8R8G8B8 and Z24S8 storage,
+builds a `gcmSurface`, and exposes its color surface through a borrowed
+`ProteusGfxRsxTexture` view. It binds the surface and sets viewport/scissor/depth
+state; same-context command ordering and texture-cache invalidation are used
+before later sampling, while caller code must keep allocations alive until GPU
+reads complete. Both report allocation sizes and leave display-surface
+selection with the caller.
+
+- Reconfigured the Wii U Engine build with
+  `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` and
+  `PROTEUS_ENGINE_BUILD_GX2_RENDERER=ON`, then built
+  `proteus_gx2_geometry_link_probe`. WUT headers and libraries compiled and
+  linked the new allocation, binding, sampling-view, and memory-query API with
+  devkitPPC GCC 16.2.0.
+- Reconfigured the PS3 Engine build with
+  `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON` and
+  `PROTEUS_ENGINE_BUILD_RSX_RENDERER=ON`, then built
+  `proteus_rsx_geometry_link_probe`. Local `cgcomp` and `bin2s` compiled and
+  embedded the color and textured shaders; PS3Dev PPU GCC 7.2.0 compiled and
+  linked the owned target API into a 64-bit big-endian PowerPC ELF.
+- Installed each Engine package into its isolated Wii U or PS3 test prefix,
+  then separately configured `tests/console-render` with `PROBE=gx2` or
+  `PROBE=rsx`. Both installed consumers compiled and linked against the
+  exported `Proteus::proteus-gfx-gx2` or `Proteus::proteus-gfx-rsx` target.
+- These are cross compile/link results only. Neither probe was executed. GX2
+  shader loading, buffer state and target display are untested on Wii U;
+  RSX surface binding, rendered pixels, texture-cache visibility, and queued
+  resource retirement are untested on PS3. No emulator or hardware run was
+  performed.

@@ -12,7 +12,15 @@ int main() {
     auto * volatile draw_mesh = &proteus_gfx_rsx_draw_mesh;
     auto * volatile draw_textured = &proteus_gfx_rsx_draw_mesh_textured;
     auto * volatile memory_bytes = &proteus_gfx_rsx_mesh_memory_bytes;
+    auto * volatile render_target_create = &proteus_gfx_rsx_render_target_create;
+    auto * volatile render_target_destroy = &proteus_gfx_rsx_render_target_destroy;
+    auto * volatile render_target_begin = &proteus_gfx_rsx_render_target_begin;
+    auto * volatile render_target_end = &proteus_gfx_rsx_render_target_end;
+    auto * volatile render_target_texture = &proteus_gfx_rsx_render_target_texture;
+    auto * volatile render_target_memory = &proteus_gfx_rsx_render_target_memory_bytes;
     return !pipeline_create || !pipeline_destroy || !mesh_create || !mesh_destroy ||
            !texture_create || !texture_destroy || !texture_memory_bytes || !set_state ||
-           !draw_mesh || !draw_textured || !memory_bytes;
+           !draw_mesh || !draw_textured || !memory_bytes || !render_target_create ||
+           !render_target_destroy || !render_target_begin || !render_target_end ||
+           !render_target_texture || !render_target_memory;
 }

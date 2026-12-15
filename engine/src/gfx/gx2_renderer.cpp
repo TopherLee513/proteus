@@ -2,12 +2,14 @@
 
 #include <gx2/draw.h>
 #include <gx2/enum.h>
+#include <gx2/event.h>
 #include <gx2/mem.h>
 #include <gx2/registers.h>
 #include <gx2/sampler.h>
 #include <gx2/shaders.h>
 #include <gx2/surface.h>
 #include <gx2/texture.h>
+#include <gx2/clear.h>
 #include <gx2r/buffer.h>
 #include <gx2r/draw.h>
 #include <coreinit/memdefaultheap.h>
@@ -29,7 +31,21 @@ struct ProteusGfxGx2Mesh {
 struct ProteusGfxGx2Texture {
     GX2Texture native{};
     GX2Sampler sampler{};
+    bool owns_image = false;
+    bool borrowed_view = false;
 };
+
+struct ProteusGfxGx2RenderTarget {
+    GX2ColorBuffer color{};
+    GX2DepthBuffer depth{};
+    ProteusGfxGx2Texture texture{};
+    uint64_t allocation_bytes = 0;
+    bool active = false;
+};
+
+namespace {
+ProteusGfxGx2RenderTarget *active_render_target = nullptr;
+}
 
 namespace {
 
@@ -245,13 +261,15 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_create_rgba8(
     GX2Invalidate(GX2_INVALIDATE_MODE_CPU_TEXTURE, surface.image, surface.imageSize);
     GX2InitSampler(&texture->sampler, GX2_TEX_CLAMP_MODE_CLAMP,
                    GX2_TEX_XY_FILTER_MODE_LINEAR);
+    texture->owns_image = true;
     *texture_out = texture;
     return PROTEUS_GFX_GX2_OK;
 }
 
 extern "C" void proteus_gfx_gx2_texture_destroy(ProteusGfxGx2Texture *texture) {
-    if (!texture) return;
-    if (texture->native.surface.image) MEMFreeToDefaultHeap(texture->native.surface.image);
+    if (!texture || texture->borrowed_view) return;
+    if (texture->owns_image && texture->native.surface.image)
+        MEMFreeToDefaultHeap(texture->native.surface.image);
     delete texture;
 }
 
@@ -263,6 +281,162 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_memory_bytes(
     }
     *bytes_out = texture->native.surface.imageSize;
     return PROTEUS_GFX_GX2_OK;
+}
+
+namespace {
+void destroy_render_target_allocations(ProteusGfxGx2RenderTarget *target) {
+    if (target->color.aaBuffer) MEMFreeToDefaultHeap(target->color.aaBuffer);
+    if (target->depth.hiZPtr) MEMFreeToDefaultHeap(target->depth.hiZPtr);
+    if (target->depth.surface.image) MEMFreeToDefaultHeap(target->depth.surface.image);
+    if (target->color.surface.image) MEMFreeToDefaultHeap(target->color.surface.image);
+}
+
+bool setup_target_surface(GX2Surface *surface, GX2SurfaceUse use,
+                          GX2SurfaceFormat format, uint32_t width, uint32_t height) {
+    surface->dim = GX2_SURFACE_DIM_TEXTURE_2D;
+    surface->width = width;
+    surface->height = height;
+    surface->depth = 1;
+    surface->mipLevels = 1;
+    surface->format = format;
+    surface->aa = GX2_AA_MODE1X;
+    surface->use = use;
+    surface->tileMode = GX2_TILE_MODE_TILED_2D_THIN1;
+    GX2CalcSurfaceSizeAndAlignment(surface);
+    if (!surface->imageSize || !surface->alignment ||
+        surface->alignment > static_cast<uint32_t>(std::numeric_limits<int32_t>::max()))
+        return false;
+    surface->image = MEMAllocFromDefaultHeapEx(surface->imageSize,
+        static_cast<int32_t>(surface->alignment));
+    if (!surface->image) return false;
+    std::memset(surface->image, 0, surface->imageSize);
+    return true;
+}
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_render_target_create(
+    uint32_t width, uint32_t height, ProteusGfxGx2RenderTarget **target_out) try {
+    if (target_out) *target_out = nullptr;
+    if (!target_out || !width || !height || width > 4096 || height > 4096)
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    auto *target = new (std::nothrow) ProteusGfxGx2RenderTarget;
+    if (!target) return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+    if (!setup_target_surface(&target->color.surface,
+            static_cast<GX2SurfaceUse>(GX2_SURFACE_USE_TEXTURE | GX2_SURFACE_USE_COLOR_BUFFER),
+            GX2_SURFACE_FORMAT_UNORM_R8_G8_B8_A8, width, height) ||
+        !setup_target_surface(&target->depth.surface, GX2_SURFACE_USE_DEPTH_BUFFER,
+            GX2_SURFACE_FORMAT_FLOAT_D24_S8, width, height)) {
+        destroy_render_target_allocations(target);
+        delete target;
+        return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+    }
+    uint32_t aux_alignment = 0;
+    GX2CalcColorBufferAuxInfo(&target->color, &target->color.aaSize, &aux_alignment);
+    if (target->color.aaSize) {
+        if (!aux_alignment || aux_alignment > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+            destroy_render_target_allocations(target);
+            delete target;
+            return PROTEUS_GFX_GX2_RESOURCE_ERROR;
+        }
+        target->color.aaBuffer = MEMAllocFromDefaultHeapEx(target->color.aaSize,
+            static_cast<int32_t>(aux_alignment));
+        if (!target->color.aaBuffer) {
+            destroy_render_target_allocations(target);
+            delete target;
+            return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+        }
+        std::memset(target->color.aaBuffer, 0, target->color.aaSize);
+    }
+    uint32_t hiz_alignment = 0;
+    GX2CalcDepthBufferHiZInfo(&target->depth, &target->depth.hiZSize, &hiz_alignment);
+    if (target->depth.hiZSize) {
+        if (!hiz_alignment || hiz_alignment > static_cast<uint32_t>(std::numeric_limits<int32_t>::max())) {
+            destroy_render_target_allocations(target);
+            delete target;
+            return PROTEUS_GFX_GX2_RESOURCE_ERROR;
+        }
+        target->depth.hiZPtr = MEMAllocFromDefaultHeapEx(target->depth.hiZSize,
+            static_cast<int32_t>(hiz_alignment));
+        if (!target->depth.hiZPtr) {
+            destroy_render_target_allocations(target);
+            delete target;
+            return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+        }
+        std::memset(target->depth.hiZPtr, 0, target->depth.hiZSize);
+    }
+    target->color.viewMip = 0;
+    target->color.viewFirstSlice = 0;
+    target->color.viewNumSlices = 1;
+    target->depth.viewMip = 0;
+    target->depth.viewFirstSlice = 0;
+    target->depth.viewNumSlices = 1;
+    target->depth.depthClear = 1.0f;
+    GX2InitColorBufferRegs(&target->color);
+    GX2InitDepthBufferRegs(&target->depth);
+    GX2InitDepthBufferHiZEnable(&target->depth, target->depth.hiZPtr ? GX2_TRUE : GX2_FALSE);
+    target->texture.native.surface = target->color.surface;
+    target->texture.native.viewFirstMip = 0;
+    target->texture.native.viewNumMips = 1;
+    target->texture.native.viewFirstSlice = 0;
+    target->texture.native.viewNumSlices = 1;
+    target->texture.native.compMap = 0x00010203;
+    GX2InitTextureRegs(&target->texture.native);
+    GX2InitSampler(&target->texture.sampler, GX2_TEX_CLAMP_MODE_CLAMP,
+                   GX2_TEX_XY_FILTER_MODE_LINEAR);
+    target->texture.borrowed_view = true;
+    target->allocation_bytes = static_cast<uint64_t>(target->color.surface.imageSize) +
+        target->depth.surface.imageSize + target->color.aaSize + target->depth.hiZSize;
+    *target_out = target;
+    return PROTEUS_GFX_GX2_OK;
+} catch (...) { return PROTEUS_GFX_GX2_OUT_OF_MEMORY; }
+
+extern "C" void proteus_gfx_gx2_render_target_destroy(ProteusGfxGx2RenderTarget *target) {
+    if (!target || target == active_render_target) return;
+    destroy_render_target_allocations(target);
+    delete target;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_render_target_begin(
+    ProteusGfxGx2RenderTarget *target, const float clear_rgba[4]) {
+    if (!target || !clear_rgba) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    if (active_render_target) return PROTEUS_GFX_GX2_UNSUPPORTED;
+    for (unsigned i = 0; i < 4; ++i)
+        if (!std::isfinite(clear_rgba[i])) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    GX2SetColorBuffer(&target->color, GX2_RENDER_TARGET_0);
+    GX2SetDepthBuffer(&target->depth);
+    GX2SetViewport(0.0f, 0.0f, static_cast<float>(target->color.surface.width),
+        static_cast<float>(target->color.surface.height), 0.0f, 1.0f);
+    GX2SetScissor(0, 0, target->color.surface.width, target->color.surface.height);
+    GX2SetRasterizerClipControlEx(GX2_ENABLE, GX2_ENABLE, GX2_DISABLE);
+    GX2SetDepthOnlyControl(GX2_ENABLE, GX2_ENABLE, GX2_COMPARE_FUNC_LESS);
+    GX2ClearColor(&target->color, clear_rgba[0], clear_rgba[1], clear_rgba[2], clear_rgba[3]);
+    GX2ClearDepthStencilEx(&target->depth, 1.0f, 0, GX2_CLEAR_FLAGS_DEPTH);
+    target->active = true;
+    active_render_target = target;
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_render_target_end(
+    ProteusGfxGx2RenderTarget *target) {
+    if (!target || target != active_render_target || !target->active)
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    GX2DrawDone();
+    GX2Invalidate(static_cast<GX2InvalidateMode>(GX2_INVALIDATE_MODE_COLOR_BUFFER |
+        GX2_INVALIDATE_MODE_TEXTURE), target->color.surface.image,
+        target->color.surface.imageSize);
+    target->active = false;
+    active_render_target = nullptr;
+    return PROTEUS_GFX_GX2_OK;
+}
+
+extern "C" ProteusGfxGx2Texture *proteus_gfx_gx2_render_target_texture(
+    ProteusGfxGx2RenderTarget *target) {
+    return target ? &target->texture : nullptr;
+}
+
+extern "C" uint64_t proteus_gfx_gx2_render_target_memory_bytes(
+    const ProteusGfxGx2RenderTarget *target) {
+    return target ? target->allocation_bytes : 0;
 }
 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_triangles_clip(

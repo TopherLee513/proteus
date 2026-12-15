@@ -1,0 +1,12 @@
+#include <proteus/gfx_gx2.h>
+
+int main() {
+    auto * volatile create_target = &proteus_gfx_gx2_render_target_create;
+    auto * volatile destroy_target = &proteus_gfx_gx2_render_target_destroy;
+    auto * volatile begin_target = &proteus_gfx_gx2_render_target_begin;
+    auto * volatile end_target = &proteus_gfx_gx2_render_target_end;
+    auto * volatile target_texture = &proteus_gfx_gx2_render_target_texture;
+    auto * volatile target_memory = &proteus_gfx_gx2_render_target_memory_bytes;
+    return !create_target || !destroy_target || !begin_target || !end_target ||
+           !target_texture || !target_memory;
+}

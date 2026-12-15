@@ -84,9 +84,11 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add an experimental WUT GX2 indexed clip-space colored/textured-triangle adapter consuming caller-loaded `WHBGfxShaderGroup`, with GX2R-managed meshes, RGBA8 textures, and allocation-size reporting; Wii U compile/link probes pass, with runtime rendering and GPU lifetime unverified.
 - [x] Add opt-in GX2 viewport/scissor, full-Z clip convention, depth test/write, and source-alpha blend state setup for color target 0; WUT compile/link probe passes, state behavior remains unverified on target.
 - [x] Add colored/textured GX2 mesh draw entry points using column-major MVP uniform blocks and two more optional shader pairs; Wii U compile/link probe passes, authentic shader compilation and target transforms remain unverified.
-- [ ] Complete the native GX2 backend; render-target ownership, state restoration, authentic shader compilation/loading, resource lifetime tests, and display validation remain open.
+- [x] Add owned Wii U RGBA8 plus D24S8 GX2 render targets, a borrowed sampleable texture view, bind/clear/end calls, GPU completion/cache invalidation, and memory accounting; WUT target compile/link probe passes.
+- [ ] Complete the native GX2 backend; state restoration, authentic shader compilation/loading, runtime resource lifetime, and display validation remain open.
 - [ ] Establish native shader packaging, resource lifetime tests and memory budgets.
 - [x] Add an experimental PS3 RSX indexed clip-space colored and RGBA8-textured mesh path with SDK `cgcomp` Cg assets, RSX-memory resources, viewport/scissor/depth/blend setup, and an installed package consumer link probe. Target rendering, authentic redistributable shader workflow, state restoration, and GPU lifetime remain unverified.
+- [x] Add owned PS3 RSX A8R8G8B8 plus Z24S8 offscreen targets with a borrowed texture view, context bind/end calls, texture cache invalidation, and memory accounting; PS3 shader generation and target link probe pass. Runtime rendering and queued-resource lifetime remain unverified.
 
 ## M7 — Graphics compatibility
 - [ ] Implement documented OpenGL/GLES subset with explicit unsupported operations.

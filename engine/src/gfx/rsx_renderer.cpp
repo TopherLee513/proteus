@@ -43,7 +43,23 @@ struct ProteusGfxRsxTexture {
     gcmTexture native{};
     void *pixels = nullptr;
     uint64_t allocation_bytes = 0;
+    bool owns_pixels = false;
+    bool borrowed_view = false;
 };
+
+struct ProteusGfxRsxRenderTarget {
+    gcmSurface surface{};
+    ProteusGfxRsxTexture texture{};
+    void *color_pixels = nullptr;
+    void *depth_pixels = nullptr;
+    uint64_t allocation_bytes = 0;
+    bool active = false;
+};
+
+namespace {
+ProteusGfxRsxRenderTarget *active_render_target = nullptr;
+gcmContextData *active_render_target_context = nullptr;
+}
 
 namespace {
 
@@ -238,19 +254,133 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_texture_create_rgba8(
         return PROTEUS_GFX_RSX_RESOURCE_ERROR;
     }
     texture->allocation_bytes = allocation_bytes;
+    texture->owns_pixels = true;
     *texture_out = texture;
     return PROTEUS_GFX_RSX_OK;
 }
 
 extern "C" void proteus_gfx_rsx_texture_destroy(ProteusGfxRsxTexture *texture) {
-    if (!texture) return;
-    if (texture->pixels) rsxFree(texture->pixels);
+    if (!texture || texture->borrowed_view) return;
+    if (texture->owns_pixels && texture->pixels) rsxFree(texture->pixels);
     delete texture;
 }
 
 extern "C" uint64_t proteus_gfx_rsx_texture_memory_bytes(
     const ProteusGfxRsxTexture *texture) {
     return texture ? texture->allocation_bytes : 0;
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_create(
+    uint32_t width, uint32_t height, ProteusGfxRsxRenderTarget **target_out) try {
+    if (target_out) *target_out = nullptr;
+    if (!target_out || !width || !height || width > 4096 || height > 4096)
+        return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    const uint64_t pitch64 = (static_cast<uint64_t>(width) * 4u + 63u) & ~uint64_t(63u);
+    const uint64_t allocation64 = pitch64 * height;
+    if (pitch64 > UINT32_MAX || allocation64 > UINT32_MAX)
+        return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    auto *target = new (std::nothrow) ProteusGfxRsxRenderTarget;
+    if (!target) return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
+    target->color_pixels = rsxMemalign(64, static_cast<std::size_t>(allocation64));
+    target->depth_pixels = rsxMemalign(64, static_cast<std::size_t>(allocation64));
+    if (!target->color_pixels || !target->depth_pixels) {
+        if (target->color_pixels) rsxFree(target->color_pixels);
+        if (target->depth_pixels) rsxFree(target->depth_pixels);
+        delete target;
+        return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
+    }
+    std::memset(target->color_pixels, 0, static_cast<std::size_t>(allocation64));
+    std::memset(target->depth_pixels, 0xff, static_cast<std::size_t>(allocation64));
+    auto &surface = target->surface;
+    surface.type = GCM_SURFACE_TYPE_LINEAR;
+    surface.antiAlias = GCM_SURFACE_CENTER_1;
+    surface.colorFormat = GCM_SURFACE_A8R8G8B8;
+    surface.colorTarget = GCM_SURFACE_TARGET_0;
+    surface.colorLocation[0] = GCM_LOCATION_RSX;
+    surface.depthFormat = GCM_SURFACE_ZETA_Z24S8;
+    surface.depthLocation = GCM_LOCATION_RSX;
+    surface.colorPitch[0] = static_cast<uint32_t>(pitch64);
+    surface.depthPitch = static_cast<uint32_t>(pitch64);
+    surface.width = static_cast<uint16_t>(width);
+    surface.height = static_cast<uint16_t>(height);
+    if (rsxAddressToOffset(target->color_pixels, &surface.colorOffset[0]) != 0 ||
+        rsxAddressToOffset(target->depth_pixels, &surface.depthOffset) != 0) {
+        rsxFree(target->depth_pixels);
+        rsxFree(target->color_pixels);
+        delete target;
+        return PROTEUS_GFX_RSX_RESOURCE_ERROR;
+    }
+    auto &texture = target->texture;
+    texture.pixels = target->color_pixels;
+    texture.allocation_bytes = allocation64;
+    texture.native.format = GCM_TEXTURE_FORMAT_LIN | GCM_TEXTURE_FORMAT_A8R8G8B8;
+    texture.native.mipmap = GCM_FALSE;
+    texture.native.dimension = GCM_TEXTURE_DIMS_2D;
+    texture.native.cubemap = GCM_FALSE;
+    texture.native.remap =
+        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_A_SHIFT) |
+        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_R_SHIFT) |
+        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_G_SHIFT) |
+        (GCM_TEXTURE_REMAP_TYPE_REMAP << GCM_TEXTURE_REMAP_TYPE_B_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_A << GCM_TEXTURE_REMAP_COLOR_A_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_R << GCM_TEXTURE_REMAP_COLOR_R_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_G << GCM_TEXTURE_REMAP_COLOR_G_SHIFT) |
+        (GCM_TEXTURE_REMAP_COLOR_B << GCM_TEXTURE_REMAP_COLOR_B_SHIFT);
+    texture.native.width = static_cast<uint16_t>(width);
+    texture.native.height = static_cast<uint16_t>(height);
+    texture.native.depth = 1;
+    texture.native.location = GCM_LOCATION_RSX;
+    texture.native.pitch = static_cast<uint32_t>(pitch64);
+    texture.native.offset = surface.colorOffset[0];
+    texture.borrowed_view = true;
+    target->allocation_bytes = allocation64 * 2u;
+    *target_out = target;
+    return PROTEUS_GFX_RSX_OK;
+} catch (...) { return PROTEUS_GFX_RSX_OUT_OF_MEMORY; }
+
+extern "C" void proteus_gfx_rsx_render_target_destroy(ProteusGfxRsxRenderTarget *target) {
+    if (!target || target == active_render_target) return;
+    if (target->depth_pixels) rsxFree(target->depth_pixels);
+    if (target->color_pixels) rsxFree(target->color_pixels);
+    delete target;
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin(
+    void *opaque_context, ProteusGfxRsxRenderTarget *target) {
+    if (!opaque_context || !target) return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    if (active_render_target) return PROTEUS_GFX_RSX_UNSUPPORTED;
+    auto *context = static_cast<gcmContextData *>(opaque_context);
+    rsxSetSurface(context, &target->surface);
+    const auto state = proteus_gfx_rsx_set_render_state(context, 0, 0,
+        target->surface.width, target->surface.height, 1, 0);
+    if (state != PROTEUS_GFX_RSX_OK) return state;
+    target->active = true;
+    active_render_target = target;
+    active_render_target_context = context;
+    return PROTEUS_GFX_RSX_OK;
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_end(
+    void *opaque_context, ProteusGfxRsxRenderTarget *target) {
+    if (!opaque_context || !target || target != active_render_target || !target->active ||
+        opaque_context != active_render_target_context)
+        return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    auto *context = static_cast<gcmContextData *>(opaque_context);
+    rsxInvalidateTextureCache(context, GCM_INVALIDATE_TEXTURE);
+    target->active = false;
+    active_render_target = nullptr;
+    active_render_target_context = nullptr;
+    return PROTEUS_GFX_RSX_OK;
+}
+
+extern "C" ProteusGfxRsxTexture *proteus_gfx_rsx_render_target_texture(
+    ProteusGfxRsxRenderTarget *target) {
+    return target ? &target->texture : nullptr;
+}
+
+extern "C" uint64_t proteus_gfx_rsx_render_target_memory_bytes(
+    const ProteusGfxRsxRenderTarget *target) {
+    return target ? target->allocation_bytes : 0;
 }
 
 extern "C" ProteusGfxRsxResult proteus_gfx_rsx_set_render_state(
