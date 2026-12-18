@@ -72,6 +72,10 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Load and render the project's bounded main scene from generated SDL2 app sources when scene JSON, UI, image, and font targets are installed; Linux generated-project smoke run passes. Android/console app execution remains unverified.
 - [x] Route generated-project keyboard, pointer/touch, and SDL controller events into SceneTree through the Engine's shared SDL translator; wire starter Start/Exit button actions. Synthetic SDL translation and SceneTree tests pass, and generated apps compile; full-process event injection and physical console controllers remain unverified.
 - [ ] Validate a controller-operable main menu across target consoles without dropping unsupported resources.
+- [x] Link headless C++17 consumers against devkitPro PowerPC Box2D 2.4.1 and Switch Bullet portlibs; source rebuilds, executable links, runtime tests, and hardware validation remain open. See `docs/engine/physics-ecs-evaluation.md`.
+- [ ] Evaluate upstream Box2D, Bullet, Jolt and ReactPhysics3D source builds with pinned revisions; compare SDK compatibility, feature needs, binary size and memory before selecting optional 2D/3D physics backends.
+- [ ] Evaluate EnTT and Flecs against the C++17 console baseline and Proteus scene-tree serialization; preserve Proteus-owned node identity, hierarchy, and stable component handles regardless of ECS choice.
+- [ ] Add selected physics/ECS recipes as opt-in portlibs with explicit platform allowlists and compile/link evidence; keep runtime builds independent when these features are disabled.
 - [ ] Implement Wii U GamePad viewport rendering and input/audio routing. Runtime scene loading, per-display SceneTree input selection, SDL subtree preview, VPAD sample routing, and GX2 WHBGfx TV/DRC passes now compile/test; native GX2 UI drawing, live hardware input, GamePad speaker routing, and target output validation remain open.
 - [x] Establish Lua as an optional SDK/application dependency and add a PS3 target compile/link probe; runtime integration and bindings remain open.
 
