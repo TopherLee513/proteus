@@ -305,25 +305,31 @@ if(PROTEUS_ENGINE_ENABLE_GLTF)
       message(FATAL_ERROR "PROTEUS_CGLTF_SOURCE_DIR must contain cgltf.h")
     endif()
   else()
-    include(FetchContent)
+    include(ExternalProject)
     if(NOT FETCHCONTENT_BASE_DIR)
       set(FETCHCONTENT_BASE_DIR "${CMAKE_BINARY_DIR}/_deps" CACHE PATH
         "Proteus Engine dependency source/build cache")
     endif()
-    FetchContent_Declare(proteus_cgltf
+    set(_proteus_cgltf_source "${FETCHCONTENT_BASE_DIR}/proteus_cgltf-src")
+    ExternalProject_Add(proteus_cgltf_source
       GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
       GIT_TAG 360db1a95480fe102ae9c69b27c5d101167ff5ba
-      GIT_SHALLOW FALSE)
-    FetchContent_GetProperties(proteus_cgltf)
-    if(NOT proteus_cgltf_POPULATED)
-      FetchContent_Populate(proteus_cgltf)
-    endif()
-    set(_proteus_cgltf_source "${proteus_cgltf_SOURCE_DIR}")
+      GIT_SHALLOW FALSE
+      GIT_PROGRESS TRUE
+      UPDATE_COMMAND ""
+      CONFIGURE_COMMAND ""
+      BUILD_COMMAND ""
+      INSTALL_COMMAND ""
+      LOG_DOWNLOAD TRUE)
+    add_custom_target(proteus-cgltf-fetch DEPENDS proteus_cgltf_source)
   endif()
   proteus_engine_library(proteus-gltf src/gltf/gltf_import.cpp)
   target_compile_features(proteus-gltf PUBLIC cxx_std_17)
   target_include_directories(proteus-gltf PRIVATE "${_proteus_cgltf_source}")
   target_link_libraries(proteus-gltf PUBLIC proteus-engine)
+  if(TARGET proteus-cgltf-fetch)
+    add_dependencies(proteus-gltf proteus-cgltf-fetch)
+  endif()
   install(FILES "${_proteus_cgltf_source}/LICENSE" DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/ProteusEngine RENAME cgltf-LICENSE)
   message(STATUS "Proteus Engine glTF: cgltf 1.15 enabled from ${_proteus_cgltf_source}")
 endif()

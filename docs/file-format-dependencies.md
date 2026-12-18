@@ -49,6 +49,24 @@ pin the upstream revision and hash, build into a temporary prefix, link a
 separate consumer, then publish to that target's managed sysroot. Missing
 optional parsers must not break unrelated builds.
 
+## OpenSceneGraph evaluation
+
+OpenSceneGraph is not being added to the Engine dependency graph. Its project
+site currently identifies OSG 3.6.5 as the stable release. The OpenMW fork is
+based on the OSG 3.6 branch and documents performance changes tuned especially
+for OpenMW animation; those changes are not a general Proteus renderer benefit.
+OSG's scene graph and plugin ecosystem are substantially broader than the
+current renderer facade, and the console targets need GX/GX2/RSX adapters rather
+than an OpenGL desktop context. No Wii U or PS3 OSG build has been attempted.
+
+Revisit OSG only if a concrete need appears for its import or scene traversal
+features. Then first build a minimal, plugin-disabled host and console library
+using target sysroot dependencies, verify the license/notice set for the exact
+fork revision, and link a small independent consumer. Do not make OSG a runtime
+requirement or use the OpenMW fork as a substitute for Proteus's explicit
+graphics backends. Source references: [OSG release status](https://www.openscenegraph.com/)
+and [OpenMW's OSG fork rationale](https://github.com/OpenMW/osg).
+
 ## Per-platform feature decision
 
 Each project import and export should produce a feature requirement set from

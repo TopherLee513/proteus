@@ -102,10 +102,14 @@ that the target platform supports the requested codecs.
 
 The Engine's static glTF 2.0 importer is enabled by default with
 `PROTEUS_ENGINE_ENABLE_GLTF=ON`. CMake pins cgltf to commit
-`360db1a95480fe102ae9c69b27c5d101167ff5ba` (v1.15), stores the checkout in the
-Engine binary directory's `_deps` cache, and installs cgltf's MIT license
-notice with the Engine. Set `PROTEUS_CGLTF_SOURCE_DIR` to a reviewed v1.15
-checkout for offline builds. Toolchain evaluation itself never fetches it.
+`360db1a95480fe102ae9c69b27c5d101167ff5ba` (v1.15) and declares an
+`ExternalProject` source-fetch target in the Engine binary directory's `_deps`
+cache. Configure does not access the network; building `proteus-gltf` fetches
+the pinned source before compiling it. This supports offline configure and
+builds unrelated to glTF. Set `PROTEUS_CGLTF_SOURCE_DIR` to a reviewed v1.15
+checkout to skip fetching for offline glTF builds. The Engine installs
+cgltf's MIT license notice with its package. Toolchain evaluation itself never
+fetches dependencies.
 The importer is implemented in C++ around cgltf's parser and unpack helpers;
 the only C-language code comes from the upstream single-header implementation.
 See the testbed's glTF support notes for the imported core feature subset and

@@ -1779,3 +1779,52 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   and `scene_json_runtime_load`. This is a Linux software-renderer result.
   Console compile/link and on-hardware rendering were not rerun for this change.
   The Editor viewport is still a project-status panel, not a live scene view.
+
+## Engine preset, SDL port, and renderer audit (2026-12-18)
+
+- Added `engine/CMakePresets.json` for every registered toolchain profile.
+  The presets are source-local to `engine/`, identify `PROTEUS_PLATFORM`
+  explicitly, use `cmake/toolchains/Proteus.cmake`, isolate output under
+  `build/engine/<preset>/`, and keep the default Proteus workspace under
+  `build/proteus-workspace/`. `cmake --list-presets` lists all 17 profiles.
+- Wii U: configured with the WUT file discovered from `DEVKITPRO`; devkitPPC
+  GCC/G++ 16.2.0 selected. `ninja -C build/engine/wiiu` completed the Engine
+  default target build with `PROTEUS_ENGINE_ENABLE_GLTF=OFF` and tests/examples
+  off. SDL2 core, image, mixer, TTF, and net wrapper libraries compiled; the
+  GX2 renderer archive and `proteus_gx2_geometry_link_probe.elf` built. SDK
+  configs still emit warnings because they declare shared targets on a static
+  console. No target binary was run.
+- PS3: `PS3DEV` discovery selected PPU GCC/G++ 7.2.0 at
+  `/home/topher/bin/ps3dev/ppu/bin/`; a fresh configure then completed. Its
+  SDL2 CMake config had `/home/runner/work/ps3dev/...` include/library paths;
+  Proteus now relocates missing SDL2 imported target paths to the discovered
+  portlib root while retaining the SDK's static transitive link metadata. The
+  SDK's SDL2 2.0.13 headers do not provide `SDL_Vertex`; the Engine conversion
+  helper now shares the SDL 2.0.18 guard, and `proteus-gfx-sdl2` compiles.
+  `proteus-gfx-rsx` compiled its Cg shader assets and renderer, and
+  `proteus_rsx_geometry_link_probe` linked. The complete Engine default target
+  set built with glTF/tests/examples explicitly disabled. SDL2_image, TTF, and
+  net were absent; SDL2_mixer used raw-library lookup with a warning. No
+  console execution or graphics output was tested.
+- Android: with `ANDROID_NDK_ROOT=/home/topher/bin/android-ndk-r30`, configure
+  selected NDK r30 Clang 21.0.0 for arm64-v8a/API 24. Engine core, action-map,
+  Android sensor adapter, and scene libraries built with glTF/tests/examples
+  off. The selected roots lack Android SDL2 and JSON packages, so this is not
+  an APK or SDL application result.
+- glTF dependency: cgltf 1.15 is pinned to
+  `360db1a95480fe102ae9c69b27c5d101167ff5ba` and fetched by a CMake
+  `ExternalProject` at build time, rather than during toolchain evaluation or
+  configure. A fresh Linux configure succeeded with glTF enabled without
+  network access. Building `proteus-gltf` attempted the download and failed
+  because this environment cannot resolve `github.com`. No cgltf importer
+  compile is claimed in this run.
+- Original Xbox: the new `xbox` engine preset discovered `/home/topher/bin/nxdk`
+  and Clang 18.1.3, but configure's compiler link probe failed: `nxdk-link`
+  invokes `lld`, which is missing from PATH and the installed nxdk tree. No
+  Xbox executable linked. Xbox One remains a separate Windows UWP/GDK
+  feasibility question; see [platform status](platforms/xbox-one.md).
+- Verification commands: from `engine/`, `cmake --fresh --preset wiiu
+  -DPROTEUS_ENGINE_ENABLE_GLTF=OFF`, `cmake --fresh --preset ps3
+  -DPROTEUS_ENGINE_ENABLE_GLTF=OFF`, and `cmake --fresh --preset android-arm64
+  -DPROTEUS_ENGINE_ENABLE_GLTF=OFF`; builds used `ninja -C` on the generated
+  binary directories. No tests in this section executed target code.

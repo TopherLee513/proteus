@@ -26,6 +26,7 @@ bool valid_geometry(const void *renderer, const void *vertices, uint32_t vertex_
     return true;
 }
 
+#if SDL_VERSION_ATLEAST(2, 0, 18)
 SDL_Vertex to_sdl_vertex(float x, float y, float u, float v, const uint8_t rgba[4]) {
     SDL_Vertex result{};
     result.position.x = x;
@@ -35,6 +36,7 @@ SDL_Vertex to_sdl_vertex(float x, float y, float u, float v, const uint8_t rgba[
     result.tex_coord.y = v;
     return result;
 }
+#endif
 
 bool valid_rgba_texture_input(const void *pixels, uint32_t width, uint32_t height, uint32_t pitch_bytes) {
     if (!pixels || !width || !height || width > static_cast<uint32_t>(INT32_MAX) ||

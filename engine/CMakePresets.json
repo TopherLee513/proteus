@@ -1,0 +1,188 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "engine-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../build/engine/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_INSTALL_LIBDIR": "lib",
+        "PROTEUS_WORKSPACE": "${sourceDir}/../build/proteus-workspace",
+        "BUILD_SHARED_LIBS": false,
+        "PROTEUS_ENGINE_BUILD_TESTS": false,
+        "PROTEUS_ENGINE_BUILD_EXAMPLES": false,
+        "PROTEUS_ENGINE_BUILD_SDL2_TESTS": false,
+        "PROTEUS_ENGINE_ENABLE_OPENGL": false
+      }
+    },
+    {
+      "name": "linux",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "linux",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "android-arm64",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "android",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-24",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "gamecube",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "gamecube",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake",
+        "PROTEUS_ENGINE_BUILD_NATIVE_CLEAR": true,
+        "PROTEUS_ENGINE_BUILD_GX_2D": true,
+        "PROTEUS_ENGINE_BUILD_GX_3D": true
+      }
+    },
+    {
+      "name": "wii",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "wii",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake",
+        "PROTEUS_ENGINE_BUILD_NATIVE_CLEAR": true,
+        "PROTEUS_ENGINE_BUILD_GX_2D": true,
+        "PROTEUS_ENGINE_BUILD_GX_3D": true
+      }
+    },
+    {
+      "name": "wiiu",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "wiiu",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake",
+        "PROTEUS_ENGINE_BUILD_NATIVE_CLEAR": true,
+        "PROTEUS_ENGINE_BUILD_GX2_RENDERER": true
+      }
+    },
+    {
+      "name": "ps3",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "ps3",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake",
+        "PROTEUS_ENGINE_BUILD_NATIVE_CLEAR": true,
+        "PROTEUS_ENGINE_BUILD_RSX_RENDERER": true
+      }
+    },
+    {
+      "name": "xbox",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "xbox",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "xbox360-libxenon",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "xbox360-libxenon",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "xbox360-xsdk",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "xbox360-xsdk",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "ps4",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "ps4",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "psp",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "psp",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "vita",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "vita",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "switch",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "switch",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "3ds",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "3ds",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "ps2",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "ps2",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "dreamcast",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "dreamcast",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    },
+    {
+      "name": "windows",
+      "inherits": "engine-base",
+      "cacheVariables": {
+        "PROTEUS_PLATFORM": "windows",
+        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/../cmake/toolchains/Proteus.cmake"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux", "configurePreset": "linux", "jobs": 2 },
+    { "name": "android-arm64", "configurePreset": "android-arm64", "jobs": 2 },
+    { "name": "gamecube", "configurePreset": "gamecube", "jobs": 2 },
+    { "name": "wii", "configurePreset": "wii", "jobs": 2 },
+    { "name": "wiiu", "configurePreset": "wiiu", "jobs": 2 },
+    { "name": "ps3", "configurePreset": "ps3", "jobs": 2 },
+    { "name": "xbox", "configurePreset": "xbox", "jobs": 2 },
+    { "name": "xbox360-libxenon", "configurePreset": "xbox360-libxenon", "jobs": 2 },
+    { "name": "xbox360-xsdk", "configurePreset": "xbox360-xsdk", "jobs": 2 },
+    { "name": "ps4", "configurePreset": "ps4", "jobs": 2 },
+    { "name": "psp", "configurePreset": "psp", "jobs": 2 },
+    { "name": "vita", "configurePreset": "vita", "jobs": 2 },
+    { "name": "switch", "configurePreset": "switch", "jobs": 2 },
+    { "name": "3ds", "configurePreset": "3ds", "jobs": 2 },
+    { "name": "ps2", "configurePreset": "ps2", "jobs": 2 },
+    { "name": "dreamcast", "configurePreset": "dreamcast", "jobs": 2 },
+    { "name": "windows", "configurePreset": "windows", "jobs": 2 }
+  ]
+}

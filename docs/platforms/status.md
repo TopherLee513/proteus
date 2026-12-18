@@ -8,8 +8,49 @@
 | PS3 | PS3Dev PPU GCC 7.2.0 and SDL2 2.0.22. Engine, testbed, and native `io/pad.h` input adapter plus C ABI probe compile/link as 64-bit big-endian PowerPC ELF. cellPad reports mapped buttons, normalized sticks, raw pressure/SIXAXIS values, device capabilities, mode controls, and capability-checked rumble; all controller behavior remains unverified. The portable graphics facade and installed independent consumer compile/link as 64-bit big-endian PowerPC ELF. The optional runtime scene JSON target builds the pinned JsonCpp 1.9.6 source checkout with a local GCC 7.2 `snprintf` compatibility include; the installed package consumer links without requiring a JsonCpp SDK package. Experimental RSX indexed clip-space color and RGBA8-textured mesh adapter, four SDK-compiled Cg shader assets, texture upload path, and independent installed-package consumer compile/link. No target rendering, execution, or PKG build. The prebuilt SDK Lua 5.4.5 archive still fails linking due duplicate object definitions. SDK SDL2 config warns its shared target is converted to static. |
 | GameCube | devkitPPC GCC 16.2.0. Native libogc PAD adapter and C ABI probe compile/link as a 32-bit big-endian PowerPC ELF. GX native clear adapter, fixed-function colored/textured 2D triangles (textured path uses source-alpha blending) and caller-matrix colored/textured 3D triangle adapters and linked consumer probes, SDL2 geometry bridge, and independent consumers compile/link as 32-bit big-endian PowerPC ELFs. Host CTest covers GX RGBA8 tiling and padded rows. Proteus-built Lua 5.4.9 archive and independent C++ consumer compile/link. Game runtime, controller behavior, GX rendered output, packaging, and hardware execution remain unverified. |
 | Xbox (nxdk) | Lua 5.4.9 C sources compile into `liblua.lib`; the independent C++ consumer compiles. Final link is blocked because `nxdk-link` cannot find `lld`. No executable link or runtime support is claimed. |
+| Xbox One | No Proteus toolchain or build preset. The original Xbox nxdk profile does not target Xbox One. See [Xbox One feasibility](xbox-one.md); only a Windows-hosted Developer Mode/GDK workflow is a possible next investigation, and no Xbox One build or test has been performed. |
 | Android | NDK r25b and its CMake toolchain are present. A fresh configure using only `ANDROID_NDK_ROOT` resolved the NDK toolchain, selected Clang 14.0.6 for arm64-v8a / API 24, and compiled the Engine, scene, and NDK accelerometer/gyroscope adapter libraries. The manager's SDK discovery fixture also passes for `ANDROID_NDK_ROOT` and `ANDROID_NDK_HOME`. Separate earlier probes compiled scene JSON/JsonCpp 1.9.6. The testbed reads scene files through SDL_RWops for APK asset support and the Linux menu path passes; SDL2 and its Android project are not available in this workspace, so Android SDL-backed application/APK linking and execution remain unverified. Sensor delivery has not been tested on device or emulator. This host also lacks Gradle and Android SDK platform 35. |
 | Switch, 3DS, PSP, Vita, PS2, PS4, Dreamcast, Xbox 360, Windows | Experimental wrappers. Target compilation and linking are unverified in the publication audit. |
+
+## Engine preset and renderer probe update (2026-12-18)
+
+- Engine presets are in `engine/CMakePresets.json`, separate from root Manager
+  presets. They dispatch through `cmake/toolchains/Proteus.cmake`, use explicit
+  target IDs, separate output directories, and a build-local Proteus workspace.
+- Wii U configure resolved `/opt/devkitpro/cmake/WiiU.cmake`, selected
+  devkitPPC GCC/G++ 16.2.0, found the WUT VPAD adapter and devkitPro portlibs,
+  and generated the GX2 renderer build. The complete Engine default target set
+  built with glTF/tests/examples explicitly disabled, including SDL2 image,
+  mixer, TTF and net wrapper libraries. `proteus_gx2_geometry_link_probe.elf`
+  linked. Hardware pixels are not verified.
+- PS3 configure selected `/home/topher/bin/ps3dev/ppu/bin/powerpc64-ps3-elf-gcc`
+  and `...-g++` (GCC 7.2.0). The RSX renderer build compiled Cg shader assets,
+  compiled `rsx_renderer.cpp`, archived `proteus-gfx-rsx`, and linked
+  `proteus_rsx_geometry_link_probe`.
+- The first PS3 configure failure was the SDL2 SDK config's embedded CI include
+  path (`/home/runner/work/ps3dev/...`), not the PPU compiler. Proteus's SDL2
+  module now relocates imported SDL2 target include and library paths against
+  the selected SDK portlib prefix while retaining transitive link metadata. The
+  PS3 configure then generated successfully. SDK SDL2_image/ttf/net packages
+  were not found, and SDL2_mixer fell back to raw-library lookup with a warning;
+  those media features therefore are not validated by this probe.
+- Android arm64 configured through `ANDROID_NDK_ROOT` and built the native
+  Engine, action-map, Android sensor and scene libraries with NDK r30 / Clang
+  21.0.0. SDL2 and the format/media ports are absent from the selected Android
+  roots, so this did not build an SDL-backed app or APK.
+- Linux preset parsing and configure succeed with glTF enabled without a
+  network request. Building `proteus-gltf` triggers the pinned cgltf 1.15
+  source download as a build target; that download failed because DNS for
+  `github.com` is unavailable here. `PROTEUS_CGLTF_SOURCE_DIR` bypasses this
+  fetch for an existing reviewed checkout.
+- The PS3 SDL headers in this SDK report version 2.0.13 and do not define
+  `SDL_Vertex`/`SDL_RenderGeometry`. The SDL geometry conversion helper is now
+  inside the same 2.0.18 compile guard as the API calls. The PS3 SDL2 renderer
+  library then compiles; older SDL2 reports indexed geometry unsupported at
+  runtime through the existing compatibility branch.
+- No GX2 or RSX binaries were run. The existing `docs/verification.md` entries
+  continue to record earlier broader platform consumer evidence; this update
+  only adds the commands and evidence above.
 
 The Wii U GX2 adapter now exposes separate WHBGfx TV and GamePad display
 passes with surface-size queries, color/depth binding and clearing, scan-buffer
