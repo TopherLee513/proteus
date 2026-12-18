@@ -83,6 +83,18 @@ OpenMW script compatibility: [OpenMW's current scripting docs](https://openmw.re
 describe a Lua 5.1-based language with extensions, while this manifest pins
 Lua 5.4.9.
 
+## Physics and ECS candidates
+
+Physics remains optional and is not yet wired into the runtime. The catalog
+tracks Box2D 2.4.1 (MIT) and Bullet 2.88 (zlib) as initial candidates. The
+reproducible probes in `tests/portlib-probes/` compile and relocatably link
+consumers against installed devkitPro PowerPC Box2D and Switch Bullet
+portlibs. They do not rebuild upstream sources, create runnable binaries, or
+prove Wii/GameCube/Switch runtime behavior. No candidate is required to build
+Proteus Engine. See
+[`physics-ecs-evaluation.md`](engine/physics-ecs-evaluation.md) for evidence
+and the staged source-build, memory, runtime, and ECS evaluation plan.
+
 Proteus supplies `FindFFmpeg.cmake` for FFmpeg builds that do not install a
 CMake package config. It supports `avcodec`, `avformat`, `avutil`, `avdevice`,
 `avfilter`, `swresample`, `swscale`, and `postproc` components. For example:

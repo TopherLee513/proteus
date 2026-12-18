@@ -33,8 +33,8 @@ The official Box2D documentation describes a portable C17 library under MIT. Bul
 
 ## Current evidence
 
-- **Box2D 2.4.1 / devkitPro PowerPC portlibs:** compiled a small C++17 consumer against the installed `ppc` headers and relocatably linked it with `libbox2d.a` using `powerpc-eabi-g++`. This is compile/link evidence for the SDK-provided Wii/GameCube PowerPC port, not a source rebuild, final executable, or hardware test.
-- **Bullet / devkitPro Switch portlibs:** compiled a headless C++17 `btDiscreteDynamicsWorld` consumer and relocatably linked it with the installed Bullet Dynamics, Collision, and LinearMath archives using `aarch64-none-elf-g++`. This is SDK package consumer evidence only; it does not establish Proteus integration, runtime correctness, or hardware support.
+- **Box2D 2.4.1 / devkitPro PowerPC portlibs:** `tests/portlib-probes/run-consumer-probe.sh ppc-box2d` compiled a small C++17 consumer against the installed `ppc` headers and relocatably linked it with `libbox2d.a` using `powerpc-eabi-g++`. This is compile/link evidence for the installed PowerPC port, not a source rebuild, final executable, or hardware test.
+- **Bullet 2.88 / devkitPro Switch portlibs:** `tests/portlib-probes/run-consumer-probe.sh switch-bullet` compiled a headless C++17 `btDiscreteDynamicsWorld` consumer and relocatably linked it with the installed Bullet Dynamics, Collision, and LinearMath archives using `aarch64-none-elf-g++`. This is SDK package consumer evidence only; it does not establish Proteus integration, runtime correctness, or hardware support.
 - **Wii U, PS3, original Xbox:** this SDK inventory did not expose these candidates in their active target prefixes. No source fetch/build was performed; network fetches are currently unavailable in this environment.
 - **Flecs, EnTT, Jolt, ReactPhysics3D:** not yet compiled. No ECS has been selected, and no physics library has been wired into Engine.
 

@@ -2,6 +2,66 @@
   "version": 1,
   "libraries": [
     {
+      "id": "box2d",
+      "name": "Box2D",
+      "license": "MIT",
+      "summary": "Optional 2D rigid-body physics candidate. A C++17 consumer compiles and relocatably links against the installed devkitPro PowerPC Box2D 2.4.1 archive; upstream source rebuilds and runtime validation are still open.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "Erin Catto",
+        "url": "https://github.com/erincatto/box2d.git",
+        "revision": "v2.4.1"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro community portlibs",
+          "url": "https://github.com/extremscorner/pacman-packages.git",
+          "path": "ppc-box2d",
+          "revision": "2.4.1-2",
+          "package": "ppc-box2d"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro community portlibs",
+          "url": "https://github.com/extremscorner/pacman-packages.git",
+          "path": "ppc-box2d",
+          "revision": "2.4.1-2",
+          "package": "ppc-box2d"
+        }
+      ]
+    },
+    {
+      "id": "bullet",
+      "name": "Bullet Physics",
+      "license": "Zlib",
+      "summary": "Optional 3D rigid-body/collision candidate. A headless C++17 consumer compiles and relocatably links against the installed devkitPro Switch Bullet 2.88 archives; upstream source rebuilds and runtime validation are still open.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "Bullet Physics",
+        "url": "https://github.com/bulletphysics/bullet3.git",
+        "revision": "2.88"
+      },
+      "ports": [
+        {
+          "platform": "switch",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "switch/bulletphysics",
+          "revision": "2.88-3",
+          "package": "switch-bulletphysics"
+        }
+      ]
+    },
+    {
       "id": "sdl2",
       "name": "SDL2",
       "license": "Zlib",
