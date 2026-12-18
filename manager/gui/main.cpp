@@ -77,6 +77,8 @@ void red_theme() {
     colors[ImGuiCol_Button] = ImVec4(.30f, .08f, .09f, 1.f);
     colors[ImGuiCol_ButtonHovered] = ImVec4(.55f, .12f, .13f, 1.f);
     colors[ImGuiCol_ButtonActive] = ImVec4(.72f, .17f, .16f, 1.f);
+    colors[ImGuiCol_FrameBgHovered] = ImVec4(.26f, .11f, .12f, 1.f);
+    colors[ImGuiCol_FrameBgActive] = ImVec4(.34f, .12f, .13f, 1.f);
     colors[ImGuiCol_Header] = ImVec4(.36f, .09f, .11f, 1.f);
     colors[ImGuiCol_HeaderHovered] = ImVec4(.57f, .14f, .15f, 1.f);
     colors[ImGuiCol_HeaderActive] = ImVec4(.72f, .17f, .16f, 1.f);
@@ -89,12 +91,78 @@ void red_theme() {
     colors[ImGuiCol_TabUnfocused] = ImVec4(.17f, .06f, .07f, 1.f);
     colors[ImGuiCol_TabUnfocusedActive] = ImVec4(.31f, .09f, .10f, 1.f);
     colors[ImGuiCol_TitleBgActive] = ImVec4(.32f, .07f, .08f, 1.f);
+    colors[ImGuiCol_NavHighlight] = ImVec4(1.f, .34f, .27f, 1.f);
+    colors[ImGuiCol_ResizeGrip] = ImVec4(.58f, .14f, .15f, .55f);
+    colors[ImGuiCol_ResizeGripHovered] = ImVec4(.82f, .22f, .19f, .78f);
+    colors[ImGuiCol_ResizeGripActive] = ImVec4(1.f, .34f, .27f, 1.f);
+    colors[ImGuiCol_TextSelectedBg] = ImVec4(.55f, .14f, .16f, .62f);
     style.WindowPadding = ImVec2(10.f, 9.f);
     style.FramePadding = ImVec2(7.f, 5.f);
     style.ItemSpacing = ImVec2(8.f, 7.f);
     style.WindowRounding = 5.f;
+    style.WindowBorderSize = 1.f;
     style.FrameRounding = 3.f;
     style.ScrollbarRounding = 4.f;
+    style.GrabMinSize = 12.f;
+}
+
+enum class ToolIcon { Add, Save, Up, Down, Indent, Outdent, Build, Run, Export };
+
+bool icon_tool_button(const char* id, const char* tooltip, ToolIcon icon, float width = 30.f) {
+    ImGui::PushID(id);
+    const bool clicked = ImGui::Button("##tool", ImVec2(width, ImGui::GetFrameHeight()));
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    const ImVec2 c((min.x + max.x) * .5f, (min.y + max.y) * .5f);
+    const float s = 6.f;
+    const ImU32 color = ImGui::GetColorU32(ImGuiCol_Text);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const auto line = [&](ImVec2 a, ImVec2 b) { draw->AddLine(a, b, color, 1.8f); };
+    switch (icon) {
+    case ToolIcon::Add:
+        line(ImVec2(c.x - s, c.y), ImVec2(c.x + s, c.y));
+        line(ImVec2(c.x, c.y - s), ImVec2(c.x, c.y + s));
+        break;
+    case ToolIcon::Save:
+        draw->AddRect(ImVec2(c.x - s, c.y - s), ImVec2(c.x + s, c.y + s), color, 1.f, 0, 1.6f);
+        line(ImVec2(c.x - 3.f, c.y - s), ImVec2(c.x - 3.f, c.y - 1.f));
+        line(ImVec2(c.x + 3.f, c.y - s), ImVec2(c.x + 3.f, c.y - 1.f));
+        draw->AddRect(ImVec2(c.x - 3.f, c.y + 1.f), ImVec2(c.x + 3.f, c.y + s), color, 0.f, 0, 1.4f);
+        break;
+    case ToolIcon::Up:
+    case ToolIcon::Down: {
+        const float d = icon == ToolIcon::Up ? -1.f : 1.f;
+        const float head_y = c.y + d * s;
+        line(ImVec2(c.x, c.y - d * s), ImVec2(c.x, head_y));
+        line(ImVec2(c.x, head_y), ImVec2(c.x - 4.f, head_y - d * 3.f));
+        line(ImVec2(c.x, head_y), ImVec2(c.x + 4.f, head_y - d * 3.f));
+        break;
+    }
+    case ToolIcon::Indent:
+    case ToolIcon::Outdent: {
+        const float d = icon == ToolIcon::Indent ? 1.f : -1.f;
+        line(ImVec2(c.x - 6.f, c.y - 4.f), ImVec2(c.x + 6.f, c.y - 4.f));
+        line(ImVec2(c.x - 6.f, c.y + 4.f), ImVec2(c.x + 6.f, c.y + 4.f));
+        line(ImVec2(c.x + d * 5.f, c.y), ImVec2(c.x - d * 3.f, c.y));
+        line(ImVec2(c.x - d * 3.f, c.y), ImVec2(c.x - d * .5f, c.y - 3.f));
+        line(ImVec2(c.x - d * 3.f, c.y), ImVec2(c.x - d * .5f, c.y + 3.f));
+        break;
+    }
+    case ToolIcon::Build:
+    case ToolIcon::Run:
+        draw->AddTriangleFilled(ImVec2(c.x - 4.f, c.y - 6.f), ImVec2(c.x + 6.f, c.y),
+                                ImVec2(c.x - 4.f, c.y + 6.f), color);
+        break;
+    case ToolIcon::Export:
+        draw->AddRect(ImVec2(c.x - 6.f, c.y - 1.f), ImVec2(c.x + 5.f, c.y + 6.f), color, 0.f, 0, 1.5f);
+        line(ImVec2(c.x, c.y + 2.f), ImVec2(c.x, c.y - 6.f));
+        line(ImVec2(c.x, c.y - 6.f), ImVec2(c.x - 3.f, c.y - 3.f));
+        line(ImVec2(c.x, c.y - 6.f), ImVec2(c.x + 3.f, c.y - 3.f));
+        break;
+    }
+    if (ImGui::IsItemHovered() || ImGui::IsItemFocused()) ImGui::SetTooltip("%s", tooltip);
+    ImGui::PopID();
+    return clicked;
 }
 
 std::string profile_key(const Profile& profile) {
@@ -307,6 +375,19 @@ int main() {
         sceneEditedThisFrame = true;
         sceneRecoveryPending = true;
     };
+    auto saveScene = [&]() {
+        if (!projectLoaded || !sceneError.empty() || !sceneDirty) return;
+        try {
+            save_scene_document(projectRoot, metadata.main_scene, activeScene);
+            clear_scene_recovery(sceneRecoveryFile);
+            sceneRecoveryError.clear();
+            sceneRequiresMigrationSave = false;
+            savedScene = activeScene;
+            sceneDirty = false;
+            sceneRecoveryPending = false;
+            status = "Scene saved";
+        } catch (const std::exception& error) { status = error.what(); }
+    };
     auto launch = [&](std::string action, std::string targetPlatform = {}, std::string buildName = {}) {
         if (task.valid()) return;
         Profile operationProfile = targetPlatform.empty() || targetPlatform == profile.platform
@@ -383,6 +464,7 @@ int main() {
             !ImGui::GetIO().WantTextInput) {
             if (ImGui::IsKeyPressed(ImGuiKey_Z, false)) undoScene();
             else if (ImGui::IsKeyPressed(ImGuiKey_Y, false)) redoScene();
+            else if (ImGui::IsKeyPressed(ImGuiKey_S, false)) saveScene();
         }
 
         const bool compilerVerified = verifiedProfile == profile_key(profile) && !verifiedProfile.empty();
@@ -466,16 +548,7 @@ int main() {
                     showNewScene = true;
                 }
                 if (ImGui::MenuItem("Save Scene", nullptr, false, projectLoaded && sceneDirty)) {
-                    try {
-                        save_scene_document(projectRoot, metadata.main_scene, activeScene);
-                        clear_scene_recovery(sceneRecoveryFile);
-                        sceneRecoveryError.clear();
-                        sceneRequiresMigrationSave = false;
-                        savedScene = activeScene;
-                        sceneDirty = false;
-                        sceneRecoveryPending = false;
-                        status = "Scene saved: " + metadata.main_scene;
-                    } catch (const std::exception& error) { status = error.what(); }
+                    saveScene();
                 }
                 if (!sceneRecoveryError.empty() &&
                     ImGui::MenuItem("Delete Unreadable Recovery Snapshot")) {
@@ -922,7 +995,7 @@ int main() {
                             ImGui::TextColored(ImVec4(1.f, .65f, .25f, 1.f),
                                 "Scene recovery could not be read: %s", sceneRecoveryError.c_str());
                         ImGui::BeginDisabled(!sceneError.empty());
-                        if (ImGui::SmallButton("Add Child")) {
+                        if (icon_tool_button("scene-add", "Add child node", ToolIcon::Add)) {
                             auto* parent = scene_node_at(activeScene, selectedNodePath);
                             if (parent) {
                                 const char* type = parent->type == "Control" ? "Control" :
@@ -935,18 +1008,9 @@ int main() {
                             }
                         }
                         ImGui::SameLine();
-                        if (ImGui::SmallButton("Save") && sceneDirty) {
-                            try {
-                                save_scene_document(projectRoot, metadata.main_scene, activeScene);
-                                clear_scene_recovery(sceneRecoveryFile);
-                                sceneRecoveryError.clear();
-                                sceneRequiresMigrationSave = false;
-                                savedScene = activeScene;
-                                sceneDirty = false;
-                                sceneRecoveryPending = false;
-                                status = "Scene saved";
-                            } catch (const std::exception& error) { status = error.what(); }
-                        }
+                        ImGui::BeginDisabled(!sceneDirty);
+                        if (icon_tool_button("scene-save", "Save scene (Ctrl+S)", ToolIcon::Save)) saveScene();
+                        ImGui::EndDisabled();
                         ImGui::Separator();
                         std::vector<std::size_t> nodePath;
                         auto drawNode = [&](auto&& self, SceneNode& node, std::vector<std::size_t>& path) -> void {
@@ -1008,7 +1072,7 @@ int main() {
                     if (engineInstalled) ImGui::TextColored(ImVec4(.48f, .88f, .56f, 1.f), "Engine installed");
                     else {
                         ImGui::BeginDisabled(taskBusy);
-                        if (ImGui::Button("Build Engine")) launch("engine-build");
+                        if (icon_tool_button("engine-build", "Build Engine for the selected SDK", ToolIcon::Build, 34.f)) launch("engine-build");
                         ImGui::EndDisabled();
                     }
                     ImGui::Separator();
@@ -1018,13 +1082,13 @@ int main() {
                         ImGui::TextDisabled("Use Output below for progress and diagnostics.");
                     }
                     ImGui::BeginDisabled(taskBusy || !projectLoaded || !engineInstalled);
-                    if (ImGui::Button("Build Project")) launch("build");
+                    if (icon_tool_button("project-build", "Build project", ToolIcon::Build, 34.f)) launch("build");
                     if (profile.platform == "linux") {
                         ImGui::SameLine();
-                        if (ImGui::Button("Build & Run")) launch("run");
+                        if (icon_tool_button("project-run", "Build and run project", ToolIcon::Run, 34.f)) launch("run");
                     }
                     ImGui::SameLine();
-                    if (ImGui::Button("Build & Export…")) {
+                    if (icon_tool_button("project-export", "Build and export project…", ToolIcon::Export, 34.f)) {
                         exportTarget = profile.platform;
                         showBuildExportPopup = true;
                     }
@@ -1033,7 +1097,7 @@ int main() {
                     ImGui::Separator();
                     ImGui::BeginChild("scene-preview", ImVec2(0, 0), true);
                     ImGui::SetCursorPos(ImVec2(18, 18));
-                    ImGui::TextWrapped("Scene preview will appear here. The starter scene is scaffolding; runtime scene loading and rendering are not implemented yet.");
+                    ImGui::TextWrapped("The live Engine renderer is not connected to this editor viewport yet. Edit the scene in the Scene Tree and Inspector, then use Build & Run on Linux to preview it in the runtime.");
                     ImGui::EndChild();
                 }
                 ImGui::End();
@@ -1045,16 +1109,16 @@ int main() {
                         if (node) {
                             ImGui::TextUnformatted("Node Properties");
                             ImGui::BeginDisabled(selectedNodePath.empty());
-                            if (ImGui::SmallButton("Up") &&
+                            if (icon_tool_button("node-up", "Move node up", ToolIcon::Up) &&
                                 move_scene_node(activeScene, selectedNodePath, SceneNodeMove::Up)) markSceneChanged();
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("Down") &&
+                            if (icon_tool_button("node-down", "Move node down", ToolIcon::Down) &&
                                 move_scene_node(activeScene, selectedNodePath, SceneNodeMove::Down)) markSceneChanged();
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("Indent") &&
+                            if (icon_tool_button("node-indent", "Indent into previous sibling", ToolIcon::Indent) &&
                                 move_scene_node(activeScene, selectedNodePath, SceneNodeMove::IntoPreviousSibling)) markSceneChanged();
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("Outdent") &&
+                            if (icon_tool_button("node-outdent", "Move out to parent level", ToolIcon::Outdent) &&
                                 move_scene_node(activeScene, selectedNodePath, SceneNodeMove::OutToGrandparent)) markSceneChanged();
                             ImGui::EndDisabled();
                             node = scene_node_at(activeScene, selectedNodePath);
