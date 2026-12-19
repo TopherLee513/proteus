@@ -2981,8 +2981,10 @@ unverified.
   runtime remain unverified. The system SDK remains at 2.0.13. The patch is
   generated from the upstream archive plus pinned drivers; it is not a
   maintained SDL fork.
-  The current PSL1GHT command loop still ignores `SDL_RENDERCMD_SETCLIPRECT`,
-  so clip-rectangle semantics are a known incomplete part of this renderer.
+  The PSL1GHT command loop now applies viewport and clip commands to the
+  framebuffer surface, and a consumer calling clip set/reset plus geometry
+  compiles and links as a PPU ELF. This verifies command handling compiles, not
+  pixel-level clip semantics; no PS3 binary was executed.
   SDL's upstream revision-header helper raced under `make -j2`; the complete
   build/install succeeded with `make -j1`, and the serial build emitted no
   compiler warnings or errors.

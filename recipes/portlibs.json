@@ -302,7 +302,7 @@
           "sha256": "94d40cd73dbfa10bb6eadfbc28f355992bb2d6ef6761ad9d4074eff95ee5711c",
           "package": "proteus-sdl2-2.0.18-psl1ght-experimental",
           "patches": ["recipes/patches/sdl2-2.0.18-psl1ght.patch"],
-          "compatibility": "Experimental patch compiles/installs a static library with flat and textured SDL_RenderGeometry queued through SDL's software triangle rasterizer. Independent consumers link as PPU ELF; target pixels and execution are unverified. The PSL1GHT command loop currently ignores SDL_RENDERCMD_SETCLIPRECT. Patch contains platform code derived from SDL2_PSL1GHT commit efbc3a495099647939c1f939331d528c6687d918."
+          "compatibility": "Experimental patch compiles/installs a static library with flat and textured SDL_RenderGeometry queued through SDL's software triangle rasterizer. Independent consumers link as PPU ELF; target pixels and execution are unverified. The PSL1GHT command loop applies viewport and clip commands to the framebuffer surface; an independent consumer using clip set/reset and geometry links as PPU ELF. Patch contains platform code derived from SDL2_PSL1GHT commit efbc3a495099647939c1f939331d528c6687d918."
         },
         {
           "platform": "wiiu",

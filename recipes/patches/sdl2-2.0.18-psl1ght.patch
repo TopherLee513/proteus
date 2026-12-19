@@ -22739,8 +22739,8 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
  
 diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-pristine/src/render/psl1ght/SDL_PSL1GHTrender.c build/port-probes/sdl2-2.0.18-upstream/src/render/psl1ght/SDL_PSL1GHTrender.c
 --- build/port-probes/sdl2-2.0.18-pristine/src/render/psl1ght/SDL_PSL1GHTrender.c	1969-12-31 19:00:00.000000000 -0500
-+++ build/port-probes/sdl2-2.0.18-upstream/src/render/psl1ght/SDL_PSL1GHTrender.c	2026-12-19 16:19:39.280993384 -0500
-@@ -0,0 +1,969 @@
++++ build/port-probes/sdl2-2.0.18-upstream/src/render/psl1ght/SDL_PSL1GHTrender.c	2026-12-19 16:43:48.169537151 -0500
+@@ -0,0 +1,991 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2011 Sam Lantinga <slouken@libsdl.org>
@@ -23537,6 +23537,13 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +static int
 +PSL1GHT_RunCommandQueue(SDL_Renderer * renderer, SDL_RenderCommand *cmd, void *vertices, size_t vertsize)
 +{
++    SDL_Surface *surface = PSL1GHT_ActivateRenderer(renderer);
++    const SDL_Rect *viewport = NULL;
++
++    if (!surface) {
++        return -1;
++    }
++
 +    while (cmd) {
 +        switch (cmd->command) {
 +            case SDL_RENDERCMD_SETDRAWCOLOR: {
@@ -23544,10 +23551,25 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +            }
 +
 +            case SDL_RENDERCMD_SETVIEWPORT: {
++                viewport = &cmd->data.viewport.rect;
++                SDL_SetClipRect(surface, viewport);
 +                break;
 +            }
 +
 +            case SDL_RENDERCMD_SETCLIPRECT: {
++                SDL_assert(viewport != NULL);
++                if (!viewport) {
++                    return SDL_SetError("Renderer viewport was not set before clip rect");
++                }
++                if (cmd->data.cliprect.enabled) {
++                    SDL_Rect clip_rect = cmd->data.cliprect.rect;
++                    clip_rect.x += viewport->x;
++                    clip_rect.y += viewport->y;
++                    SDL_IntersectRect(viewport, &clip_rect, &clip_rect);
++                    SDL_SetClipRect(surface, &clip_rect);
++                } else {
++                    SDL_SetClipRect(surface, viewport);
++                }
 +                break;
 +            }
 +

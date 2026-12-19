@@ -57,10 +57,13 @@ surface before RSX presents it. The library rebuilds cleanly with `make -j1`,
 and independent flat and textured consumers link as big-endian PPU ELFs with
 `--no-undefined`. This proves the callback code compiles and links, not that
 pixel output is correct on target. No PS3 binary was run, and the
-SDK-installed SDL 2.0.13 is untouched. The PSL1GHT command loop currently
-ignores `SDL_RENDERCMD_SETCLIPRECT`, so `SDL_RenderSetClipRect` is not supported
-by this patch yet. Keep it experimental until clip handling is implemented and
-pixel, blend, clipping, and textured output are checked on emulator or hardware.
+SDK-installed SDL 2.0.13 is untouched. The PSL1GHT command loop applies
+`SDL_RENDERCMD_SETVIEWPORT` and `SDL_RENDERCMD_SETCLIPRECT` to the framebuffer
+surface, so the software rasterizer receives the active clip bounds. An
+independent consumer using `SDL_RenderSetClipRect`, `SDL_RenderGeometry`, and
+clip reset compiles and links as a PPU ELF. No PS3 binary was run, so clip
+pixels, blending, and textured output still need checking on emulator or
+hardware.
 
 ### Xbox SDL 2.0.18 port attempt
 
