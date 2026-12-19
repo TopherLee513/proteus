@@ -2136,3 +2136,19 @@ successfully:
 - Copied SDL2_mixer's bundled minimp3 `CC0-1.0` license to the Android overlay
   separately from SDL2_mixer's Zlib license. WAV/MP3 playback and the audible
   output path remain unverified without an Android device/emulator.
+
+## Android SDL2_ttf and FreeType profile (2026-12-19)
+
+- Built SDL2_ttf 2.24.0 commit
+  `2a891473eaf05ba1707a4b7913e6c4db7de7458a` and its bundled FreeType commit
+  `12c5e620858bd503731091e9371d06c0a3e7c967` for arm64-v8a/API 24 with NDK
+  r30 / Clang 21.0.0. Static SDL2_ttf and FreeType archives were installed in
+  the Proteus Android workspace overlay; HarfBuzz was disabled.
+- Reconfigured and built the Engine with its SDL2_ttf adapter, then installed
+  it into the same overlay. An independent installed C-only consumer linked
+  `Proteus::proteus-sdl2-ttf` into an AArch64 Android ELF using
+  `/system/bin/linker64`. The executable was not run.
+- Copied FreeType's bundled FTL notice to
+  `share/licenses/SDL2_ttf/FreeType-FTL-LICENSE`; this is separate from
+  SDL2_ttf's Zlib license. Font loading, glyph rendering, APK packaging, and
+  device output remain unverified.

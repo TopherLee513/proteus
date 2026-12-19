@@ -50,6 +50,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add a pinned Android SDL2 2.32.0 source profile and compile/install the static arm64 library into a workspace overlay; the Engine and an independent C consumer link. APK packaging and device execution remain open.
 - [x] Build pinned SDL2_image 2.8.4 with the stb PNG/JPEG backend for Android arm64 and link an independent installed Engine image consumer; decoding on device remains unverified.
 - [x] Build pinned SDL2_mixer 2.8.0 with streaming WAV and minimp3 for Android arm64, include minimp3's CC0 notice, and link an independent installed Engine mixer consumer; playback remains unverified.
+- [x] Build pinned SDL2_ttf 2.24.0 with bundled FreeType for Android arm64, include FreeType's FTL notice, and link an independent installed Engine TTF consumer; glyph output remains unverified.
 - [ ] Attempt console builds; validate linked samples and subsystem support, not just archive creation.
 - [ ] Test dependency invalidation, conflicting packages, failed builds, wrong ABI and reproducibility.
 

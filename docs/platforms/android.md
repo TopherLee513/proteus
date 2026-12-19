@@ -97,6 +97,36 @@ SDL companion resolver now temporarily adds the selected config directory to
 mixer's Zlib license and must ship with the library. WAV/MP3 playback on an
 Android device remains unverified.
 
+## Build SDL2_ttf with bundled FreeType
+
+Use SDL2_ttf 2.24.0 at commit
+`2a891473eaf05ba1707a4b7913e6c4db7de7458a`, with SDL2 installed in the
+overlay. Its bundled FreeType source is pinned by the SDL2_ttf checkout to
+`12c5e620858bd503731091e9371d06c0a3e7c967`. This profile disables HarfBuzz
+and builds static libraries:
+
+```sh
+cmake -S "$SDL2_TTF_SOURCE" -B build/deps/android-sdl2-ttf -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=android \
+  -DPROTEUS_WORKSPACE="$workspace" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$overlay" \
+  -DCMAKE_PREFIX_PATH="$overlay" -DBUILD_SHARED_LIBS=OFF \
+  -DSDL2TTF_INSTALL=ON -DSDL2TTF_SAMPLES=OFF \
+  -DSDL2TTF_VENDORED=ON -DSDL2TTF_HARFBUZZ=OFF
+cmake --build build/deps/android-sdl2-ttf --parallel 2
+cmake --install build/deps/android-sdl2-ttf
+install -D -m 644 \
+  "$SDL2_TTF_SOURCE/external/freetype/docs/FTL.TXT" \
+  "$overlay/share/licenses/SDL2_ttf/FreeType-FTL-LICENSE"
+```
+
+The Engine's `proteus-sdl2-ttf` adapter and an independent installed C-only
+consumer linked as AArch64 Android ELFs. FreeType's FTL notice is kept
+alongside the SDL2_ttf Zlib license. Text rendering on an Android device
+remains unverified.
+
 ## Build Proteus Engine with SDL2 and scene JSON
 
 Set `JSONCPP_SOURCE` to a reviewed JsonCpp 1.9.6 checkout, then configure and
@@ -114,7 +144,8 @@ cmake --install build/engine/android-arm64 \
 
 The local verification used NDK r30 / Clang 21.0.0 and successfully built the
 Engine SDL2 bridge, threading, filesystem, graphics facade, UI, JsonCpp scene
-loader, SDL2_image adapter, and SDL2_mixer adapter. Installed C-only
-threading, image, and mixer consumers linked as AArch64 Android ELFs. None was
-run. SDL2_ttf, SDL2_net, APK packaging, SDL's Java Android project integration,
-device execution, and NDK sensor behavior remain unverified in this workflow.
+loader, SDL2_image adapter, SDL2_mixer adapter, and SDL2_ttf adapter. Installed
+C-only threading, image, mixer, and TTF consumers linked as AArch64 Android
+ELFs. None was run. SDL2_net, APK packaging, SDL's Java Android project
+integration, device execution, glyph output, and NDK sensor behavior remain
+unverified in this workflow.

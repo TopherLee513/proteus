@@ -430,6 +430,19 @@
       },
       "ports": [
         {
+          "platform": "android",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "libsdl",
+          "url": "https://github.com/libsdl-org/SDL_ttf.git",
+          "revision": "2a891473eaf05ba1707a4b7913e6c4db7de7458a",
+          "package": "proteus-sdl2-ttf-android",
+          "third_party_notices": [
+            { "name": "FreeType", "license": "FTL", "license_path": "external/freetype/docs/FTL.TXT" }
+          ],
+          "compatibility": "Android arm64 static build uses vendored FreeType with HarfBuzz disabled. Install FreeType FTL notice alongside SDL2_ttf's Zlib license; glyph rendering on device remains unverified."
+        },
+        {
           "platform": "gamecube",
           "role": "recipe",
           "kind": "git",
