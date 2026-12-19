@@ -1933,3 +1933,25 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
 - Reproducer: `tests/ecs-probes/README.md` and
   `tests/ecs-probes/build-console.sh`. The probe is an isolated consumer and
   does not add an ECS dependency to Engine.
+
+## Physics library source probes (2026-12-18)
+
+- Jolt Physics v5.2.0 (commit
+  `a63aa3b8e24cf95f3fab2613f9a3015b164ef62c`, MIT) was configured with its
+  tests, samples, viewer, profiler, debug renderer, LTO, and extra x86 SIMD
+  disabled. Wii U compilation fails in Jolt headers at `Unsupported CPU
+  architecture` and `Unknown platform`. On PS3, the upstream CMake adds
+  `-pthread` to the consumer and library; PS3Dev GCC 7.2 rejects that option.
+  No Jolt library or linked console consumer was produced.
+- ReactPhysics3D v0.10.2 (commit
+  `cd958bbc0c6e84a869388cba6613f10cc645b3cb`, zlib license) compiled all 88
+  library objects for Wii U with devkitPPC GCC/G++ 16.2.0. The consumer link
+  failed because `posix_memalign` is undefined in the SDK. Upstream also emits
+  warnings for ignoring its return value, plus a control-reaches-end warning.
+  On PS3 with PS3Dev GCC/G++ 7.2.0, source compilation failed on unavailable
+  `std::to_string` references in ReactPhysics3D headers and source. No PS3
+  library or consumer executable was produced.
+- Reproducer: `tests/physics-probes/README.md` and
+  `tests/physics-probes/build-console.sh`. No upstream source was modified;
+  these probes do not integrate physics into Engine or establish runtime
+  behavior.
