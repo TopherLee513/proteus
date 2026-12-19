@@ -7,6 +7,7 @@ extern "C" {
 
 typedef struct ProteusThread ProteusThread;
 typedef struct ProteusMutex ProteusMutex;
+typedef struct ProteusCondition ProteusCondition;
 typedef int (*ProteusThreadFunction)(void *userdata);
 
 typedef enum ProteusSyncResult {
@@ -39,6 +40,19 @@ ProteusSyncResult proteus_mutex_lock(ProteusMutex *mutex);
 ProteusSyncResult proteus_mutex_try_lock(ProteusMutex *mutex);
 /** Release a mutex acquired by the calling thread. */
 ProteusSyncResult proteus_mutex_unlock(ProteusMutex *mutex);
+/** Create and destroy a condition variable. Destroy only when no thread is
+ * waiting on it and no thread can signal it.
+ */
+ProteusCondition *proteus_condition_create(void);
+void proteus_condition_destroy(ProteusCondition *condition);
+/** Wait atomically releases the locked mutex and reacquires it before return.
+ * Callers must recheck their predicate in a loop. The mutex must be locked by
+ * the calling thread. */
+ProteusSyncResult proteus_condition_wait(ProteusCondition *condition,
+                                        ProteusMutex *mutex);
+/** Wake one waiter or all current waiters. */
+ProteusSyncResult proteus_condition_signal(ProteusCondition *condition);
+ProteusSyncResult proteus_condition_broadcast(ProteusCondition *condition);
 /** Return the last SDL thread/mutex error string. */
 const char *proteus_threading_error(void);
 

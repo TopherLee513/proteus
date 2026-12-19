@@ -11,11 +11,15 @@ must be passed exactly once to either `proteus_thread_join` or
 returns the callback result. Detach releases the wrapper without waiting.
 
 Mutexes support blocking lock, try-lock, unlock, and destruction. Try-lock
-reports `PROTEUS_SYNC_BUSY` when another thread owns the mutex. The caller
-must ensure a mutex is unlocked and unused before destroying it. SDL errors
-are available through `proteus_threading_error()`.
+reports `PROTEUS_SYNC_BUSY` when another thread owns the mutex. Condition
+variables support wait, signal, and broadcast. A wait atomically releases and
+reacquires the supplied mutex; callers must hold that mutex and recheck their
+predicate in a loop. The caller must ensure a mutex is unlocked and unused
+before destroying it, and ensure no waiters or signalers remain before
+destroying a condition variable. SDL errors are available through
+`proteus_threading_error()`.
 
-This first slice does not provide sleep, condition variables, semaphores,
-cancellation, thread priority/affinity, or a platform-independent error
-message lifetime. It has not been run on console hardware. Console SDKs may
+This first slice does not provide sleep, semaphores, cancellation, thread
+priority/affinity, or a platform-independent error message lifetime. It has
+not been run on console hardware. Console SDKs may
 impose additional threading and lifecycle constraints that need device tests.

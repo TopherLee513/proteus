@@ -2045,12 +2045,14 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
 ## SDL2 thread and mutex service (2026-12-19)
 
 - Added `Proteus::proteus-threading-sdl2` with a C ABI for thread creation,
-  join/detach, mutex lock/try-lock/unlock, and error retrieval. Handle
+  join/detach, mutex lock/try-lock/unlock, condition-variable wait/signal/
+  broadcast, and error retrieval. Handle
   consumption and mutex destruction requirements are documented in
   `docs/engine/threading.md`.
 - Linux host concurrency tests passed, including a competing-thread busy
-  try-lock case and 10,000 protected counter increments. The full configured
-  Engine CTest suite passed 25/25 tests.
+  try-lock case, condition-variable predicate wait/signal, and 10,000
+  protected counter increments. The full configured Engine CTest suite passed
+  25/25 tests.
 - Installed the Engine and built/ran an independent C-only consumer linked to
   `Proteus::proteus-threading-sdl2`.
 - C ABI link probes built for Wii, GameCube, Wii U, and PS3. `file` identifies

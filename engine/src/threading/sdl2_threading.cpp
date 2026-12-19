@@ -12,6 +12,10 @@ struct ProteusMutex {
     SDL_mutex *mutex = nullptr;
 };
 
+struct ProteusCondition {
+    SDL_cond *condition = nullptr;
+};
+
 extern "C" ProteusThread *proteus_thread_create(
     ProteusThreadFunction function, const char *name, void *userdata) {
     if (!function) {
@@ -87,6 +91,51 @@ extern "C" ProteusSyncResult proteus_mutex_try_lock(ProteusMutex *mutex) {
 extern "C" ProteusSyncResult proteus_mutex_unlock(ProteusMutex *mutex) {
     if (!mutex || !mutex->mutex) return PROTEUS_SYNC_INVALID_ARGUMENT;
     return SDL_UnlockMutex(mutex->mutex) == 0 ? PROTEUS_SYNC_OK : PROTEUS_SYNC_ERROR;
+}
+
+extern "C" ProteusCondition *proteus_condition_create(void) {
+    auto *handle = new (std::nothrow) ProteusCondition;
+    if (!handle) {
+        SDL_SetError("unable to allocate condition handle");
+        return nullptr;
+    }
+    handle->condition = SDL_CreateCond();
+    if (!handle->condition) {
+        delete handle;
+        return nullptr;
+    }
+    return handle;
+}
+
+extern "C" void proteus_condition_destroy(ProteusCondition *condition) {
+    if (!condition) return;
+    if (condition->condition) SDL_DestroyCond(condition->condition);
+    delete condition;
+}
+
+extern "C" ProteusSyncResult proteus_condition_wait(
+    ProteusCondition *condition, ProteusMutex *mutex) {
+    if (!condition || !condition->condition || !mutex || !mutex->mutex)
+        return PROTEUS_SYNC_INVALID_ARGUMENT;
+    return SDL_CondWait(condition->condition, mutex->mutex) == 0
+               ? PROTEUS_SYNC_OK
+               : PROTEUS_SYNC_ERROR;
+}
+
+extern "C" ProteusSyncResult proteus_condition_signal(
+    ProteusCondition *condition) {
+    if (!condition || !condition->condition)
+        return PROTEUS_SYNC_INVALID_ARGUMENT;
+    return SDL_CondSignal(condition->condition) == 0 ? PROTEUS_SYNC_OK
+                                                      : PROTEUS_SYNC_ERROR;
+}
+
+extern "C" ProteusSyncResult proteus_condition_broadcast(
+    ProteusCondition *condition) {
+    if (!condition || !condition->condition)
+        return PROTEUS_SYNC_INVALID_ARGUMENT;
+    return SDL_CondBroadcast(condition->condition) == 0 ? PROTEUS_SYNC_OK
+                                                         : PROTEUS_SYNC_ERROR;
 }
 
 extern "C" const char *proteus_threading_error(void) {

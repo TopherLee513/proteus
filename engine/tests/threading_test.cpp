@@ -16,6 +16,27 @@ struct HoldWork {
     std::atomic<int> state{0};
 };
 
+struct ConditionWork {
+    ProteusMutex *mutex;
+    ProteusCondition *condition;
+    std::atomic<bool> waiting{false};
+    bool ready = false;
+};
+
+int wait_for_condition(void *userdata) {
+    auto *work = static_cast<ConditionWork *>(userdata);
+    if (proteus_mutex_lock(work->mutex) != PROTEUS_SYNC_OK) return 1;
+    while (!work->ready) {
+        work->waiting.store(true);
+        if (proteus_condition_wait(work->condition, work->mutex) !=
+            PROTEUS_SYNC_OK) {
+            proteus_mutex_unlock(work->mutex);
+            return 2;
+        }
+    }
+    return proteus_mutex_unlock(work->mutex) == PROTEUS_SYNC_OK ? 0 : 3;
+}
+
 int hold_mutex(void *userdata) {
     auto *work = static_cast<HoldWork *>(userdata);
     if (proteus_mutex_lock(work->mutex) != PROTEUS_SYNC_OK) {
@@ -73,6 +94,29 @@ int main() {
             "thread join failed");
     require(result == 42 && work.value == 10000,
             "thread result or synchronized counter was incorrect");
+    ProteusCondition *condition = proteus_condition_create();
+    require(condition != nullptr, "condition creation failed");
+    ConditionWork condition_work{mutex, condition};
+    ProteusThread *waiter = proteus_thread_create(
+        wait_for_condition, "condition-waiter", &condition_work);
+    require(waiter != nullptr, "condition waiter creation failed");
+    while (!condition_work.waiting.load()) std::this_thread::yield();
+    require(proteus_mutex_lock(mutex) == PROTEUS_SYNC_OK,
+            "condition producer mutex lock failed");
+    condition_work.ready = true;
+    require(proteus_condition_signal(condition) == PROTEUS_SYNC_OK,
+            "condition signal failed");
+    require(proteus_mutex_unlock(mutex) == PROTEUS_SYNC_OK,
+            "condition producer mutex unlock failed");
+    result = -1;
+    require(proteus_thread_join(waiter, &result) == PROTEUS_SYNC_OK && result == 0,
+            "condition waiter did not finish cleanly");
+    require(proteus_condition_broadcast(condition) == PROTEUS_SYNC_OK,
+            "condition broadcast failed");
+    require(proteus_condition_wait(nullptr, mutex) ==
+                PROTEUS_SYNC_INVALID_ARGUMENT,
+            "null condition wait was accepted");
+    proteus_condition_destroy(condition);
     require(proteus_thread_join(nullptr, nullptr) == PROTEUS_SYNC_INVALID_ARGUMENT,
             "null thread join was accepted");
     proteus_mutex_destroy(mutex);
