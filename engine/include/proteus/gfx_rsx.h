@@ -66,6 +66,9 @@ uint64_t proteus_gfx_rsx_texture_memory_bytes(const ProteusGfxRsxTexture *textur
  */
 ProteusGfxRsxResult proteus_gfx_rsx_render_target_create(
     uint32_t width, uint32_t height, ProteusGfxRsxRenderTarget **target_out);
+/** Waits for the target's owning context before freeing storage. Destroying an
+ * active target is ignored; end the target first. The context must outlive it.
+ */
 void proteus_gfx_rsx_render_target_destroy(ProteusGfxRsxRenderTarget *target);
 /** Bind the color/depth surface and configure viewport/scissor/depth testing.
  * Command ordering is preserved in the caller's RSX context; caller must keep
