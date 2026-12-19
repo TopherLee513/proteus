@@ -33,18 +33,20 @@ archive, consumer link, or Proteus GX/GX2/RSX renderer. See
 
 | Target | Current evidence |
 | --- | --- |
-| Linux | Box2D 2.4.1 and Bullet 2.88 simulation and C ABI tests pass. Bullet box/sphere behavior and C ABI tests pass; its installed C-only Engine consumer builds and runs. |
-| Android arm64 | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; their C consumers link as AArch64 PIEs using NDK r30. Bullet consumer covers boxes, spheres, capsules, position/rotation, velocity, materials, contacts, and ray queries. APK packaging/device execution remain unverified. |
-| GameCube / Wii | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; C consumers link as static big-endian ELF32 PowerPC. Bullet consumer covers boxes, spheres, capsules, position/rotation, velocity, materials, contacts, and ray queries. No hardware execution. |
-| Wii U | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPC executables. The Bullet consumer covers boxes, spheres, capsules, position/rotation, velocity, materials, contacts, and ray queries; no target execution. |
-| PS3 | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPU executables. Bullet's missing `memory.h` is supplied by the tracked, target-scoped `engine/compat/ps3/memory.h`. Its consumer covers boxes, spheres, capsules, position/rotation, velocity, materials, contacts, and ray queries; no target execution. |
+| Linux | Box2D 2.4.1 and Bullet 2.88 simulation and C ABI tests pass. Bullet's C++/C APIs cover box/sphere/capsule bodies, live collider resizing, hinge joints, contacts, and ray queries. `PhysicsScene2D`/`PhysicsScene3D` map scene components, serialize physics properties, and synchronize transforms; scene hinges and live scale-driven 3D collider resizing are tested. |
+| Android arm64 | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; their C consumers link as AArch64 PIEs using NDK r30. The latest Bullet C consumer covers live box/sphere/capsule resizing; the 3D scene adapter compiles. APK packaging/device execution remain unverified. |
+| GameCube / Wii | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; C consumers link as static big-endian ELF32 PowerPC. The latest Bullet C consumer covers live box/sphere/capsule resizing; the scene adapter compiles on both, and Wii also builds scene JSON. No hardware execution. |
+| Wii U | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPC executables. The Bullet consumer covers boxes, spheres, capsules, live resize, and hinge preservation; the scene adapter with serialized body/joint components compiles and links. No target execution. |
+| PS3 | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPU executables. Bullet's missing `memory.h` is supplied by the tracked, target-scoped `engine/compat/ps3/memory.h`. Its consumer covers boxes, spheres, capsules, live resize, and hinge preservation; the scene adapter compiles and links. No target execution. |
 | Other profiles | Prior standalone probes cover installed devkitPro Box2D/ODE PowerPC archives and Switch Bullet. The optional Proteus Bullet adapter has not been built for other targets. |
 
-The Bullet adapter currently exposes boxes, spheres, Y-axis capsules, position
-and quaternion updates, linear/angular velocity, friction/restitution, contact
-snapshots, raycasts, and stepping. Physics behavior, performance, and
-memory usage on console hardware remain unverified; physics is not connected
-to scene serialization or the node/component lifecycle.
+The optional Bullet adapter exposes boxes, spheres, Y-axis capsules, live
+shape resizing, hinge constraints, pose/velocity/material/filter controls,
+contact snapshots, raycasts, and stepping. The scene bridge connects 3D body
+and hinge components to those APIs, loads their properties from scene JSON,
+tracks Node3D scale edits, and synchronizes body poses. Box2D scene physics
+supports Node2D box colliders. Console build/link evidence does not establish
+runtime behavior, performance, or memory usage on hardware.
 
 ## Engine preset and renderer probe update (2026-12-18)
 

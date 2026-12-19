@@ -2665,3 +2665,8 @@ unverified.
   introduces shear. The full Bullet-enabled Linux CTest suite passed **38/38**.
 - Wii U and PS3 rebuilt/linked `proteus-physics3d-scene`. These are compile/link
   checks; no console runtime or hardware validation was performed.
+- The follow-up cross-profile rebuild compiled `proteus-physics3d-scene` for
+  Android arm64, GameCube, and Wii; Wii also rebuilt `proteus-scene-json`.
+  The refreshed Bullet C ABI consumer linked for Android arm64, GameCube, Wii,
+  Wii U, and PS3. Cross-builds establish compile/link only, never target
+  behavior.
