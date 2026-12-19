@@ -112,6 +112,18 @@ uint64_t proteus_gfx_rsx_render_target_memory_bytes(
 ProteusGfxRsxResult proteus_gfx_rsx_set_render_state(
     void *rsx_context, uint16_t x, uint16_t y, uint16_t width, uint16_t height,
     uint8_t depth_test, uint8_t alpha_blend);
+/** Set viewport and scissor independently. Viewport coordinates determine the
+ * NDC transform; scissor coordinates only clip fragments. Extents are in
+ * pixels and each rectangle must fit within the RSX 4096-pixel limit. This
+ * changes global RSX state and does not restore it.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_set_viewport_scissor(
+    void *rsx_context,
+    uint16_t viewport_x, uint16_t viewport_y,
+    uint16_t viewport_width, uint16_t viewport_height,
+    uint16_t scissor_x, uint16_t scissor_y,
+    uint16_t scissor_width, uint16_t scissor_height,
+    uint8_t depth_test, uint8_t alpha_blend);
 
 /** Draw an RSX-owned indexed mesh using the pipeline loaded in this call's
  * context. The caller must bind a valid render surface before drawing. A
@@ -130,6 +142,18 @@ ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh(
 ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured(
     void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
     const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture);
+/** Draw a selected triangle-index range from a mesh. `first_index` and
+ * `index_count` address the original mesh index array and count must be a
+ * nonzero multiple of three. This enables a single uploaded mesh to serve
+ * multiple clipped/textured draw commands.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_range(
+    void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
+    const ProteusGfxRsxMesh *mesh, uint32_t first_index, uint32_t index_count);
+ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured_range(
+    void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
+    const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture,
+    uint32_t first_index, uint32_t index_count);
 
 /** Transform object-space positions with a column-major 4x4 MVP matrix before
  * rasterization. The matrix must contain 16 finite floats. The caller owns

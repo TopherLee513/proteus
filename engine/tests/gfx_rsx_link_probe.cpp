@@ -12,6 +12,9 @@ int main() {
     const auto render_target_memory = &proteus_gfx_rsx_render_target_memory_bytes;
     const auto draw_mvp = &proteus_gfx_rsx_draw_mesh_mvp;
     const auto draw_textured_mvp = &proteus_gfx_rsx_draw_mesh_textured_mvp;
+    const auto draw_range = &proteus_gfx_rsx_draw_mesh_range;
+    const auto draw_textured_range = &proteus_gfx_rsx_draw_mesh_textured_range;
+    const auto split_state = &proteus_gfx_rsx_set_viewport_scissor;
     ProteusGfxRsxPipeline *pipeline = nullptr;
     ProteusGfxRsxMesh *mesh = nullptr;
     const auto create = proteus_gfx_rsx_pipeline_create(nullptr, &pipeline);
@@ -23,7 +26,8 @@ int main() {
     proteus_gfx_rsx_pipeline_destroy(nullptr);
     return !(render_target_create && render_target_destroy && render_target_begin &&
            render_target_end && render_target_begin_clear && render_target_texture && render_target_memory &&
-           draw_mvp && draw_textured_mvp && proteus_gfx_rsx_c_abi_probe()) ||
+           draw_mvp && draw_textured_mvp && draw_range && draw_textured_range && split_state &&
+           proteus_gfx_rsx_c_abi_probe()) ||
            static_cast<int>(create) + static_cast<int>(mesh_create) +
            static_cast<int>(state) + static_cast<int>(draw) + static_cast<int>(bytes);
 }

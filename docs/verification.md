@@ -2792,3 +2792,23 @@ unverified.
 - Reconfigured the native Linux Engine after adding the target-gated CMake
   rule, rebuilt affected host UI/test targets, and passed the full Engine suite
   (38/38). The PS3-only source is not part of the Linux target graph.
+## PS3 native ImGui RSX adapter (2026-12-19)
+
+- Added `Proteus::proteus-imgui-rsx`: official ImGui SDL2 platform backend
+  handles event/time input while Proteus RSX renders ImGui's indexed textured
+  command ranges. The adapter uploads the ImGui RGBA font atlas, supports
+  registered RGBA textures and per-command scissors, and uses one retained
+  mesh per frame. The RSX C ABI now exposes range draws and an independent
+  viewport/scissor call; clipping no longer changes viewport coordinates.
+- The adapter source and PS3 source/link probe compiled against PS3DEV PPU
+  GCC 7.2.0 and SDL2. The full Engine rebuild did not complete in this run, so
+  no installed-package consumer result is claimed. No target executable was
+  run and no RSX pixels, font atlas, clipping, or controller input were
+  visually validated.
+- The PS3 SDL2 headers at
+  `/home/topher/bin/ps3dev/portlibs/ppu/include/SDL2/SDL_version.h` report
+  2.0.13. ImGui's SDLRenderer2 backend requires `SDL_RenderGeometryRaw`,
+  introduced after this version. A CMake compile-time capability probe now
+  skips `proteus-imgui-sdl2` for this SDK while retaining the native RSX
+  backend. This corrects earlier generic SDLRenderer2 availability notes for
+  the currently selected PS3 SDK profile.

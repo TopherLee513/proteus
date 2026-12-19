@@ -310,13 +310,25 @@ to check native driver linkage on Wii U or PS3. This probe links the driver
 calls without creating display buffers.
 
 An application calls `find_package(ProteusEngine CONFIG REQUIRED)` and links
-only the layers it uses. To render ImGui, initialize SDL and create an SDL
-window and renderer. Pass the window and renderer to
+only the layers it uses. On SDL2 ports with SDL 2.0.17 or newer, to render
+ImGui through SDLRenderer2, initialize SDL and create an SDL window and
+renderer. Pass the window and renderer to
 `proteus_imgui_sdl2_create`, forward SDL events, call
 `proteus_imgui_sdl2_begin`, submit ImGui widgets, call
 `proteus_imgui_sdl2_render`, and present through SDL. Destroy the ImGui
 context before destroying its SDL renderer. The target build includes the
 official SDL2 backends and disables ImGui's desktop shell launcher.
+
+PS3 SDL2 2.0.13 lacks `SDL_RenderGeometryRaw`, which ImGui's SDLRenderer2
+backend requires. CMake detects that capability and omits
+`Proteus::proteus-imgui-sdl2` on this profile. The alternate
+`Proteus::proteus-imgui-rsx` target uses the official ImGui SDL2 platform
+backend for event/time input and submits ImGui indexed draw ranges through
+Proteus RSX. It uploads the font atlas and supports registered RGBA textures
+and clipped command lists. A frame's GPU mesh is retired synchronously before
+replacement, so this preview may stall; rendering, texture lifetime under
+application load, input, and hardware output still need runtime validation.
+The Wii U GX2 ImGui renderer is not implemented yet.
 
 ## Build upstream raylib as a console portlib
 

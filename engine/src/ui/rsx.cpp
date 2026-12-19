@@ -100,15 +100,22 @@ bool RsxUiRenderer::draw_quad(const Node* node, uint8_t part, const Rect2& recta
         clip_right = std::min(clip_right, clip->position.x + clip->size.x);
         clip_bottom = std::min(clip_bottom, clip->position.y + clip->size.y);
     }
-    clip_left = std::max(0.0f, std::min(4095.0f, clip_left));
-    clip_top = std::max(0.0f, std::min(4095.0f, clip_top));
-    clip_right = std::max(clip_left + 1.0f, std::min(4096.0f, clip_right));
-    clip_bottom = std::max(clip_top + 1.0f, std::min(4096.0f, clip_bottom));
+    const float surface_width = static_cast<float>(std::min(width_, 4096u));
+    const float surface_height = static_cast<float>(std::min(height_, 4096u));
+    if (clip_right <= 0.0f || clip_bottom <= 0.0f ||
+        clip_left >= surface_width || clip_top >= surface_height ||
+        clip_right <= clip_left || clip_bottom <= clip_top) return true;
+    clip_left = std::max(0.0f, std::min(surface_width - 1.0f, clip_left));
+    clip_top = std::max(0.0f, std::min(surface_height - 1.0f, clip_top));
+    clip_right = std::max(clip_left + 1.0f, std::min(surface_width, clip_right));
+    clip_bottom = std::max(clip_top + 1.0f, std::min(surface_height, clip_bottom));
     const uint16_t sx = static_cast<uint16_t>(clip_left);
     const uint16_t sy = static_cast<uint16_t>(clip_top);
     const uint16_t sw = static_cast<uint16_t>(clip_right - clip_left);
     const uint16_t sh = static_cast<uint16_t>(clip_bottom - clip_top);
-    const auto state = proteus_gfx_rsx_set_render_state(context_, sx, sy, sw, sh, 0, 1);
+    const auto state = proteus_gfx_rsx_set_viewport_scissor(
+        context_, 0, 0, static_cast<uint16_t>(width_), static_cast<uint16_t>(height_),
+        sx, sy, sw, sh, 0, 1);
     if (state != PROTEUS_GFX_RSX_OK) { error = rsx_error(state); return false; }
 
     const float x0 = 2.0f * left / static_cast<float>(width_) - 1.0f;

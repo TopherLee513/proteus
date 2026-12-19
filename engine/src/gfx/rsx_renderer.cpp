@@ -160,9 +160,12 @@ ProteusGfxRsxResult draw_mesh(gcmContextData *context,
                               const ProteusGfxRsxPipeline *pipeline,
                               const ProteusGfxRsxMesh *mesh,
                               const ProteusGfxRsxTexture *texture,
-                              const float *mvp, bool use_mvp) {
+                              const float *mvp, bool use_mvp,
+                              uint32_t first_index, uint32_t index_count) {
     const bool textured = texture != nullptr;
     if (!context || !pipeline || !mesh || !mesh->vertices || !mesh->indices ||
+        !index_count || index_count % 3u != 0 || first_index > mesh->index_count ||
+        index_count > mesh->index_count - first_index ||
         (textured && (!texture->pixels || !pipeline->textured_vertex ||
                       !pipeline->textured_fragment)) ||
         (!textured && (!pipeline->vertex || !pipeline->fragment)))
@@ -207,8 +210,9 @@ ProteusGfxRsxResult draw_mesh(gcmContextData *context,
                            GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE,
                            GCM_TEXTURE_UNSIGNED_REMAP_NORMAL, GCM_TEXTURE_ZFUNC_ALWAYS, 0);
     }
-    rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, mesh->index_offset,
-                      mesh->index_count, GCM_INDEX_TYPE_32B, GCM_LOCATION_RSX);
+    rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES,
+                      mesh->index_offset + first_index * sizeof(uint32_t),
+                      index_count, GCM_INDEX_TYPE_32B, GCM_LOCATION_RSX);
     return PROTEUS_GFX_RSX_OK;
 }
 
@@ -568,19 +572,37 @@ extern "C" uint64_t proteus_gfx_rsx_render_target_memory_bytes(
 extern "C" ProteusGfxRsxResult proteus_gfx_rsx_set_render_state(
     void *opaque_context, uint16_t x, uint16_t y, uint16_t width, uint16_t height,
     uint8_t depth_test, uint8_t alpha_blend) {
-    if (!opaque_context || !width || !height || depth_test > 1 || alpha_blend > 1 ||
-        static_cast<uint32_t>(x) + width > 4096u ||
-        static_cast<uint32_t>(y) + height > 4096u || width > 4096u || height > 4096u) {
+    return proteus_gfx_rsx_set_viewport_scissor(
+        opaque_context, x, y, width, height, x, y, width, height,
+        depth_test, alpha_blend);
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_set_viewport_scissor(
+    void *opaque_context,
+    uint16_t viewport_x, uint16_t viewport_y,
+    uint16_t viewport_width, uint16_t viewport_height,
+    uint16_t scissor_x, uint16_t scissor_y,
+    uint16_t scissor_width, uint16_t scissor_height,
+    uint8_t depth_test, uint8_t alpha_blend) {
+    if (!opaque_context || !viewport_width || !viewport_height ||
+        !scissor_width || !scissor_height || depth_test > 1 || alpha_blend > 1 ||
+        static_cast<uint32_t>(viewport_x) + viewport_width > 4096u ||
+        static_cast<uint32_t>(viewport_y) + viewport_height > 4096u ||
+        static_cast<uint32_t>(scissor_x) + scissor_width > 4096u ||
+        static_cast<uint32_t>(scissor_y) + scissor_height > 4096u) {
         return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
     }
     auto *context = static_cast<gcmContextData *>(opaque_context);
     const float min_depth = 0.0f;
     const float max_depth = 1.0f;
-    const float scale[4] = {width * 0.5f, height * -0.5f, 0.5f, 0.0f};
-    const float offset[4] = {x + width * 0.5f, y + height * 0.5f, 0.5f, 0.0f};
-    rsxSetViewport(context, x, y, width, height, min_depth, max_depth, scale, offset);
-    rsxSetScissor(context, x, y, width, height);
-    for (uint8_t slot = 0; slot < 8; ++slot) rsxSetViewportClip(context, slot, width, height);
+    const float scale[4] = {viewport_width * 0.5f, viewport_height * -0.5f, 0.5f, 0.0f};
+    const float offset[4] = {viewport_x + viewport_width * 0.5f,
+                             viewport_y + viewport_height * 0.5f, 0.5f, 0.0f};
+    rsxSetViewport(context, viewport_x, viewport_y, viewport_width, viewport_height,
+                   min_depth, max_depth, scale, offset);
+    rsxSetScissor(context, scissor_x, scissor_y, scissor_width, scissor_height);
+    for (uint8_t slot = 0; slot < 8; ++slot)
+        rsxSetViewportClip(context, slot, viewport_width, viewport_height);
     rsxSetDepthTestEnable(context, depth_test ? GCM_TRUE : GCM_FALSE);
     rsxSetDepthFunc(context, GCM_LESS);
     rsxSetDepthWriteEnable(context, depth_test ? GCM_TRUE : GCM_FALSE);
@@ -595,21 +617,36 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh(
     void *opaque_context, const ProteusGfxRsxPipeline *pipeline,
     const ProteusGfxRsxMesh *mesh) {
     return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
-                     mesh, nullptr, nullptr, false);
+                     mesh, nullptr, nullptr, false, 0, mesh ? mesh->index_count : 0);
 }
 
 extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured(
     void *opaque_context, const ProteusGfxRsxPipeline *pipeline,
     const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture) {
     return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
-                     mesh, texture, nullptr, false);
+                     mesh, texture, nullptr, false, 0, mesh ? mesh->index_count : 0);
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_range(
+    void *opaque_context, const ProteusGfxRsxPipeline *pipeline,
+    const ProteusGfxRsxMesh *mesh, uint32_t first_index, uint32_t index_count) {
+    return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
+                     mesh, nullptr, nullptr, false, first_index, index_count);
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured_range(
+    void *opaque_context, const ProteusGfxRsxPipeline *pipeline,
+    const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture,
+    uint32_t first_index, uint32_t index_count) {
+    return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
+                     mesh, texture, nullptr, false, first_index, index_count);
 }
 
 extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_mvp(
     void *opaque_context, const ProteusGfxRsxPipeline *pipeline,
     const ProteusGfxRsxMesh *mesh, const float mvp_column_major[16]) {
     return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
-                     mesh, nullptr, mvp_column_major, true);
+                     mesh, nullptr, mvp_column_major, true, 0, mesh ? mesh->index_count : 0);
 }
 
 extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured_mvp(
@@ -617,5 +654,5 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured_mvp(
     const ProteusGfxRsxMesh *mesh, const ProteusGfxRsxTexture *texture,
     const float mvp_column_major[16]) {
     return draw_mesh(static_cast<gcmContextData *>(opaque_context), pipeline,
-                     mesh, texture, mvp_column_major, true);
+                     mesh, texture, mvp_column_major, true, 0, mesh ? mesh->index_count : 0);
 }

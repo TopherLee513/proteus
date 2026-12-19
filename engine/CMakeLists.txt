@@ -574,16 +574,27 @@ if(PROTEUS_ENGINE_IMGUI_SOURCE)
   endif()
   set(imgui_src "${PROTEUS_ENGINE_IMGUI_SOURCE}")
   set(imgui_headers "${CMAKE_INSTALL_INCLUDEDIR}/proteus/vendor/imgui")
-  proteus_engine_library(proteus-imgui-sdl2 src/imgui/imgui_sdl2.cpp
-    "${imgui_src}/imgui.cpp" "${imgui_src}/imgui_draw.cpp"
-    "${imgui_src}/imgui_tables.cpp" "${imgui_src}/imgui_widgets.cpp"
-    "${imgui_src}/backends/imgui_impl_sdl2.cpp" "${imgui_src}/backends/imgui_impl_sdlrenderer2.cpp")
-  target_compile_features(proteus-imgui-sdl2 PRIVATE cxx_std_17)
-  target_compile_definitions(proteus-imgui-sdl2 PRIVATE IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
-  target_include_directories(proteus-imgui-sdl2 PUBLIC
-    $<BUILD_INTERFACE:${imgui_src}> $<INSTALL_INTERFACE:${imgui_headers}>
-    PRIVATE "${imgui_src}/backends")
-  target_link_libraries(proteus-imgui-sdl2 PRIVATE ${SDL2_TARGET})
+  include(CheckCXXSourceCompiles)
+  set(_proteus_saved_required_libraries "${CMAKE_REQUIRED_LIBRARIES}")
+  set(CMAKE_REQUIRED_LIBRARIES "${SDL2_TARGET}")
+  check_cxx_source_compiles(
+    "#include <SDL.h>\n#if !SDL_VERSION_ATLEAST(2, 0, 17)\n#error SDLRenderer2 requires SDL 2.0.17 or newer\n#endif\nint main() { return 0; }"
+    PROTEUS_ENGINE_SDL2_HAS_RENDER_GEOMETRY)
+  set(CMAKE_REQUIRED_LIBRARIES "${_proteus_saved_required_libraries}")
+  if(PROTEUS_ENGINE_SDL2_HAS_RENDER_GEOMETRY)
+    proteus_engine_library(proteus-imgui-sdl2 src/imgui/imgui_sdl2.cpp
+      "${imgui_src}/imgui.cpp" "${imgui_src}/imgui_draw.cpp"
+      "${imgui_src}/imgui_tables.cpp" "${imgui_src}/imgui_widgets.cpp"
+      "${imgui_src}/backends/imgui_impl_sdl2.cpp" "${imgui_src}/backends/imgui_impl_sdlrenderer2.cpp")
+    target_compile_features(proteus-imgui-sdl2 PRIVATE cxx_std_17)
+    target_compile_definitions(proteus-imgui-sdl2 PRIVATE IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
+    target_include_directories(proteus-imgui-sdl2 PUBLIC
+      $<BUILD_INTERFACE:${imgui_src}> $<INSTALL_INTERFACE:${imgui_headers}>
+      PRIVATE "${imgui_src}/backends")
+    target_link_libraries(proteus-imgui-sdl2 PRIVATE ${SDL2_TARGET})
+  else()
+    message(STATUS "Proteus Engine: target SDL2 lacks SDLRenderer2 geometry APIs; skipping proteus-imgui-sdl2")
+  endif()
   install(FILES "${imgui_src}/imgui.h" "${imgui_src}/imconfig.h" "${imgui_src}/LICENSE.txt"
     DESTINATION "${imgui_headers}")
 endif()
@@ -998,6 +1009,22 @@ if(TARGET proteus-gfx-rsx AND TARGET proteus-sdl2-image AND TARGET proteus-scene
   if(PROTEUS_ENGINE_BUILD_SDL2_TESTS)
     add_executable(proteus_rsx_ui_link_probe tests/rsx_ui_link_probe.cpp)
     target_link_libraries(proteus_rsx_ui_link_probe PRIVATE proteus-ui-rsx)
+  endif()
+endif()
+if(PROTEUS_ENGINE_IMGUI_SOURCE AND TARGET proteus-gfx-rsx)
+  proteus_engine_library(proteus-imgui-rsx src/imgui/imgui_rsx.cpp
+    "${imgui_src}/imgui.cpp" "${imgui_src}/imgui_draw.cpp"
+    "${imgui_src}/imgui_tables.cpp" "${imgui_src}/imgui_widgets.cpp"
+    "${imgui_src}/backends/imgui_impl_sdl2.cpp")
+  target_compile_features(proteus-imgui-rsx PRIVATE cxx_std_17)
+  target_compile_definitions(proteus-imgui-rsx PRIVATE IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
+  target_include_directories(proteus-imgui-rsx PUBLIC
+    $<BUILD_INTERFACE:${imgui_src}> $<INSTALL_INTERFACE:${imgui_headers}>
+    PRIVATE "${imgui_src}/backends")
+  target_link_libraries(proteus-imgui-rsx PUBLIC proteus-gfx-rsx PRIVATE ${SDL2_TARGET})
+  if(PROTEUS_ENGINE_BUILD_SDL2_TESTS)
+    add_executable(proteus_imgui_rsx_link_probe tests/imgui_rsx_link_probe.cpp)
+    target_link_libraries(proteus_imgui_rsx_link_probe PRIVATE proteus-imgui-rsx)
   endif()
 endif()
 if(TARGET proteus-gltf AND TARGET proteus-gfx AND TARGET proteus-scene)

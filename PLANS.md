@@ -199,3 +199,11 @@ The Box2D 2.4.1 Engine adapter and C consumer now also compile/link on Android
 arm64, GameCube, and Wii using its pinned source. These additions broaden the
 source-built physics matrix; the Android profile still lacks SDL2/media
 dependencies for a complete application, and no target binary was executed.
+PS3 renderer follow-up: Dear ImGui now has an experimental native RSX path
+(`proteus-imgui-rsx`) that uses SDL2 only for platform events/time and Proteus
+RSX for indexed textured draw commands. The PS3 SDK SDL2 headers are 2.0.13;
+the SDLRenderer2 ImGui target is now capability-gated and omitted when
+`SDL_RenderGeometryRaw` is unavailable. Source/link probes pass, but the latest
+complete Engine build and installed consumer check did not finish, and no PS3
+runtime or visual test has been performed. GX2 ImGui and device validation
+remain ahead.
