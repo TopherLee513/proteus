@@ -44,6 +44,13 @@ a callback. The SDL2 UI renderer resolves anchors against its parent control or
 the viewport and applies the custom minimum size. This is a composition-ready scene tree, not a full archetype ECS or
 the complete Godot node lifecycle.
 
+Components are owned by their node. `Node::add_component<T>(...)` constructs a
+component and returns a reference; `get_component<T>()` returns the first
+compatible attachment. Enabled components process before visible children.
+Components or child nodes appended from a process callback begin on the next
+update. `remove_child` returns an empty pointer when called on a node currently
+processing.
+
 `Proteus::proteus-ui-sdl2` provides a renderer for `TextureRect`, `Button`, and
 `Label`.
 It loads image resources with the available SDL2_image port, draws button

@@ -1993,9 +1993,20 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   PowerPC executable and with PS3Dev as a static ELF64 big-endian PPU
   executable. Neither cross-built executable was run.
 - Rebuilt the configured Linux Engine with the optional Box2D adapter enabled;
-  the full CTest suite passed 21/21 tests, including physics, C ABI, runtime
+  the full CTest suite passed 22/22 tests, including physics, C ABI, runtime
   scene loading, SDL rendering/input, and portable graphics state checks.
 - `PROTEUS_ENGINE_BUILD_TESTS=ON` now adds the portable type probe to cross
   configurations while keeping host-only CTest registration and graphics
   runtime tests off target. This is not evidence of Godot ABI or serialization
   compatibility; the type API remains Proteus-owned.
+
+## Scene component lifecycle (2026-12-19)
+
+- `Node::process` snapshots component and child counts and accesses entries by
+  index. Components and children appended by callbacks are not processed until
+  the next frame, avoiding iterator invalidation during vector growth. A child
+  removal request on a node currently being processed returns an empty pointer.
+- Linux CTest `scene_component_lifecycle` passes coverage for component lookup,
+  enabled state, callback-driven component and child creation, and next-frame
+  activation. The linked probe builds as static ELF32 big-endian PowerPC for
+  Wii U and static ELF64 big-endian PPU for PS3; neither was executed.

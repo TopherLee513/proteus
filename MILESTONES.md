@@ -64,6 +64,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Verify native sample with files, controller and audio; prioritize PS3 system backend next.
 - [ ] Stabilize the Proteus-owned Godot-inspired math/value types, `Array`, `Dictionary`, `Variant`, component attachments, and Node2D/Node3D/NodeUI scene tree.
 - [x] Exercise heterogeneous `Array`, `Dictionary`, and `Variant` value semantics in the host test and compile/link the same type probe for Wii U and PS3. This validates the current Proteus type implementation, not Godot ABI or serialization compatibility.
+- [x] Defer components and child nodes added during `Node::process` until the next update, avoiding invalidated vector iterators; reject child removal during processing; host lifecycle test passes and the linked probe builds for Wii U/PS3.
 - [ ] Validate `TextureRect`/`Button` SDL2 UI, WAV `AudioStreamPlayer`, optional MP3, and explicit unavailable `VideoStreamPlayer` behavior on Linux, Wii, Wii U, and PS3.
 - [x] Add SDL keyboard and mapped controller action dispatch to SceneTree; focus and activate UI buttons, and use the path in the sample menu (host behavior tested; console hardware input remains unverified).
 - [x] Add a portable VPAD-sample-to-SceneTree router with default A/B/D-pad actions, user binding overrides, selectable primary/GamePad targets, and calibrated GamePad touch; synthetic host samples pass, and the router compiles for Wii, Wii U, and PS3. Hardware input remains unverified.

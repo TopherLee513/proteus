@@ -26,6 +26,7 @@ Node* Node::add_child(std::unique_ptr<Node> child) {
 }
 
 std::unique_ptr<Node> Node::remove_child(Node* child) {
+    if (processing_) return {};
     const auto found = std::find_if(children_.begin(), children_.end(),
         [child](const std::unique_ptr<Node>& candidate) { return candidate.get() == child; });
     if (found == children_.end()) return {};
@@ -52,10 +53,23 @@ const Node* Node::find_by_editor_id(const std::string& id) const {
 }
 
 void Node::process(real_t delta_seconds) {
-    for (const auto& component : components_)
+    if (processing_) return;
+    struct ProcessingGuard {
+        explicit ProcessingGuard(bool& processing) : processing(processing) { processing = true; }
+        ~ProcessingGuard() { processing = false; }
+        bool& processing;
+    } guard(processing_);
+
+    const std::size_t component_count = components_.size();
+    for (std::size_t i = 0; i < component_count; ++i) {
+        Component* component = components_[i].get();
         if (component->enabled) component->process(delta_seconds);
-    for (const auto& child : children_)
+    }
+    const std::size_t child_count = children_.size();
+    for (std::size_t i = 0; i < child_count; ++i) {
+        Node* child = children_[i].get();
         if (child->visible) child->process(delta_seconds);
+    }
 }
 
 Rect2 resolve_control_rect(const NodeUI& control, Vector2 parent_position, Vector2 parent_size) {

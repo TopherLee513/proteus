@@ -39,8 +39,15 @@ public:
     Node* parent() const { return parent_; }
     const std::vector<std::unique_ptr<Node>>& children() const { return children_; }
     virtual const char* class_name() const { return "Node"; }
+    /** Process enabled components and visible children. Items added while this
+     * node is processing start on the next update. `remove_child` returns an
+     * empty pointer while the parent is processing.
+     */
     virtual void process(real_t delta_seconds);
 
+    /** Attach an owned component. The returned reference remains valid until
+     * the Node is destroyed; a newly attached component starts next update.
+     */
     template<class T, class... Args>
     T& add_component(Args&&... args) {
         static_assert(std::is_base_of<Component, T>::value, "T must derive from Component");
@@ -49,11 +56,13 @@ public:
         components_.push_back(std::move(component));
         return reference;
     }
+    /** Find the first attached component compatible with T. */
     template<class T> T* get_component() {
         for (auto& component : components_)
             if (auto* typed = dynamic_cast<T*>(component.get())) return typed;
         return nullptr;
     }
+    /** Find the first attached component compatible with T. */
     template<class T> const T* get_component() const {
         for (const auto& component : components_)
             if (auto* typed = dynamic_cast<const T*>(component.get())) return typed;
@@ -71,6 +80,7 @@ private:
     Node* parent_ = nullptr;
     std::vector<std::unique_ptr<Node>> children_;
     std::vector<std::unique_ptr<Component>> components_;
+    bool processing_ = false;
 };
 
 class Node2D : public Node {
