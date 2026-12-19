@@ -1,5 +1,6 @@
 #include <proteus/gfx_gx2.h>
 #include "gx2_state.hpp"
+#include "memory_budget.hpp"
 
 #include <gx2/draw.h>
 #include <gx2/enum.h>
@@ -27,6 +28,7 @@ struct ProteusGfxGx2Mesh {
     GX2RBuffer vertices{};
     GX2RBuffer indices{};
     uint32_t index_count = 0;
+    uint32_t budget_bytes = 0;
 };
 
 struct ProteusGfxGx2Texture {
@@ -34,6 +36,7 @@ struct ProteusGfxGx2Texture {
     GX2Sampler sampler{};
     bool owns_image = false;
     bool borrowed_view = false;
+    uint32_t budget_bytes = 0;
 };
 
 struct ProteusGfxGx2RenderTarget {
@@ -41,6 +44,7 @@ struct ProteusGfxGx2RenderTarget {
     GX2DepthBuffer depth{};
     ProteusGfxGx2Texture texture{};
     uint64_t allocation_bytes = 0;
+    uint32_t budget_bytes = 0;
     bool active = false;
 };
 
@@ -49,12 +53,25 @@ ProteusGfxGx2RenderTarget *active_render_target = nullptr;
 bool wiiu_frame_open = false;
 bool wiiu_display_open = false;
 ProteusGfxGx2WiiUDisplay wiiu_active_display = PROTEUS_GFX_GX2_WIIU_TV;
+proteus::gfx::MemoryBudget gx2_memory_budget;
 
 bool samples_active_render_target(const ProteusGfxGx2Texture *texture) {
     return active_render_target && texture &&
         proteus::gfx::gx2::is_render_target_feedback(
             &active_render_target->texture, texture);
 }
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_set_memory_budget(uint32_t budget_bytes) {
+    return gx2_memory_budget.set_limit(budget_bytes)
+        ? PROTEUS_GFX_GX2_OK : PROTEUS_GFX_GX2_INVALID_STATE;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_get_memory_stats(
+    ProteusGfxMemoryStats *stats) {
+    if (!stats) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    gx2_memory_budget.get_stats(stats);
+    return PROTEUS_GFX_GX2_OK;
 }
 
 namespace {
@@ -328,10 +345,15 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_create_rgba8(
         delete texture;
         return PROTEUS_GFX_GX2_RESOURCE_ERROR;
     }
+    if (!gx2_memory_budget.reserve(surface.imageSize)) {
+        delete texture;
+        return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+    }
     GX2InitTextureRegs(&texture->native);
     surface.image = MEMAllocFromDefaultHeapEx(surface.imageSize,
                                                static_cast<int32_t>(surface.alignment));
     if (!surface.image) {
+        gx2_memory_budget.release(surface.imageSize);
         delete texture;
         return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
     }
@@ -347,6 +369,7 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_create_rgba8(
     GX2InitSampler(&texture->sampler, GX2_TEX_CLAMP_MODE_CLAMP,
                    GX2_TEX_XY_FILTER_MODE_LINEAR);
     texture->owns_image = true;
+    texture->budget_bytes = surface.imageSize;
     *texture_out = texture;
     return PROTEUS_GFX_GX2_OK;
 }
@@ -359,6 +382,7 @@ extern "C" void proteus_gfx_gx2_texture_destroy(ProteusGfxGx2Texture *texture) {
     GX2DrawDone();
     if (texture->owns_image && texture->native.surface.image)
         MEMFreeToDefaultHeap(texture->native.surface.image);
+    gx2_memory_budget.release(texture->budget_bytes);
     delete texture;
 }
 
@@ -475,6 +499,13 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_render_target_create(
     target->texture.borrowed_view = true;
     target->allocation_bytes = static_cast<uint64_t>(target->color.surface.imageSize) +
         target->depth.surface.imageSize + target->color.aaSize + target->depth.hiZSize;
+    if (target->allocation_bytes > std::numeric_limits<uint32_t>::max() ||
+        !gx2_memory_budget.reserve(target->allocation_bytes)) {
+        destroy_render_target_allocations(target);
+        delete target;
+        return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+    }
+    target->budget_bytes = static_cast<uint32_t>(target->allocation_bytes);
     *target_out = target;
     return PROTEUS_GFX_GX2_OK;
 } catch (...) { return PROTEUS_GFX_GX2_OUT_OF_MEMORY; }
@@ -485,6 +516,7 @@ extern "C" void proteus_gfx_gx2_render_target_destroy(ProteusGfxGx2RenderTarget 
     // finished, including draws submitted after the last explicit pass end.
     GX2DrawDone();
     destroy_render_target_allocations(target);
+    gx2_memory_budget.release(target->budget_bytes);
     delete target;
 }
 
@@ -581,6 +613,15 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_mesh_create(
         delete mesh;
         return PROTEUS_GFX_GX2_RESOURCE_ERROR;
     }
+    const uint64_t allocation_bytes = static_cast<uint64_t>(GX2RGetBufferAllocationSize(
+        &mesh->vertices)) + GX2RGetBufferAllocationSize(&mesh->indices);
+    if (allocation_bytes > std::numeric_limits<uint32_t>::max() ||
+        !gx2_memory_budget.reserve(allocation_bytes)) {
+        release_mesh_buffers(mesh);
+        delete mesh;
+        return PROTEUS_GFX_GX2_OUT_OF_MEMORY;
+    }
+    mesh->budget_bytes = static_cast<uint32_t>(allocation_bytes);
     *mesh_out = mesh;
     return PROTEUS_GFX_GX2_OK;
 }
@@ -590,6 +631,7 @@ extern "C" void proteus_gfx_gx2_mesh_destroy(ProteusGfxGx2Mesh *mesh) {
     // GX2R buffers may still be referenced by queued indexed draws.
     GX2DrawDone();
     release_mesh_buffers(mesh);
+    gx2_memory_budget.release(mesh->budget_bytes);
     delete mesh;
 }
 

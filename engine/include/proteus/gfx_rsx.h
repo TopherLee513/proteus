@@ -2,6 +2,7 @@
 #define PROTEUS_GFX_RSX_H
 
 #include <proteus/gfx_geometry.h>
+#include <proteus/gfx_memory.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -13,13 +14,23 @@ typedef enum ProteusGfxRsxResult {
     PROTEUS_GFX_RSX_INVALID_ARGUMENT = 1,
     PROTEUS_GFX_RSX_OUT_OF_MEMORY = 2,
     PROTEUS_GFX_RSX_RESOURCE_ERROR = 3,
-    PROTEUS_GFX_RSX_UNSUPPORTED = 4
+    PROTEUS_GFX_RSX_UNSUPPORTED = 4,
+    PROTEUS_GFX_RSX_INVALID_STATE = 5
 } ProteusGfxRsxResult;
 
 typedef struct ProteusGfxRsxPipeline ProteusGfxRsxPipeline;
 typedef struct ProteusGfxRsxMesh ProteusGfxRsxMesh;
 typedef struct ProteusGfxRsxTexture ProteusGfxRsxTexture;
 typedef struct ProteusGfxRsxRenderTarget ProteusGfxRsxRenderTarget;
+
+/** Set the live-resource budget for RSX meshes, owned RGBA8 textures, and
+ * offscreen color/depth targets. Zero disables the limit. A value below the
+ * current allocation total returns INVALID_STATE. Shader code, display
+ * buffers, allocator overhead, and SDK/runtime allocations are excluded.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_set_memory_budget(uint32_t budget_bytes);
+/** Read current and peak accounted bytes and the configured budget. */
+ProteusGfxRsxResult proteus_gfx_rsx_get_memory_stats(ProteusGfxMemoryStats *stats);
 
 /** Load Proteus' embedded clip-space and MVP color/textured vertex shaders
  * plus shared fragment shaders into a caller-owned PSL1GHT RSX context. The

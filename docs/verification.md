@@ -1229,6 +1229,29 @@ flushes the buffer, and waits for the reference value to complete
 - No PS3 binary was executed. Fence timing, concurrent command contexts,
   rendered output, and physical-device behavior remain unverified.
 
+## GX2 and RSX resource budgets (2026-12-19)
+
+Added a shared thread-safe byte-budget tracker and backend C APIs to set a
+limit (`0` means unlimited) and query configured, current, and peak tracked
+bytes. The trackers account for GX2R mesh allocations, RGBA8 texture surfaces,
+and color/depth render targets; the RSX tracker accounts for mesh payloads,
+aligned RGBA8 image payloads, and color/depth surfaces. Excluded: shader code,
+display buffers, SDK/runtime allocations, allocator metadata/alignment waste,
+and temporary allocations made before GX2 reports an exact mesh/target size.
+Thus this limits resources retained by these APIs; it is not a total GPU or
+system-memory cap. Budgets are capped at 4 GiB because the shared counter uses
+32-bit bytes, and setting a limit below current tracked use is rejected.
+
+- Linux `gfx_memory_budget` CTest passed single-thread accounting, limit
+  rejection, release/peak behavior, and concurrent reservations.
+- Wii U `proteus-gfx-gx2` and the independent installed `PROBE=gx2` C/C++
+  consumer compiled/linked with devkitPPC GCC 16.2.0; artifact is 32-bit
+  big-endian PowerPC ELF.
+- PS3 `proteus-gfx-rsx` and the independent installed `PROBE=rsx` C/C++
+  consumer compiled/linked with PPU GCC 7.2.0; artifact is 64-bit big-endian
+  PowerPC ELF.
+- No target resource allocation or budget rejection was executed on hardware.
+
 ## RSX render-target clear pass (2026-12-15)
 
 Added `proteus_gfx_rsx_render_target_begin_clear()` so a reused offscreen

@@ -2,6 +2,7 @@
 #define PROTEUS_GFX_GX2_H
 
 #include <proteus/gfx_geometry.h>
+#include <proteus/gfx_memory.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -21,6 +22,17 @@ typedef enum ProteusGfxGx2Result {
 typedef struct ProteusGfxGx2Mesh ProteusGfxGx2Mesh;
 typedef struct ProteusGfxGx2Texture ProteusGfxGx2Texture;
 typedef struct ProteusGfxGx2RenderTarget ProteusGfxGx2RenderTarget;
+
+/** Set the live-resource budget for GX2R meshes, owned RGBA8 textures, and
+ * offscreen color/depth targets. Zero disables the limit. A value below the
+ * current allocation total returns INVALID_STATE. Shader code, display
+ * buffers, allocator overhead, and SDK/runtime allocations are excluded.
+ * GX2 mesh/target creation may allocate temporarily before their exact SDK
+ * allocation size is checked against the budget.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_set_memory_budget(uint32_t budget_bytes);
+/** Read current and peak accounted bytes and the configured budget. */
+ProteusGfxGx2Result proteus_gfx_gx2_get_memory_stats(ProteusGfxMemoryStats *stats);
 
 typedef enum ProteusGfxGx2WiiUDisplay {
     PROTEUS_GFX_GX2_WIIU_TV = 0,

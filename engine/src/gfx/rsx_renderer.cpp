@@ -1,6 +1,7 @@
 #include <proteus/gfx_rsx.h>
 #include "rsx_matrix.hpp"
 #include "rsx_color.hpp"
+#include "memory_budget.hpp"
 
 #include <rsx/rsx.h>
 
@@ -49,6 +50,7 @@ struct ProteusGfxRsxMesh {
     uint32_t vertex_count = 0;
     uint32_t index_count = 0;
     uint64_t allocation_bytes = 0;
+    uint32_t budget_bytes = 0;
     mutable gcmContextData *last_context = nullptr;
 };
 
@@ -56,6 +58,7 @@ struct ProteusGfxRsxTexture {
     gcmTexture native{};
     void *pixels = nullptr;
     uint64_t allocation_bytes = 0;
+    uint32_t budget_bytes = 0;
     bool owns_pixels = false;
     bool borrowed_view = false;
     mutable gcmContextData *last_context = nullptr;
@@ -67,6 +70,7 @@ struct ProteusGfxRsxRenderTarget {
     void *color_pixels = nullptr;
     void *depth_pixels = nullptr;
     uint64_t allocation_bytes = 0;
+    uint32_t budget_bytes = 0;
     bool active = false;
     gcmContextData *context = nullptr;
 };
@@ -75,6 +79,7 @@ namespace {
 ProteusGfxRsxRenderTarget *active_render_target = nullptr;
 gcmContextData *active_render_target_context = nullptr;
 std::atomic<uint32_t> next_rsx_finish_reference{1};
+proteus::gfx::MemoryBudget rsx_memory_budget;
 
 void wait_for_rsx_use(gcmContextData *context) {
     if (!context) return;
@@ -85,6 +90,18 @@ void wait_for_rsx_use(gcmContextData *context) {
         reference = next_rsx_finish_reference.fetch_add(1, std::memory_order_relaxed);
     rsxFinish(context, reference);
 }
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_set_memory_budget(uint32_t budget_bytes) {
+    return rsx_memory_budget.set_limit(budget_bytes)
+        ? PROTEUS_GFX_RSX_OK : PROTEUS_GFX_RSX_INVALID_STATE;
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_get_memory_stats(
+    ProteusGfxMemoryStats *stats) {
+    if (!stats) return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    rsx_memory_budget.get_stats(stats);
+    return PROTEUS_GFX_RSX_OK;
 }
 
 namespace {
@@ -266,10 +283,15 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_mesh_create(
     if (!mesh_out || !valid_geometry(vertices, vertex_count, indices, index_count)) {
         return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
     }
-    auto *mesh = new (std::nothrow) ProteusGfxRsxMesh;
-    if (!mesh) return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
     const uint32_t vertex_bytes = vertex_count * static_cast<uint32_t>(sizeof(*vertices));
     const uint32_t index_bytes = index_count * static_cast<uint32_t>(sizeof(*indices));
+    const uint64_t allocation_bytes = static_cast<uint64_t>(vertex_bytes) + index_bytes;
+    if (!rsx_memory_budget.reserve(allocation_bytes)) return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
+    auto *mesh = new (std::nothrow) ProteusGfxRsxMesh;
+    if (!mesh) {
+        rsx_memory_budget.release(allocation_bytes);
+        return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
+    }
     mesh->vertices = static_cast<ProteusGfxVertex3D *>(rsxMemalign(64, vertex_bytes));
     mesh->indices = static_cast<uint32_t *>(rsxMemalign(64, index_bytes));
     if (!mesh->vertices || !mesh->indices ||
@@ -278,13 +300,15 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_mesh_create(
         if (mesh->vertices) rsxFree(mesh->vertices);
         if (mesh->indices) rsxFree(mesh->indices);
         delete mesh;
+        rsx_memory_budget.release(allocation_bytes);
         return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
     }
     std::memcpy(mesh->vertices, vertices, vertex_bytes);
     std::memcpy(mesh->indices, indices, index_bytes);
     mesh->vertex_count = vertex_count;
     mesh->index_count = index_count;
-    mesh->allocation_bytes = static_cast<uint64_t>(vertex_bytes) + index_bytes;
+    mesh->allocation_bytes = allocation_bytes;
+    mesh->budget_bytes = static_cast<uint32_t>(allocation_bytes);
     return PROTEUS_GFX_RSX_OK;
 }
 
@@ -293,6 +317,7 @@ extern "C" void proteus_gfx_rsx_mesh_destroy(ProteusGfxRsxMesh *mesh) {
     wait_for_rsx_use(mesh->last_context);
     if (mesh->vertices) rsxFree(mesh->vertices);
     if (mesh->indices) rsxFree(mesh->indices);
+    rsx_memory_budget.release(mesh->budget_bytes);
     delete mesh;
 }
 
@@ -315,11 +340,16 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_texture_create_rgba8(
     if (aligned_pitch_64 > UINT32_MAX || allocation_bytes > UINT32_MAX) {
         return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
     }
+    if (!rsx_memory_budget.reserve(allocation_bytes)) return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
     auto *texture = new (std::nothrow) ProteusGfxRsxTexture;
-    if (!texture) return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
+    if (!texture) {
+        rsx_memory_budget.release(allocation_bytes);
+        return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
+    }
     texture->pixels = rsxMemalign(128, static_cast<std::size_t>(allocation_bytes));
     if (!texture->pixels) {
         delete texture;
+        rsx_memory_budget.release(allocation_bytes);
         return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
     }
     auto *destination = static_cast<uint32_t *>(texture->pixels);
@@ -356,9 +386,11 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_texture_create_rgba8(
     if (rsxAddressToOffset(texture->pixels, &texture->native.offset) != 0) {
         rsxFree(texture->pixels);
         delete texture;
+        rsx_memory_budget.release(allocation_bytes);
         return PROTEUS_GFX_RSX_RESOURCE_ERROR;
     }
     texture->allocation_bytes = allocation_bytes;
+    texture->budget_bytes = static_cast<uint32_t>(allocation_bytes);
     texture->owns_pixels = true;
     *texture_out = texture;
     return PROTEUS_GFX_RSX_OK;
@@ -368,6 +400,7 @@ extern "C" void proteus_gfx_rsx_texture_destroy(ProteusGfxRsxTexture *texture) {
     if (!texture || texture->borrowed_view) return;
     wait_for_rsx_use(texture->last_context);
     if (texture->owns_pixels && texture->pixels) rsxFree(texture->pixels);
+    rsx_memory_budget.release(texture->budget_bytes);
     delete texture;
 }
 
@@ -383,16 +416,22 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_create(
         return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
     const uint64_t pitch64 = (static_cast<uint64_t>(width) * 4u + 63u) & ~uint64_t(63u);
     const uint64_t allocation64 = pitch64 * height;
-    if (pitch64 > UINT32_MAX || allocation64 > UINT32_MAX)
+    if (pitch64 > UINT32_MAX || allocation64 > UINT32_MAX / 2u)
         return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    const uint64_t total_bytes = allocation64 * 2u;
+    if (!rsx_memory_budget.reserve(total_bytes)) return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
     auto *target = new (std::nothrow) ProteusGfxRsxRenderTarget;
-    if (!target) return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
+    if (!target) {
+        rsx_memory_budget.release(total_bytes);
+        return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
+    }
     target->color_pixels = rsxMemalign(64, static_cast<std::size_t>(allocation64));
     target->depth_pixels = rsxMemalign(64, static_cast<std::size_t>(allocation64));
     if (!target->color_pixels || !target->depth_pixels) {
         if (target->color_pixels) rsxFree(target->color_pixels);
         if (target->depth_pixels) rsxFree(target->depth_pixels);
         delete target;
+        rsx_memory_budget.release(total_bytes);
         return PROTEUS_GFX_RSX_OUT_OF_MEMORY;
     }
     std::memset(target->color_pixels, 0, static_cast<std::size_t>(allocation64));
@@ -414,6 +453,7 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_create(
         rsxFree(target->depth_pixels);
         rsxFree(target->color_pixels);
         delete target;
+        rsx_memory_budget.release(total_bytes);
         return PROTEUS_GFX_RSX_RESOURCE_ERROR;
     }
     auto &texture = target->texture;
@@ -439,7 +479,8 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_create(
     texture.native.pitch = static_cast<uint32_t>(pitch64);
     texture.native.offset = surface.colorOffset[0];
     texture.borrowed_view = true;
-    target->allocation_bytes = allocation64 * 2u;
+    target->allocation_bytes = total_bytes;
+    target->budget_bytes = static_cast<uint32_t>(total_bytes);
     *target_out = target;
     return PROTEUS_GFX_RSX_OK;
 } catch (...) { return PROTEUS_GFX_RSX_OUT_OF_MEMORY; }
@@ -449,6 +490,7 @@ extern "C" void proteus_gfx_rsx_render_target_destroy(ProteusGfxRsxRenderTarget 
     wait_for_rsx_use(target->context);
     if (target->depth_pixels) rsxFree(target->depth_pixels);
     if (target->color_pixels) rsxFree(target->color_pixels);
+    rsx_memory_budget.release(target->budget_bytes);
     delete target;
 }
 
