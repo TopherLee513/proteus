@@ -19,14 +19,33 @@ export PROTEUS_OSG_SOURCE_DIR=/path/to/OpenSceneGraph-3.6.5
 ./tests/osg-probes/build-core.sh wii
 ./tests/osg-probes/build-core.sh wiiu
 ./tests/osg-probes/build-core.sh ps3
+./tests/osg-probes/build-core.sh ps4
+./tests/osg-probes/build-core.sh psp
+./tests/osg-probes/build-core.sh vita
+./tests/osg-probes/build-core.sh xbox
+./tests/osg-probes/build-core.sh xbox360-libxenon
+./tests/osg-probes/build-core.sh xbox360-xsdk
+./tests/osg-probes/build-core.sh switch
+./tests/osg-probes/build-core.sh 3ds
+./tests/osg-probes/build-core.sh ps2
+./tests/osg-probes/build-core.sh dreamcast
+./tests/osg-probes/build-core.sh windows
 ```
 
 The tested source pin is upstream tag `OpenSceneGraph-3.6.5`, commit
 `a827840baf0786d72e11ac16d5338a4ee25779db`. The script uses the Proteus
 dispatcher and separate build directories under `build/osg/`. It inherits SDK
 roots from their normal environment variables; set `PROTEUS_SDK_ROOT` only to
-override discovery. Set `PROTEUS_OSG_BUILD_ROOT`, `PROTEUS_OSG_WORKSPACE`, and
+override discovery. These are profiles in the Engine preset matrix, not a
+statement that OSG supports their graphics APIs. Some profiles are expected
+to fail during upstream OpenGL or OpenThreads configuration. Set
+`PROTEUS_OSG_BUILD_ROOT`, `PROTEUS_OSG_WORKSPACE`, and
 `PROTEUS_OSG_JOBS` to customize output/workspace paths and bounded parallelism.
+By default the script builds the full `osg` core target. To quickly check a
+specific source translation unit after configure, set
+`PROTEUS_OSG_BUILD_TARGET` to a generated Ninja object target such as
+`src/osg/CMakeFiles/osg.dir/GLExtensions.o`; this is only a source-compatibility
+probe and does not constitute a library build.
 
 Record configure, compile, link, and target execution separately in
 `docs/verification.md` and `docs/platforms/status.md`. A target that has no

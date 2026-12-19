@@ -70,24 +70,30 @@ did not include osgDB, plugins, applications, examples, or documentation.
 
 The Android arm64 profile configured through NDK r30/Clang 21 with GLES2,
 compiled static `osg` and OpenThreads archives, and linked an independent
-Group/Geode consumer (not run on target). Wii U configuration failed:
-upstream OpenThreads reports no supported platform backend, and generating
-targets also encounters missing OpenGL include paths. PS3 configuration fails
-OSG's target-run atomic checks and its `GL/gl.h` header probes; the PS3 SDK
-doesn't supply desktop GL. GameCube and Wii configuration also failed:
-OpenThreads atomic detection rejects the PPC/libogc target and OSG's generic GL
-probe cannot find `GL/gl.h`, despite the SDK's platform-specific GL portlib
-metadata. A `OPENTHREADS_ATOMIC_USE_MUTEX=ON` Wii U retry passed the atomic
-probe stage but CMake generation still failed because OSG targets carry
-`OPENGL_INCLUDE_DIR-NOTFOUND`. No OSG target compile was achieved on a console.
+Group/Geode consumer (not run on target).
 
-Use [`tests/osg-probes/build-core.sh`](../tests/osg-probes/build-core.sh) with
-`PROTEUS_OSG_SOURCE_DIR` to repeat the core-only profile on Linux, Android,
-GameCube, Wii, Wii U, and PS3. A core build does not include osgDB plugins,
-applications, a target windowing system, or a Proteus renderer bridge. A
-successful compile therefore proves only source/compiler compatibility.
-Require independent consumer links and tests for any portlib adoption. Do not
-use host OSG headers or libraries for a console cross-build.
+The full Engine CMake preset matrix was re-evaluated against OSG 3.6.5. The
+probe forces OpenThreads' mutex atomics for cross profiles so CMake does not
+try to execute target code. GameCube and Wii configure, then compile many OSG
+objects before `GLExtensions.cpp` fails because upstream unconditionally
+includes unavailable `dlfcn.h`; Switch reaches the same source failure. Wii U
+and PS3 generation fails on `OPENGL_INCLUDE_DIR-NOTFOUND`; Vita fails on
+`OPENGL_gl_LIBRARY-NOTFOUND`; 3DS fails on `OPENGL_INCLUDE_DIR-NOTFOUND`.
+These SDKs provide GX/GX2/RSX/GXM/GU or GLES paths, not the generic desktop GL
+environment that this upstream OSG profile expects. Original Xbox toolchain
+configuration reaches the SDK link check but fails because `nxdk-link` cannot
+find `lld`. PS4, PSP, Xbox 360 XSDK/LibXenon, PS2, Dreamcast, and Windows
+profiles cannot configure because their required SDK/toolchain roots are not
+available. No console OSG archive or consumer link passed.
+
+Linux full-core source build and Group/Geode consumer run, and Android full
+core source build plus consumer link, remain the only successful OSG source
+profiles. Other results and exact boundaries are in
+[`tests/osg-probes/README.md`](../tests/osg-probes/README.md) and
+`docs/verification.md`. A core build does not include osgDB plugins,
+applications, a target windowing system, or a Proteus renderer bridge. Require
+independent consumer links and runtime tests before any portlib adoption. Do
+not use host OSG headers or libraries for a console cross-build.
 
 The system package `libopenscenegraph-dev` 3.6.5 is also installed on this
 Linux host; it is host-only package evidence. Source references:

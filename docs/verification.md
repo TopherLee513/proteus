@@ -1881,7 +1881,7 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   warning for its vendor toolchain's `cmake_minimum_required(VERSION 2.8)`.
   No target execution was performed.
 
-## OpenSceneGraph source probe (2026-12-18)
+## OpenSceneGraph source probe (2026-12-19)
 
 - Fetched official upstream tag `OpenSceneGraph-3.6.5` to `/tmp` at commit
   `a827840baf0786d72e11ac16d5338a4ee25779db`. No OSG files were added to the
@@ -1892,25 +1892,36 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   GCC 13 emitted deprecated-copy and overloaded-virtual warnings. An
   independent Group/Geode consumer first failed to link because the archive
   references GL symbols, then linked with `-lGL` and ran successfully.
-- Wii U used devkitPPC GCC/G++ 16.2.0. The first configure stopped at
-  OpenThreads' unsupported platform/atomic detection. Retrying with
-  `OPENTHREADS_ATOMIC_USE_MUTEX=ON` passed that probe but generation still
-  failed because the upstream targets include `OPENGL_INCLUDE_DIR-NOTFOUND`.
-  The SDK has no OpenGL headers or libraries; no Wii U OSG object was compiled.
-- PS3 used PS3Dev GCC/G++ 7.2.0. Configure could not run OSG's atomic probes
-  on the target and failed GL header tests (`GL/gl.h` is absent). No PS3 OSG
-  object was compiled.
+- Rechecked every Engine preset profile. Cross configurations force
+  `OPENTHREADS_ATOMIC_USE_MUTEX=ON` to prevent OSG from trying to execute
+  target atomic probes. GameCube and Wii used devkitPPC GCC/G++ 16.2.0 and
+  configured/generated successfully. The full GameCube build compiled 56 OSG
+  objects before `GLExtensions.cpp` failed because upstream includes
+  unavailable `dlfcn.h`; the full Wii build was stopped after eight objects,
+  and a focused `GLExtensions.cpp` compile reproduced the same missing header.
+  Switch likewise configures but its focused `GLExtensions.cpp` compile fails
+  on missing `dlfcn.h`. These are source compile failures, not successful OSG
+  builds.
+- Wii U configured with devkitPPC but CMake generation fails because OSG
+  references `OPENGL_INCLUDE_DIR-NOTFOUND`. PS3 configuration reaches target
+  generation but requires the missing desktop `OPENGL_INCLUDE_DIR` and
+  `OPENGL_gl_LIBRARY`. Vita generation fails on `OPENGL_gl_LIBRARY-NOTFOUND`;
+  3DS fails on `OPENGL_INCLUDE_DIR-NOTFOUND`. No OSG archive was built for
+  these targets.
+- Original Xbox reaches CMake's compiler link check, where `nxdk-link` fails
+  because `lld` is missing. PS4, PSP, Xbox 360 LibXenon/XSDK, PS2, Dreamcast,
+  and Windows stop at SDK/toolchain discovery because their required roots or
+  wrapper toolchains are unavailable in this environment.
 - Android arm64 configured through `ANDROID_NDK_ROOT` using NDK r30/Clang 21
   and GLES2. Static `libosg.a` and `libOpenThreads.a` built successfully. An
   independent Group/Geode consumer linked with those archives and GLESv2,
   producing an AArch64 Android executable; it was not run on a device or
   emulator.
-- `tests/osg-probes/build-core.sh` records profiles for Linux, Android arm64,
-  GameCube, Wii, Wii U, and PS3. All four console profiles failed during
-  upstream configure; no console OSG source was compiled. GameCube/Wii
-  OpenThreads atomic checks reject the PPC/libogc target and the generic GL
-  probe cannot find `GL/gl.h`. Wii U and PS3 details are above. These probes do
-  not validate osgDB plugins, a Proteus renderer bridge, or hardware output.
+- `tests/osg-probes/build-core.sh` records all Engine preset profiles and can
+  build either the full OSG core or one named source object for a focused
+  compatibility probe. Linux and Android are the only full OSG source builds
+  that passed; the Android consumer linked but was not run. No console OSG
+  archive, independent link, renderer bridge, or hardware output passed.
 
 ## ECS dependency portability probe (2026-12-18)
 

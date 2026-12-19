@@ -19,13 +19,15 @@ The upstream 3.6.5 checkout is pinned at
 OpenThreads archives built, and an independent GL-linked Group/Geode consumer
 ran. Android arm64 with NDK r30/Clang 21 and GLES2 built both archives and
 linked an independent AArch64 consumer; no device/emulator run was made.
-GameCube and Wii configuration failed in upstream OpenThreads/atomic detection
-and generic desktop GL header checks. Wii U configure/generation failed because
-upstream OpenThreads has no detected backend and the SDK lacks desktop GL. PS3
-configuration failed OSG's cross-run atomics and GL header checks; the SDK also
-lacks desktop GL. No OSG source objects were compiled on these consoles. No
-Proteus GX/GX2/RSX renderer is supplied by OSG. See `tests/osg-probes/README.md` and
-`docs/verification.md` for exact evidence.
+The full Engine preset matrix was attempted with a cross-safe OpenThreads mutex
+fallback. GameCube/Wii/Switch compile OSG source objects but stop in upstream
+`GLExtensions.cpp` because `dlfcn.h` is missing. Wii U/PS3/3DS fail CMake
+generation on missing desktop OpenGL headers, Vita lacks `OPENGL_gl_LIBRARY`,
+and original Xbox cannot link its compiler check because `lld` is unavailable.
+PS4/PSP/Xbox 360/PS2/Dreamcast/Windows stop at missing SDK/toolchain discovery.
+Only Linux and Android produced complete OSG archives; there is no console OSG
+archive, consumer link, or Proteus GX/GX2/RSX renderer. See
+`tests/osg-probes/README.md` and `docs/verification.md` for exact evidence.
 
 ## Engine preset and renderer probe update (2026-12-18)
 

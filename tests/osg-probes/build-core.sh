@@ -2,13 +2,13 @@
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
-  echo "Usage: $0 <linux|android|gamecube|wii|wiiu|ps3>" >&2
+  echo "Usage: $0 <linux|android|gamecube|wii|wiiu|ps3|ps4|psp|vita|xbox|xbox360-libxenon|xbox360-xsdk|switch|3ds|ps2|dreamcast|windows>" >&2
   exit 2
 fi
 
 platform=$1
 case "$platform" in
-  linux|android|gamecube|wii|wiiu|ps3) ;;
+  linux|android|gamecube|wii|wiiu|ps3|ps4|psp|vita|xbox|xbox360-libxenon|xbox360-xsdk|switch|3ds|ps2|dreamcast|windows) ;;
   *) echo "Unsupported OSG probe profile: $platform" >&2; exit 2 ;;
 esac
 
@@ -23,6 +23,7 @@ build_root=${PROTEUS_OSG_BUILD_ROOT:-"$repo_root/build/osg"}
 build_dir="$build_root/$platform"
 workspace=${PROTEUS_OSG_WORKSPACE:-"$build_root/workspace"}
 jobs=${PROTEUS_OSG_JOBS:-2}
+build_target=${PROTEUS_OSG_BUILD_TARGET:-osg}
 toolchain="$repo_root/cmake/toolchains/Proteus.cmake"
 
 args=(
@@ -46,6 +47,10 @@ args=(
 if [[ -n "${PROTEUS_SDK_ROOT:-}" ]]; then
   args+=("-DPROTEUS_SDK_ROOT=$PROTEUS_SDK_ROOT")
 fi
+case "$platform" in
+  linux|android) ;;
+  *) args+=(-DOPENTHREADS_ATOMIC_USE_MUTEX=ON) ;;
+esac
 if [[ "$platform" == android ]]; then
   args+=(
     -DANDROID_ABI=arm64-v8a
@@ -58,4 +63,4 @@ else
 fi
 
 cmake "${args[@]}"
-cmake --build "$build_dir" --target osg --parallel "$jobs"
+cmake --build "$build_dir" --target "$build_target" --parallel "$jobs"
