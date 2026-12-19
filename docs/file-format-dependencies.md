@@ -68,15 +68,18 @@ when its `OSG_GL*_AVAILABLE` switches are set off. The build emitted legacy
 deprecated-copy and overloaded-virtual warnings under GCC 13. The Linux probe
 did not include osgDB, plugins, applications, examples, or documentation.
 
-The Android arm64 profile configured successfully through NDK r30/Clang 21
-with GLES2 and is compiling the static OSG core. Wii U configuration failed:
+The Android arm64 profile configured through NDK r30/Clang 21 with GLES2,
+compiled static `osg` and OpenThreads archives, and linked an independent
+Group/Geode consumer (not run on target). Wii U configuration failed:
 upstream OpenThreads reports no supported platform backend, and generating
 targets also encounters missing OpenGL include paths. PS3 configuration fails
 OSG's target-run atomic checks and its `GL/gl.h` header probes; the PS3 SDK
-doesn't supply desktop GL. A `OPENTHREADS_ATOMIC_USE_MUTEX=ON` Wii U retry
-passed the atomic-probe stage but CMake generation still failed because OSG
-targets carry `OPENGL_INCLUDE_DIR-NOTFOUND`. No OSG target compile was achieved
-on either console. GameCube and Wii profile attempts remain to be run.
+doesn't supply desktop GL. GameCube and Wii configuration also failed:
+OpenThreads atomic detection rejects the PPC/libogc target and OSG's generic GL
+probe cannot find `GL/gl.h`, despite the SDK's platform-specific GL portlib
+metadata. A `OPENTHREADS_ATOMIC_USE_MUTEX=ON` Wii U retry passed the atomic
+probe stage but CMake generation still failed because OSG targets carry
+`OPENGL_INCLUDE_DIR-NOTFOUND`. No OSG target compile was achieved on a console.
 
 Use [`tests/osg-probes/build-core.sh`](../tests/osg-probes/build-core.sh) with
 `PROTEUS_OSG_SOURCE_DIR` to repeat the core-only profile on Linux, Android,

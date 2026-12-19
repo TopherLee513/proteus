@@ -1901,10 +1901,13 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   on the target and failed GL header tests (`GL/gl.h` is absent). No PS3 OSG
   object was compiled.
 - Android arm64 configured through `ANDROID_NDK_ROOT` using NDK r30/Clang 21
-  and GLES2. The static OSG/OpenThreads core build is in progress at
-  `/tmp/proteus-osg-builds/android`; no Android archive or consumer link is
-  claimed until the build completes.
+  and GLES2. Static `libosg.a` and `libOpenThreads.a` built successfully. An
+  independent Group/Geode consumer linked with those archives and GLESv2,
+  producing an AArch64 Android executable; it was not run on a device or
+  emulator.
 - `tests/osg-probes/build-core.sh` records profiles for Linux, Android arm64,
-  GameCube, Wii, Wii U, and PS3. The Wii U/PS3 results above are configure
-  failures, not passes. GameCube and Wii attempts remain open. These probes do
+  GameCube, Wii, Wii U, and PS3. All four console profiles failed during
+  upstream configure; no console OSG source was compiled. GameCube/Wii
+  OpenThreads atomic checks reject the PPC/libogc target and the generic GL
+  probe cannot find `GL/gl.h`. Wii U and PS3 details are above. These probes do
   not validate osgDB plugins, a Proteus renderer bridge, or hardware output.

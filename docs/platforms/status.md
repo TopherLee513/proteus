@@ -17,12 +17,14 @@
 The upstream 3.6.5 checkout is pinned at
 `a827840baf0786d72e11ac16d5338a4ee25779db`. Linux static `osg` and
 OpenThreads archives built, and an independent GL-linked Group/Geode consumer
-ran. Android arm64 with NDK r30/Clang 21 and GLES2 has configured; its core
-build is in progress. Wii U configure/generation failed because upstream
-OpenThreads has no detected backend and the SDK lacks desktop GL. PS3
+ran. Android arm64 with NDK r30/Clang 21 and GLES2 built both archives and
+linked an independent AArch64 consumer; no device/emulator run was made.
+GameCube and Wii configuration failed in upstream OpenThreads/atomic detection
+and generic desktop GL header checks. Wii U configure/generation failed because
+upstream OpenThreads has no detected backend and the SDK lacks desktop GL. PS3
 configuration failed OSG's cross-run atomics and GL header checks; the SDK also
-lacks desktop GL. GameCube/Wii remain to probe. No Proteus GX/GX2/RSX renderer
-is supplied by OSG. See `tests/osg-probes/README.md` and
+lacks desktop GL. No OSG source objects were compiled on these consoles. No
+Proteus GX/GX2/RSX renderer is supplied by OSG. See `tests/osg-probes/README.md` and
 `docs/verification.md` for exact evidence.
 
 ## Engine preset and renderer probe update (2026-12-18)
