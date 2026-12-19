@@ -2060,3 +2060,27 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   ELF64 big-endian PPU for PS3. None of the target executables was run.
 - The module does not yet provide semaphores, cancellation, or runtime evidence
   on console hardware.
+
+## Configured Engine platform rebuilds (2026-12-19)
+
+Rebuilt the current configured Engine target trees with
+`cmake --build build/engine/<platform> --parallel 2`. All five commands exited
+successfully:
+
+- GameCube, Wii, and Wii U used devkitPPC GCC/G++ 16.2.0. Each build produced
+  the Engine and SDL2 support archives plus its configured test and link-probe
+  executables. Wii/GameCube GX geometry probes and Wii U GX2 geometry probe
+  were linked. Wii U had `PROTEUS_ENGINE_BUILD_GX2_RENDERER=TRUE`.
+- PS3 used PS3Dev PPU GCC/G++ 7.2.0. The Engine and support archives built,
+  including `libproteus-gfx-rsx.a` and the RSX geometry link probe, with
+  `PROTEUS_ENGINE_BUILD_RSX_RENDERER=TRUE`.
+- Android arm64 used NDK r30 Clang 21.0.0. The available Engine core/scene
+  targets built. Configure reported that SDL2 and JsonCpp were absent, so SDL2
+  support targets and runtime scene JSON were skipped. This is not an Android
+  app/APK build.
+- glTF was disabled in these target trees. The console test executables were
+  only compiled and linked; none were run. No packaging, emulator, or hardware
+  result is established by these builds.
+- The configured Xbox tree remains unable to configure/link because nxdk's
+  linker wrapper cannot find `lld`; other SDK profiles without local build
+  trees were not included in this run.

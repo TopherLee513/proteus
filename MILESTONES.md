@@ -128,6 +128,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Advance PS3 runtime and RSX hardware validation as priority after Wii U.
 - [ ] Add GameCube/Wii GX, PSP GU, Vita GXM, PS4 supported SDK graphics, Android GLES/Vulkan and later Windows.
 - [ ] For each platform record SDK discovery, configure, compile, link, package, emulator and hardware status separately.
+- [x] Rebuild the configured Engine target sets for GameCube, Wii, Wii U, PS3, and Android arm64; record compile/link evidence and missing Android runtime dependencies in `docs/verification.md`. This does not validate packaging, target execution, or hardware output.
 - [ ] Validate portable sample and portlibs; document unsupported features and memory limits.
 - [ ] Allow incomplete additional platforms to remain experimental without blocking unrelated builds.
 
