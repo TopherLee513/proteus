@@ -124,3 +124,10 @@ syntax/stage-link checks pass on the host; authentic CafeGLSL/GFD packaging is
 still unverified. See [verification](docs/verification.md),
 [physics/ECS evaluation](docs/engine/physics-ecs-evaluation.md), and the
 [graphics matrix](docs/compatibility/graphics.md).
+
+Workbench Build Settings now exposes Lua, Box2D, and Bullet as session-scoped,
+optional Engine features, and the manager accepts only these documented
+Engine-specific switches. The GUI compiles and links; the configured host
+CTest suite passes 15/15, including the new manager option-validation case.
+This makes the physics adapters selectable for future Engine builds; it does
+not validate dependency fetching or target runtime behavior through the GUI.
