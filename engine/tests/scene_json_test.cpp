@@ -1,4 +1,7 @@
 #include <proteus/scene_json.hpp>
+#if defined(PROTEUS_SCENE_JSON_TEST_PHYSICS3D)
+#include <proteus/scene_physics3d.hpp>
+#endif
 
 #include <cstdio>
 #include <filesystem>
@@ -162,6 +165,22 @@ int main() {
             ? dynamic_cast<proteus::AudioStreamPlayer*>(max_device->children()[0].get()) : nullptr;
         require(max_audio && max_audio->output_route.device_id == 0xffffffffu,
             "Maximum 32-bit audio device id was not parsed");
+#if defined(PROTEUS_SCENE_JSON_TEST_PHYSICS3D)
+        auto physics_scene = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","children":[{"type":"Node3D","name":"RigidBody","position":"1,2,3","physics_shape":"capsule","physics_dimensions":"0.4,1.2,0.4","physics_mass":"2.5","physics_enabled":"false"}]}})", error);
+        auto* physics_node = physics_scene && !physics_scene->children().empty()
+            ? dynamic_cast<proteus::Node3D*>(physics_scene->children()[0].get()) : nullptr;
+        auto* physics_body = physics_node
+            ? physics_node->get_component<proteus::physics::PhysicsBody3DComponent>() : nullptr;
+        require(physics_body && physics_body->shape() ==
+                    proteus::physics::PhysicsBody3DComponent::Shape::Capsule &&
+                physics_body->dimensions().x == .4f && physics_body->dimensions().y == 1.2f &&
+                physics_body->dimensions().z == .4f && physics_body->mass() == 2.5f &&
+                !physics_body->enabled,
+            "Serialized physics collider configuration was not attached to Node3D");
+        auto bad_physics = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","physics_shape":"triangle"}})", error);
+        require(!bad_physics && error.find("physics_shape") != std::string::npos,
+            "Unknown serialized physics shape was accepted");
+#endif
         const auto wrong_version = load(R"({"schema_version":2,"root":{"type":"Node","name":"Root"}})", error);
         require(!wrong_version && error.find("schema_version 1") != std::string::npos,
             "Unsupported scene schema version was accepted");

@@ -64,6 +64,9 @@ int main() {
         require(cmakeText.find("PROTEUS_SAMPLE_HAS_RUNTIME_SCENE=1") != std::string::npos &&
                 cmakeText.find("${CMAKE_CURRENT_SOURCE_DIR}/scenes") != std::string::npos,
             "Generated CMake app does not enable and stage its runtime scene when dependencies exist");
+        require(cmakeText.find("Proteus::proteus-physics3d-scene") != std::string::npos &&
+                cmakeText.find("PROTEUS_SAMPLE_HAS_PHYSICS3D=1") != std::string::npos,
+            "Generated CMake app does not conditionally link the optional physics scene backend");
         require(cmakeText.find("LINK_GROUP:RESCAN,SDL2_mixer::SDL2_mixer-static,SDL2::SDL2-static") != std::string::npos,
             "Generated CMake app does not rescan static SDL audio link dependencies");
         std::ifstream source(projectRoot / "src/main.cpp");
@@ -76,8 +79,9 @@ int main() {
                 sourceText.find("scene_renderer->draw") != std::string::npos &&
                 sourceText.find("scene_tree->dispatch_input") != std::string::npos &&
                 sourceText.find("proteus_sdl2_translate_event") != std::string::npos &&
+                sourceText.find("physics_scene->step") != std::string::npos &&
                 sourceText.find("Start selected") != std::string::npos,
-            "Generated app does not load, render, and route input through its main scene");
+            "Generated app does not load, render, step physics, and route input through its main scene");
         require(sourceText.find("--frames") != std::string::npos &&
                 sourceText.find("PROTEUS_SAMPLE_HAS_IMAGE") != std::string::npos &&
                 sourceText.find("PROTEUS_SAMPLE_HAS_TTF") != std::string::npos,
@@ -98,6 +102,19 @@ int main() {
                 desktopScene.root.children[0].children[0].id.size() == 36 &&
                 desktopScene.root.children[0].id != desktopScene.root.children[0].children[0].id,
             "Scene save did not assign unique stable UUIDs to every node");
+
+        SceneDocument physicsDocument;
+        physicsDocument.root = SceneNode{"Node3D", "PhysicsWorld", {}, {}};
+        physicsDocument.root.children.push_back(SceneNode{"MeshInstance3D", "Player", {},
+            {{"physics_shape", "capsule"}, {"physics_dimensions", "0.4,1.2,0.4"},
+             {"physics_mass", "2"}, {"physics_enabled", "true"}}});
+        save_scene_document(projectRoot, "scenes/physics.scene.json", physicsDocument);
+        const auto restoredPhysics = load_scene_document(projectRoot, "scenes/physics.scene.json");
+        require(restoredPhysics.root.children[0].properties.at("physics_shape") == "capsule" &&
+                restoredPhysics.root.children[0].properties.at("physics_dimensions") == "0.4,1.2,0.4" &&
+                restoredPhysics.root.children[0].properties.at("physics_mass") == "2" &&
+                restoredPhysics.root.children[0].properties.at("physics_enabled") == "true",
+            "Physics collider Inspector properties did not survive scene save/load");
         const auto persistedRootId = desktopScene.root.id;
         require(filter_scene_for_platform(desktopScene, "linux") == 4 &&
                 desktopScene.root.children.size() == 1 && desktopScene.root.children[0].name == "Pause",

@@ -1,4 +1,7 @@
 #include <proteus/scene_json.hpp>
+#if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
+#include <proteus/scene_physics3d.hpp>
+#endif
 
 #include <json/json.h>
 
@@ -195,6 +198,23 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
             {position[0], position[1], position[2]},
             {rotation[0], rotation[1], rotation[2], rotation[3]},
             {scale[0], scale[1], scale[2]});
+#if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
+        if (const auto* shape = property(node->properties, "physics_shape")) {
+            physics::PhysicsBody3DComponent::Shape collider_shape;
+            if (*shape == "box") collider_shape = physics::PhysicsBody3DComponent::Shape::Box;
+            else if (*shape == "sphere") collider_shape = physics::PhysicsBody3DComponent::Shape::Sphere;
+            else if (*shape == "capsule") collider_shape = physics::PhysicsBody3DComponent::Shape::Capsule;
+            else throw std::runtime_error("Node '" + name + "' has an unknown physics_shape: " + *shape);
+            float dimensions[3]{0.5f, 0.5f, 0.5f};
+            load_vector(node->properties, "physics_dimensions", dimensions, name);
+            float mass[1]{1.0f};
+            if (const auto* value = property(node->properties, "physics_mass"))
+                parse_components(*value, mass, 1, "physics_mass", name);
+            auto& body = node3d->add_component<physics::PhysicsBody3DComponent>(
+                collider_shape, Vector3{dimensions[0], dimensions[1], dimensions[2]}, mass[0]);
+            body.enabled = property_bool(node->properties, "physics_enabled", true, name);
+        }
+#endif
     }
     if (auto* camera = dynamic_cast<Camera3D*>(node.get())) {
         if (const auto* projection = property(node->properties, "projection")) {

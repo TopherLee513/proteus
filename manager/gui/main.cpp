@@ -1121,6 +1121,34 @@ int main() {
                                 if (edit_vec4("Rotation quaternion (x,y,z,w)", node->properties["rotation_quaternion"])) markSceneChanged();
                                 ImGui::TextDisabled("Rotation is stored as a quaternion; the default is identity.");
                             }
+                            if (node->type == "Node3D" || node->type == "MeshInstance3D") {
+                                auto& physicsShape = node->properties["physics_shape"];
+                                const char* physicsShapes[] = {"None", "Box", "Sphere", "Capsule"};
+                                const char* physicsValues[] = {"", "box", "sphere", "capsule"};
+                                int physicsShapeIndex = 0;
+                                for (int i = 1; i < 4; ++i)
+                                    if (physicsShape == physicsValues[i]) physicsShapeIndex = i;
+                                if (ImGui::Combo("Physics collider", &physicsShapeIndex, physicsShapes, 4)) {
+                                    physicsShape = physicsValues[physicsShapeIndex];
+                                    if (physicsShapeIndex != 0 && node->properties["physics_dimensions"].empty())
+                                        node->properties["physics_dimensions"] = "0.5,0.5,0.5";
+                                    if (physicsShapeIndex != 0 && node->properties["physics_mass"].empty())
+                                        node->properties["physics_mass"] = "1";
+                                    markSceneChanged();
+                                }
+                                if (physicsShapeIndex != 0) {
+                                    auto& dimensions = node->properties["physics_dimensions"];
+                                    if (dimensions.empty()) dimensions = "0.5,0.5,0.5";
+                                    if (edit_vec3("Collider dimensions", dimensions)) markSceneChanged();
+                                    editSceneFloat("Mass (0 = static)", "physics_mass", 1.0f);
+                                    bool physicsEnabled = node->properties["physics_enabled"] != "false";
+                                    if (ImGui::Checkbox("Physics enabled", &physicsEnabled)) {
+                                        node->properties["physics_enabled"] = physicsEnabled ? "true" : "false";
+                                        markSceneChanged();
+                                    }
+                                    ImGui::TextDisabled("Box uses half extents; sphere uses X radius; capsule uses X radius and Y cylinder height. Requires a Bullet-enabled runtime.");
+                                }
+                            }
                             if (node->type == "Camera3D") {
                                 auto& projection = node->properties["projection"];
                                 if (projection.empty()) projection = "perspective";

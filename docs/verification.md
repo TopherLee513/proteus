@@ -2459,9 +2459,9 @@ unverified.
   disabled or removed from the scene.
 - Scene rigid bodies must not have a `Node3D` ancestor. This bridge currently
   treats node transforms as world transforms; it returns an error for nested
-  spatial bodies instead of silently syncing the wrong coordinates. Scene JSON
-  does not yet encode physics components, so scenes must currently attach them
-  from C++.
+  spatial bodies instead of silently syncing the wrong coordinates. Collider
+  properties were connected to schema-v1 JSON and the Editor later in this
+  verification section.
 - Configured a separate Linux Engine build with Bullet 2.88 from
   `/tmp/proteus-physics-sources/bullet`, then built
   `proteus_physics3d_bullet_test`, `proteus_physics3d_bullet_c_test`, and
@@ -2485,6 +2485,21 @@ unverified.
   prevent upstream payload installation. `cmake --install` then completed, and
   an independent `find_package(ProteusEngine)` consumer using
   `Proteus::proteus-physics3d-scene` compiled, linked, and passed its CTest.
+- Extended the runtime scene JSON loader and Editor Inspector to persist and
+  author collider shape, dimensions, mass, and enabled state using the existing
+  schema-v1 string-property format. With Bullet enabled, the loader attaches
+  `PhysicsBody3DComponent`; otherwise these fields remain preserved metadata.
+- Generated app projects now conditionally link the installed
+  `Proteus::proteus-physics3d-scene` target and advance its driver each frame
+  using `proteus_time_monotonic_ns()` with a 250 ms elapsed-time cap. Verified
+  by initializing a sample project, adding a serialized sphere collider,
+  configuring/building against `/tmp/proteus-physics-scene-install`, and
+  running three SDL dummy-driver frames; the app loaded its scene and autoplay
+  audio and exited successfully.
+- The Wii U Engine build compiled and linked `proteus-scene-json` against
+  JsonCpp, Bullet scene physics, and the Wii U toolchain. No Wii U executable
+  was run. PS3's current configured Engine has no JsonCpp package, so the
+  physics-aware scene JSON loader is unavailable in that profile.
 
 ## Android target ImGui consumer (2026-12-19)
 
