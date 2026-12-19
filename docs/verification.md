@@ -1911,3 +1911,25 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   OpenThreads atomic checks reject the PPC/libogc target and the generic GL
   probe cannot find `GL/gl.h`. Wii U and PS3 details are above. These probes do
   not validate osgDB plugins, a Proteus renderer bridge, or hardware output.
+
+## ECS dependency portability probe (2026-12-18)
+
+- EnTT v3.14.0 was fetched at tag commit
+  `4a2d1a8541228a90e02a873dba6a980506c42c03`. The `probe-entt-consumer` target
+  compiled and linked through `cmake/toolchains/Proteus.cmake` on Wii U with
+  devkitPPC GCC/G++ 16.2.0 and PS3 with PS3Dev GCC/G++ 7.2.0. `file` identifies
+  the outputs as static ELF32 big-endian PowerPC and ELF64 big-endian PPU,
+  respectively. The consumer stores a Position component and explicit parent
+  entity relationship. Neither executable was run on target.
+- On Linux with GCC/G++ 13.3.0, the EnTT and Flecs consumer executables both
+  built and returned success. Flecs compiled its C99 amalgamation and used its
+  C++17 entity/component API; this host run does not imply console support.
+- Flecs v4.2.0 was fetched at tag commit
+  `6566d4b7bdc597d0b74d5e0a4104d4ae6ac49402`. On Wii U, the C99 amalgamation
+  fails before linking because its OS implementation selects `execinfo.h` for
+  unknown targets not marked Windows, Android, or WASM; devkitPPC has no such
+  header. No source patch or false target macro was applied. PS3 Flecs remains
+  untested.
+- Reproducer: `tests/ecs-probes/README.md` and
+  `tests/ecs-probes/build-console.sh`. The probe is an isolated consumer and
+  does not add an ECS dependency to Engine.

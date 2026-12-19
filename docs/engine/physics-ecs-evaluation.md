@@ -1,6 +1,6 @@
 # Physics and ECS evaluation
 
-Status: evaluation plan only. No physics or third-party ECS package is enabled in Engine builds yet.
+Status: physics and ECS remain evaluation-only. No physics or third-party ECS package is enabled in Engine builds.
 
 ## Design constraints
 
@@ -19,8 +19,8 @@ Status: evaluation plan only. No physics or third-party ECS package is enabled i
 | 3D physics alternative | [Open Dynamics Engine (ODE)](https://github.com/odedevs/ode) | C/C++ API; dual BSD-3-Clause or LGPL-2.1-or-later; devkitPro `ppc-ode` installed locally | Shared PowerPC portlib is available to GameCube/Wii and found by the Wii U toolchain. Check LGPL implications, package ABI, and old-header warnings before choosing it. |
 | 3D physics alternative | [Jolt Physics](https://github.com/jrouwe/JoltPhysics) | C++17, MIT, modern rigid-body and collision system | Modern compiler and SIMD assumptions may exclude legacy PowerPC/RSX targets. Keep it as a desktop/modern-platform option until proven on each target. |
 | 3D physics alternative | [ReactPhysics3D](https://github.com/DanielChappuis/reactphysics3d) | C++17; smaller, focused alternative for rigid bodies | Compare feature set, allocator/alignment requirements and compiler behavior against Bullet and Jolt; do not enable globally before probes. |
-| ECS | [EnTT](https://github.com/skypjack/entt) | MIT, header-only and minimal build integration | Current upstream is C++20; project requires C++17 target runtime. Check pinned older C++17-compatible releases or reject if that means maintaining a fork. |
-| ECS | [Flecs](https://github.com/SanderMertens/flecs) | MIT; C99 core and optional C++17 API; relationships and queries | C API may fit older console compilers; trim addons and validate compiler support and storage overhead. Compare node relationship needs with Proteus-owned scene graph. |
+| ECS | [EnTT](https://github.com/skypjack/entt) | MIT, header-only and minimal build integration | Current upstream is C++20; v3.14.0 remains C++17-compatible and its Wii U/PS3 consumers link. Runtime and memory behavior are still unmeasured. |
+| ECS | [Flecs](https://github.com/SanderMertens/flecs) | MIT; C99 core and optional C++17 API; relationships and queries | v4.2.0 builds and its consumer runs on Linux. Wii U compilation fails because upstream OS detection assumes `execinfo.h` for unknown non-Windows/non-Android targets. |
 
 The pinned Box2D 2.4.1 CMake target requires C++11 and uses MIT licensing. Bullet's repository identifies a C++03 baseline and zlib license. Jolt's build source requires C++17, so it is a poor default for older toolchains even if it remains useful on modern targets. Flecs provides a C99 core and C++17 API; EnTT's current project requirements need a C++17 compatibility check.
 
@@ -40,6 +40,9 @@ The pinned Box2D 2.4.1 CMake target requires C++11 and uses MIT licensing. Bulle
 - **Bullet 2.88 source / Wii U and PS3:** built `LinearMath`, `BulletCollision`, and `BulletDynamics` static archives from pinned upstream source; tracked CMake consumers linked ELF32 big-endian Wii U and ELF64 big-endian PS3 executables. PS3 needs a compatibility `memory.h` shim mapping the unavailable header to `<string.h>` during both library and consumer compilation; the tracked test shim is not yet an installed package patch. Neither executable was run on target hardware.
 - **Bullet 2.88 / devkitPro Switch portlibs:** `tests/portlib-probes/run-consumer-probe.sh switch-bullet` compiled a headless C++17 `btDiscreteDynamicsWorld` consumer and relocatably linked it with the installed Bullet Dynamics, Collision, and LinearMath archives using `aarch64-none-elf-g++`. This is SDK package consumer evidence only; it does not establish Proteus integration, runtime correctness, or hardware support.
 - **PS3 portlibs:** no Box2D, Bullet, Jolt, or ODE library is installed in the inspected PS3 prefixes; Box2D was therefore built from pinned upstream source.
-- **Flecs, EnTT, Jolt, ReactPhysics3D:** not yet compiled. No ECS has been selected, and no physics library has been wired into Engine.
+- **EnTT v3.14.0:** pinned tag resolves to `4a2d1a8541228a90e02a873dba6a980506c42c03` (MIT). A registry consumer with `Position` and an explicit parent component compiled and linked as Wii U ELF32 big-endian PowerPC and PS3 ELF64 big-endian PPU using the Proteus toolchains. Neither target executable was run.
+- **Flecs v4.2.0:** pinned tag resolves to `6566d4b7bdc597d0b74d5e0a4104d4ae6ac49402` (MIT). Its C99 amalgamation and C++17 consumer build and run on Linux. Wii U compilation fails because the upstream OS implementation includes unavailable `execinfo.h`; no upstream source workaround was applied. Flecs remains unverified on PS3.
+- **ECS decision:** EnTT is the stronger current candidate for a minimal optional prototype because its C++17 consumer links on both priority consoles. This is not an Engine selection: runtime semantics, binary size, memory use, and scene serialization behavior need measurement. No ECS is integrated.
+- **Jolt, ReactPhysics3D:** not yet compiled. No physics library has been wired to Engine.
 
 These are narrow consumer links, not Engine integration or runtime support claims. See `docs/platforms/status.md` and `docs/verification.md` for the wider SDK build evidence.
