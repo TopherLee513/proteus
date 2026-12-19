@@ -2115,3 +2115,24 @@ successfully:
 - Reproduction commands and the source profile are in
   `docs/platforms/android.md`; the catalog entry is metadata for the recipe,
   not a claim that Workbench source recipes execute transactionally.
+
+## Android SDL2_mixer WAV/MP3 profile (2026-12-19)
+
+- Built SDL2_mixer 2.8.0 commit
+  `a37e09f85d321a13dfcf0d4432827ee09beeb623` with NDK r30 / Clang 21.0.0 for
+  arm64-v8a/API 24. The static profile enables streaming WAV and bundled
+  minimp3 while disabling unrelated codecs. The archive exports
+  `Mix_MusicInterface_MINIMP3` and `Mix_Init` symbols.
+- Installed SDL2_mixer and the Engine's `proteus-sdl2-mixer` adapter to the
+  Android workspace overlay. An independent C-only `find_package` consumer
+  linked `Proteus::proteus-sdl2-mixer` as an AArch64 ELF using
+  `/system/bin/linker64`; it was not run.
+- The upstream SDL2_mixer 2.8.0 vendored-mode package config calls
+  `include(PkgConfigHelper)` without locating that file beside its config.
+  Proteus's SDL companion resolver now temporarily prepends selected package
+  config paths to `CMAKE_MODULE_PATH` while loading the config. Android Engine
+  configure/build and the installed consumer pass with the fix. Host CTests
+  `portlib_repos` and `find_sdl2_target_prefix` also pass.
+- Copied SDL2_mixer's bundled minimp3 `CC0-1.0` license to the Android overlay
+  separately from SDL2_mixer's Zlib license. WAV/MP3 playback and the audible
+  output path remain unverified without an Android device/emulator.

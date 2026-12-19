@@ -16,7 +16,14 @@ function(proteus_find_sdl2_component package target header library)
       "${_root}/share/${package}/cmake" "${_root}/lib/cmake/SDL2_${package}")
   endforeach()
   if(_roots)
+    # Some upstream vendored SDL companion configs include helper modules by
+    # bare filename without adding their own package directory to the module
+    # path. Make the selected target package roots available only while
+    # loading the config; do not leak them into the caller's host searches.
+    set(_saved_module_path "${CMAKE_MODULE_PATH}")
+    list(PREPEND CMAKE_MODULE_PATH ${_config_paths})
     find_package(${package} CONFIG QUIET NO_MODULE PATHS ${_config_paths} NO_DEFAULT_PATH)
+    set(CMAKE_MODULE_PATH "${_saved_module_path}")
   endif()
   if(package STREQUAL "SDL2_ttf" AND TARGET ${target}-static)
     get_target_property(_ttf_links ${target}-static INTERFACE_LINK_LIBRARIES)

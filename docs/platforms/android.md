@@ -60,6 +60,43 @@ The cross package resolver fell back to the target's raw static archive
 vendored package mode. Actual PNG/JPEG decode output on Android remains
 unverified.
 
+## Build SDL2_mixer with WAV and MP3 support
+
+Use SDL2_mixer 2.8.0 at commit
+`a37e09f85d321a13dfcf0d4432827ee09beeb623`, with SDL2 already installed in
+the overlay. This profile enables streaming WAV and the bundled minimp3
+decoder, with unrelated codec dependencies disabled. Set `SDL2_MIXER_SOURCE`
+to the reviewed checkout:
+
+```sh
+cmake -S "$SDL2_MIXER_SOURCE" -B build/deps/android-sdl2-mixer -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=android \
+  -DPROTEUS_WORKSPACE="$workspace" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$overlay" \
+  -DCMAKE_PREFIX_PATH="$overlay" -DBUILD_SHARED_LIBS=OFF \
+  -DSDL2MIXER_INSTALL=ON -DSDL2MIXER_SAMPLES=OFF \
+  -DSDL2MIXER_VENDORED=ON -DSDL2MIXER_CMD=OFF \
+  -DSDL2MIXER_FLAC=OFF -DSDL2MIXER_GME=OFF -DSDL2MIXER_MOD=OFF \
+  -DSDL2MIXER_MP3=ON -DSDL2MIXER_MP3_MINIMP3=ON \
+  -DSDL2MIXER_MP3_MPG123=OFF -DSDL2MIXER_MIDI=OFF \
+  -DSDL2MIXER_OPUS=OFF -DSDL2MIXER_VORBIS=OFF \
+  -DSDL2MIXER_WAVE=ON -DSDL2MIXER_WAVPACK=OFF
+cmake --build build/deps/android-sdl2-mixer --parallel 2
+cmake --install build/deps/android-sdl2-mixer
+install -D -m 644 "$SDL2_MIXER_SOURCE/src/codecs/minimp3/LICENSE" \
+  "$overlay/share/licenses/SDL2_mixer/minimp3-CC0-LICENSE"
+```
+
+The independent Engine mixer consumer linked as an AArch64 Android ELF and
+the archive exports the minimp3 decoder interface. The upstream installed
+config includes `PkgConfigHelper` by bare name in vendored mode; Proteus's
+SDL companion resolver now temporarily adds the selected config directory to
+`CMAKE_MODULE_PATH` while loading it. The CC0 notice is separate from SDL2
+mixer's Zlib license and must ship with the library. WAV/MP3 playback on an
+Android device remains unverified.
+
 ## Build Proteus Engine with SDL2 and scene JSON
 
 Set `JSONCPP_SOURCE` to a reviewed JsonCpp 1.9.6 checkout, then configure and
@@ -77,7 +114,7 @@ cmake --install build/engine/android-arm64 \
 
 The local verification used NDK r30 / Clang 21.0.0 and successfully built the
 Engine SDL2 bridge, threading, filesystem, graphics facade, UI, JsonCpp scene
-loader, and SDL2_image adapter. Installed C-only threading and image consumers
-linked as AArch64 Android ELFs. Neither executable was run. SDL2_mixer,
-SDL2_ttf, SDL2_net, APK packaging, SDL's Java Android project integration,
+loader, SDL2_image adapter, and SDL2_mixer adapter. Installed C-only
+threading, image, and mixer consumers linked as AArch64 Android ELFs. None was
+run. SDL2_ttf, SDL2_net, APK packaging, SDL's Java Android project integration,
 device execution, and NDK sensor behavior remain unverified in this workflow.

@@ -333,7 +333,7 @@
       "id": "sdl2_mixer",
       "name": "SDL2_mixer",
       "license": "Zlib",
-      "summary": "Audio mixing on top of SDL2.",
+      "summary": "Audio mixing on top of SDL2. Android arm64 SDL2_mixer 2.8.0 was built with streaming WAV and minimp3 support; target playback remains unverified.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -342,6 +342,23 @@
         "revision": "release-2.8.0"
       },
       "ports": [
+        {
+          "platform": "android",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "libsdl",
+          "url": "https://github.com/libsdl-org/SDL_mixer.git",
+          "revision": "a37e09f85d321a13dfcf0d4432827ee09beeb623",
+          "package": "proteus-sdl2-mixer-android",
+          "third_party_notices": [
+            {
+              "name": "minimp3",
+              "license": "CC0-1.0",
+              "license_path": "src/codecs/minimp3/LICENSE"
+            }
+          ],
+          "compatibility": "Android arm64 static profile enables SDL2MIXER_WAVE and SDL2MIXER_MP3_MINIMP3 only; the minimp3 CC0 notice must be installed alongside the SDL_mixer Zlib license."
+        },
         {
           "platform": "gamecube",
           "role": "recipe",
