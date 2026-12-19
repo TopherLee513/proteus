@@ -263,7 +263,7 @@
       "id": "sdl2_image",
       "name": "SDL2_image",
       "license": "Zlib",
-      "summary": "Image loading on top of SDL2.",
+      "summary": "Image loading on top of SDL2. Android arm64 SDL2_image 2.8.4 was built with stb-backed PNG/JPEG support and linked from an installed Engine consumer.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -272,6 +272,16 @@
         "revision": "release-2.8.4"
       },
       "ports": [
+        {
+          "platform": "android",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "libsdl",
+          "url": "https://github.com/libsdl-org/SDL_image.git",
+          "revision": "4641fd73853a60a448a2f352a865633bec6140e8",
+          "package": "proteus-sdl2-image-android",
+          "compatibility": "Android arm64 build uses SDL2IMAGE_BACKEND_STB=ON and SDL2IMAGE_VENDORED=ON; installed image adapter consumer links. Runtime image decoding on device remains unverified."
+        },
         {
           "platform": "gamecube",
           "role": "recipe",

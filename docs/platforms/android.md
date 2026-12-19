@@ -31,6 +31,35 @@ This creates a static SDL2 archive and headers under the workspace overlay.
 The recipe catalog records the source pin and verified profile, but the
 Workbench does not yet execute portlib recipes transactionally.
 
+## Build SDL2_image with PNG/JPEG support
+
+Use SDL2_image 2.8.4 at commit
+`4641fd73853a60a448a2f352a865633bec6140e8`, with SDL2 already installed in
+the overlay. Set `SDL2_IMAGE_SOURCE` to the reviewed checkout:
+
+```sh
+cmake -S "$SDL2_IMAGE_SOURCE" -B build/deps/android-sdl2-image -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=android \
+  -DPROTEUS_WORKSPACE="$workspace" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$overlay" \
+  -DCMAKE_PREFIX_PATH="$overlay" -DBUILD_SHARED_LIBS=OFF \
+  -DSDL2IMAGE_INSTALL=ON -DSDL2IMAGE_SAMPLES=OFF -DSDL2IMAGE_TESTS=OFF \
+  -DSDL2IMAGE_VENDORED=ON -DSDL2IMAGE_BACKEND_STB=ON \
+  -DSDL2IMAGE_AVIF=OFF -DSDL2IMAGE_JXL=OFF -DSDL2IMAGE_TIF=OFF \
+  -DSDL2IMAGE_WEBP=OFF
+cmake --build build/deps/android-sdl2-image --parallel 2
+cmake --install build/deps/android-sdl2-image
+```
+
+The Engine's SDL2_image adapter then builds. An independent installed C-only
+consumer linked `Proteus::proteus-sdl2-image` into an AArch64 Android ELF.
+The cross package resolver fell back to the target's raw static archive
+(reported by CMake); the consumer link passed with the stb backend and
+vendored package mode. Actual PNG/JPEG decode output on Android remains
+unverified.
+
 ## Build Proteus Engine with SDL2 and scene JSON
 
 Set `JSONCPP_SOURCE` to a reviewed JsonCpp 1.9.6 checkout, then configure and
@@ -47,8 +76,8 @@ cmake --install build/engine/android-arm64 \
 ```
 
 The local verification used NDK r30 / Clang 21.0.0 and successfully built the
-Engine SDL2 bridge, threading, filesystem, graphics facade, UI, and JsonCpp
-scene loader. Its installed C-only threading consumer linked as an AArch64
-Android ELF. The executable was not run. SDL2_image, SDL2_mixer, SDL2_ttf,
-SDL2_net, APK packaging, SDL's Java Android project integration, device
-execution, and NDK sensor behavior remain unverified in this workflow.
+Engine SDL2 bridge, threading, filesystem, graphics facade, UI, JsonCpp scene
+loader, and SDL2_image adapter. Installed C-only threading and image consumers
+linked as AArch64 Android ELFs. Neither executable was run. SDL2_mixer,
+SDL2_ttf, SDL2_net, APK packaging, SDL's Java Android project integration,
+device execution, and NDK sensor behavior remain unverified in this workflow.

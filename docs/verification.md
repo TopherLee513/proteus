@@ -2094,17 +2094,24 @@ successfully:
   under `build/proteus-workspace/platforms/android/`; no SDK or global prefix
   was modified.
 - Reconfigured the Android Engine preset with the local pinned JsonCpp 1.9.6
-  source checkout and SDL2 overlay. Configure found SDL2 and compiled
+  source checkout and SDL2 overlay. SDL2_image 2.8.4 commit
+  `4641fd73853a60a448a2f352a865633bec6140e8` was built static with the stb
+  backend and PNG/JPEG options enabled, then installed into the same overlay.
+  Configure found SDL2 and compiled
   `proteus-sdl2`, `proteus-filesystem-sdl2`, `proteus-threading-sdl2`,
   `proteus-gfx-sdl2`, `proteus-gfx`, `proteus-raylib-sdl2`, `proteus-ui-sdl2`,
-  and `proteus-scene-json`. With Engine tests enabled, all Android test and C
-  ABI probe targets linked.
+  `proteus-scene-json`, and `proteus-sdl2-image`. With Engine tests enabled,
+  all Android test and C ABI probe targets linked.
 - Installed the Engine package to the Android overlay. A separate C-only
   consumer configured through `find_package(ProteusEngine)` and linked
   `Proteus::proteus-threading-sdl2`; `file` identified the consumer as an
-  AArch64 Android ELF using `/system/bin/linker64`.
+  AArch64 Android ELF using `/system/bin/linker64`. A second installed C-only
+  consumer linked `Proteus::proteus-sdl2-image` to the same ABI. The SDL2_image
+  CMake resolver used a raw-library fallback, which it warned about; that
+  specific static consumer link passed.
 - No Android executable was run. SDL2_image, mixer, TTF, net, a packaged APK,
-  and Android Java activity integration remain unverified. glTF was disabled.
+  and Android Java activity integration remain unverified at runtime. glTF was
+  disabled.
 - Reproduction commands and the source profile are in
   `docs/platforms/android.md`; the catalog entry is metadata for the recipe,
   not a claim that Workbench source recipes execute transactionally.
