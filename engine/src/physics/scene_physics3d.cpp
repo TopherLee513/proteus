@@ -165,7 +165,11 @@ Basis local_basis_from_world(const Basis& parent_rotation, const Basis& world_ro
 } // namespace
 
 struct PhysicsScene3D::Impl {
-    struct Registration { Body3DHandle body = 0; };
+    struct Registration {
+        Body3DHandle body = 0;
+        PhysicsBody3DComponent::Shape shape = PhysicsBody3DComponent::Shape::Box;
+        Vector3 dimensions{};
+    };
     struct JointRegistration {
         Joint3DHandle joint = 0;
         uint64_t body_a = 0;
@@ -209,39 +213,51 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
             error = "duplicate PhysicsBody3DComponent identity";
             return false;
         }
+        const Transform3D pose = entry.node->global_transform();
+        Basis world_rotation;
+        Vector3 world_scale;
+        if (!extract_orthogonal_basis(pose.basis, world_rotation, world_scale)) {
+            error = "Bullet rigid body world transform is degenerate or sheared: " + entry.node->name;
+            return false;
+        }
+        Vector3 collider_dimensions{};
+        switch (component.shape()) {
+            case PhysicsBody3DComponent::Shape::Box:
+                collider_dimensions = {component.dimensions().x * world_scale.x,
+                    component.dimensions().y * world_scale.y,
+                    component.dimensions().z * world_scale.z};
+                break;
+            case PhysicsBody3DComponent::Shape::Sphere:
+                if (std::fabs(world_scale.x - world_scale.y) > 1.0e-3f ||
+                    std::fabs(world_scale.x - world_scale.z) > 1.0e-3f) {
+                    error = "Bullet sphere colliders require uniform scale: " + entry.node->name;
+                    return false;
+                }
+                collider_dimensions = {component.dimensions().x * world_scale.x, 0, 0};
+                break;
+            case PhysicsBody3DComponent::Shape::Capsule:
+                if (std::fabs(world_scale.x - world_scale.z) > 1.0e-3f) {
+                    error = "Bullet capsule colliders require equal radial scale: " + entry.node->name;
+                    return false;
+                }
+                collider_dimensions = {component.dimensions().x * world_scale.x,
+                    component.dimensions().y * world_scale.y, 0};
+                break;
+        }
         auto found = impl_->registrations.find(component.id());
         if (found == impl_->registrations.end()) {
-            const Transform3D pose = entry.node->global_transform();
-            Basis world_rotation;
-            Vector3 world_scale;
-            if (!extract_orthogonal_basis(pose.basis, world_rotation, world_scale)) {
-                error = "Bullet rigid body world transform is degenerate or sheared: " + entry.node->name;
-                return false;
-            }
             const Vector3 position = pose.origin;
             Body3DHandle handle = 0;
             switch (component.shape()) {
                 case PhysicsBody3DComponent::Shape::Box:
                     handle = impl_->physics_world.create_box(position,
-                        {component.dimensions().x * world_scale.x,
-                         component.dimensions().y * world_scale.y,
-                         component.dimensions().z * world_scale.z}, component.mass()); break;
+                        collider_dimensions, component.mass()); break;
                 case PhysicsBody3DComponent::Shape::Sphere:
-                    if (std::fabs(world_scale.x - world_scale.y) > 1.0e-3f ||
-                        std::fabs(world_scale.x - world_scale.z) > 1.0e-3f) {
-                        error = "Bullet sphere colliders require uniform scale: " + entry.node->name;
-                        return false;
-                    }
                     handle = impl_->physics_world.create_sphere(position,
-                        component.dimensions().x * world_scale.x, component.mass()); break;
+                        collider_dimensions.x, component.mass()); break;
                 case PhysicsBody3DComponent::Shape::Capsule:
-                    if (std::fabs(world_scale.x - world_scale.z) > 1.0e-3f) {
-                        error = "Bullet capsule colliders require equal radial scale: " + entry.node->name;
-                        return false;
-                    }
                     handle = impl_->physics_world.create_capsule(position,
-                        component.dimensions().x * world_scale.x,
-                        component.dimensions().y * world_scale.y, component.mass()); break;
+                        collider_dimensions.x, collider_dimensions.y, component.mass()); break;
             }
             if (!handle) { error = "invalid collider dimensions or mass for node: " + entry.node->name; return false; }
             PendingBody pending{impl_->physics_world, handle};
@@ -257,8 +273,29 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
                 return false;
             }
             found = impl_->registrations.emplace(
-                component.id(), Impl::Registration{handle}).first;
+                component.id(), Impl::Registration{handle, component.shape(),
+                    collider_dimensions}).first;
             pending.handle = 0;
+        } else if (found->second.dimensions.x != collider_dimensions.x ||
+                   found->second.dimensions.y != collider_dimensions.y ||
+                   found->second.dimensions.z != collider_dimensions.z) {
+            bool resized = false;
+            switch (found->second.shape) {
+                case PhysicsBody3DComponent::Shape::Box:
+                    resized = impl_->physics_world.resize_box(found->second.body,
+                                                               collider_dimensions); break;
+                case PhysicsBody3DComponent::Shape::Sphere:
+                    resized = impl_->physics_world.resize_sphere(found->second.body,
+                                                                  collider_dimensions.x); break;
+                case PhysicsBody3DComponent::Shape::Capsule:
+                    resized = impl_->physics_world.resize_capsule(found->second.body,
+                        collider_dimensions.x, collider_dimensions.y); break;
+            }
+            if (!resized) {
+                error = "failed to resize collider for node: " + entry.node->name;
+                return false;
+            }
+            found->second.dimensions = collider_dimensions;
         }
     }
 

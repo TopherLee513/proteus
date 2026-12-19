@@ -42,6 +42,26 @@ int main() {
     require(physics.step(scene, 1.0f / 60.0f, error), "step after removing body failed");
     require(physics.body_count() == 0, "removed scene component left a stale physics body");
 
+    auto resize_node = std::make_unique<proteus::Node3D>("ResizableBox");
+    resize_node->add_component<proteus::physics::PhysicsBody3DComponent>(
+        proteus::physics::PhysicsBody3DComponent::Shape::Box,
+        proteus::Vector3{0.5f, 0.5f, 0.5f}, 0.0f);
+    auto* resize_node_ptr = resize_node.get();
+    proteus::SceneTree resize_scene(std::move(resize_node));
+    proteus::physics::PhysicsScene3D resize_physics({0, 0, 0});
+    proteus::physics::RaycastHit3D resize_hit{};
+    require(resize_physics.step(resize_scene, 1.0f / 60.0f, error) &&
+            resize_physics.world().raycast({1.5f, 0, 0}, {1.25f, 0, 0}, resize_hit) &&
+            !resize_hit.hit,
+            "initial scene collider bounds were incorrect");
+    resize_node_ptr->transform.basis.rows[0] = {2, 0, 0};
+    resize_node_ptr->transform.basis.rows[1] = {0, 2, 0};
+    resize_node_ptr->transform.basis.rows[2] = {0, 0, 2};
+    require(resize_physics.step(resize_scene, 1.0f / 60.0f, error) &&
+            resize_physics.world().raycast({1.5f, 0, 0}, {0.5f, 0, 0}, resize_hit) &&
+            resize_hit.hit,
+            "Node3D scale edit did not resize the registered Bullet collider");
+
     auto nested_root = std::make_unique<proteus::Node3D>("SpatialRoot");
     nested_root->transform.origin = {10.0f, 0.0f, 0.0f};
     nested_root->transform.basis.rows[0] = {0.0f, 1.0f, 0.0f};

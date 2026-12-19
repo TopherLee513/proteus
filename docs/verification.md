@@ -2649,5 +2649,7 @@ unverified.
 - Built `proteus_physics3d_bullet_test` and
   `proteus_physics3d_bullet_c_test`, then passed focused CTest cases
   `physics3d_bullet_world` and `physics3d_bullet_c_abi` (2/2). Wii U and PS3
-  rebuilt the Bullet adapter and linked the C consumer. Scene-node scale edits
-  are not yet connected to these operations; target runtime was not tested.
+  rebuilt the Bullet adapter and linked the C consumer. `PhysicsScene3D` now
+  detects Node3D scale changes, resizes colliders on the next step, and keeps
+  the same rigid body registration; a scene raycast regression confirms the
+  refreshed bounds. The scene test passes. Target runtime was not tested.
