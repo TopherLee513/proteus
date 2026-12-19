@@ -21,6 +21,11 @@
 - Engine and project cache clearing are separate confirmed actions. Clearing
   removes that target's generated build directory; it preserves project source,
   installed Engine files, and SDK installations.
+- Build Settings exposes opt-in Lua 5.4.9, Box2D 2.4.1, and Bullet 2.88 Engine
+  dependencies. They remain off by default; enabling one passes the matching
+  Engine CMake switch and FetchContent places the source in the Engine build's
+  `_deps` directory. These choices currently last for the editor session and
+  are not saved into `proteus.project`.
 
 Dear ImGui stores dock positions and window state in its settings file. Its
 maintainer recommends checking whether the dock node exists before building a

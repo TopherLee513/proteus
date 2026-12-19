@@ -189,6 +189,8 @@ int main() {
     bool showBuildSettings = false;
     bool showBuildExportPopup = false;
     bool includeLuaRuntime = false;
+    bool includeBox2DPhysics = false;
+    bool includeBulletPhysics = false;
     bool requestCacheConfirmation = false;
     bool restoreDefaultLayout = false;
     bool showNewScene = false;
@@ -313,8 +315,12 @@ int main() {
             ? profile : workspace.load(targetPlatform);
         Project operationProject = project;
         if (!buildName.empty()) operationProject.name = buildName;
-        if (action == "engine-build" || action == "engine-sample-build" || action == "engine-project-build")
-            operationProject.engine_options = std::string("-DPROTEUS_ENGINE_ENABLE_LUA=") + (includeLuaRuntime ? "ON" : "OFF");
+        if (action == "engine-build" || action == "engine-sample-build" || action == "engine-project-build") {
+            operationProject.engine_options =
+                std::string("-DPROTEUS_ENGINE_ENABLE_LUA=") + (includeLuaRuntime ? "ON" : "OFF") + "\n" +
+                "-DPROTEUS_ENGINE_ENABLE_BOX2D=" + (includeBox2DPhysics ? "ON" : "OFF") + "\n" +
+                "-DPROTEUS_ENGINE_ENABLE_BULLET=" + (includeBulletPhysics ? "ON" : "OFF");
+        }
         runningAction = action;
         const auto verifyKey = profile_key(operationProfile);
         status = action;
@@ -1253,7 +1259,7 @@ int main() {
                     ImGui::End();
                 }
                 if (showBuildSettings) {
-                    ImGui::SetNextWindowSize(ImVec2(560, 390), ImGuiCond_FirstUseEver);
+                    ImGui::SetNextWindowSize(ImVec2(600, 500), ImGuiCond_FirstUseEver);
                     if (ImGui::Begin("Build Settings", &showBuildSettings)) {
                         ImGui::TextWrapped("These settings apply to the current editor session. Project-local target profiles and persistence are planned.");
                         if (ImGui::BeginCombo("Configuration", project.config.c_str())) {
@@ -1266,6 +1272,12 @@ int main() {
                         if (ImGui::Checkbox("Build optional Lua 5.4.9 runtime with Engine", &includeLuaRuntime) && includeLuaRuntime)
                             status = "Lua source will be fetched into the Engine build's _deps directory when Build Engine runs.";
                         ImGui::TextDisabled("Lua support adds the Proteus::proteus-lua target; it does not enable OpenMW script compatibility.");
+                        if (ImGui::Checkbox("Build optional Box2D 2.4.1 2D physics adapter", &includeBox2DPhysics) && includeBox2DPhysics)
+                            status = "Box2D source will be fetched into the Engine build's _deps directory when Build Engine runs.";
+                        ImGui::TextDisabled("Enables the optional Proteus::proteus-physics2d-box2d target.");
+                        if (ImGui::Checkbox("Build optional Bullet 2.88 3D physics adapter", &includeBulletPhysics) && includeBulletPhysics)
+                            status = "Bullet source will be fetched into the Engine build's _deps directory when Build Engine runs.";
+                        ImGui::TextDisabled("Enables the optional Proteus::proteus-physics3d-bullet target.");
                         edit("CMake options (-DNAME=value per line)", project.options, true);
                         ImGui::TextWrapped("Target SDK: %s", profile.platform.c_str());
                         if (ImGui::Button("Close Build Settings")) showBuildSettings = false;

@@ -593,6 +593,8 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
      l.rfind("-DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=",0)==0||
      l.rfind("-DPROTEUS_ENGINE_IMGUI_SOURCE=",0)==0||
      l.rfind("-DPROTEUS_ENGINE_ENABLE_LUA=",0)==0||
+     l.rfind("-DPROTEUS_ENGINE_ENABLE_BOX2D=",0)==0||
+     l.rfind("-DPROTEUS_ENGINE_ENABLE_BULLET=",0)==0||
      l.rfind("-DPROTEUS_CGLTF_SOURCE_DIR=",0)==0||
      l.rfind("-DPROTEUS_ENGINE_ENABLE_GLTF=",0)==0);
    if(l.rfind("-D",0)!=0||l.find("=")==std::string::npos||
