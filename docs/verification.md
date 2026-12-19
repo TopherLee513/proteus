@@ -2686,3 +2686,16 @@ unverified.
   The Box2D adapter, scene adapter, and C
   consumer compiled/linked for Android arm64, GameCube, Wii, Wii U, and PS3;
   Wii also rebuilt `proteus-scene-json`. No target runtime was performed.
+
+## SDL2 scene UI and media integration test (2026-12-19)
+
+- Extended `scene_display_ui_routing` to draw the bundled PNG through a
+  `TextureRect`, retain primary/GamePad button display routing checks, play
+  `sound.wav` through SDL's dummy audio driver, reject controller-speaker
+  routing with a diagnostic, and check the explicit video-decoder-unavailable
+  path. Linux focused CTest passed (1/1).
+- Rebuilt `proteus-ui-sdl2` for Wii, Wii U, and PS3. This establishes archive
+  compile/link only, not on-device presentation or audio playback. PS3 has no
+  SDL2_image or SDL2_ttf target in the selected SDK profile; therefore image
+  and font nodes report unavailable there. FFmpeg is disabled on all three
+  profiles, and MP3 decoder availability is not verified per console SDK.

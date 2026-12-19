@@ -39,6 +39,10 @@ int main() {
         primary->position = {4, 4};
         primary->size = {24, 24};
         primary->normal_color = {1, 0, 0, 1};
+        auto logo = std::make_unique<proteus::TextureRect>("Logo");
+        logo->position = {4, 36};
+        logo->size = {24, 24};
+        logo->texture_path = std::string(PROTEUS_TEST_ASSET_DIR) + "/icon.png";
         auto gamepad = std::make_unique<proteus::WiiUGamePadViewport>("GamePad");
         auto secondary = std::make_unique<proteus::Button>("Secondary");
         secondary->position = {36, 36};
@@ -46,6 +50,7 @@ int main() {
         secondary->normal_color = {0, 0, 1, 1};
         gamepad->add_child(std::move(secondary));
         root->add_child(std::move(primary));
+        root->add_child(std::move(logo));
         root->add_child(std::move(gamepad));
 
         proteus::Sdl2UiRenderer ui(native);
@@ -59,6 +64,9 @@ int main() {
                 "Primary display did not draw its own button");
         require(hidden_gamepad_pixel.r < 16 && hidden_gamepad_pixel.b < 16,
                 "Primary display drew a GamePad-only button");
+        auto logo_pixel = pixel_at(native, 16, 48);
+        require(logo_pixel.r != 0 || logo_pixel.g != 0 || logo_pixel.b != 0,
+                "TextureRect did not render its loaded image");
 
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);
@@ -69,6 +77,25 @@ int main() {
                 "GamePad display drew a primary-only button");
         require(gamepad_pixel.b > 240 && gamepad_pixel.r < 16,
                 "GamePad display did not draw its own button");
+
+        proteus::AudioStreamPlayer audio("SampleAudio");
+        audio.stream.path = std::string(PROTEUS_TEST_ASSET_DIR) + "/sound.wav";
+        require(SDL_InitSubSystem(SDL_INIT_AUDIO) == 0, SDL_GetError());
+        require(audio.play(error), error.c_str());
+        proteus::stop_audio_stream();
+
+        proteus::AudioStreamPlayer routed_audio("UnsupportedRoute");
+        routed_audio.output_route.kind = proteus::AudioOutputRouteKind::ControllerSpeaker;
+        require(!routed_audio.play(error), "Controller-speaker audio unexpectedly reported support");
+        require(error.find("not implemented") != std::string::npos,
+                "Unsupported audio route did not explain its limitation");
+
+        proteus::VideoStreamPlayer video("UnavailableVideo");
+        require(!video.play_to_completion(native, error),
+                "VideoStreamPlayer without a decoder unexpectedly succeeded");
+        require(error.find("unavailable") != std::string::npos ||
+                    error.find("FFmpeg") != std::string::npos,
+                "Unavailable video decoder did not provide a useful diagnostic");
 
         SDL_DestroyRenderer(native);
         SDL_FreeSurface(surface);

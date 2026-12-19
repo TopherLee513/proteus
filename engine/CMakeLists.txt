@@ -1143,8 +1143,11 @@ if(PROTEUS_ENGINE_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
   if(TARGET proteus-ui-sdl2)
     add_executable(proteus_scene_display_ui_test tests/scene_display_ui_test.cpp)
     target_link_libraries(proteus_scene_display_ui_test PRIVATE proteus-ui-sdl2 ${SDL2_TARGET})
+    target_compile_definitions(proteus_scene_display_ui_test PRIVATE
+      PROTEUS_TEST_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../templates/proteus-game-testbed/assets")
     add_test(NAME scene_display_ui_routing COMMAND proteus_scene_display_ui_test)
-    set_tests_properties(scene_display_ui_routing PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+    set_tests_properties(scene_display_ui_routing PROPERTIES
+      ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
   endif()
   if(TARGET proteus-scene-json)
     add_executable(proteus_scene_json_test tests/scene_json_test.cpp)
