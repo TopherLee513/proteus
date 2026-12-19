@@ -2266,6 +2266,48 @@ successfully:
   executable, and no SDL2 `android-project` with `SDLActivity.java`. Thus the
   documented template's API-35 Gradle APK build remains unverified.
 
+## Optional Bullet Engine adapter (2026-12-19)
+
+- Added `PROTEUS_ENGINE_ENABLE_BULLET=ON`, pinned to upstream commit
+  `126b6762200b1a9ec8df39b8fd53cb2ad62fb146` (Bullet 2.88). The build disables
+  Bullet 3, demos, tests, extras, shared libraries, and excludes unrelated
+  soft-body/inverse-dynamics targets from the default build. An existing
+  checkout can be supplied with `PROTEUS_BULLET_SOURCE_DIR`; otherwise
+  FetchContent uses the pinned revision under the Engine binary `_deps`.
+- The new `proteus::physics::PhysicsWorld3D` wraps Bullet with private
+  implementation ownership, 64-bit Proteus body handles, axis-aligned box
+  bodies, linear velocity, current position, and bounded fixed-substep
+  stepping. The separate `Proteus::proteus-physics3d-bullet` target has a C++
+  API and stable C ABI; public headers contain no Bullet types.
+- Linux command: configure `engine` into `build/engine/bullet-linux` with
+  `-DPROTEUS_ENGINE_ENABLE_BULLET=ON`
+  `-DPROTEUS_BULLET_SOURCE_DIR=/tmp/proteus-physics-sources/bullet`
+  `-DPROTEUS_ENGINE_ENABLE_GLTF=OFF`, build, then run CTest. Full Engine CTest
+  passed **39/39**, including simulation, invalid-argument, body lifetime,
+  and C ABI checks. The Engine installed to `/tmp/proteus-bullet-install`; the
+  C-only `tests/consumer/physics3d.c` consumer configured with
+  `-DCMAKE_PREFIX_PATH=/tmp/proteus-bullet-install`, linked, and ran.
+- Wii U command: configure with `PROTEUS_PLATFORM=wiiu`,
+  `PROTEUS_ENGINE_ENABLE_BULLET=ON`, the same source override, tests off, and
+  `PROTEUS_ENGINE_BUILD_PHYSICS_PROBES=ON`; build
+  `proteus_physics3d_bullet_c_test`. Bullet 2.88 and the Engine adapter
+  compiled, and the C consumer linked as a statically linked big-endian ELF32
+  PowerPC executable. It was not run.
+- PS3 command: configure with `PROTEUS_PLATFORM=ps3`, the same Bullet options,
+  tests off, physics probes on, and
+  `-DCMAKE_CXX_FLAGS=-I/tmp/proteus-physics-shims/ps3`; build
+  `proteus_physics3d_bullet_c_test`. The shim at that temporary path provides
+  `memory.h` by including `<string.h>`. Bullet and the Engine adapter
+  compiled, and the C consumer linked as a statically linked big-endian ELF64
+  PPU executable. It was not run. The PS3 SDK toolchain and Bullet source emit
+  CMake deprecation warnings; Bullet also warns that `MAX_ITERATIONS` is
+  redefined in `btContinuousConvexCollision.cpp`.
+- These builds validate source compilation and executable linking only.
+  Physics runtime behavior, performance, memory use, and collision results
+  remain unverified on Wii U and PS3 hardware. Collision callbacks, rotated
+  shapes, joints, scene serialization, and integration with scene nodes are
+  not implemented.
+
 ## Android target ImGui consumer (2026-12-19)
 
 - Built the optional `proteus-imgui-sdl2` Engine target from the pinned Dear

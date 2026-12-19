@@ -1,0 +1,37 @@
+#include <proteus/physics3d.h>
+
+#include <math.h>
+#include <stdio.h>
+
+int main(void) {
+    ProteusPhysics3DWorld *world = 0;
+    ProteusPhysics3DBody body = 0;
+    ProteusPhysics3DBody invalid_body = 0;
+    float x = 0, y = 0, z = 0;
+    if (proteus_physics3d_api_version() != 1) return 1;
+    if (proteus_physics3d_world_create(0, -9.8f, 0, &world) != PROTEUS_PHYSICS3D_OK)
+        return 2;
+    if (proteus_physics3d_create_box(world, 0, 2, 0, 0.5f, 0.5f, 0.5f,
+                                     1, &body) != PROTEUS_PHYSICS3D_OK || !body) return 3;
+    if (proteus_physics3d_create_box(world, 0, 0, 0, 1, 0, 1,
+                                     1, &invalid_body) != PROTEUS_PHYSICS3D_INVALID_ARGUMENT ||
+        invalid_body != 0) return 4;
+    if (proteus_physics3d_set_linear_velocity(world, body, 0, -1, 0) !=
+        PROTEUS_PHYSICS3D_OK) return 9;
+    if (proteus_physics3d_step(world, 1.0f / 30.0f, 1, 1.0f / 60.0f) !=
+        PROTEUS_PHYSICS3D_OK) return 5;
+    ProteusPhysics3DResult position_result =
+        proteus_physics3d_get_position(world, body, &x, &y, &z);
+    if (position_result != PROTEUS_PHYSICS3D_OK ||
+        !isfinite(x) || !isfinite(y) || !isfinite(z) || y >= 2.0f) {
+        fprintf(stderr, "position result=%d xyz=%f,%f,%f body=%llu\n",
+                (int)position_result, x, y, z, (unsigned long long)body);
+        return 6;
+    }
+    if (proteus_physics3d_destroy_body(world, body) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_get_position(world, body, &x, &y, &z) !=
+            PROTEUS_PHYSICS3D_UNKNOWN_BODY) return 7;
+    if (proteus_physics3d_body_count(world) != 0) return 8;
+    proteus_physics3d_world_destroy(world);
+    return 0;
+}

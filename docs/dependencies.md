@@ -96,6 +96,14 @@ executable. Bullet 2.88 has a passing
 Switch portlib consumer link probe and source builds plus target executable
 links for Wii U and PS3. PS3 currently needs an uninstalled compatibility
 header mapping Bullet's `<memory.h>` include to `<string.h>`.
+The optional Engine Bullet adapter is enabled with
+`-DPROTEUS_ENGINE_ENABLE_BULLET=ON` and uses pinned commit
+`126b6762200b1a9ec8df39b8fd53cb2ad62fb146`. It currently wraps box-shaped
+rigid bodies, position and linear velocity behind Proteus-owned C++ and C
+interfaces. Linux simulation tests and an installed C-only consumer pass; the
+Wii U and PS3 Engine source builds and C consumer links pass. PS3 requires the
+temporary include shim described in `docs/verification.md`. These checks do
+not establish target runtime behavior or hardware support.
 The probes in `tests/portlib-probes/` also validate relocatable links against
 installed PowerPC Box2D/ODE and Switch Bullet archives. These results do not
 prove target runtime behavior or hardware support. Box2D is opt-in, and no

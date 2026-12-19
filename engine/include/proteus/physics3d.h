@@ -1,0 +1,46 @@
+#ifndef PROTEUS_PHYSICS3D_H
+#define PROTEUS_PHYSICS3D_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct ProteusPhysics3DWorld ProteusPhysics3DWorld;
+typedef uint64_t ProteusPhysics3DBody;
+
+typedef enum ProteusPhysics3DResult {
+    PROTEUS_PHYSICS3D_OK = 0,
+    PROTEUS_PHYSICS3D_INVALID_ARGUMENT = 1,
+    PROTEUS_PHYSICS3D_UNKNOWN_BODY = 2,
+    PROTEUS_PHYSICS3D_RESOURCE_ERROR = 3
+} ProteusPhysics3DResult;
+
+/** Optional Bullet adapter C ABI. See physics3d.hpp for behavior details. */
+uint32_t proteus_physics3d_api_version(void);
+ProteusPhysics3DResult proteus_physics3d_world_create(
+    float gravity_x, float gravity_y, float gravity_z,
+    ProteusPhysics3DWorld **world_out);
+void proteus_physics3d_world_destroy(ProteusPhysics3DWorld *world);
+ProteusPhysics3DResult proteus_physics3d_create_box(
+    ProteusPhysics3DWorld *world, float position_x, float position_y,
+    float position_z, float half_x, float half_y, float half_z,
+    float mass, ProteusPhysics3DBody *body_out);
+ProteusPhysics3DResult proteus_physics3d_destroy_body(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body);
+ProteusPhysics3DResult proteus_physics3d_set_linear_velocity(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float velocity_x, float velocity_y, float velocity_z);
+ProteusPhysics3DResult proteus_physics3d_get_position(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float *x_out, float *y_out, float *z_out);
+ProteusPhysics3DResult proteus_physics3d_step(
+    ProteusPhysics3DWorld *world, float delta_seconds,
+    uint32_t max_substeps, float fixed_timestep);
+uint32_t proteus_physics3d_body_count(const ProteusPhysics3DWorld *world);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

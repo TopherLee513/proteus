@@ -1,0 +1,46 @@
+#pragma once
+
+#include <proteus/types.hpp>
+
+#include <cstdint>
+#include <memory>
+
+namespace proteus::physics {
+
+using Body3DHandle = uint64_t;
+
+/** Optional Bullet-backed 3D rigid-body world.
+ *
+ * Available when the Engine is configured with
+ * `PROTEUS_ENGINE_ENABLE_BULLET=ON`. Shapes are axis-aligned boxes and body
+ * handles are valid only for the world that created them. Bullet types are
+ * intentionally absent from this public interface.
+ */
+class PhysicsWorld3D final {
+public:
+    explicit PhysicsWorld3D(Vector3 gravity = {0.0f, -9.8f, 0.0f});
+    ~PhysicsWorld3D();
+    PhysicsWorld3D(PhysicsWorld3D&&) noexcept;
+    PhysicsWorld3D& operator=(PhysicsWorld3D&&) noexcept;
+    PhysicsWorld3D(const PhysicsWorld3D&) = delete;
+    PhysicsWorld3D& operator=(const PhysicsWorld3D&) = delete;
+
+    bool is_valid() const;
+    /** Create a box using positive half extents and mass (zero means static). */
+    Body3DHandle create_box(Vector3 position, Vector3 half_extents,
+                           real_t mass = 1.0f);
+    bool destroy_body(Body3DHandle body);
+    bool set_linear_velocity(Body3DHandle body, Vector3 velocity);
+    bool get_position(Body3DHandle body, Vector3& position) const;
+    bool get_linear_velocity(Body3DHandle body, Vector3& velocity) const;
+    /** Advance the simulation by a positive finite timestep. */
+    bool step(real_t delta_seconds, uint32_t max_substeps = 1,
+              real_t fixed_timestep = 1.0f / 60.0f);
+    uint32_t body_count() const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace proteus::physics

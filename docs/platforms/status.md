@@ -29,6 +29,20 @@ Only Linux and Android produced complete OSG archives; there is no console OSG
 archive, consumer link, or Proteus GX/GX2/RSX renderer. See
 `tests/osg-probes/README.md` and `docs/verification.md` for exact evidence.
 
+## Optional physics Engine adapters
+
+| Target | Current evidence |
+| --- | --- |
+| Linux | Box2D 2.4.1 and Bullet 2.88 simulation and C ABI tests pass. Both are optional; Bullet also passed an installed C-only Engine package consumer build and run. |
+| Wii U | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPC executables. No target execution. |
+| PS3 | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPU executables. Bullet requires the temporary `memory.h` compatibility include documented in `docs/verification.md`. No target execution. |
+| Other profiles | Prior standalone probes cover installed devkitPro Box2D/ODE PowerPC archives and Switch Bullet. The optional Proteus Bullet adapter has not been built for other targets. |
+
+The Bullet adapter currently exposes axis-aligned boxes and simple body
+queries/stepping only. Physics behavior, performance and memory usage on
+console hardware remain unverified; physics is not connected to scene
+serialization or the node/component lifecycle.
+
 ## Engine preset and renderer probe update (2026-12-18)
 
 - Engine presets are in `engine/CMakePresets.json`, separate from root Manager

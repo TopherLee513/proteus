@@ -110,3 +110,17 @@ regression fixture for paths containing spaces. The full configured CTest suite
 passes 15/15 after the native Engine smoke workflow was made offline-safe.
 Remaining M1 items and all Runtime/Workbench alpha gates remain open; this is
 not a declaration that the whole toolchain or platform suite is complete.
+
+## Physics and shader progress (2026-12-19)
+
+The optional Engine physics vertical slices now include Box2D-backed 2D and
+Bullet-backed 3D box bodies behind Proteus-owned C++ and stable C APIs. The
+Bullet path passes Linux simulation and installed C-consumer checks and
+compiles/links as Wii U and PS3 consumer executables; the PS3 compile uses a
+temporary compatibility include for Bullet's unavailable `memory.h`. No
+physics target has been run on hardware, and scene serialization/component
+integration is still open. The native GX2 shader source contract and GLSL
+syntax/stage-link checks pass on the host; authentic CafeGLSL/GFD packaging is
+still unverified. See [verification](docs/verification.md),
+[physics/ECS evaluation](docs/engine/physics-ecs-evaluation.md), and the
+[graphics matrix](docs/compatibility/graphics.md).
