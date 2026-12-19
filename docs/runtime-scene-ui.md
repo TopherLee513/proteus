@@ -53,8 +53,9 @@ processing.
 
 `Proteus::proteus-ui-sdl2` provides a renderer for `TextureRect`, `Button`, and
 `Label`.
-It loads image resources with the available SDL2_image port, draws button
-backgrounds and borders through SDL_Renderer, and draws labels through
+It loads image resources through SDL2_image when available, or through the
+Proteus libpng fallback on SDKs that provide libpng but not SDL2_image. The
+fallback is PNG-only. It draws button backgrounds and borders through SDL_Renderer, and draws labels through
 SDL2_ttf when present. `SceneTree::pointer_down` accepts logical coordinates
 from SDL mouse or touch events. Controller selection uses semantic directional
 actions rather than a simulated pointer. The sample menu in
@@ -158,7 +159,8 @@ unverified.
 
 When the optional `Proteus::proteus-scene-gltf` target is built, its
 `SceneGltfRenderer` loads and caches a `MeshInstance3D`'s static glTF scene,
-resolves external base-color images through SDL2_image, composes glTF node and
+resolves external base-color images through the selected image decoder,
+composes glTF node and
 Proteus scene transforms, and submits indexed triangles through `Proteus::gfx`.
 The caller supplies a column-major view-projection matrix, or the first visible
 `Camera3D` derives one from its global transform, FOV, clipping planes, and the
@@ -168,7 +170,8 @@ with runtime validation. The caller
 owns clear and present. The renderer reports missing image support and backend failures
 instead of dropping referenced images silently. External base-color files,
 `data:` URIs, and buffer-view images are accepted; embedded images are capped
-at 32 MiB and decoded through SDL2_image. `Camera3D` also supports
+at 32 MiB and decoded through SDL2_image or the PNG-only fallback;
+formats unavailable in the selected decoder return an error. `Camera3D` also supports
 `projection: "orthographic"` with a positive `orthographic_size` (the vertical
 world-space extent); perspective remains the default. The Inspector exposes the
 projection selector and appropriate size field. Depth buffering on SDL's
@@ -243,8 +246,8 @@ resource path rather than embedding image bytes.
 ## Platform boundary
 
 The node model compiles independently of graphics and media. The SDL2 UI
-renderer requires the target SDL2 port; textured controls additionally require
-SDL2_image, and text labels require SDL2_ttf. Audio/video methods report a
+renderer requires the target SDL2 port; textured controls require SDL2_image
+or libpng for PNG-only decoding, and text labels require SDL2_ttf. Audio/video methods report a
 specific unavailable reason when the required target module is absent. The
 renderer currently targets SDL_Renderer; there is not yet a native GX/GX2/RSX
 UI renderer or a verified accelerated renderer on every console. A compiled

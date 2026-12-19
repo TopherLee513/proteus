@@ -2700,3 +2700,24 @@ unverified.
   SDL2_image or SDL2_ttf target in the selected SDK profile; therefore image
   and font nodes report unavailable there. FFmpeg is disabled on all three
   profiles, and MP3 decoder availability is not verified per console SDK.
+
+## PS3 PNG image fallback (2026-12-19)
+
+- The local PS3DEV portlibs provide libpng 1.4 and zlib but no SDL2_image CMake
+  target. The Engine now uses its libpng-only decoder when SDL2_image is absent;
+  callers still use the same `ProteusImage` C ABI and SDL2 UI texture upload.
+- Configured PS3 with `PROTEUS_ENGINE_BUILD_SDL2_TESTS=ON`; the fallback
+  `proteus-sdl2-image` archive and `proteus_image_link_probe` C consumer
+  compiled/linked with the PS3 SDK. This is not a PS3 executable run.
+- Installed the Engine to a temporary prefix and configured the independent
+  `engine/tests/consumer` project with the PS3 toolchain in a separate
+  workspace. `find_package(ProteusEngine)` discovered SDK libpng 1.4/zlib and
+  the image consumer linked successfully. Optional Box2D/Bullet were disabled
+  in this package-consumer fixture.
+- Forced the fallback on Linux and passed `image_libpng_decode`, checking the
+  sample PNG through file and memory APIs, identical RGBA output, invalid
+  signatures, and truncated input. The fallback intentionally supports PNG
+  only; the complete Linux Engine CTest suite passed 39/39 in this configure.
+  JPEG, WebP, and device rendering remain unverified on PS3.
+- Restored the normal fetched SDL2_image Linux profile after the fallback
+  check; the UI integration test and full Engine suite passed again (38/38).
