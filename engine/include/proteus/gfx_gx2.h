@@ -209,6 +209,13 @@ uint64_t proteus_gfx_gx2_render_target_memory_bytes(
 ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(
     void *whb_shader_group, const ProteusGfxGx2Mesh *mesh,
     const ProteusGfxGx2Texture *texture);
+/** Draw an indexed triangle range from a prepared textured mesh. Offsets and
+ * counts are measured in uint32 indices, and must describe complete triangles.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip_range(
+    void *whb_shader_group, const ProteusGfxGx2Mesh *mesh,
+    const ProteusGfxGx2Texture *texture, uint32_t first_index,
+    uint32_t index_count);
 
 /** Draw a mesh after multiplying its object-space positions by a column-major
  * 4x4 model-view-projection matrix through the group's `uMvp` uniform block.

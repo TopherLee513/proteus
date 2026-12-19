@@ -1027,6 +1027,22 @@ if(PROTEUS_ENGINE_IMGUI_SOURCE AND TARGET proteus-gfx-rsx)
     target_link_libraries(proteus_imgui_rsx_link_probe PRIVATE proteus-imgui-rsx)
   endif()
 endif()
+if(PROTEUS_ENGINE_IMGUI_SOURCE AND TARGET proteus-gfx-gx2)
+  proteus_engine_library(proteus-imgui-gx2 src/imgui/imgui_gx2.cpp
+    "${imgui_src}/imgui.cpp" "${imgui_src}/imgui_draw.cpp"
+    "${imgui_src}/imgui_tables.cpp" "${imgui_src}/imgui_widgets.cpp"
+    "${imgui_src}/backends/imgui_impl_sdl2.cpp")
+  target_compile_features(proteus-imgui-gx2 PRIVATE cxx_std_17)
+  target_compile_definitions(proteus-imgui-gx2 PRIVATE IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
+  target_include_directories(proteus-imgui-gx2 PUBLIC
+    $<BUILD_INTERFACE:${imgui_src}> $<INSTALL_INTERFACE:${imgui_headers}>
+    PRIVATE "${imgui_src}/backends")
+  target_link_libraries(proteus-imgui-gx2 PUBLIC proteus-gfx-gx2 PRIVATE ${SDL2_TARGET})
+  if(PROTEUS_ENGINE_BUILD_SDL2_TESTS)
+    add_executable(proteus_imgui_gx2_link_probe tests/imgui_gx2_link_probe.cpp)
+    target_link_libraries(proteus_imgui_gx2_link_probe PRIVATE proteus-imgui-gx2)
+  endif()
+endif()
 if(TARGET proteus-gltf AND TARGET proteus-gfx AND TARGET proteus-scene)
   proteus_engine_library(proteus-scene-gltf src/scene/gltf_renderer.cpp)
   target_compile_features(proteus-scene-gltf PUBLIC cxx_std_17)

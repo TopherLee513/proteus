@@ -207,3 +207,10 @@ the SDLRenderer2 ImGui target is now capability-gated and omitted when
 complete Engine build and installed consumer check did not finish, and no PS3
 runtime or visual test has been performed. GX2 ImGui and device validation
 remain ahead.
+Wii U follow-up: the native GX2 ImGui renderer is now implemented as
+`Proteus::proteus-imgui-gx2`, with SDL2 event/time input, font-atlas and RGBA
+texture upload, per-command clipping, and indexed draw ranges. It compiles and
+links with devkitPPC 16.2.0, installs as part of the Engine package, and an
+independent C consumer links the installed target. No Wii U/emulator rendering
+or input behavior is confirmed yet. PS3 RSX has the parallel backend, but its
+complete installed-consumer check remains open.

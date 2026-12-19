@@ -155,9 +155,9 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 ## M8 — Target-side ImGui
 - [x] Integrate optional Dear ImGui 1.91.9b SDL2 platform/SDLRenderer2 backend behind Proteus C ABI contexts; compile/link on Wii, Wii U, PS3, and Android arm64 installed-package consumer. Android probe emits SDLActivity-compatible `libmain.so`; visual output, font atlas validation, and hardware input remain open. The current PS3 SDL2 headers are 2.0.13, so CMake now skips the SDLRenderer2 target when its required geometry API is absent.
 - [x] Implement an optional PS3 `Proteus::proteus-imgui-rsx` renderer using the official SDL2 platform backend for event/time input and Proteus RSX indexed textured draws for ImGui command lists. Add clip/scissor separation and range-based indexed draw APIs; PS3 backend source and standalone link probe compile/link. Installed consumer verification, visual output, and hardware input remain open.
-- [ ] Implement independent Proteus ImGui GX2 renderer and validate texture atlas, draw ranges, clipping, blending, and input on Wii U.
-- [ ] Validate font atlas, texture IDs, indexed draws, clipping, blending and input on Linux and Wii U.
-- [ ] Repeat on RSX when backend ready; no host GUI dependency in target binaries.
+- [x] Implement `Proteus::proteus-imgui-gx2`, SDL2 event/time input, RGBA font/texture upload, clipped indexed range draws, C ABI, and an installed C consumer. Wii U devkitPPC 16.2.0 build/link and independent installed-package link pass. This is compile/link evidence only; visual output, texture sampling, touch/controller behavior, and GamePad display rendering remain open.
+- [ ] Validate font atlas, texture IDs, indexed draws, clipping, blending and input on Linux and Wii U hardware/emulator.
+- [ ] Validate the RSX ImGui renderer on PS3 hardware/emulator; no target GUI dependency is linked into the host Workbench.
 
 ## M9 — Platform expansion
 - [ ] Advance PS3 runtime and RSX hardware validation as priority after Wii U.

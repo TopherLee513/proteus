@@ -5,6 +5,8 @@
 | `Proteus::proteus-raylib-sdl2` | `proteus/raylib_sdl2.h` | SDL2 window, events, color clear, solid rectangles and presentation. Prefers the port's accelerated renderer with software fallback. |
 | `Proteus::proteus-gfx-sdl2` | `proteus/gfx_sdl2.h` | RGBA8 texture create/update/destroy, indexed colored/textured 2D triangles, and MVP-transformed 3D triangles submitted to SDL_Renderer. 3D uses painter sorting, without a depth buffer or geometric clipping. |
 | `Proteus::proteus-imgui-sdl2` | `proteus/imgui_sdl2.h` and `imgui.h` | Dear ImGui context, SDL events, frame lifecycle and draw-list rendering through SDLRenderer2. |
+| `Proteus::proteus-imgui-gx2` | `proteus/imgui_gx2.h` and `imgui.h` | Wii U ImGui context and SDL2 input/time with caller-prepared WUT textured shader group, RGBA textures, and clipped indexed GX2 draws. |
+| `Proteus::proteus-imgui-rsx` | `proteus/imgui_rsx.h` and `imgui.h` | PS3 ImGui context and SDL2 input/time with caller-owned RSX pipeline, RGBA textures, and clipped indexed RSX draws. |
 | `Proteus::proteus-gfx-clear` | `proteus/gfx_clear.h` | Clear-color state and native color clear through GX on Wii/GameCube, GX2 on Wii U, or RSX on PS3. |
 | `Proteus::proteus-gfx-gx2` | `proteus/gfx_gx2.h` | Experimental Wii U WUT adapter for indexed colored/textured triangles, managed meshes/textures, and owned RGBA8+D24S8 render targets with a sampleable texture view. |
 | `Proteus::proteus-gfx-rsx` | `proteus/gfx_rsx.h` | Experimental PS3 adapter for embedded Cg shaders, indexed color/textured meshes, viewport/scissor/depth/alpha state, and owned RSX-memory A8R8G8B8+Z24S8 render targets. |
@@ -328,7 +330,20 @@ Proteus RSX. It uploads the font atlas and supports registered RGBA textures
 and clipped command lists. A frame's GPU mesh is retired synchronously before
 replacement, so this preview may stall; rendering, texture lifetime under
 application load, input, and hardware output still need runtime validation.
-The Wii U GX2 ImGui renderer is not implemented yet.
+
+The Wii U `Proteus::proteus-imgui-gx2` target follows the same frame sequence
+using `proteus_imgui_gx2_create(window, textured_group, width, height)`. The
+caller loads and prepares GX2 shader group 1 with
+`proteus_gfx_gx2_prepare_textured_shader()`, binds the desired WHBGfx TV or
+GamePad surface, then calls begin, submits widgets, renders, and performs the
+WHBGfx finish/swap operations. Its C ABI copies the ImGui font atlas and
+registered RGBA textures to GX2 textures, batches vertices/indices into one
+GX2R mesh per frame, and sets a full viewport with per-command clipping and
+alpha blending. The previous frame mesh is synchronously retired before it is
+replaced. Wii U source/link probes and an independent installed-package C
+consumer link successfully; visual output, font sampling, touch/controller input and TV /
+GamePad behavior remain untested. The application owns shader-group lifetime,
+surface binding, frame lifecycle, and input-event forwarding.
 
 ## Build upstream raylib as a console portlib
 

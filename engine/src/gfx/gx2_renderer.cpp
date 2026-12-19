@@ -691,7 +691,20 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_clip(
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(
     void *opaque_group, const ProteusGfxGx2Mesh *mesh,
     const ProteusGfxGx2Texture *texture) {
+    return proteus_gfx_gx2_draw_mesh_textured_clip_range(
+        opaque_group, mesh, texture, 0, mesh ? mesh->index_count : 0);
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip_range(
+    void *opaque_group, const ProteusGfxGx2Mesh *mesh,
+    const ProteusGfxGx2Texture *texture, uint32_t first_index,
+    uint32_t index_count) {
     if (!opaque_group || !mesh || !texture || !texture->native.surface.image) {
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    }
+    if (!index_count || index_count % 3 != 0 || first_index > mesh->index_count ||
+        index_count > mesh->index_count - first_index ||
+        first_index > std::numeric_limits<uint32_t>::max() / sizeof(uint32_t)) {
         return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     }
     if (samples_active_render_target(texture)) return PROTEUS_GFX_GX2_INVALID_STATE;
@@ -710,7 +723,7 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_draw_mesh_textured_clip(
     GX2SetPixelSampler(&texture->sampler, sampler->location);
     GX2RDrawIndexed(GX2_PRIMITIVE_MODE_TRIANGLES,
                     const_cast<GX2RBuffer *>(&mesh->indices), GX2_INDEX_TYPE_U32,
-                    mesh->index_count, 0, 0, 1);
+                    index_count, first_index * sizeof(uint32_t), 0, 1);
     return PROTEUS_GFX_GX2_OK;
 }
 

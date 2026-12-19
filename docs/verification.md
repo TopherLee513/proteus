@@ -2812,3 +2812,37 @@ unverified.
   skips `proteus-imgui-sdl2` for this SDK while retaining the native RSX
   backend. This corrects earlier generic SDLRenderer2 availability notes for
   the currently selected PS3 SDK profile.
+## Wii U native ImGui GX2 adapter (2026-12-19)
+
+- GX2 exposed only whole-mesh textured
+  draws, while ImGui requires multiple texture/scissor commands from one mesh.
+  Added a validated `first_index`/`index_count` draw-range entry point and the
+  optional `Proteus::proteus-imgui-gx2` target with SDL2 input/time, font-atlas
+  upload, registered RGBA textures, and clipped per-command submission.
+- With devkitPPC GCC/G++ 16.2.0 and WUT, `proteus_imgui_gx2_link_probe.elf`
+  compiled and linked as a static 32-bit big-endian PowerPC ELF. The Wii U
+  Engine package installed to `build/install/wiiu-imgui-gx2`; a clean
+  `engine/tests/consumer` configure with `PROTEUS_CONSUMER_IMGUI_GX2=ON`
+  compiled and linked the independent C consumer against that installed
+  package. No executable was run; TV/GamePad output, texture sampling, font
+  atlas, clipping, touch events, blending, and memory behavior are unverified.
+- Reproducible local commands (with the reviewed ImGui source already present):
+
+  ```sh
+  cmake -S engine -B build/engine/wiiu -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+    -DPROTEUS_PLATFORM=wiiu -DPROTEUS_SDK_ROOT=/opt/devkitpro \
+    -DPROTEUS_WORKSPACE="$PWD/build/proteus-workspace" \
+    -DPROTEUS_ENGINE_IMGUI_SOURCE="$PWD/build/_deps/host-deps-build/imgui-prefix/src/imgui" \
+    -DPROTEUS_ENGINE_BUILD_GX2_RENDERER=ON -DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON \
+    -DPROTEUS_ENGINE_BUILD_SDL2_TESTS=ON
+  cmake --build build/engine/wiiu --target proteus_imgui_gx2_link_probe -j2
+  cmake --install build/engine/wiiu --prefix "$PWD/build/install/wiiu-imgui-gx2"
+  cmake -S engine/tests/consumer -B build/consumer/wiiu-imgui-gx2 -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+    -DPROTEUS_PLATFORM=wiiu -DPROTEUS_SDK_ROOT=/opt/devkitpro \
+    -DPROTEUS_WORKSPACE="$PWD/build/proteus-workspace-wiiu-imgui-gx2-consumer" \
+    -DProteusEngine_DIR="$PWD/build/install/wiiu-imgui-gx2/lib/cmake/ProteusEngine" \
+    -DPROTEUS_CONSUMER_IMGUI_GX2=ON
+  cmake --build build/consumer/wiiu-imgui-gx2 -j2
+  ```
