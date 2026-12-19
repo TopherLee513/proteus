@@ -69,15 +69,45 @@ int main() {
 
     auto scaled_root = std::make_unique<proteus::Node3D>("ScaledRoot");
     scaled_root->transform.basis.rows[0] = {2.0f, 0.0f, 0.0f};
+    scaled_root->transform.basis.rows[1] = {0.0f, 2.0f, 0.0f};
+    scaled_root->transform.basis.rows[2] = {0.0f, 0.0f, 2.0f};
     auto scaled_body = std::make_unique<proteus::Node3D>("ScaledBody");
+    scaled_body->transform.basis.rows[0] = {3.0f, 0.0f, 0.0f};
+    scaled_body->transform.basis.rows[1] = {0.0f, 3.0f, 0.0f};
+    scaled_body->transform.basis.rows[2] = {0.0f, 0.0f, 3.0f};
+    scaled_body->transform.origin = {0.0f, 0.4f, 0.0f};
     scaled_body->add_component<proteus::physics::PhysicsBody3DComponent>();
-    scaled_root->add_child(std::move(scaled_body));
+    auto* scaled_body_ptr = static_cast<proteus::Node3D*>(
+        scaled_root->add_child(std::move(scaled_body)));
+    auto scaled_floor = std::make_unique<proteus::Node3D>("ScaledFloor");
+    scaled_floor->transform.origin = {0.0f, -1.5f, 0.0f};
+    scaled_floor->add_component<proteus::physics::PhysicsBody3DComponent>(
+        proteus::physics::PhysicsBody3DComponent::Shape::Box,
+        proteus::Vector3{0.5f, 0.5f, 0.5f}, 0.0f);
+    scaled_root->add_child(std::move(scaled_floor));
     proteus::SceneTree scaled_scene(std::move(scaled_root));
-    proteus::physics::PhysicsScene3D scaled_physics;
-    require(!scaled_physics.step(scaled_scene, 1.0f / 60.0f, error),
-            "scaled rigid body hierarchy was silently accepted");
-    require(error.find("unit-scale") != std::string::npos && scaled_physics.body_count() == 0,
-            "scaled body rejection omitted its transform limitation");
+    proteus::physics::PhysicsScene3D scaled_physics({0, 0, 0});
+    require(scaled_physics.step(scaled_scene, 1.0f / 60.0f, error),
+            "uniformly scaled rigid body hierarchy was rejected");
+    require(scaled_physics.body_count() == 2,
+            "uniformly scaled bodies were not registered");
+    require(std::fabs(std::sqrt(proteus::dot(scaled_body_ptr->transform.basis.rows[0],
+                                             scaled_body_ptr->transform.basis.rows[0])) - 3.0f) < 0.001f,
+            "uniform local scale was not preserved during synchronization");
+    require(scaled_physics.world().contact_count() > 0,
+            "cumulative uniform scale was not applied to collider geometry");
+
+    auto nonuniform_root = std::make_unique<proteus::Node3D>("NonuniformRoot");
+    nonuniform_root->transform.basis.rows[0] = {2.0f, 0.0f, 0.0f};
+    auto nonuniform_body = std::make_unique<proteus::Node3D>("NonuniformBody");
+    nonuniform_body->add_component<proteus::physics::PhysicsBody3DComponent>();
+    nonuniform_root->add_child(std::move(nonuniform_body));
+    proteus::SceneTree nonuniform_scene(std::move(nonuniform_root));
+    proteus::physics::PhysicsScene3D nonuniform_physics;
+    require(!nonuniform_physics.step(nonuniform_scene, 1.0f / 60.0f, error) &&
+            error.find("uniform-scale") != std::string::npos &&
+            nonuniform_physics.body_count() == 0,
+            "non-uniform body scale was silently accepted");
 
     const auto filtered_contact_count = [&](uint16_t layer_a, uint16_t mask_a,
                                             uint16_t layer_b, uint16_t mask_b) {

@@ -2470,13 +2470,9 @@ unverified.
   and `MAX_ITERATIONS` macro redefinition warning.
 - Extended `Node3D::global_transform()` to compose spatial ancestors. The
   Bullet scene bridge now converts simulated world poses back into node-local
-  coordinates for translated and rotated, unit-scale hierarchies. Its test
-  checks the composed initial pose, falling-body synchronization, and explicit
-  rejection of scaled transforms. The updated Linux Bullet suite passed
-  **38/38**. Wii U and PS3 recompiled and linked the scene adapter after this
-  change; Wii U also rebuilt the JsonCpp scene loader. These are compile/link
-  checks only. Non-uniform or uniform collider scaling and shear remain
-  unsupported.
+  coordinates for translated and rotated hierarchies. Its test checks the
+  composed initial pose, falling-body synchronization, and explicit rejection
+  of unsupported transforms. A later scale increment is recorded below.
 - Scene collider configuration now carries friction, restitution and 16-bit
   collision layer/mask values. The JSON loader validates those values and the
   Inspector exposes them. `PhysicsScene3D` applies materials and Bullet group
@@ -2487,6 +2483,17 @@ unverified.
   passed **15/15** and the GUI rebuilt after Inspector range validation was
   added. Wii U compiled/linked the scene adapter and JSON loader; PS3
   compiled/linked the scene adapter. No target execution was performed.
+- Added support for positive uniform scale on body and ancestor transforms.
+  The bridge extracts cumulative scale, applies it to box half-extents, sphere
+  radius, and capsule radius/height, and preserves local node scale while
+  synchronizing simulated position and orientation. The Linux scene test
+  verifies contact between a scaled sphere and scaled box, preserved local
+  scale, and rejection of non-uniform scale. The full Bullet-enabled Linux
+  suite passed **38/38**. The updated scene adapter compiled and linked with
+  the configured Wii U and PS3 toolchains. These are target compile/link checks
+  only; console runtime and hardware behavior remain unverified. Collider scale
+  is captured at body registration, so dynamic scale edits do not resize an
+  existing Bullet shape.
 - The complete configured Bullet-enabled Linux Engine CTest suite passed
   **38/38**. After installation, the independent package consumer rebuilt
   against the final install and passed **1/1** CTest.
