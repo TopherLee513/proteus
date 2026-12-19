@@ -11,6 +11,7 @@ int main(void) {
     float x = 0, y = 0, z = 0;
     float vx = 0, vy = 0, vz = 0;
     float avx = 0, avy = 0, avz = 0;
+    float friction = 0, restitution = 0;
     float qx = 0, qy = 0, qz = 0, qw = 0;
     if (proteus_physics3d_api_version() != 1) return 1;
     if (proteus_physics3d_world_create(0, -9.8f, 0, &world) != PROTEUS_PHYSICS3D_OK)
@@ -36,6 +37,16 @@ int main(void) {
             PROTEUS_PHYSICS3D_OK || avx != 0 || avy != 2 || avz != 0) return 18;
     if (proteus_physics3d_set_angular_velocity(world, sphere, 0, INFINITY, 0) !=
         PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 19;
+    if (proteus_physics3d_set_friction(world, body, 0.8f) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_get_friction(world, body, &friction) != PROTEUS_PHYSICS3D_OK ||
+        fabsf(friction - 0.8f) > 0.0001f) return 20;
+    if (proteus_physics3d_set_friction(world, body, -1.0f) !=
+        PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 21;
+    if (proteus_physics3d_set_restitution(world, body, 0.75f) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_get_restitution(world, body, &restitution) !=
+            PROTEUS_PHYSICS3D_OK || fabsf(restitution - 0.75f) > 0.0001f) return 22;
+    if (proteus_physics3d_set_restitution(world, body, 1.1f) !=
+        PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 23;
     if (proteus_physics3d_create_box(world, 0, 0, 0, 1, 0, 1,
                                      1, &invalid_body) != PROTEUS_PHYSICS3D_INVALID_ARGUMENT ||
         invalid_body != 0) return 4;
@@ -61,6 +72,10 @@ int main(void) {
         proteus_physics3d_get_rotation(world, body, &qx, &qy, &qz, &qw) !=
             PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
         proteus_physics3d_get_angular_velocity(world, body, &avx, &avy, &avz) !=
+            PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
+        proteus_physics3d_get_friction(world, body, &friction) !=
+            PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
+        proteus_physics3d_get_restitution(world, body, &restitution) !=
             PROTEUS_PHYSICS3D_UNKNOWN_BODY) return 7;
     if (proteus_physics3d_body_count(world) != 1) return 8;
     if (proteus_physics3d_destroy_body(world, sphere) != PROTEUS_PHYSICS3D_OK ||

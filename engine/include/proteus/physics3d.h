@@ -46,6 +46,16 @@ ProteusPhysics3DResult proteus_physics3d_set_linear_velocity(
 ProteusPhysics3DResult proteus_physics3d_get_linear_velocity(
     const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
     float *velocity_x_out, float *velocity_y_out, float *velocity_z_out);
+/** Set/get nonnegative surface friction; Bullet's default is 0.5. */
+ProteusPhysics3DResult proteus_physics3d_set_friction(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float friction);
+ProteusPhysics3DResult proteus_physics3d_get_friction(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float *friction_out);
+/** Set/get normalized bounce coefficient in [0, 1]. */
+ProteusPhysics3DResult proteus_physics3d_set_restitution(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float restitution);
+ProteusPhysics3DResult proteus_physics3d_get_restitution(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float *restitution_out);
 ProteusPhysics3DResult proteus_physics3d_set_angular_velocity(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
     float velocity_x, float velocity_y, float velocity_z);

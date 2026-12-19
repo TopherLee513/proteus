@@ -37,6 +37,12 @@ public:
     bool set_rotation(Body3DHandle body, Quaternion rotation);
     bool get_rotation(Body3DHandle body, Quaternion& rotation) const;
     bool set_linear_velocity(Body3DHandle body, Vector3 velocity);
+    /** Set/get nonnegative surface friction; Bullet's default is 0.5. */
+    bool set_friction(Body3DHandle body, real_t friction);
+    bool get_friction(Body3DHandle body, real_t& friction) const;
+    /** Set/get normalized bounce coefficient in [0, 1]. */
+    bool set_restitution(Body3DHandle body, real_t restitution);
+    bool get_restitution(Body3DHandle body, real_t& restitution) const;
     bool get_angular_velocity(Body3DHandle body, Vector3& velocity) const;
     bool set_angular_velocity(Body3DHandle body, Vector3 velocity);
     bool get_position(Body3DHandle body, Vector3& position) const;

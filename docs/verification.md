@@ -2003,7 +2003,7 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   that passed; the Android consumer linked but was not run. No console OSG
   archive, independent link, renderer bridge, or hardware output passed.
 
-## Bullet angular-velocity API (2026-12-19)
+## Bullet angular velocity and material API (2026-12-19)
 
 - Added finite-checked angular-velocity get/set to the optional Bullet-backed
   C++ API and stable C ABI. A Linux simulation test verifies the stored value
@@ -2016,6 +2016,14 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   GameCube, Wii, Wii U and PS3. `file` identified AArch64 Android PIE, static
   big-endian PPC ELF32 for GameCube/Wii/Wii U, and big-endian PPU ELF64 for PS3.
   These artifacts were not executed on target hardware or an Android device.
+- Added per-body friction and restitution get/set methods to the C++ and C APIs.
+  Friction must be finite and nonnegative; restitution must be finite and in
+  `[0,1]`. The Bullet C++ and C ABI tests cover set/get, invalid ranges, and
+  stale handles. The refreshed 39-test Engine suite passed, and the installed
+  C-only consumer configured, linked, and passed its test. C ABI consumers
+  rebuilt for Android arm64, GameCube, Wii, Wii U, and PS3; artifact formats
+  match the expected AArch64 Android PIE and big-endian PPC ELF32/ELF64 targets.
+  These target outputs were not executed.
 
 ## ECS dependency portability probe (2026-12-18)
 

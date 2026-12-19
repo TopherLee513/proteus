@@ -46,6 +46,19 @@ int main() {
     require(!world.set_angular_velocity(sphere,
             {0.0f, std::numeric_limits<float>::infinity(), 0.0f}),
             "non-finite angular velocity was accepted");
+    proteus::real_t material_value = 0;
+    require(world.set_friction(body, 0.8f) && world.get_friction(body, material_value) &&
+            std::fabs(material_value - 0.8f) < 0.0001f,
+            "friction set/get failed");
+    require(!world.set_friction(body, -0.1f) &&
+            !world.set_friction(body, std::numeric_limits<float>::infinity()),
+            "invalid friction was accepted");
+    require(world.set_restitution(body, 0.75f) &&
+            world.get_restitution(body, material_value) &&
+            std::fabs(material_value - 0.75f) < 0.0001f,
+            "restitution set/get failed");
+    require(!world.set_restitution(body, -0.1f) && !world.set_restitution(body, 1.1f),
+            "out-of-range restitution was accepted");
     proteus::Quaternion sphere_rotation{};
     require(world.get_rotation(sphere, sphere_rotation), "sphere rotation lookup failed");
     require(world.step(1.0f / 60.0f), "angular simulation step was rejected");
@@ -70,6 +83,9 @@ int main() {
     require(!world.get_rotation(body, rotation), "destroyed rotation handle still resolved");
     require(!world.get_angular_velocity(body, velocity),
             "destroyed angular velocity handle still resolved");
+    require(!world.get_friction(body, material_value) &&
+            !world.get_restitution(body, material_value),
+            "destroyed material handle still resolved");
     require(world.body_count() == 2, "destroyed body remains counted");
     require(world.destroy_body(sphere), "sphere destruction failed");
     require(world.body_count() == 1, "destroyed sphere remains counted");

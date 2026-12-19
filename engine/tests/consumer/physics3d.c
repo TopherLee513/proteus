@@ -6,6 +6,7 @@ int main(void) {
     ProteusPhysics3DBody sphere = 0;
     float qx = 0, qy = 0, qz = 0, qw = 0;
     float avx = 0, avy = 0, avz = 0;
+    float friction = 0, restitution = 0;
     if (proteus_physics3d_world_create(0, -9.8f, 0, &world) != PROTEUS_PHYSICS3D_OK)
         return 1;
     if (proteus_physics3d_create_box(world, 0, 1, 0, .5f, .5f, .5f, 1, &body) !=
@@ -20,9 +21,17 @@ int main(void) {
         PROTEUS_PHYSICS3D_OK ||
         proteus_physics3d_get_angular_velocity(world, sphere, &avx, &avy, &avz) !=
             PROTEUS_PHYSICS3D_OK || avy != 1) return 5;
+    if (proteus_physics3d_set_friction(world, body, 0.6f) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_get_friction(world, body, &friction) !=
+            PROTEUS_PHYSICS3D_OK || friction < 0.59f || friction > 0.61f) return 6;
+    if (proteus_physics3d_set_restitution(world, body, 0.4f) !=
+            PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_get_restitution(world, body, &restitution) !=
+            PROTEUS_PHYSICS3D_OK || restitution < 0.39f || restitution > 0.41f)
+        return 7;
     if (proteus_physics3d_step(world, 1.0f / 60.0f, 1, 1.0f / 60.0f) !=
-        PROTEUS_PHYSICS3D_OK) return 6;
-    if (proteus_physics3d_body_count(world) != 2) return 7;
+        PROTEUS_PHYSICS3D_OK) return 8;
+    if (proteus_physics3d_body_count(world) != 2) return 9;
     proteus_physics3d_world_destroy(world);
     return 0;
 }

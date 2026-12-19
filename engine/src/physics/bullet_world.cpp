@@ -144,6 +144,41 @@ bool PhysicsWorld3D::set_linear_velocity(Body3DHandle handle, Vector3 velocity) 
     return true;
 }
 
+bool PhysicsWorld3D::set_friction(Body3DHandle handle, real_t friction) {
+    if (!impl_ || !std::isfinite(friction) || friction < 0) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    found->second.rigid->setFriction(friction);
+    found->second.rigid->activate(true);
+    return true;
+}
+
+bool PhysicsWorld3D::get_friction(Body3DHandle handle, real_t& friction) const {
+    if (!impl_) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    friction = found->second.rigid->getFriction();
+    return true;
+}
+
+bool PhysicsWorld3D::set_restitution(Body3DHandle handle, real_t restitution) {
+    if (!impl_ || !std::isfinite(restitution) || restitution < 0 || restitution > 1)
+        return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    found->second.rigid->setRestitution(restitution);
+    found->second.rigid->activate(true);
+    return true;
+}
+
+bool PhysicsWorld3D::get_restitution(Body3DHandle handle, real_t& restitution) const {
+    if (!impl_) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    restitution = found->second.rigid->getRestitution();
+    return true;
+}
+
 bool PhysicsWorld3D::get_position(Body3DHandle handle, Vector3& position) const {
     if (!impl_) return false;
     const auto found = impl_->bodies.find(handle);
@@ -283,6 +318,40 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_get_linear_velocity(
     proteus::Vector3 velocity{};
     if (!world->world.get_linear_velocity(body, velocity)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
     *vx = velocity.x; *vy = velocity.y; *vz = velocity.z;
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_set_friction(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float friction) try {
+    if (!world || !body || !std::isfinite(friction) || friction < 0)
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    return world->world.set_friction(body, friction) ? PROTEUS_PHYSICS3D_OK :
+        PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_get_friction(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float *friction_out) try {
+    if (!world || !body || !friction_out) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::real_t friction = 0;
+    if (!world->world.get_friction(body, friction)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+    *friction_out = friction;
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_set_restitution(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float restitution) try {
+    if (!world || !body || !std::isfinite(restitution) || restitution < 0 || restitution > 1)
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    return world->world.set_restitution(body, restitution) ? PROTEUS_PHYSICS3D_OK :
+        PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_get_restitution(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float *restitution_out) try {
+    if (!world || !body || !restitution_out) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::real_t restitution = 0;
+    if (!world->world.get_restitution(body, restitution)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+    *restitution_out = restitution;
     return PROTEUS_PHYSICS3D_OK;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
 

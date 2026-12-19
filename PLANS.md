@@ -147,6 +147,13 @@ stale handles. The full 39-test host suite and installed C-only consumer pass;
 updated consumers compile/link for Android arm64, GameCube, Wii, Wii U, and
 PS3. The console and Android artifacts were not executed on target devices.
 
+The Bullet adapter also exposes per-body friction and restitution values through
+its C++ and C interfaces. The API rejects negative/non-finite friction and
+restitution outside `[0,1]`; Linux API tests and an installed C-only consumer
+pass, and the C ABI consumer links across the same five target profiles.
+Contact response and friction behavior still need deterministic simulation
+coverage and console hardware validation.
+
 The Box2D 2.4.1 Engine adapter and C consumer now also compile/link on Android
 arm64, GameCube, and Wii using its pinned source. These additions broaden the
 source-built physics matrix; the Android profile still lacks SDL2/media
