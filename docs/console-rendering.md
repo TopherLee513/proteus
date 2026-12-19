@@ -165,9 +165,18 @@ mode, while the DRC surface is normally 854x480. Begin each pass with
 color/depth buffers; draw using the existing GX2 shader and mesh calls, then end
 the pass to copy its color buffer to the matching scan buffer. End the frame
 once after all desired passes. The caller owns `WHBGfxInit/Shutdown`, ProcUI,
-input dispatch, scene selection, and audio routing. This adapter does not yet
-connect `WiiUGamePadViewport` scene nodes to a pass, and it has only been
-cross-compiled and linked; no DRC output has been run on a Wii U or emulator.
+input dispatch, and audio routing. `Proteus::proteus-ui-gx2` connects the
+selected `SceneDisplayTarget` to the matching pass. It draws Button fills,
+TextureRects (including Keep/KeepCentered/Cover sizing), and Button/Label text
+when SDL2_ttf is present. Load and prepare GFD shader group 0 with
+`proteus_gfx_gx2_prepare_color_shader()` and group 1 with
+`proteus_gfx_gx2_prepare_textured_shader()`, then construct
+`Gx2UiRenderer(color_group, textured_group)`. Call `set_font()` before drawing
+text. Call `draw(root, Primary)` within the TV pass and
+`draw(root, WiiUGamePad)` within the DRC pass. Meshes and image/text textures
+are cached separately for each display and released by `clear()` or the
+renderer destructor. This adapter and its link probe cross-compiled and linked;
+no DRC output has been run on a Wii U or emulator.
 
 ```cpp
 WHBGfxShaderGroup group{};

@@ -2727,3 +2727,20 @@ unverified.
   JPEG, WebP, and device rendering remain unverified on PS3.
 - Restored the normal fetched SDL2_image Linux profile after the fallback
   check; the UI integration test and full Engine suite passed again (38/38).
+
+## Native Wii U GX2 scene UI compile/link slice (2026-12-19)
+
+- Added `Proteus::proteus-ui-gx2`, an optional Wii U adapter that traverses the
+  selected primary or GamePad scene subtree and draws Button fills,
+  TextureRects with Ignore/Keep/KeepCentered/Cover sizing, and text captions/
+  Labels through SDL2_ttf when the target port is present. Applications provide
+  prepared GX2 color/textured shader groups and call it inside the matching
+  WHBGfx display pass. TV and GamePad caches are retained independently.
+- Built `proteus-ui-gx2` and linked `proteus_gx2_ui_link_probe.elf` with
+  devkitPPC GCC/G++ 16.2.0 and the Wii U WUT SDK. This is a cross compile/link
+  result only; no Wii U or emulator pixels, font output, touch input, or speaker
+  audio were exercised. Per-widget GX2 resource usage and synchronous cache
+  eviction can be costly for large/dynamic interfaces.
+- Installed the Wii U Engine package and built the separate
+  `engine/tests/consumer` project with `PROTEUS_CONSUMER_GX2_UI=ON`; the
+  consumer object and final executable linked against the installed package.

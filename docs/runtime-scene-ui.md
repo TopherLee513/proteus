@@ -87,8 +87,13 @@ not full Editor-to-game export. The GamePad viewport is represented in the
 runtime tree, and the SDL UI renderer and SceneTree can select its subtree for
 secondary-display preview and input routing. `WiiUSceneInputRouter` translates
 VPAD button/touch samples into display-selected SceneTree events. Wii U GX2
-display passes exist, but the scene tree is not yet drawn by a native GX2 UI
-renderer.
+display passes are connected to the optional native `Proteus::proteus-ui-gx2`
+renderer. It traverses the selected TV or GamePad scene subtree and draws
+Button backgrounds, TextureRect images with the four aspect modes, and Button
+captions/Labels when the SDK SDL2_ttf port is available. It requires prepared
+GX2 color/textured shader groups, an active WHBGfx display pass, and target
+image/font ports. The renderer source and link probe cross-compile; Wii U
+pixels, font appearance, and hardware display behavior have not been tested.
 
 `load_scene_json_file` uses the scene file's parent directory as the default
 resource root. Pass the project root explicitly when scene files live in a

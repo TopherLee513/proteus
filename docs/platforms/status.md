@@ -101,8 +101,10 @@ input by primary/GamePad display, and the SDL UI renderer previews each subtree
 separately. Host pixel/input/JSON tests pass; the scene JSON and SDL UI libraries
 also compile for Wii U. `WiiUSceneInputRouter` converts VPAD samples into
 SceneTree button/touch events and compiles for Wii U, Wii, and PS3; synthetic
-host routing tests pass. A native GX2 UI renderer, hardware VPAD event delivery,
-GamePad audio, and device output remain unverified.
+host routing tests pass. The native `proteus-ui-gx2` scene renderer and a Wii U
+GX2 UI link probe now compile/link for Button fills/captions, Labels,
+TextureRects, and separate TV/GamePad subtree passes. Device output, hardware
+VPAD event delivery, and GamePad audio remain unverified.
 
 Homebrew export artifacts are verified for Wii, Wii U, and PS3. Wii WAD and Wii U WUP installers, plus emulator/physical hardware installation and execution, remain unverified. SDK detection and library inventory are reported separately from compiler and linker results. See the [verification record](../verification.md) for details.
 
