@@ -1,6 +1,6 @@
 # Physics and ECS evaluation
 
-Status: Box2D 2.4.1 provides an optional Engine 2D adapter. Bullet 2.88 provides an optional Engine 3D adapter with box and sphere bodies behind Proteus-owned C++ and C APIs. Both are off by default. ECS candidates remain evaluation-only; the default Engine build does not fetch or link physics packages.
+Status: Box2D 2.4.1 provides an optional Engine 2D adapter. Bullet 2.88 provides an optional Engine 3D adapter with box, sphere, and capsule bodies behind Proteus-owned C++ and C APIs. An optional `proteus-physics3d-scene` bridge connects Bullet to root-level scene `Node3D` components. All physics targets are off by default. ECS candidates remain evaluation-only; the default Engine build does not fetch or link physics packages.
 
 ## Design constraints
 
@@ -49,6 +49,7 @@ The pinned Box2D 2.4.1 CMake target requires C++11 and uses MIT licensing. Bulle
 - **EnTT catalog entry:** `recipes/portlibs.json` now records the immutable v3.14.0 commit for Linux, Wii U, and PS3 only, matching the existing consumer compile/link probes. EnTT is header-only, so these entries identify source and tested target profiles; they do not install a binary package or imply that the Workbench can build/import it yet.
 - **Jolt v5.2.0:** pinned commit `a63aa3b8e24cf95f3fab2613f9a3015b164ef62c` (MIT). Wii U compile fails at Jolt's `Unsupported CPU architecture` and `Unknown platform` guards. PS3 setup reaches compilation but upstream adds `-pthread`, which PS3Dev GCC 7.2 rejects. No library built or consumer linked.
 - **ReactPhysics3D v0.10.2:** pinned commit `cd958bbc0c6e84a869388cba6613f10cc645b3cb` (zlib). All 88 library objects compiled for Wii U, with ignored-`posix_memalign` and missing-return warnings; the consumer link fails on undefined `posix_memalign`. PS3 compilation fails because the selected PS3 libstdc++ has no `std::to_string`. Neither target executable was produced.
-- ECS remains unselected and no physics API is connected to serialized scene nodes yet. See `tests/physics-probes/` for candidate probes and `docs/verification.md` for exact Engine adapter commands.
+- **Runtime scene bridge:** `proteus-physics3d-scene` adds `PhysicsBody3DComponent` plus a `PhysicsScene3D` driver. The component stores only collider configuration and a stable ID; the driver owns Bullet bodies and discovers current components during each step, avoiding stored node pointers and cleaning up bodies after removal or disable. It syncs initial and simulated position/quaternion to `Node3D`. Bodies with a `Node3D` ancestor are rejected because local/world transform conversion is not implemented. Scene JSON does not yet persist component configuration. Linux Bullet world, C ABI, and scene sync tests pass; install plus an independent CMake package consumer pass; the adapter compiles/links for Wii U and PS3, but no console runtime/hardware behavior is verified.
+- ECS remains unselected; the scene tree remains the authoritative serialized hierarchy. See `tests/physics-probes/` for candidate probes and `docs/verification.md` for exact Engine adapter commands.
 
 These are narrow consumer links, not Engine integration or runtime support claims. See `docs/platforms/status.md` and `docs/verification.md` for the wider SDK build evidence.

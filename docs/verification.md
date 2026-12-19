@@ -2449,6 +2449,43 @@ C-only consumer also sets and reads a position. Updated C ABI consumers compile
 and link for Android arm64, GameCube, Wii, Wii U, and PS3; target execution is
 unverified.
 
+## Bullet physics scene bridge (2026-12-19)
+
+- Added the optional `proteus-physics3d-scene` C++ target. `PhysicsBody3DComponent`
+  stores a collider shape, dimensions, mass, and stable component ID without
+  retaining node or Bullet pointers. `PhysicsScene3D` discovers active
+  components, creates their bodies, syncs initial and simulated position and
+  quaternion to `Node3D`, and destroys registrations when a component is
+  disabled or removed from the scene.
+- Scene rigid bodies must not have a `Node3D` ancestor. This bridge currently
+  treats node transforms as world transforms; it returns an error for nested
+  spatial bodies instead of silently syncing the wrong coordinates. Scene JSON
+  does not yet encode physics components, so scenes must currently attach them
+  from C++.
+- Configured a separate Linux Engine build with Bullet 2.88 from
+  `/tmp/proteus-physics-sources/bullet`, then built
+  `proteus_physics3d_bullet_test`, `proteus_physics3d_bullet_c_test`, and
+  `proteus_scene_physics3d_test`. CTest passed all three: Bullet simulation,
+  stable C ABI, and scene creation/rotation/position/removal behavior. The
+  pinned Bullet source emitted its existing CMake policy/deprecation warnings
+  and `MAX_ITERATIONS` macro redefinition warning.
+- The complete configured Bullet-enabled Linux Engine CTest suite passed
+  **38/38**. After installation, the independent package consumer rebuilt
+  against the final install and passed **1/1** CTest.
+- The same `proteus-physics3d-scene` target compiled and linked after CMake
+  reconfiguration with the configured Wii U (`/opt/devkitpro/cmake/WiiU.cmake`)
+  and PS3 (`/home/topher/bin/ps3dev/ps3.toolchain.cmake`) profiles, against
+  their respective Bullet/Engine/Scene archives. These are static-library
+  compile/link results only; no target application was linked or run on
+  console hardware.
+- Installing the fully built Bullet-enabled Linux Engine initially exposed
+  that `CMAKE_SKIP_INSTALL_RULES=ON` suppressed Bullet's generated install
+  script while the Engine installer still included it. Removed that toggle;
+  upstream Bullet's `INSTALL_LIBS=OFF` and `INSTALL_CMAKE_FILES=OFF` already
+  prevent upstream payload installation. `cmake --install` then completed, and
+  an independent `find_package(ProteusEngine)` consumer using
+  `Proteus::proteus-physics3d-scene` compiled, linked, and passed its CTest.
+
 ## Android target ImGui consumer (2026-12-19)
 
 - Built the optional `proteus-imgui-sdl2` Engine target from the pinned Dear

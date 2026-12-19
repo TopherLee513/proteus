@@ -38,6 +38,8 @@ public:
     const Node* find_by_editor_id(const std::string& id) const;
     Node* parent() const { return parent_; }
     const std::vector<std::unique_ptr<Node>>& children() const { return children_; }
+    /** Read-only view of owned components for engine subsystems that traverse scenes. */
+    const std::vector<std::unique_ptr<Component>>& components() const { return components_; }
     virtual const char* class_name() const { return "Node"; }
     /** Process enabled components and visible children. Items added while this
      * node is processing start on the next update. `remove_child` returns an
