@@ -8,6 +8,9 @@ int main(void) {
     ProteusPhysics3DBody body = 0;
     ProteusPhysics3DBody sphere = 0;
     ProteusPhysics3DBody capsule = 0;
+    ProteusPhysics3DBody hinge_anchor = 0;
+    ProteusPhysics3DBody hinge_arm = 0;
+    ProteusPhysics3DJoint hinge = 0;
     ProteusPhysics3DBody invalid_body = 0;
     float x = 0, y = 0, z = 0;
     float vx = 0, vy = 0, vz = 0;
@@ -108,6 +111,24 @@ int main(void) {
         proteus_physics3d_body_count(world) != 1) return 13;
     if (proteus_physics3d_destroy_body(world, capsule) != PROTEUS_PHYSICS3D_OK ||
         proteus_physics3d_body_count(world) != 0) return 27;
+    if (proteus_physics3d_create_box(world, 0, 0, 0, 0.25f, 0.25f, 0.25f,
+                                     0, &hinge_anchor) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_create_box(world, 2, 0, 0, 0.25f, 0.25f, 0.25f,
+                                     1, &hinge_arm) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_create_hinge(world, hinge_anchor, hinge_arm,
+            1, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 1, &hinge) !=
+                PROTEUS_PHYSICS3D_OK || !hinge ||
+        proteus_physics3d_joint_count(world) != 1) return 31;
+    ProteusPhysics3DJoint invalid_joint = 0;
+    if (proteus_physics3d_create_hinge(world, hinge_anchor, hinge_arm,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, &invalid_joint) !=
+                PROTEUS_PHYSICS3D_INVALID_ARGUMENT || invalid_joint != 0) return 32;
+    if (proteus_physics3d_destroy_body(world, hinge_anchor) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_joint_count(world) != 0 ||
+        proteus_physics3d_destroy_joint(world, hinge) !=
+            PROTEUS_PHYSICS3D_UNKNOWN_JOINT) return 33;
+    if (proteus_physics3d_destroy_body(world, hinge_arm) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_joint_count(world) != 0) return 34;
     proteus_physics3d_world_destroy(world);
     return 0;
 }

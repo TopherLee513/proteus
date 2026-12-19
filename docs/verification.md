@@ -2588,6 +2588,22 @@ unverified.
   `proteus-scene-json` target because JsonCpp is unavailable. These are
   compile/link checks only, not target execution.
 
+## Bullet hinge joints (2026-12-19)
+
+- Added a Proteus-owned hinge joint handle API to `PhysicsWorld3D` and the
+  stable C ABI. Pivots and axes are body-local; axes are normalized after
+  finite/nonzero validation. Invalid/same-body references are rejected,
+  linked bodies do not collide with one another, explicit destruction rejects
+  stale handles, and destroying either body automatically removes its joints.
+- Linux Bullet-enabled build passed. CTest passed **38/38**, including the
+  simulation test that drives a hinged box and verifies it stays at the
+  expected pivot distance, invalid joint cases, explicit teardown, automatic
+  teardown, and the C ABI lifecycle test.
+- Wii U's `proteus_physics3d_bullet_c_test.elf` linked against the updated
+  Bullet adapter; PS3's `proteus_physics3d_bullet_c_test` linked as well. These
+  targets were not executed. Scene component/JSON/Inspector authoring remains
+  unimplemented.
+
 ## Android target ImGui consumer (2026-12-19)
 
 - Built the optional `proteus-imgui-sdl2` Engine target from the pinned Dear

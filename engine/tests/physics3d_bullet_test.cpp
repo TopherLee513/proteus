@@ -182,5 +182,44 @@ int main() {
             "reciprocal collision masks did not restore contacts");
     require(!filter_world.set_collision_filter(filter_body, 0, 0xffff),
             "zero collision layer was accepted");
+
+    proteus::physics::PhysicsWorld3D hinge_world({0, 0, 0});
+    const auto hinge_anchor = hinge_world.create_box({0, 0, 0}, {0.25f, 0.25f, 0.25f}, 0);
+    const auto hinge_arm = hinge_world.create_box({2, 0, 0}, {0.25f, 0.25f, 0.25f}, 1);
+    require(hinge_anchor && hinge_arm, "hinge test bodies were not created");
+    const auto hinge = hinge_world.create_hinge(hinge_anchor, hinge_arm,
+        {1, 0, 0}, {-1, 0, 0});
+    require(hinge && hinge_world.joint_count() == 1,
+            "valid hinge constraint was not registered");
+    require(!hinge_world.create_hinge(hinge_anchor, hinge_arm,
+                {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 1}) &&
+            !hinge_world.create_hinge(hinge_anchor, hinge_anchor,
+                {}, {}, {0, 0, 1}, {0, 0, 1}) &&
+            !hinge_world.create_hinge(99999, hinge_arm,
+                {}, {}, {0, 0, 1}, {0, 0, 1}),
+            "invalid hinge axes or body references were accepted");
+    require(hinge_world.set_linear_velocity(hinge_arm, {0, -1.5f, 0}),
+            "hinge arm velocity setup failed");
+    for (int i = 0; i < 30; ++i)
+        require(hinge_world.step(1.0f / 60.0f), "hinge simulation step failed");
+    proteus::Vector3 hinge_position{};
+    require(hinge_world.get_position(hinge_arm, hinge_position) &&
+            std::fabs(std::sqrt((hinge_position.x - 1.0f) *
+                                (hinge_position.x - 1.0f) +
+                                hinge_position.y * hinge_position.y) - 1.0f) < 0.03f,
+            "hinge did not preserve the arm's pivot distance");
+    require(hinge_world.destroy_body(hinge_anchor) &&
+            hinge_world.joint_count() == 0 &&
+            !hinge_world.destroy_joint(hinge),
+            "destroying a body did not retire its attached hinge");
+
+    const auto free_anchor = hinge_world.create_box({0, 0, 0}, {1, 1, 1}, 0);
+    const auto free_arm = hinge_world.create_box({2, 0, 0}, {1, 1, 1}, 1);
+    const auto removable_hinge = hinge_world.create_hinge(free_anchor, free_arm,
+        {1, 0, 0}, {-1, 0, 0});
+    require(removable_hinge && hinge_world.destroy_joint(removable_hinge) &&
+            hinge_world.joint_count() == 0 &&
+            !hinge_world.destroy_joint(removable_hinge),
+            "explicit hinge destruction or stale-handle rejection failed");
     return 0;
 }

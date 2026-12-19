@@ -9,6 +9,7 @@ extern "C" {
 
 typedef struct ProteusPhysics3DWorld ProteusPhysics3DWorld;
 typedef uint64_t ProteusPhysics3DBody;
+typedef uint64_t ProteusPhysics3DJoint;
 
 /** One touching contact point; normal points from body_b toward body_a.
  * Contact data is a snapshot and should be requeried after each simulation step.
@@ -35,7 +36,8 @@ typedef enum ProteusPhysics3DResult {
     PROTEUS_PHYSICS3D_OK = 0,
     PROTEUS_PHYSICS3D_INVALID_ARGUMENT = 1,
     PROTEUS_PHYSICS3D_UNKNOWN_BODY = 2,
-    PROTEUS_PHYSICS3D_RESOURCE_ERROR = 3
+    PROTEUS_PHYSICS3D_RESOURCE_ERROR = 3,
+    PROTEUS_PHYSICS3D_UNKNOWN_JOINT = 4
 } ProteusPhysics3DResult;
 
 /** Optional Bullet adapter C ABI. See physics3d.hpp for behavior details. */
@@ -59,6 +61,18 @@ ProteusPhysics3DResult proteus_physics3d_create_capsule(
     ProteusPhysics3DBody *body_out);
 ProteusPhysics3DResult proteus_physics3d_destroy_body(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body);
+/** Create a free hinge with local pivots and local axes for each body. */
+ProteusPhysics3DResult proteus_physics3d_create_hinge(
+    ProteusPhysics3DWorld *world,
+    ProteusPhysics3DBody body_a, ProteusPhysics3DBody body_b,
+    float pivot_ax, float pivot_ay, float pivot_az,
+    float pivot_bx, float pivot_by, float pivot_bz,
+    float axis_ax, float axis_ay, float axis_az,
+    float axis_bx, float axis_by, float axis_bz,
+    ProteusPhysics3DJoint *joint_out);
+ProteusPhysics3DResult proteus_physics3d_destroy_joint(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DJoint joint);
+uint32_t proteus_physics3d_joint_count(const ProteusPhysics3DWorld *world);
 /** Set/get body orientation; quaternion order is x,y,z,w and is normalized. */
 ProteusPhysics3DResult proteus_physics3d_set_rotation(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,

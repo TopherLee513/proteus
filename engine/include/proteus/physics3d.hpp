@@ -8,6 +8,7 @@
 namespace proteus::physics {
 
 using Body3DHandle = uint64_t;
+using Joint3DHandle = uint64_t;
 
 /** One touching manifold point; normal points from body B toward body A.
  * Contacts are snapshots of the latest completed step and are invalidated
@@ -58,6 +59,16 @@ public:
     Body3DHandle create_capsule(Vector3 position, real_t radius,
                                 real_t cylinder_height, real_t mass = 1.0f);
     bool destroy_body(Body3DHandle body);
+    /** Join two distinct bodies with a free hinge. Pivots and axes are local to
+     * each body; both axes must be finite and nonzero. At least one body must
+     * be dynamic. The linked pair does not collide with itself.
+     */
+    Joint3DHandle create_hinge(Body3DHandle body_a, Body3DHandle body_b,
+                               Vector3 pivot_a, Vector3 pivot_b,
+                               Vector3 axis_a = {0, 0, 1},
+                               Vector3 axis_b = {0, 0, 1});
+    bool destroy_joint(Joint3DHandle joint);
+    uint32_t joint_count() const;
     /** Set/get normalized quaternion orientation in x,y,z,w component order. */
     bool set_rotation(Body3DHandle body, Quaternion rotation);
     bool get_rotation(Body3DHandle body, Quaternion& rotation) const;

@@ -15,8 +15,15 @@ struct PhysicsWorld3D::Impl {
         std::unique_ptr<btCollisionShape> shape;
         std::unique_ptr<btDefaultMotionState> motion;
         std::unique_ptr<btRigidBody> rigid;
+        real_t mass = 0;
         int collision_group = 1;
         int collision_mask = -1;
+    };
+
+    struct Joint {
+        std::unique_ptr<btTypedConstraint> constraint;
+        Body3DHandle body_a = 0;
+        Body3DHandle body_b = 0;
     };
 
     Impl(Vector3 gravity)
@@ -25,6 +32,7 @@ struct PhysicsWorld3D::Impl {
     }
 
     ~Impl() {
+        for (auto& entry : joints) world.removeConstraint(entry.second.constraint.get());
         for (auto& entry : bodies) world.removeRigidBody(entry.second.rigid.get());
     }
 
@@ -33,6 +41,7 @@ struct PhysicsWorld3D::Impl {
         if (next_handle == 0 || !shape) return 0;
         Body body;
         body.shape = std::move(shape);
+        body.mass = mass;
         btTransform transform;
         transform.setIdentity();
         transform.setOrigin(btVector3(position.x, position.y, position.z));
@@ -66,7 +75,9 @@ struct PhysicsWorld3D::Impl {
     btDiscreteDynamicsWorld world;
     std::unordered_map<Body3DHandle, Body> bodies;
     std::unordered_map<const btCollisionObject*, Body3DHandle> body_handles;
+    std::unordered_map<Joint3DHandle, Joint> joints;
     Body3DHandle next_handle = 1;
+    Joint3DHandle next_joint_handle = 1;
 
     Body3DHandle handle_for(const btCollisionObject* object) const {
         const auto found = body_handles.find(object);
@@ -162,10 +173,71 @@ bool PhysicsWorld3D::destroy_body(Body3DHandle handle) {
     if (!impl_) return false;
     const auto found = impl_->bodies.find(handle);
     if (found == impl_->bodies.end()) return false;
+    for (auto joint = impl_->joints.begin(); joint != impl_->joints.end();) {
+        if (joint->second.body_a != handle && joint->second.body_b != handle) {
+            ++joint;
+            continue;
+        }
+        impl_->world.removeConstraint(joint->second.constraint.get());
+        joint = impl_->joints.erase(joint);
+    }
     impl_->world.removeRigidBody(found->second.rigid.get());
     impl_->body_handles.erase(found->second.rigid.get());
     impl_->bodies.erase(found);
     return true;
+}
+
+Joint3DHandle PhysicsWorld3D::create_hinge(Body3DHandle body_a, Body3DHandle body_b,
+                                           Vector3 pivot_a, Vector3 pivot_b,
+                                           Vector3 axis_a, Vector3 axis_b) {
+    if (!impl_ || !body_a || !body_b || body_a == body_b || !finite(pivot_a) ||
+        !finite(pivot_b) || !finite(axis_a) || !finite(axis_b) ||
+        impl_->next_joint_handle == 0) return 0;
+    const auto a = impl_->bodies.find(body_a);
+    const auto b = impl_->bodies.find(body_b);
+    if (a == impl_->bodies.end() || b == impl_->bodies.end() ||
+        (a->second.mass <= 0 && b->second.mass <= 0)) return 0;
+    const auto normalized_axis = [](Vector3 axis, btVector3& output) {
+        const double length = std::sqrt(static_cast<double>(axis.x) * axis.x +
+                                        static_cast<double>(axis.y) * axis.y +
+                                        static_cast<double>(axis.z) * axis.z);
+        if (!std::isfinite(length) || length <= 1.0e-8) return false;
+        output.setValue(static_cast<btScalar>(axis.x / length),
+                        static_cast<btScalar>(axis.y / length),
+                        static_cast<btScalar>(axis.z / length));
+        return true;
+    };
+    btVector3 normalized_a, normalized_b;
+    if (!normalized_axis(axis_a, normalized_a) ||
+        !normalized_axis(axis_b, normalized_b)) return 0;
+
+    Impl::Joint joint;
+    joint.body_a = body_a;
+    joint.body_b = body_b;
+    joint.constraint = std::make_unique<btHingeConstraint>(
+        *a->second.rigid, *b->second.rigid,
+        btVector3(pivot_a.x, pivot_a.y, pivot_a.z),
+        btVector3(pivot_b.x, pivot_b.y, pivot_b.z),
+        normalized_a, normalized_b, true);
+    const Joint3DHandle handle = impl_->next_joint_handle++;
+    auto inserted = impl_->joints.emplace(handle, std::move(joint));
+    if (!inserted.second) return 0;
+    impl_->world.addConstraint(inserted.first->second.constraint.get(), true);
+    return handle;
+}
+
+bool PhysicsWorld3D::destroy_joint(Joint3DHandle handle) {
+    if (!impl_) return false;
+    const auto found = impl_->joints.find(handle);
+    if (found == impl_->joints.end()) return false;
+    impl_->world.removeConstraint(found->second.constraint.get());
+    impl_->joints.erase(found);
+    return true;
+}
+
+uint32_t PhysicsWorld3D::joint_count() const {
+    if (!impl_) return 0;
+    return static_cast<uint32_t>(impl_->joints.size());
 }
 
 bool PhysicsWorld3D::set_rotation(Body3DHandle handle, Quaternion rotation) {
@@ -425,6 +497,40 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_destroy_body(
     if (!world || !body) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
     return world->world.destroy_body(body) ? PROTEUS_PHYSICS3D_OK : PROTEUS_PHYSICS3D_UNKNOWN_BODY;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_create_hinge(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body_a,
+    ProteusPhysics3DBody body_b, float pax, float pay, float paz,
+    float pbx, float pby, float pbz, float aax, float aay, float aaz,
+    float abx, float aby, float abz, ProteusPhysics3DJoint *joint_out) try {
+    if (joint_out) *joint_out = 0;
+    if (!world || !joint_out || !body_a || !body_b || body_a == body_b ||
+        !std::isfinite(pax) || !std::isfinite(pay) || !std::isfinite(paz) ||
+        !std::isfinite(pbx) || !std::isfinite(pby) || !std::isfinite(pbz) ||
+        !std::isfinite(aax) || !std::isfinite(aay) || !std::isfinite(aaz) ||
+        !std::isfinite(abx) || !std::isfinite(aby) || !std::isfinite(abz) ||
+        (aax == 0 && aay == 0 && aaz == 0) ||
+        (abx == 0 && aby == 0 && abz == 0))
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    const auto joint = world->world.create_hinge(
+        body_a, body_b, {pax, pay, paz}, {pbx, pby, pbz},
+        {aax, aay, aaz}, {abx, aby, abz});
+    if (!joint) return PROTEUS_PHYSICS3D_RESOURCE_ERROR;
+    *joint_out = joint;
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_destroy_joint(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DJoint joint) try {
+    if (!world || !joint) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    return world->world.destroy_joint(joint) ? PROTEUS_PHYSICS3D_OK :
+        PROTEUS_PHYSICS3D_UNKNOWN_JOINT;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" uint32_t proteus_physics3d_joint_count(
+    const ProteusPhysics3DWorld *world) {
+    return world ? world->world.joint_count() : 0;
+}
 
 extern "C" ProteusPhysics3DResult proteus_physics3d_set_rotation(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
