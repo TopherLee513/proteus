@@ -51,6 +51,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Build pinned SDL2_image 2.8.4 with the stb PNG/JPEG backend for Android arm64 and link an independent installed Engine image consumer; decoding on device remains unverified.
 - [x] Build pinned SDL2_mixer 2.8.0 with streaming WAV and minimp3 for Android arm64, include minimp3's CC0 notice, and link an independent installed Engine mixer consumer; playback remains unverified.
 - [x] Build pinned SDL2_ttf 2.24.0 with bundled FreeType for Android arm64, include FreeType's FTL notice, and link an independent installed Engine TTF consumer; glyph output remains unverified.
+- [x] Build a separate Android APK-native profile with shared SDL2 and static image/mixer/TTF companions; install the Engine and link the sample as `libmain.so` for AArch64/API 24, with `DT_NEEDED` on `libSDL2.so`. Gradle APK packaging and device execution remain unverified.
 - [ ] Attempt console builds; validate linked samples and subsystem support, not just archive creation.
 - [ ] Test dependency invalidation, conflicting packages, failed builds, wrong ABI and reproducibility.
 
@@ -77,7 +78,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add a portable VPAD-sample-to-SceneTree router with default A/B/D-pad actions, user binding overrides, selectable primary/GamePad targets, and calibrated GamePad touch; synthetic host samples pass, and the router compiles for Wii, Wii U, and PS3. Hardware input remains unverified.
 - [x] Compile and link the sample menu through the installed Engine package for Linux, Wii, Wii U, and PS3; target execution and console packaging remain open.
 - [x] Add bounded schema-v1 runtime scene JSON loading for supported runtime nodes; host unit tests and Linux/Wii/Wii U/PS3 installed-consumer compile/link pass. PS3 builds the pinned JsonCpp 1.9.6 sources into the optional Engine target because its SDK has no JsonCpp package.
-- [x] Read testbed scene documents through SDL_RWops so Android APK scenes can use SDL's asset layer; Linux dummy-driver load verified, Android Engine JSON library cross-compiled, APK sample remains unverified without target SDL2.
+- [x] Read testbed scene documents through SDL_RWops so Android APK scenes can use SDL's asset layer; Linux dummy-driver load verified and Android sample `libmain.so` now cross-links against the shared SDL2 APK profile. APK packaging and device execution remain unverified.
 - [x] Load and render the project's bounded main scene from generated SDL2 app sources when scene JSON, UI, image, and font targets are installed; Linux generated-project smoke run passes. Android/console app execution remains unverified.
 - [x] Route generated-project keyboard, pointer/touch, and SDL controller events into SceneTree through the Engine's shared SDL translator; wire starter Start/Exit button actions. Synthetic SDL translation and SceneTree tests pass, and generated apps compile; full-process event injection and physical console controllers remain unverified.
 - [ ] Validate a controller-operable main menu across target consoles without dropping unsupported resources.

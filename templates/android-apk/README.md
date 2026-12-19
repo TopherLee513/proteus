@@ -37,3 +37,10 @@ its bundled media and exposes audio, texturing, input, and the current limited
 3D geometry bridge. Platform/API support still requires a successful target
 build and device or emulator run; a Gradle APK alone does not verify runtime
 behavior.
+
+The Engine prefix must come from the APK profile with shared SDL2:
+`SDLActivity` loads SDL2 separately from the sample's `libmain.so`. The
+static-SDL2 Android Engine profile is useful for CMake consumers but cannot be
+used with this template. SDL2_image, SDL2_mixer, and SDL2_ttf may be static
+archives linked into `libmain.so`; they must be built against the same shared
+SDL2 prefix and installed into the same ABI overlay.

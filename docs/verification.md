@@ -2163,3 +2163,25 @@ successfully:
   `share/licenses/SDL2_ttf/FreeType-FTL-LICENSE`; this is separate from
   SDL2_ttf's Zlib license. Font loading, glyph rendering, APK packaging, and
   device output remain unverified.
+
+## Android APK native shared-SDL2 profile (2026-12-19)
+
+- Built and installed SDL2 2.32.0 as `libSDL2.so` for arm64-v8a/API 24 with
+  NDK r30 / Clang 21.0.0 into the separate
+  `build/proteus-workspace-android-apk/platforms/android` overlay. The regular
+  Android Engine profile remains static SDL2; these profiles use separate
+  build and install directories.
+- Built SDL2_image 2.8.4 (stb PNG/JPEG), SDL2_mixer 2.8.0 (WAV/minimp3), and
+  SDL2_ttf 2.24.0 with bundled FreeType against that shared SDL2 prefix. The
+  Engine and testbed sample were configured through the Proteus Android
+  dispatcher, and the sample linked successfully as `libmain.so` after all
+  three companion adapters were installed. Earlier link attempts exposed
+  missing TTF and image adapter symbols; the complete media profile resolved
+  those errors.
+- `file` identifies both `libmain.so` and `libSDL2.so` as AArch64 Android ELFs.
+  `readelf -d libmain.so` reports `DT_NEEDED: libSDL2.so`; SDL2_image, mixer,
+  TTF, FreeType, and Proteus archives are statically linked into `libmain.so`.
+  The resulting ELF was not run or packaged into an APK.
+- The local SDK has Android API platforms only through 33, Java 21, no Gradle
+  executable, and no SDL2 `android-project` with `SDLActivity.java`. Thus the
+  documented template's API-35 Gradle APK build remains unverified.

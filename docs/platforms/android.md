@@ -149,3 +149,67 @@ C-only threading, image, mixer, and TTF consumers linked as AArch64 Android
 ELFs. None was run. SDL2_net, APK packaging, SDL's Java Android project
 integration, device execution, glyph output, and NDK sensor behavior remain
 unverified in this workflow.
+
+## Prepare the shared-SDL2 APK profile
+
+The Android APK template uses SDL2's Java `SDLActivity`, which loads the SDL2
+shared library separately from the app's `libmain.so`. Use a distinct binary
+directory and overlay from the static-SDL2 profile above. With the pinned SDL2,
+SDL2_image, SDL2_mixer, SDL2_ttf, and JsonCpp source directories set as
+`SDL2_SOURCE`, `SDL2_IMAGE_SOURCE`, `SDL2_MIXER_SOURCE`, `SDL2_TTF_SOURCE`, and
+`JSONCPP_SOURCE`, run from the repository root:
+
+```sh
+workspace="$PWD/build/proteus-workspace-android-apk"
+overlay="$workspace/platforms/android"
+
+cmake -S "$SDL2_SOURCE" -B build/deps/android-apk-sdl2 -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=android -DPROTEUS_WORKSPACE="$workspace" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$overlay" \
+  -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF
+cmake --build build/deps/android-apk-sdl2 --parallel 2
+cmake --install build/deps/android-apk-sdl2
+```
+
+Then build SDL2_image, SDL2_mixer, and SDL2_ttf using the sections above with
+the same `workspace` and `overlay`. Their static archives can link into the app
+while sharing the one SDL2 runtime. Enable the TTF adapter because the sample
+UI references the text rendering path. Build and install the Engine into this
+same overlay:
+
+```sh
+cmake -S engine -B build/engine/android-apk -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=android -DPROTEUS_WORKSPACE="$workspace" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$overlay" \
+  -DCMAKE_PREFIX_PATH="$overlay" -DBUILD_SHARED_LIBS=OFF \
+  -DPROTEUS_JSONCPP_SOURCE_DIR="$JSONCPP_SOURCE" \
+  -DPROTEUS_ENGINE_BUILD_TESTS=OFF \
+  -DPROTEUS_ENGINE_BUILD_EXAMPLES=OFF \
+  -DPROTEUS_ENGINE_ENABLE_GLTF=OFF \
+  -DPROTEUS_ENGINE_ENABLE_OPENGL=OFF
+cmake --build build/engine/android-apk --parallel 2
+cmake --install build/engine/android-apk
+```
+
+The native half of the APK template can be checked before invoking Gradle:
+
+```sh
+cmake -S templates/proteus-game-testbed -B build/android-apk/libmain -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+  -DPROTEUS_PLATFORM=android -DPROTEUS_WORKSPACE="$workspace" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$overlay"
+cmake --build build/android-apk/libmain --target proteus_app --parallel 2
+file build/android-apk/libmain/libmain.so
+readelf -d build/android-apk/libmain/libmain.so | rg NEEDED
+```
+
+With NDK r30 / Clang 21, the native target linked as AArch64 and declared
+`libSDL2.so` as a runtime dependency; image, mixer, and TTF archives link into
+`libmain.so`. This validates the native CMake/link half only. Gradle/APK
+packaging still requires API 35, Gradle, and SDL2's Android Java project, none
+of which is available in the current local installation.

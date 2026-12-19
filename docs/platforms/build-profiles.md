@@ -55,7 +55,11 @@ installed Proteus Engine/SDL2 package, and SDL2's Android Java project. Set
 `PROTEUS_SDL2_ANDROID_PROJECT` to the SDL2 `android-project` directory before
 using the Editor's APK action. The action currently exports the bundled sample
 as a debug APK only; AAB generation, release signing, arbitrary project
-adaptation, and device/emulator launch are not part of this initial slice.
+adaptation, and device/emulator launch are not part of this initial slice. The
+native Android `libmain.so` sample target has now been cross-linked against a
+separate shared SDL2 profile; Gradle packaging remains unverified. The local
+verification host currently has API 33, Java 21, no Gradle executable, and no
+SDL2 Java project, so it does not meet the template's packaging prerequisites.
 
 ## Godot export templates
 
