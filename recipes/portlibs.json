@@ -228,7 +228,7 @@
       "id": "sdl2",
       "name": "SDL2",
       "license": "Zlib",
-      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build; console packages are older forks or patched recipes, separate from the fetched host build.",
+      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. A source-controlled experimental OGC patch updates the Wii/GameCube community port to SDL2 2.32.10 with compile/link evidence; the Portlibs Manager cannot yet execute staged source recipes. Console SDK packages remain unchanged and separate from the fetched host build.",
       "upstream": {
         "role": "upstream",
         "kind": "git",

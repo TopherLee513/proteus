@@ -45,8 +45,10 @@ Proteus was the first project ever to build the named software for a console.
 For “first-ever” claims, we would need a historical search and attributable
 prior-art evidence. The stronger claim we can make today is that the listed
 Proteus configurations have recorded compile/link evidence in this workspace
-and that their limits are documented. The SDL2 2.32.10 OGC update is currently
-a probe, not yet a committed, reproducible recipe.
+and that their limits are documented. The SDL2 2.32.10 OGC patch is now
+preserved in [the experimental patch set](../recipes/patches/README.md), but
+the Portlibs Manager cannot yet run staged source recipes and the installed
+SDK packages remain unchanged.
 
 | Platform | Current examples of Proteus evidence | Still unverified |
 | --- | --- | --- |

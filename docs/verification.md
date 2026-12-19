@@ -2934,7 +2934,8 @@ unverified.
   local package baseline is visible in devkitPro's
   [Wii SDL2 recipe](https://github.com/devkitPro/pacman-packages/blob/master/wii/SDL2/PKGBUILD).
 - Downloaded the upstream 2.32.10 source and adapted the devkitPro OGC patch
-  in an ignored workspace probe. The update required reconciling SDL's
+  in an ignored workspace build probe; the resulting patch is now preserved in
+  the repository. The update required reconciling SDL's
   renderer allocation callback ABI, joystick GUID constructor, OGC bootstrap
   registration, and current CMake options. Wii and GameCube SDL2 static
   libraries both compiled with devkitPPC GCC 16.2.0. Each was installed only
@@ -2943,8 +2944,11 @@ unverified.
   and linked `SDL_Init`, window/renderer creation, and `SDL_RenderGeometry` for
   Wii (`.elf`) and GameCube (`.elf`). Neither binary was run. These results
   establish compile/link compatibility for that sample, not full SDL behavior,
-  hardware support, or a maintainable upstream port. The adapted OGC patch has
-  not yet been committed as a recipe.
+  hardware support, or upstream acceptance. The checked-in
+  `recipes/patches/sdl2-2.32.10-ogc.patch` dry-run applies to pristine 2.32.10
+  and recreates the source tree used for the successful builds (excluding
+  transient patch reject/backup files and optional CI workflows). The
+  Portlibs Manager cannot yet execute it as a staged source-build recipe.
 - The existing Wii U SDL2 2.32.10 package needs no version bump. An initial
   PS3 configure attempt against the Proteus PSL1GHT toolchain fails in upstream
   SDL's CMake selection with `Threads are needed by many SDL subsystems and
@@ -2973,8 +2977,8 @@ unverified.
   [support FAQ](https://www.sfml-dev.org/faq/general/) lists desktop and
   Android/iOS targets, and its [build requirements](https://www.sfml-dev.org/faq/build-use/)
   bring a separate C++ multimedia stack. No console build was attempted.
-- Next checks: promote the OGC adaptation into a pinned, reviewable recipe;
-  validate runtime on real Wii/GameCube hardware; forward-port the PSL1GHT
+- Next checks: add safe staged recipe execution for the OGC patch; validate
+  runtime on real Wii/GameCube hardware; forward-port the PSL1GHT
   renderer before claiming PS3 2.0.18+; and inspect the NXDK SDL2 fork and
   Xbox SDL_RenderGeometry path before updating its package. SDL3/SFML remain
   exploratory and are not Engine dependencies.
