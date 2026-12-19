@@ -89,5 +89,21 @@ int main() {
     require(world.body_count() == 2, "destroyed body remains counted");
     require(world.destroy_body(sphere), "sphere destruction failed");
     require(world.body_count() == 1, "destroyed sphere remains counted");
+
+    proteus::physics::PhysicsWorld3D bounce_world({0.0f, -9.8f, 0.0f});
+    const auto bounce_floor = bounce_world.create_box(
+        {0.0f, -0.5f, 0.0f}, {5.0f, 0.5f, 5.0f}, 0.0f);
+    const auto bouncing_sphere = bounce_world.create_sphere({0.0f, 2.0f, 0.0f}, 0.5f);
+    require(bounce_floor != 0 && bouncing_sphere != 0,
+            "bounce test bodies were not created");
+    require(bounce_world.set_restitution(bounce_floor, 1.0f) &&
+            bounce_world.set_restitution(bouncing_sphere, 1.0f),
+            "elastic material setup failed");
+    for (int i = 0; i < 36; ++i)
+        require(bounce_world.step(1.0f / 60.0f), "bounce simulation step failed");
+    require(bounce_world.get_linear_velocity(bouncing_sphere, velocity),
+            "bounce velocity lookup failed");
+    require(velocity.y > 0.1f,
+            "restitution did not produce upward velocity after floor contact");
     return 0;
 }

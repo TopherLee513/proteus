@@ -2024,6 +2024,10 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   rebuilt for Android arm64, GameCube, Wii, Wii U, and PS3; artifact formats
   match the expected AArch64 Android PIE and big-endian PPC ELF32/ELF64 targets.
   These target outputs were not executed.
+- A separate host world drops a unit-restitution sphere onto a static floor and
+  verifies upward velocity after contact; the focused
+  `physics3d_bullet_world` CTest passed. Sliding-friction behavior and target
+  physics response remain unverified.
 
 ## ECS dependency portability probe (2026-12-18)
 
