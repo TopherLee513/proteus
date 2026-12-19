@@ -10,6 +10,18 @@ extern "C" {
 typedef struct ProteusPhysics3DWorld ProteusPhysics3DWorld;
 typedef uint64_t ProteusPhysics3DBody;
 
+/** One touching contact point; normal points from body_b toward body_a.
+ * Contact data is a snapshot and should be requeried after each simulation step.
+ */
+typedef struct ProteusPhysics3DContact {
+    ProteusPhysics3DBody body_a;
+    ProteusPhysics3DBody body_b;
+    float position_x, position_y, position_z;
+    float normal_x, normal_y, normal_z;
+    float distance;
+    float normal_impulse;
+} ProteusPhysics3DContact;
+
 typedef enum ProteusPhysics3DResult {
     PROTEUS_PHYSICS3D_OK = 0,
     PROTEUS_PHYSICS3D_INVALID_ARGUMENT = 1,
@@ -65,6 +77,12 @@ ProteusPhysics3DResult proteus_physics3d_get_angular_velocity(
 ProteusPhysics3DResult proteus_physics3d_get_position(
     const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
     float *x_out, float *y_out, float *z_out);
+/** Query contacts from the most recently completed simulation step. */
+ProteusPhysics3DResult proteus_physics3d_get_contact_count(
+    const ProteusPhysics3DWorld *world, uint32_t *count_out);
+ProteusPhysics3DResult proteus_physics3d_get_contact(
+    const ProteusPhysics3DWorld *world, uint32_t index,
+    ProteusPhysics3DContact *contact_out);
 ProteusPhysics3DResult proteus_physics3d_step(
     ProteusPhysics3DWorld *world, float delta_seconds,
     uint32_t max_substeps, float fixed_timestep);

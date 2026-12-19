@@ -9,6 +9,19 @@ namespace proteus::physics {
 
 using Body3DHandle = uint64_t;
 
+/** One touching manifold point; normal points from body B toward body A.
+ * Contacts are snapshots of the latest completed step and are invalidated
+ * by the next step or by body creation/destruction.
+ */
+struct ContactPoint3D {
+    Body3DHandle body_a = 0;
+    Body3DHandle body_b = 0;
+    Vector3 position{};
+    Vector3 normal{};
+    real_t distance = 0;
+    real_t normal_impulse = 0;
+};
+
 /** Optional Bullet-backed 3D rigid-body world.
  *
  * Available when the Engine is configured with
@@ -47,6 +60,9 @@ public:
     bool set_angular_velocity(Body3DHandle body, Vector3 velocity);
     bool get_position(Body3DHandle body, Vector3& position) const;
     bool get_linear_velocity(Body3DHandle body, Vector3& velocity) const;
+    /** Query current contacts from the most recently completed simulation step. */
+    uint32_t contact_count() const;
+    bool get_contact(uint32_t index, ContactPoint3D& contact) const;
     /** Advance the simulation by a positive finite timestep. */
     bool step(real_t delta_seconds, uint32_t max_substeps = 1,
               real_t fixed_timestep = 1.0f / 60.0f);

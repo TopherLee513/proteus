@@ -2032,6 +2032,14 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   floors for 120 fixed steps; the higher-friction case loses more than half its
   horizontal speed. The focused Bullet world CTest passed. Console response
   remains unverified.
+- Added read-only contacts from the latest completed step. The C++ snapshot
+  contains Proteus body handles, world position, normal, distance, and normal
+  impulse; the C ABI uses a fixed-width record without exposing Bullet types.
+  Host tests find contacts after bodies settle and verify an empty C query and
+  out-of-range rejection. Both physics tests pass, and C ABI consumers compile
+  and link for Android arm64, GameCube, Wii, Wii U, and PS3. These outputs were
+  not run on target hardware. The installed C-only consumer also links and runs
+  the contact-count/query API against the installed package.
 
 ## ECS dependency portability probe (2026-12-18)
 

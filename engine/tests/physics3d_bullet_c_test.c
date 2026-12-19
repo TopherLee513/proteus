@@ -12,6 +12,8 @@ int main(void) {
     float vx = 0, vy = 0, vz = 0;
     float avx = 0, avy = 0, avz = 0;
     float friction = 0, restitution = 0;
+    uint32_t contact_count = 99;
+    ProteusPhysics3DContact contact;
     float qx = 0, qy = 0, qz = 0, qw = 0;
     if (proteus_physics3d_api_version() != 1) return 1;
     if (proteus_physics3d_world_create(0, -9.8f, 0, &world) != PROTEUS_PHYSICS3D_OK)
@@ -56,6 +58,10 @@ int main(void) {
         PROTEUS_PHYSICS3D_OK || vx != 0 || vy != -1 || vz != 0) return 10;
     if (proteus_physics3d_step(world, 1.0f / 30.0f, 1, 1.0f / 60.0f) !=
         PROTEUS_PHYSICS3D_OK) return 5;
+    if (proteus_physics3d_get_contact_count(world, &contact_count) !=
+            PROTEUS_PHYSICS3D_OK || contact_count != 0 ||
+        proteus_physics3d_get_contact(world, 0, &contact) !=
+            PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 24;
     ProteusPhysics3DResult position_result =
         proteus_physics3d_get_position(world, body, &x, &y, &z);
     if (position_result != PROTEUS_PHYSICS3D_OK ||

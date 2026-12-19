@@ -73,6 +73,16 @@ int main() {
     require(position.y > 0.2f && position.y < 1.3f,
             "falling body did not settle above floor");
     require(std::fabs(velocity.y) < 0.3f, "settled body retained excessive speed");
+    const uint32_t contact_total = world.contact_count();
+    require(contact_total > 0, "settled bodies did not report contact points");
+    proteus::physics::ContactPoint3D contact{};
+    require(world.get_contact(0, contact), "first contact query failed");
+    require((contact.body_a == floor || contact.body_a == body || contact.body_a == sphere) &&
+            (contact.body_b == floor || contact.body_b == body || contact.body_b == sphere) &&
+            contact.body_a != contact.body_b && contact.distance <= 0.0f,
+            "contact record has invalid body handles or penetration distance");
+    require(!world.get_contact(contact_total, contact),
+            "out-of-range contact index was accepted");
     require(world.get_position(sphere, position), "sphere position lookup failed");
     require(position.y > 0.2f && position.y < 1.3f,
             "sphere did not settle above floor");

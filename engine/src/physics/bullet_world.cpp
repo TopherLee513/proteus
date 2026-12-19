@@ -43,6 +43,16 @@ struct PhysicsWorld3D::Impl {
         const Body3DHandle handle = next_handle++;
         auto inserted = bodies.emplace(handle, std::move(body));
         if (!inserted.second) return 0;
+        try {
+            const auto mapped = body_handles.emplace(inserted.first->second.rigid.get(), handle);
+            if (!mapped.second) {
+                bodies.erase(inserted.first);
+                return 0;
+            }
+        } catch (...) {
+            bodies.erase(inserted.first);
+            throw;
+        }
         world.addRigidBody(inserted.first->second.rigid.get());
         return handle;
     }
@@ -53,7 +63,52 @@ struct PhysicsWorld3D::Impl {
     btSequentialImpulseConstraintSolver solver;
     btDiscreteDynamicsWorld world;
     std::unordered_map<Body3DHandle, Body> bodies;
+    std::unordered_map<const btCollisionObject*, Body3DHandle> body_handles;
     Body3DHandle next_handle = 1;
+
+    Body3DHandle handle_for(const btCollisionObject* object) const {
+        const auto found = body_handles.find(object);
+        return found == body_handles.end() ? 0 : found->second;
+    }
+
+    bool contact_at(uint32_t index, ContactPoint3D& output) const {
+        uint32_t current = 0;
+        const int manifold_count = dispatcher.getNumManifolds();
+        for (int i = 0; i < manifold_count; ++i) {
+            const btPersistentManifold* manifold = dispatcher.getManifoldByIndexInternal(i);
+            const Body3DHandle body_a = handle_for(manifold->getBody0());
+            const Body3DHandle body_b = handle_for(manifold->getBody1());
+            if (!body_a || !body_b) continue;
+            for (int j = 0; j < manifold->getNumContacts(); ++j) {
+                const btManifoldPoint& point = manifold->getContactPoint(j);
+                if (point.getDistance() > 0) continue;
+                if (current++ != index) continue;
+                const btVector3 position = point.getPositionWorldOnB();
+                const btVector3 normal = point.m_normalWorldOnB;
+                output.body_a = body_a;
+                output.body_b = body_b;
+                output.position = {position.x(), position.y(), position.z()};
+                output.normal = {normal.x(), normal.y(), normal.z()};
+                output.distance = point.getDistance();
+                output.normal_impulse = point.getAppliedImpulse();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    uint32_t contacts() const {
+        uint32_t count = 0;
+        const int manifold_count = dispatcher.getNumManifolds();
+        for (int i = 0; i < manifold_count; ++i) {
+            const btPersistentManifold* manifold = dispatcher.getManifoldByIndexInternal(i);
+            if (!handle_for(manifold->getBody0()) || !handle_for(manifold->getBody1())) continue;
+            for (int j = 0; j < manifold->getNumContacts(); ++j)
+                if (manifold->getContactPoint(j).getDistance() <= 0 && count < UINT32_MAX)
+                    ++count;
+        }
+        return count;
+    }
 };
 
 namespace {
@@ -97,6 +152,7 @@ bool PhysicsWorld3D::destroy_body(Body3DHandle handle) {
     const auto found = impl_->bodies.find(handle);
     if (found == impl_->bodies.end()) return false;
     impl_->world.removeRigidBody(found->second.rigid.get());
+    impl_->body_handles.erase(found->second.rigid.get());
     impl_->bodies.erase(found);
     return true;
 }
@@ -227,6 +283,14 @@ bool PhysicsWorld3D::step(real_t delta_seconds, uint32_t max_substeps,
 
 uint32_t PhysicsWorld3D::body_count() const {
     return impl_ ? static_cast<uint32_t>(impl_->bodies.size()) : 0;
+}
+
+uint32_t PhysicsWorld3D::contact_count() const {
+    return impl_ ? impl_->contacts() : 0;
+}
+
+bool PhysicsWorld3D::get_contact(uint32_t index, ContactPoint3D& contact) const {
+    return impl_ && impl_->contact_at(index, contact);
 }
 
 } // namespace proteus::physics
@@ -381,6 +445,32 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_get_position(
     proteus::Vector3 position{};
     if (!world->world.get_position(body, position)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
     *x = position.x; *y = position.y; *z = position.z;
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_get_contact_count(
+    const ProteusPhysics3DWorld *world, uint32_t *count_out) try {
+    if (!world || !count_out) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    *count_out = world->world.contact_count();
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_get_contact(
+    const ProteusPhysics3DWorld *world, uint32_t index,
+    ProteusPhysics3DContact *contact_out) try {
+    if (!world || !contact_out) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::physics::ContactPoint3D contact{};
+    if (!world->world.get_contact(index, contact)) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    contact_out->body_a = contact.body_a;
+    contact_out->body_b = contact.body_b;
+    contact_out->position_x = contact.position.x;
+    contact_out->position_y = contact.position.y;
+    contact_out->position_z = contact.position.z;
+    contact_out->normal_x = contact.normal.x;
+    contact_out->normal_y = contact.normal.y;
+    contact_out->normal_z = contact.normal.z;
+    contact_out->distance = contact.distance;
+    contact_out->normal_impulse = contact.normal_impulse;
     return PROTEUS_PHYSICS3D_OK;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
 
