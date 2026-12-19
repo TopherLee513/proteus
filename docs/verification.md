@@ -1253,6 +1253,13 @@ system-memory cap. Budgets are capped at 4 GiB because the shared counter uses
   PowerPC ELF.
 - No target resource allocation or budget rejection was executed on hardware.
 
+The standalone native Engine build's complete CTest suite also passed after
+the GX2/RSX changes: `ctest --test-dir build/engine/linux
+--output-on-failure` reported 26/26 tests passing. The Linux, Wii U, and PS3
+Engine build directories were up to date when rebuilt with `cmake --build
+build/engine/<platform> --parallel 2`; target profiles remain compile/link
+only, with no console binaries executed.
+
 ## RSX render-target clear pass (2026-12-15)
 
 Added `proteus_gfx_rsx_render_target_begin_clear()` so a reused offscreen
