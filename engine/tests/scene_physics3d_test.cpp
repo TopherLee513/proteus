@@ -67,6 +67,55 @@ int main() {
             nested_body_ptr->transform.origin.x < 2.0f,
             "nested body world pose did not synchronize back into parent-local coordinates");
 
+    auto joint_owner = std::make_unique<proteus::Node3D>("HingeOwner");
+    joint_owner->editor_id = "00000000-0000-4000-8000-000000000101";
+    joint_owner->add_component<proteus::physics::PhysicsBody3DComponent>(
+        proteus::physics::PhysicsBody3DComponent::Shape::Box,
+        proteus::Vector3{0.25f, 0.25f, 0.25f}, 0.0f);
+    auto* joint_component = &joint_owner->add_component<
+        proteus::physics::PhysicsHingeJoint3DComponent>(
+            "00000000-0000-4000-8000-000000000102",
+            proteus::Vector3{1, 0, 0}, proteus::Vector3{-1, 0, 0});
+    auto joint_arm = std::make_unique<proteus::Node3D>("HingeArm");
+    joint_arm->editor_id = "00000000-0000-4000-8000-000000000102";
+    joint_arm->transform.origin = {2, 0, 0};
+    joint_arm->add_component<proteus::physics::PhysicsBody3DComponent>(
+        proteus::physics::PhysicsBody3DComponent::Shape::Box,
+        proteus::Vector3{0.25f, 0.25f, 0.25f}, 1.0f);
+    joint_owner->add_child(std::move(joint_arm));
+    proteus::SceneTree joint_scene(std::move(joint_owner));
+    proteus::physics::PhysicsScene3D joint_physics({0, 0, 0});
+    require(joint_physics.step(joint_scene, 1.0f / 60.0f, error) &&
+            joint_physics.body_count() == 2 &&
+            joint_physics.world().joint_count() == 1,
+            "scene hinge component did not resolve its UUID body reference");
+    joint_component->enabled = false;
+    require(joint_physics.step(joint_scene, 1.0f / 60.0f, error) &&
+            joint_physics.world().joint_count() == 0,
+            "disabled scene hinge component left a stale Bullet constraint");
+    joint_component->enabled = true;
+    require(joint_physics.step(joint_scene, 1.0f / 60.0f, error) &&
+            joint_physics.world().joint_count() == 1,
+            "re-enabled scene hinge component did not register again");
+    auto removed_arm = joint_scene.root()->remove_child(
+        joint_scene.root()->children().front().get());
+    require(removed_arm && joint_physics.step(joint_scene, 1.0f / 60.0f, error) &&
+            joint_physics.world().joint_count() == 0 &&
+            joint_physics.body_count() == 1,
+            "removing a joint target did not retire its constraint before the body");
+
+    auto invalid_joint_owner = std::make_unique<proteus::Node3D>("MissingJointTarget");
+    invalid_joint_owner->editor_id = "00000000-0000-4000-8000-000000000103";
+    invalid_joint_owner->add_component<proteus::physics::PhysicsBody3DComponent>();
+    invalid_joint_owner->add_component<proteus::physics::PhysicsHingeJoint3DComponent>(
+        "00000000-0000-4000-8000-000000000199");
+    proteus::SceneTree invalid_joint_scene(std::move(invalid_joint_owner));
+    proteus::physics::PhysicsScene3D invalid_joint_physics;
+    require(!invalid_joint_physics.step(invalid_joint_scene, 1.0f / 60.0f, error) &&
+            error.find("target must be") != std::string::npos &&
+            invalid_joint_physics.world().joint_count() == 0,
+            "scene hinge accepted an unresolved target UUID");
+
     auto scaled_root = std::make_unique<proteus::Node3D>("ScaledRoot");
     scaled_root->transform.basis.rows[0] = {2.0f, 0.0f, 0.0f};
     scaled_root->transform.basis.rows[1] = {0.0f, 2.0f, 0.0f};

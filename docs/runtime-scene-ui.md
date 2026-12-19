@@ -135,12 +135,22 @@ distinct vertical and equal radial scale; spheres require uniform scale.
 Non-uniform ancestors, mirrored or degenerate bases, and shear are rejected.
 Local scale is preserved during pose synchronization. Collider dimensions are
 sampled when the body is first registered; runtime scale edits do not resize
-Bullet shapes.
-The Inspector does not yet expose joint settings. Friction, restitution, and 16-bit collision layer/mask values
+Bullet shapes. Friction, restitution, and 16-bit collision layer/mask values
 are authored in the Inspector and stored as `physics_friction`,
 `physics_restitution`, `physics_collision_layer`, and
 `physics_collision_mask` scene properties. Bullet uses its reciprocal group
 and mask filter: both bodies must permit the other's layer for contact.
+
+The Inspector can add a 3D Hinge joint to a body and select a second physics
+body by its scene UUID. Scene properties store `physics_joint_type=hinge`,
+`physics_joint_body` (the target body's UUID), local `physics_joint_pivot_a`/
+`physics_joint_pivot_b`, and local `physics_joint_axis_a`/`physics_joint_axis_b`.
+`physics_joint_enabled` controls the component. JSON loading requires both
+nodes to have IDs and physics bodies; missing, self, or non-body targets are
+reported as errors. `PhysicsScene3D` resolves UUIDs at step time, creates the
+hinge after its bodies, and removes the constraint when disabled or removed.
+Console compile/link evidence exists; runtime joint behavior on target remains
+unverified.
 
 When the optional `Proteus::proteus-scene-gltf` target is built, its
 `SceneGltfRenderer` loads and caches a `MeshInstance3D`'s static glTF scene,

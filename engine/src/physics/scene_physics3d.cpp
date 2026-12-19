@@ -8,6 +8,7 @@
 namespace proteus::physics {
 
 std::atomic<uint64_t> PhysicsBody3DComponent::next_id_{1};
+std::atomic<uint64_t> PhysicsHingeJoint3DComponent::next_id_{1};
 
 PhysicsBody3DComponent::PhysicsBody3DComponent(Shape shape, Vector3 dimensions,
                                              real_t mass, real_t friction,
@@ -18,6 +19,15 @@ PhysicsBody3DComponent::PhysicsBody3DComponent(Shape shape, Vector3 dimensions,
       shape_(shape), dimensions_(dimensions), mass_(mass), friction_(friction),
       restitution_(restitution), collision_layer_(collision_layer),
       collision_mask_(collision_mask) {
+    if (id_ == 0) id_ = next_id_.fetch_add(1, std::memory_order_relaxed);
+}
+
+PhysicsHingeJoint3DComponent::PhysicsHingeJoint3DComponent(
+    std::string body_b_editor_id, Vector3 pivot_a, Vector3 pivot_b,
+    Vector3 axis_a, Vector3 axis_b)
+    : id_(next_id_.fetch_add(1, std::memory_order_relaxed)),
+      body_b_editor_id_(std::move(body_b_editor_id)), pivot_a_(pivot_a),
+      pivot_b_(pivot_b), axis_a_(axis_a), axis_b_(axis_b) {
     if (id_ == 0) id_ = next_id_.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -63,6 +73,12 @@ struct BodyNode {
     PhysicsBody3DComponent* component;
 };
 
+struct JointNode {
+    Node3D* owner;
+    PhysicsBody3DComponent* body_a;
+    PhysicsHingeJoint3DComponent* component;
+};
+
 struct PendingBody {
     PhysicsWorld3D& world;
     Body3DHandle handle;
@@ -77,6 +93,15 @@ void collect_body_nodes(Node& node, std::vector<BodyNode>& output) {
         }
     }
     for (const auto& child : node.children()) collect_body_nodes(*child, output);
+}
+
+void collect_joint_nodes(Node& node, std::vector<JointNode>& output) {
+    if (auto* spatial = dynamic_cast<Node3D*>(&node)) {
+        auto* joint = node.get_component<PhysicsHingeJoint3DComponent>();
+        if (joint && joint->enabled)
+            output.push_back({spatial, node.get_component<PhysicsBody3DComponent>(), joint});
+    }
+    for (const auto& child : node.children()) collect_joint_nodes(*child, output);
 }
 
 bool extract_uniform_basis(const Basis& basis, Basis& rotation, real_t& scale) {
@@ -141,9 +166,15 @@ Basis local_basis_from_world(const Basis& parent_rotation, const Basis& world_ro
 
 struct PhysicsScene3D::Impl {
     struct Registration { Body3DHandle body = 0; };
+    struct JointRegistration {
+        Joint3DHandle joint = 0;
+        uint64_t body_a = 0;
+        uint64_t body_b = 0;
+    };
     explicit Impl(Vector3 gravity) : physics_world(gravity) {}
     PhysicsWorld3D physics_world;
     std::unordered_map<uint64_t, Registration> registrations;
+    std::unordered_map<uint64_t, JointRegistration> joint_registrations;
 };
 
 PhysicsScene3D::PhysicsScene3D(Vector3 gravity) : impl_(std::make_unique<Impl>(gravity)) {}
@@ -231,6 +262,80 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
         }
     }
 
+    std::vector<JointNode> active_joints;
+    collect_joint_nodes(*scene.root(), active_joints);
+    std::unordered_set<uint64_t> seen_joints;
+    seen_joints.reserve(active_joints.size());
+    std::unordered_map<uint64_t, Body3DHandle> body_handles;
+    body_handles.reserve(seen.size());
+    for (const auto& entry : active) {
+        const auto registration = impl_->registrations.find(entry.component->id());
+        if (registration != impl_->registrations.end())
+            body_handles.emplace(entry.component->id(), registration->second.body);
+    }
+
+    for (const auto& entry : active_joints) {
+        if (!entry.body_a) {
+            error = "hinge joint owner requires an enabled PhysicsBody3DComponent: " +
+                    entry.owner->name;
+            return false;
+        }
+        // A disabled owner or target is a normal scene-editing operation. Do
+        // not mark this joint seen; the stale registration is retired below.
+        if (!entry.body_a->enabled) {
+            if (impl_->joint_registrations.find(entry.component->id()) ==
+                impl_->joint_registrations.end()) continue;
+            continue;
+        }
+        const Node* target = scene.root()->find_by_editor_id(
+            entry.component->body_b_editor_id());
+        const auto* target_body = target
+            ? target->get_component<PhysicsBody3DComponent>() : nullptr;
+        if (!target || !target_body) {
+            if (impl_->joint_registrations.find(entry.component->id()) !=
+                impl_->joint_registrations.end()) continue;
+            error = "hinge joint target must be an enabled Node3D physics body: " +
+                    entry.component->body_b_editor_id();
+            return false;
+        }
+        if (!target_body->enabled) continue;
+        if (target_body->id() == entry.body_a->id()) {
+            error = "hinge joint target must be a different enabled Node3D physics body: " +
+                    entry.component->body_b_editor_id();
+            return false;
+        }
+        const auto body_a_handle = body_handles.find(entry.body_a->id());
+        const auto body_b_handle = body_handles.find(target_body->id());
+        if (body_a_handle == body_handles.end() || body_b_handle == body_handles.end()) {
+            error = "hinge joint references a body that was not registered";
+            return false;
+        }
+        if (!seen_joints.insert(entry.component->id()).second) {
+            error = "duplicate PhysicsHingeJoint3DComponent identity";
+            return false;
+        }
+        auto found = impl_->joint_registrations.find(entry.component->id());
+        if (found != impl_->joint_registrations.end()) continue;
+        const auto& component = *entry.component;
+        const Joint3DHandle handle = impl_->physics_world.create_hinge(
+            body_a_handle->second, body_b_handle->second,
+            component.pivot_a(), component.pivot_b(),
+            component.axis_a(), component.axis_b());
+        if (!handle) {
+            error = "invalid hinge anchors or axes on node: " + entry.owner->name;
+            return false;
+        }
+        impl_->joint_registrations.emplace(component.id(),
+            Impl::JointRegistration{handle, entry.body_a->id(), target_body->id()});
+    }
+
+    for (auto it = impl_->joint_registrations.begin();
+         it != impl_->joint_registrations.end();) {
+        if (seen_joints.find(it->first) != seen_joints.end()) { ++it; continue; }
+        impl_->physics_world.destroy_joint(it->second.joint);
+        it = impl_->joint_registrations.erase(it);
+    }
+
     if (!impl_->physics_world.step(delta_seconds, max_substeps, fixed_timestep)) {
         error = "physics timestep or world state is invalid";
         return false;
@@ -263,6 +368,15 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
 
     for (auto it = impl_->registrations.begin(); it != impl_->registrations.end();) {
         if (seen.find(it->first) != seen.end()) { ++it; continue; }
+        for (auto joint = impl_->joint_registrations.begin();
+             joint != impl_->joint_registrations.end();) {
+            if (joint->second.body_a != it->first && joint->second.body_b != it->first) {
+                ++joint;
+                continue;
+            }
+            impl_->physics_world.destroy_joint(joint->second.joint);
+            joint = impl_->joint_registrations.erase(joint);
+        }
         impl_->physics_world.destroy_body(it->second.body);
         it = impl_->registrations.erase(it);
     }

@@ -263,6 +263,34 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
                 friction[0], restitution[0], collision_layer, collision_mask);
             body.enabled = property_bool(node->properties, "physics_enabled", true, name);
         }
+        if (const auto* joint_type = property(node->properties, "physics_joint_type")) {
+            if (*joint_type != "hinge")
+                throw std::runtime_error("Node '" + name + "' has an unknown physics_joint_type: " + *joint_type);
+            const auto* body_b = property(node->properties, "physics_joint_body");
+            if (!body_b || !valid_editor_id(*body_b) || node3d->editor_id.empty())
+                throw std::runtime_error("Node '" + name + "' hinge requires a body UUID reference and its own scene UUID");
+            if (!node3d->get_component<physics::PhysicsBody3DComponent>())
+                throw std::runtime_error("Node '" + name + "' hinge owner must also define physics_shape");
+            float pivot_a[3]{};
+            float pivot_b[3]{};
+            float axis_a[3]{0, 0, 1};
+            float axis_b[3]{0, 0, 1};
+            load_vector(node->properties, "physics_joint_pivot_a", pivot_a, name);
+            load_vector(node->properties, "physics_joint_pivot_b", pivot_b, name);
+            load_vector(node->properties, "physics_joint_axis_a", axis_a, name);
+            load_vector(node->properties, "physics_joint_axis_b", axis_b, name);
+            const auto nonzero = [](const float (&axis)[3]) {
+                return axis[0] != 0 || axis[1] != 0 || axis[2] != 0;
+            };
+            if (!nonzero(axis_a) || !nonzero(axis_b))
+                throw std::runtime_error("Node '" + name + "' hinge axes must be nonzero");
+            auto& joint = node3d->add_component<physics::PhysicsHingeJoint3DComponent>(
+                *body_b, Vector3{pivot_a[0], pivot_a[1], pivot_a[2]},
+                Vector3{pivot_b[0], pivot_b[1], pivot_b[2]},
+                Vector3{axis_a[0], axis_a[1], axis_a[2]},
+                Vector3{axis_b[0], axis_b[1], axis_b[2]});
+            joint.enabled = property_bool(node->properties, "physics_joint_enabled", true, name);
+        }
 #endif
     }
     if (auto* camera = dynamic_cast<Camera3D*>(node.get())) {
@@ -409,6 +437,22 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
     return node;
 }
 
+#if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
+void validate_physics_joint_references(const Node& node, const Node& root) {
+    if (const auto* joint = node.get_component<physics::PhysicsHingeJoint3DComponent>()) {
+        const Node* target = root.find_by_editor_id(joint->body_b_editor_id());
+        if (!target || !target->get_component<physics::PhysicsBody3DComponent>())
+            throw std::runtime_error("Node '" + node.name +
+                "' hinge target does not resolve to a scene physics body: " +
+                joint->body_b_editor_id());
+        if (target == &node)
+            throw std::runtime_error("Node '" + node.name + "' hinge cannot target itself");
+    }
+    for (const auto& child : node.children())
+        validate_physics_joint_references(*child, root);
+}
+#endif
+
 } // namespace
 
 std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& error,
@@ -438,6 +482,9 @@ std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& erro
         std::size_t count = 0;
         std::set<std::string> editor_ids;
         auto root = node_from_json(document["root"], 1, count, resource_root, editor_ids);
+#if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
+        validate_physics_joint_references(*root, *root);
+#endif
         if (root->class_name() != std::string("Node") && root->class_name() != std::string("Node2D") &&
             root->class_name() != std::string("Node3D") && root->class_name() != std::string("Control") &&
             root->class_name() != std::string("WiiUGamePadViewport"))

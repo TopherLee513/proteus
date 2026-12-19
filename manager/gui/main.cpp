@@ -1193,6 +1193,13 @@ int main() {
                                     if (physicsShape == physicsValues[i]) physicsShapeIndex = i;
                                 if (ImGui::Combo("Physics collider", &physicsShapeIndex, physicsShapes, 4)) {
                                     physicsShape = physicsValues[physicsShapeIndex];
+                                    if (physicsShapeIndex == 0) {
+                                        for (const char* key : {"physics_joint_type",
+                                                "physics_joint_body", "physics_joint_pivot_a",
+                                                "physics_joint_pivot_b", "physics_joint_axis_a",
+                                                "physics_joint_axis_b", "physics_joint_enabled"})
+                                            node->properties.erase(key);
+                                    }
                                     if (physicsShapeIndex != 0 && node->properties["physics_dimensions"].empty())
                                         node->properties["physics_dimensions"] = "0.5,0.5,0.5";
                                     if (physicsShapeIndex != 0 && node->properties["physics_mass"].empty())
@@ -1227,6 +1234,63 @@ int main() {
                                         markSceneChanged();
                                     }
                                     ImGui::TextDisabled("Box uses half extents; sphere uses X radius; capsule uses X radius and Y cylinder height. Collision uses Bullet's reciprocal group/mask filtering. Requires a Bullet-enabled runtime.");
+
+                                    auto& jointType = node->properties["physics_joint_type"];
+                                    const char* jointModes[] = {"None", "Hinge"};
+                                    int jointMode = jointType == "hinge" ? 1 : 0;
+                                    if (ImGui::Combo("3D joint", &jointMode, jointModes, 2)) {
+                                        if (jointMode == 0) {
+                                            for (const char* key : {"physics_joint_type",
+                                                    "physics_joint_body", "physics_joint_pivot_a",
+                                                    "physics_joint_pivot_b", "physics_joint_axis_a",
+                                                    "physics_joint_axis_b", "physics_joint_enabled"})
+                                                node->properties.erase(key);
+                                        } else {
+                                            node->properties["physics_joint_type"] = "hinge";
+                                            node->properties.try_emplace("physics_joint_pivot_a", "0,0,0");
+                                            node->properties.try_emplace("physics_joint_pivot_b", "0,0,0");
+                                            node->properties.try_emplace("physics_joint_axis_a", "0,0,1");
+                                            node->properties.try_emplace("physics_joint_axis_b", "0,0,1");
+                                            node->properties.try_emplace("physics_joint_enabled", "true");
+                                        }
+                                        markSceneChanged();
+                                    }
+                                    if (jointMode == 1) {
+                                        std::vector<SceneNode*> bodyCandidates;
+                                        auto collectBodies = [&](auto&& self, SceneNode& candidate) -> void {
+                                            const bool spatial = candidate.type == "Node3D" ||
+                                                candidate.type == "MeshInstance3D" ||
+                                                candidate.type == "Camera3D" ||
+                                                candidate.type == "DirectionalLight3D";
+                                            const auto shape = candidate.properties.find("physics_shape");
+                                            if (&candidate != node && spatial && !candidate.id.empty() &&
+                                                shape != candidate.properties.end() && !shape->second.empty())
+                                                bodyCandidates.push_back(&candidate);
+                                            for (auto& child : candidate.children) self(self, child);
+                                        };
+                                        collectBodies(collectBodies, activeScene.root);
+                                        auto& targetId = node->properties["physics_joint_body"];
+                                        std::string targetLabel = "Select a body";
+                                        for (const auto* candidate : bodyCandidates)
+                                            if (candidate->id == targetId)
+                                                targetLabel = candidate->name + " [" + candidate->id.substr(0, 8) + "]";
+                                        if (ImGui::BeginCombo("Hinge body B", targetLabel.c_str())) {
+                                            for (const auto* candidate : bodyCandidates) {
+                                                const std::string label = candidate->name + " [" + candidate->id.substr(0, 8) + "]";
+                                                if (ImGui::Selectable(label.c_str(), candidate->id == targetId)) {
+                                                    targetId = candidate->id;
+                                                    markSceneChanged();
+                                                }
+                                            }
+                                            ImGui::EndCombo();
+                                        }
+                                        if (edit_vec3("Pivot A (local)", node->properties["physics_joint_pivot_a"])) markSceneChanged();
+                                        if (edit_vec3("Pivot B (local)", node->properties["physics_joint_pivot_b"])) markSceneChanged();
+                                        if (edit_vec3("Axis A (local)", node->properties["physics_joint_axis_a"])) markSceneChanged();
+                                        if (edit_vec3("Axis B (local)", node->properties["physics_joint_axis_b"])) markSceneChanged();
+                                        editSceneFlag("Hinge enabled", "physics_joint_enabled");
+                                        ImGui::TextDisabled("Body A is this node. Local pivots and axes are resolved by the optional Bullet scene driver.");
+                                    }
                                 }
                             }
                             if (node->type == "Camera3D") {

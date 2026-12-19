@@ -188,6 +188,21 @@ int main() {
         const auto bad_filter = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","physics_shape":"box","physics_collision_layer":"65536"}})", error);
         require(!bad_filter && error.find("physics_collision_layer") != std::string::npos,
             "Out-of-range physics collision layer was accepted");
+        auto hinge_scene = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"HingeA","id":"00000000-0000-4000-8000-000000000201","physics_shape":"box","physics_joint_type":"hinge","physics_joint_body":"00000000-0000-4000-8000-000000000202","physics_joint_pivot_a":"1,0,0","physics_joint_pivot_b":"-1,0,0","children":[{"type":"Node3D","name":"HingeB","id":"00000000-0000-4000-8000-000000000202","physics_shape":"box"}]}})", error);
+        auto* hinge_owner = hinge_scene
+            ? dynamic_cast<proteus::Node3D*>(hinge_scene.get()) : nullptr;
+        auto* hinge_component = hinge_owner
+            ? hinge_owner->get_component<proteus::physics::PhysicsHingeJoint3DComponent>() : nullptr;
+        require(hinge_component && hinge_component->body_b_editor_id() ==
+                "00000000-0000-4000-8000-000000000202" &&
+                hinge_component->pivot_a().x == 1 && hinge_component->pivot_b().x == -1,
+            "Serialized hinge joint references or local pivots were not attached");
+        const auto missing_joint_target = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"HingeA","id":"00000000-0000-4000-8000-000000000203","physics_shape":"box","physics_joint_type":"hinge","physics_joint_body":"00000000-0000-4000-8000-000000000299"}})", error);
+        require(!missing_joint_target && error.find("does not resolve") != std::string::npos,
+            "Serialized hinge with a missing target was accepted");
+        const auto joint_without_body = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"NoBody","id":"00000000-0000-4000-8000-000000000204","physics_joint_type":"hinge","physics_joint_body":"00000000-0000-4000-8000-000000000205","children":[{"type":"Node3D","name":"Target","id":"00000000-0000-4000-8000-000000000205","physics_shape":"box"}]}})", error);
+        require(!joint_without_body && error.find("owner must also define") != std::string::npos,
+            "Hinge joint without an owner physics body was accepted");
 #endif
 #if defined(PROTEUS_SCENE_JSON_TEST_PHYSICS2D)
         auto physics2d_scene = load(R"({"schema_version":1,"root":{"type":"Node2D","name":"World","children":[{"type":"Node2D","name":"Body2D","position":"2,3","rotation":"0.5","physics2d_shape":"box","physics2d_dimensions":"0.25,0.75","physics2d_dynamic":"false","physics2d_density":"2.5","physics2d_enabled":"true"}]}})", error);

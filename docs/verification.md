@@ -2620,3 +2620,20 @@ unverified.
   in the console rendering probes. None of these results validate visual
   rendering, font atlas lifetime, controller navigation, or a native GX2/RSX
   ImGui renderer. The current target adapter uses SDLRenderer2.
+
+## Scene-authored Bullet hinge joints (2026-12-19)
+
+- Added `PhysicsHingeJoint3DComponent`, attached to body A and referencing body
+  B by serialized Editor UUID. Schema-v1 string properties persist the joint
+  kind, target UUID, two body-local pivots, two local axes, and enabled state.
+  The JSON loader requires both nodes to have unique IDs and physics bodies,
+  and rejects missing/self/non-body targets or zero axes.
+- `PhysicsScene3D` resolves UUID references after registering bodies, creates
+  the hinge constraint, and retires constraints when the component is disabled
+  or removed. Host coverage verifies registration, missing-reference failure,
+  and disable cleanup. The Inspector now provides body selection and local
+  pivot/axis controls.
+- Bullet-enabled Linux Engine CTest passed **38/38**. Workbench GUI rebuilt
+  successfully. Wii U rebuilt/linked `proteus-physics3d-scene` and
+  `proteus-scene-json`; PS3 rebuilt/linked `proteus-physics3d-scene`. No
+  console binaries were run; target joint behavior remains unverified.

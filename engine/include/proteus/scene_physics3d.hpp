@@ -53,12 +53,40 @@ private:
     uint16_t collision_mask_;
 };
 
-/** Drives Bullet bodies for components in a SceneTree and writes simulated
- * world poses back to Node3D nodes, including nested nodes beneath rigid
- * translation/rotation ancestors. Body and ancestor transforms must have unit
- * scale and no shear; unsupported transforms return an error. Call step after
- * game logic each frame. Removed/disabled components have
- * their bodies retired on the next successful step.
+/** Hinge constraint attached to body A and linked to body B by stable scene
+ * UUID. Pivots and axes are expressed in each body's local space. The runtime
+ * resolves the references when PhysicsScene3D first steps the scene.
+ */
+class PhysicsHingeJoint3DComponent final : public Component {
+public:
+    explicit PhysicsHingeJoint3DComponent(std::string body_b_editor_id,
+        Vector3 pivot_a = {}, Vector3 pivot_b = {},
+        Vector3 axis_a = {0, 0, 1}, Vector3 axis_b = {0, 0, 1});
+    PhysicsHingeJoint3DComponent(const PhysicsHingeJoint3DComponent&) = delete;
+    PhysicsHingeJoint3DComponent& operator=(const PhysicsHingeJoint3DComponent&) = delete;
+
+    uint64_t id() const { return id_; }
+    const std::string& body_b_editor_id() const { return body_b_editor_id_; }
+    Vector3 pivot_a() const { return pivot_a_; }
+    Vector3 pivot_b() const { return pivot_b_; }
+    Vector3 axis_a() const { return axis_a_; }
+    Vector3 axis_b() const { return axis_b_; }
+
+private:
+    static std::atomic<uint64_t> next_id_;
+    uint64_t id_;
+    std::string body_b_editor_id_;
+    Vector3 pivot_a_;
+    Vector3 pivot_b_;
+    Vector3 axis_a_;
+    Vector3 axis_b_;
+};
+
+/** Drives Bullet bodies and UUID-referenced hinge components in a SceneTree,
+ * then writes simulated world poses back to Node3D nodes. Ancestor transforms
+ * must have positive uniform scale; body-local box scale may be non-uniform if
+ * it remains orthogonal. Call step after game logic each frame. Removed or
+ * disabled bodies/joints are retired on the next successful step.
  */
 class PhysicsScene3D final {
 public:
