@@ -105,5 +105,25 @@ int main() {
             "bounce velocity lookup failed");
     require(velocity.y > 0.1f,
             "restitution did not produce upward velocity after floor contact");
+
+    const auto slide_velocity = [](float friction) {
+        proteus::physics::PhysicsWorld3D slide_world({0.0f, -9.8f, 0.0f});
+        const auto floor = slide_world.create_box(
+            {0.0f, -0.5f, 0.0f}, {5.0f, 0.5f, 5.0f}, 0.0f);
+        const auto slider = slide_world.create_box(
+            {0.0f, 0.5f, 0.0f}, {0.5f, 0.5f, 0.5f});
+        if (!floor || !slider || !slide_world.set_friction(floor, friction) ||
+            !slide_world.set_friction(slider, friction) ||
+            !slide_world.set_linear_velocity(slider, {4.0f, 0.0f, 0.0f})) return -1.0f;
+        for (int i = 0; i < 120; ++i)
+            if (!slide_world.step(1.0f / 60.0f)) return -1.0f;
+        proteus::Vector3 slide_speed{};
+        if (!slide_world.get_linear_velocity(slider, slide_speed)) return -1.0f;
+        return std::fabs(slide_speed.x);
+    };
+    const float slick_speed = slide_velocity(0.0f);
+    const float rough_speed = slide_velocity(1.0f);
+    require(slick_speed > 3.5f && rough_speed < slick_speed * 0.5f,
+            "surface friction did not reduce sliding speed");
     return 0;
 }

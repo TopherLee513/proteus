@@ -2026,8 +2026,12 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   These target outputs were not executed.
 - A separate host world drops a unit-restitution sphere onto a static floor and
   verifies upward velocity after contact; the focused
-  `physics3d_bullet_world` CTest passed. Sliding-friction behavior and target
-  physics response remain unverified.
+  `physics3d_bullet_world` CTest passed. Target physics response remains
+  unverified.
+- A paired host test compares a box sliding on zero-friction and unit-friction
+  floors for 120 fixed steps; the higher-friction case loses more than half its
+  horizontal speed. The focused Bullet world CTest passed. Console response
+  remains unverified.
 
 ## ECS dependency portability probe (2026-12-18)
 
