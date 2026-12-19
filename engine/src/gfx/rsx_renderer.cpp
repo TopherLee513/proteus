@@ -4,6 +4,7 @@
 
 #include <rsx/rsx.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -37,6 +38,7 @@ struct ProteusGfxRsxPipeline {
     void *textured_fragment_ucode = nullptr;
     uint32_t fragment_offset = 0;
     uint32_t textured_fragment_offset = 0;
+    gcmContextData *context = nullptr;
 };
 
 struct ProteusGfxRsxMesh {
@@ -47,6 +49,7 @@ struct ProteusGfxRsxMesh {
     uint32_t vertex_count = 0;
     uint32_t index_count = 0;
     uint64_t allocation_bytes = 0;
+    mutable gcmContextData *last_context = nullptr;
 };
 
 struct ProteusGfxRsxTexture {
@@ -55,6 +58,7 @@ struct ProteusGfxRsxTexture {
     uint64_t allocation_bytes = 0;
     bool owns_pixels = false;
     bool borrowed_view = false;
+    mutable gcmContextData *last_context = nullptr;
 };
 
 struct ProteusGfxRsxRenderTarget {
@@ -64,11 +68,23 @@ struct ProteusGfxRsxRenderTarget {
     void *depth_pixels = nullptr;
     uint64_t allocation_bytes = 0;
     bool active = false;
+    gcmContextData *context = nullptr;
 };
 
 namespace {
 ProteusGfxRsxRenderTarget *active_render_target = nullptr;
 gcmContextData *active_render_target_context = nullptr;
+std::atomic<uint32_t> next_rsx_finish_reference{1};
+
+void wait_for_rsx_use(gcmContextData *context) {
+    if (!context) return;
+    // rsxFinish enqueues a reference command, flushes the context and waits
+    // until the RSX has completed all preceding work in that command stream.
+    uint32_t reference = next_rsx_finish_reference.fetch_add(1, std::memory_order_relaxed);
+    if (reference == 0)
+        reference = next_rsx_finish_reference.fetch_add(1, std::memory_order_relaxed);
+    rsxFinish(context, reference);
+}
 }
 
 namespace {
@@ -134,6 +150,10 @@ ProteusGfxRsxResult draw_mesh(gcmContextData *context,
                       !pipeline->textured_fragment)) ||
         (!textured && (!pipeline->vertex || !pipeline->fragment)))
         return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    if (pipeline->context != context ||
+        (mesh->last_context && mesh->last_context != context) ||
+        (textured && texture->last_context && texture->last_context != context))
+        return PROTEUS_GFX_RSX_UNSUPPORTED;
     if (use_mvp && !proteus::gfx::rsx::valid_column_major_mvp(mvp))
         return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
     rsxVertexProgram *vertex = use_mvp
@@ -142,6 +162,9 @@ ProteusGfxRsxResult draw_mesh(gcmContextData *context,
     rsxProgramConst *transform = textured
         ? pipeline->mvp_textured_transform : pipeline->mvp_transform;
     if (use_mvp && (!vertex || !transform)) return PROTEUS_GFX_RSX_RESOURCE_ERROR;
+
+    mesh->last_context = context;
+    if (textured) texture->last_context = context;
 
     const uint8_t stride = static_cast<uint8_t>(sizeof(ProteusGfxVertex3D));
     rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_POS, 0,
@@ -223,12 +246,14 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_pipeline_create(
     }
     auto *context = static_cast<gcmContextData *>(opaque_context);
     load_pipeline(context, pipeline, false);
+    pipeline->context = context;
     *pipeline_out = pipeline;
     return PROTEUS_GFX_RSX_OK;
 }
 
 extern "C" void proteus_gfx_rsx_pipeline_destroy(ProteusGfxRsxPipeline *pipeline) {
     if (!pipeline) return;
+    wait_for_rsx_use(pipeline->context);
     if (pipeline->fragment_ucode) rsxFree(pipeline->fragment_ucode);
     if (pipeline->textured_fragment_ucode) rsxFree(pipeline->textured_fragment_ucode);
     delete pipeline;
@@ -265,6 +290,7 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_mesh_create(
 
 extern "C" void proteus_gfx_rsx_mesh_destroy(ProteusGfxRsxMesh *mesh) {
     if (!mesh) return;
+    wait_for_rsx_use(mesh->last_context);
     if (mesh->vertices) rsxFree(mesh->vertices);
     if (mesh->indices) rsxFree(mesh->indices);
     delete mesh;
@@ -340,6 +366,7 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_texture_create_rgba8(
 
 extern "C" void proteus_gfx_rsx_texture_destroy(ProteusGfxRsxTexture *texture) {
     if (!texture || texture->borrowed_view) return;
+    wait_for_rsx_use(texture->last_context);
     if (texture->owns_pixels && texture->pixels) rsxFree(texture->pixels);
     delete texture;
 }
@@ -419,6 +446,7 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_create(
 
 extern "C" void proteus_gfx_rsx_render_target_destroy(ProteusGfxRsxRenderTarget *target) {
     if (!target || target == active_render_target) return;
+    wait_for_rsx_use(target->context);
     if (target->depth_pixels) rsxFree(target->depth_pixels);
     if (target->color_pixels) rsxFree(target->color_pixels);
     delete target;
@@ -427,6 +455,8 @@ extern "C" void proteus_gfx_rsx_render_target_destroy(ProteusGfxRsxRenderTarget 
 extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin(
     void *opaque_context, ProteusGfxRsxRenderTarget *target) {
     if (!opaque_context || !target) return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    if (target->context && target->context != opaque_context)
+        return PROTEUS_GFX_RSX_UNSUPPORTED;
     if (active_render_target) return PROTEUS_GFX_RSX_UNSUPPORTED;
     auto *context = static_cast<gcmContextData *>(opaque_context);
     rsxSetSurface(context, &target->surface);
@@ -434,6 +464,8 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin(
         target->surface.width, target->surface.height, 1, 0);
     if (state != PROTEUS_GFX_RSX_OK) return state;
     target->active = true;
+    target->context = context;
+    target->texture.last_context = context;
     active_render_target = target;
     active_render_target_context = context;
     return PROTEUS_GFX_RSX_OK;
@@ -446,6 +478,8 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin_clear(
         return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
     for (unsigned i = 0; i < 4; ++i)
         if (!std::isfinite(clear_rgba[i])) return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    if (target->context && target->context != opaque_context)
+        return PROTEUS_GFX_RSX_UNSUPPORTED;
     if (active_render_target) return PROTEUS_GFX_RSX_UNSUPPORTED;
     auto *context = static_cast<gcmContextData *>(opaque_context);
     rsxSetSurface(context, &target->surface);
@@ -459,6 +493,8 @@ extern "C" ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin_clear(
     rsxClearSurface(context, GCM_CLEAR_Z | GCM_CLEAR_S | GCM_CLEAR_R | GCM_CLEAR_G |
         GCM_CLEAR_B | GCM_CLEAR_A);
     target->active = true;
+    target->context = context;
+    target->texture.last_context = context;
     active_render_target = target;
     active_render_target_context = context;
     return PROTEUS_GFX_RSX_OK;

@@ -1206,8 +1206,28 @@ resource after submitting draws without first ending a render-target pass.
 - Rebuilt `proteus-gfx-gx2` in `build/engine/wiiu` with devkitPPC GCC 16.2.0.
 - Rebuilt `proteus_gx2_geometry_link_probe`; the Wii U ELF linked successfully.
 - This was compile/link verification only. No Wii U execution or display
-  validation was performed, and RSX destruction still requires callers to
-  keep resources alive until the associated GPU work completes.
+  validation was performed. See the following entry for the separate RSX
+  resource-retirement implementation and its compile/link evidence.
+
+## RSX immediate resource retirement (2026-12-19)
+
+The PS3 RSX adapter now remembers the owning command context for pipelines,
+drawn meshes/textures, and offscreen targets. Destroying these resources calls
+PSL1GHT `rsxFinish(context, ref)` before freeing RSX-visible storage. The
+adapter rejects using one pipeline, mesh, texture, or target across multiple
+contexts because a single fence would not prove completion for every command
+stream. Resources that have not been submitted do not need a wait. The fence
+implementation follows the PSL1GHT API, which appends a reference command,
+flushes the buffer, and waits for the reference value to complete
+([PSL1GHT `buffer_impl.h`](https://github.com/ps3dev/PSL1GHT/blob/master/ppu/librsx/buffer_impl.h)).
+
+- Rebuilt `proteus-gfx-rsx` and `proteus_rsx_geometry_link_probe` with the
+  installed PS3Dev PPU GCC/G++ 7.2.0 toolchain.
+- Installed the Engine into the isolated PS3 workspace and separately
+  configured and linked `tests/console-render` with `PROBE=rsx`.
+- Inspected the independent consumer as a 64-bit big-endian PowerPC ELF.
+- No PS3 binary was executed. Fence timing, concurrent command contexts,
+  rendered output, and physical-device behavior remain unverified.
 
 ## RSX render-target clear pass (2026-12-15)
 

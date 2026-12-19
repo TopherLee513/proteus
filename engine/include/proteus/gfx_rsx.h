@@ -24,10 +24,14 @@ typedef struct ProteusGfxRsxRenderTarget ProteusGfxRsxRenderTarget;
 /** Load Proteus' embedded clip-space and MVP color/textured vertex shaders
  * plus shared fragment shaders into a caller-owned PSL1GHT RSX context. The
  * context and its display/render surface remain owned by the application and
- * must outlive this pipeline.
+ * must outlive this pipeline. A pipeline is bound to the context used here.
  */
 ProteusGfxRsxResult proteus_gfx_rsx_pipeline_create(
     void *rsx_context, ProteusGfxRsxPipeline **pipeline_out);
+/** Synchronously waits for this pipeline's context before releasing shader
+ * storage. The context must still be alive. Serialize command submission on a
+ * given PSL1GHT context, as required by the underlying command-buffer API.
+ */
 void proteus_gfx_rsx_pipeline_destroy(ProteusGfxRsxPipeline *pipeline);
 
 /** Copy indexed clip-space triangles into RSX-addressable memory. Positions
@@ -36,13 +40,18 @@ void proteus_gfx_rsx_pipeline_destroy(ProteusGfxRsxPipeline *pipeline);
 ProteusGfxRsxResult proteus_gfx_rsx_mesh_create(
     const ProteusGfxVertex3D *vertices, uint32_t vertex_count,
     const uint32_t *indices, uint32_t index_count, ProteusGfxRsxMesh **mesh_out);
+/** Synchronously waits for the mesh's last-used context before freeing it.
+ * Command submission on a context must be serialized by the caller.
+ */
 void proteus_gfx_rsx_mesh_destroy(ProteusGfxRsxMesh *mesh);
 uint64_t proteus_gfx_rsx_mesh_memory_bytes(const ProteusGfxRsxMesh *mesh);
 
 /** Upload tightly packed or row-pitched RGBA8 pixels into RSX memory. The
  * adapter converts channels to the PS3 A8R8G8B8 texture word layout and pads
  * rows for linear RSX textures. Query the padded allocation size with
- * proteus_gfx_rsx_texture_memory_bytes(). Destroy only after GPU reads complete.
+ * proteus_gfx_rsx_texture_memory_bytes(). Destroy waits for its last-used
+ * context before releasing the image. Command submission on a context must be
+ * serialized by the caller.
  */
 ProteusGfxRsxResult proteus_gfx_rsx_texture_create_rgba8(
     const uint8_t *pixels, uint32_t width, uint32_t height,
@@ -60,7 +69,10 @@ ProteusGfxRsxResult proteus_gfx_rsx_render_target_create(
 void proteus_gfx_rsx_render_target_destroy(ProteusGfxRsxRenderTarget *target);
 /** Bind the color/depth surface and configure viewport/scissor/depth testing.
  * Command ordering is preserved in the caller's RSX context; caller must keep
- * target storage alive until queued GPU reads complete.
+ * target storage alive until queued GPU reads complete. A target is bound to
+ * the first context used to begin it; later use with another context reports
+ * UNSUPPORTED. Destroy waits for that context before freeing its storage.
+ * Command submission on a context must be serialized by the caller.
  */
 ProteusGfxRsxResult proteus_gfx_rsx_render_target_begin(
     void *rsx_context, ProteusGfxRsxRenderTarget *target);
@@ -88,7 +100,9 @@ ProteusGfxRsxResult proteus_gfx_rsx_set_render_state(
     uint8_t depth_test, uint8_t alpha_blend);
 
 /** Draw an RSX-owned indexed mesh using the pipeline loaded in this call's
- * context. The caller must bind a valid render surface before drawing.
+ * context. The caller must bind a valid render surface before drawing. A
+ * pipeline, mesh, and texture may each be used with only one RSX context.
+ * Destroying them waits for queued commands on that context.
  */
 ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh(
     void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
