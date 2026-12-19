@@ -115,8 +115,10 @@ connects enabled `PhysicsBody2DComponent`s to `Node2D` boxes. Scene JSON uses
 `physics2d_dynamic`, `physics2d_density`, and `physics2d_enabled`. The Inspector
 authors these fields, and generated SDL2 projects step this world when the
 optional target is installed. The bridge composes parent translation and
-rotation, but requires unit scale and no shear; direct consumers own the step
-schedule. Runtime and hardware support on consoles remains unverified.
+rotation, and accepts positive non-uniform scale while the resulting axes stay
+orthogonal. Degenerate, mirrored, or sheared transforms are rejected. Direct
+consumers own the step schedule. Runtime and hardware support on consoles
+remains unverified.
 
 `Node3D` and `MeshInstance3D` Inspector properties also support an optional
 Bullet collider: `physics_shape` (`box`, `sphere`, or `capsule`),

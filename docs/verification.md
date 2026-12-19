@@ -2145,7 +2145,7 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   valid and invalid 2D collider properties. Workbench GUI rebuilt and the
   `project_manifest` and `external_cmake_pipeline` tests passed **2/2**, with
   assertions for generated 2D physics linkage and stepping.
-- The Wii U build compiled/linked `proteus-physics2d-scene` and
+- At the initial integration checkpoint, the Wii U build compiled/linked `proteus-physics2d-scene` and
   `proteus-scene-json`; PS3 compiled/linked the scene adapter. PS3 currently
   has no configured JsonCpp, so its scene JSON target is unavailable. No target
   binaries were executed.
@@ -2156,6 +2156,22 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   frames; it loaded the scene, started its sample audio, advanced physics, and
   exited successfully. The package is host/Linux-only and this is not a console
   sample build.
+
+## Box2D 2D scaled scene colliders (2026-12-19)
+
+- Extended the Box2D world query API with a touching-contact count. The
+  Node2D scene bridge now captures positive axis scales for box dimensions and
+  accepts non-uniform scale if parent and world bases remain orthogonal and
+  right-handed. Degenerate, mirrored, and sheared transforms fail before body
+  registration. Scale edits after registration do not rebuild the shape.
+- Added a non-uniformly scaled floor/body overlap regression that checks for an
+  actual Box2D contact and verifies authored node scale remains intact. A
+  non-uniform parent with a rotated child verifies shear rejection.
+- Linux Engine build succeeded and CTest passed **38/38**, including the
+  updated `physics2d_scene_sync` regression.
+- Wii U rebuilt and linked `proteus-physics2d-scene` and
+  `proteus-scene-json`; PS3 rebuilt and linked `proteus-physics2d-scene`.
+  These are cross-compile checks only; no target binaries were run.
 
 ## Engine value type probes (2026-12-19)
 

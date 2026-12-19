@@ -34,10 +34,10 @@ private:
     real_t density_;
 };
 
-/** Synchronizes Box2D boxes with Node2D positions and rotations. Body nodes and
- * spatial ancestors must retain unit scale, without shear; otherwise step
- * returns false. Removed or disabled components are retired on the next
- * successful step.
+/** Synchronizes Box2D boxes with Node2D positions and rotations. Positive
+ * non-uniform scale is supported when the composed axes remain orthogonal;
+ * degenerate, mirrored, and sheared transforms make step return false.
+ * Removed or disabled components are retired on the next successful step.
  */
 class PhysicsScene2D final {
 public:

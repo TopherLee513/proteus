@@ -36,24 +36,28 @@ void collect_body_nodes(Node& node, std::vector<BodyNode>& output) {
     for (const auto& child : node.children()) collect_body_nodes(*child, output);
 }
 
-bool unit_basis(const Transform2D& transform) {
+bool extract_orthogonal_basis(const Transform2D& transform, Vector2& x_axis,
+                              Vector2& y_axis, Vector2& scale) {
     constexpr real_t tolerance = 1.0e-3f;
     const real_t x2 = transform.x.x * transform.x.x + transform.x.y * transform.x.y;
     const real_t y2 = transform.y.x * transform.y.x + transform.y.y * transform.y.y;
-    const real_t orthogonal = transform.x.x * transform.y.x +
-                              transform.x.y * transform.y.y;
-    const real_t determinant = transform.x.x * transform.y.y -
-                               transform.x.y * transform.y.x;
-    return std::isfinite(x2) && std::isfinite(y2) && std::isfinite(orthogonal) &&
-        std::isfinite(determinant) && std::fabs(x2 - 1.0f) <= tolerance &&
-        std::fabs(y2 - 1.0f) <= tolerance && std::fabs(orthogonal) <= tolerance &&
-        std::fabs(determinant - 1.0f) <= tolerance;
+    if (!std::isfinite(x2) || !std::isfinite(y2) ||
+        x2 <= tolerance * tolerance || y2 <= tolerance * tolerance ||
+        !std::isfinite(std::sqrt(x2)) || !std::isfinite(std::sqrt(y2))) return false;
+    scale = {std::sqrt(x2), std::sqrt(y2)};
+    x_axis = transform.x * (1.0f / scale.x);
+    y_axis = transform.y * (1.0f / scale.y);
+    const real_t orthogonal = x_axis.x * y_axis.x + x_axis.y * y_axis.y;
+    const real_t determinant = x_axis.x * y_axis.y - x_axis.y * y_axis.x;
+    return std::fabs(orthogonal) <= tolerance && determinant > 1.0f - tolerance;
 }
 
 Vector2 local_position(const Transform2D& parent, Vector2 world_position) {
     const Vector2 offset = world_position - parent.origin;
-    return {offset.x * parent.x.x + offset.y * parent.x.y,
-            offset.x * parent.y.x + offset.y * parent.y.y};
+    const real_t x2 = parent.x.x * parent.x.x + parent.x.y * parent.x.y;
+    const real_t y2 = parent.y.x * parent.y.x + parent.y.y * parent.y.y;
+    return {(offset.x * parent.x.x + offset.y * parent.x.y) / x2,
+            (offset.x * parent.y.x + offset.y * parent.y.y) / y2};
 }
 
 } // namespace
@@ -86,8 +90,10 @@ bool PhysicsScene2D::step(SceneTree& scene, real_t delta_seconds, std::string& e
     for (const auto& entry : active) {
         const Transform2D parent = entry.node->global_parent_transform();
         const Transform2D local = entry.node->global_transform();
-        if (!unit_basis(parent) || !unit_basis(local)) {
-            error = "Box2D scene bodies require unit-scale, non-sheared Node2D transforms: " +
+        Vector2 parent_x, parent_y, parent_scale, world_x, world_y, world_scale;
+        if (!extract_orthogonal_basis(parent, parent_x, parent_y, parent_scale) ||
+            !extract_orthogonal_basis(local, world_x, world_y, world_scale)) {
+            error = "Box2D scene bodies require non-degenerate orthogonal Node2D transforms: " +
                     entry.node->name;
             return false;
         }
@@ -100,7 +106,9 @@ bool PhysicsScene2D::step(SceneTree& scene, real_t delta_seconds, std::string& e
         if (found != impl_->registrations.end()) continue;
         const real_t world_rotation = std::atan2(local.x.y, local.x.x);
         const auto handle = impl_->physics_world.create_box(
-            local.origin, component.half_extents(), component.dynamic_body(),
+            local.origin,
+            {component.half_extents().x * world_scale.x,
+             component.half_extents().y * world_scale.y}, component.dynamic_body(),
             component.density(), world_rotation);
         if (!handle) {
             error = "invalid Box2D collider dimensions or density for node: " + entry.node->name;

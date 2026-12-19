@@ -47,14 +47,40 @@ int main() {
 
     auto scaled_root = std::make_unique<proteus::Node2D>("ScaledWorld");
     scaled_root->scale = {2.0f, 1.0f};
-    auto scaled_body = std::make_unique<proteus::Node2D>("UnsupportedScale");
-    scaled_body->add_component<proteus::physics::PhysicsBody2DComponent>();
-    scaled_root->add_child(std::move(scaled_body));
+    auto floor = std::make_unique<proteus::Node2D>("Floor");
+    floor->position = {0.0f, -0.5f};
+    floor->add_component<proteus::physics::PhysicsBody2DComponent>(
+        proteus::Vector2{5.0f, 0.5f}, false);
+    scaled_root->add_child(std::move(floor));
+    auto scaled_body = std::make_unique<proteus::Node2D>("ScaledBox");
+    scaled_body->position = {5.625f, 0.25f};
+    scaled_body->scale = {1.5f, 2.0f};
+    scaled_body->add_component<proteus::physics::PhysicsBody2DComponent>(
+        proteus::Vector2{0.5f, 0.5f}, true);
+    auto* scaled_body_ptr = static_cast<proteus::Node2D*>(
+        scaled_root->add_child(std::move(scaled_body)));
     proteus::SceneTree scaled_scene(std::move(scaled_root));
     proteus::physics::PhysicsScene2D scaled_physics;
-    require(!scaled_physics.step(scaled_scene, 1.0f / 60.0f, error) &&
-            error.find("unit-scale") != std::string::npos &&
-            scaled_physics.body_count() == 0,
-            "unsupported 2D scale was not reported before body creation");
+    require(scaled_physics.step(scaled_scene, 1.0f / 60.0f, error),
+            "positive nonuniform 2D scale was rejected");
+    require(scaled_physics.body_count() == 2 &&
+            scaled_physics.world().contact_count() > 0,
+            "scaled Box2D collider did not contact the floor");
+    require(std::fabs(scaled_body_ptr->scale.x - 1.5f) < 0.001f &&
+            std::fabs(scaled_body_ptr->scale.y - 2.0f) < 0.001f,
+            "physics synchronization changed authored Node2D scale");
+
+    auto shear_root = std::make_unique<proteus::Node2D>("ShearWorld");
+    shear_root->scale = {2.0f, 1.0f};
+    auto sheared_body = std::make_unique<proteus::Node2D>("ShearedBox");
+    sheared_body->rotation = 0.5f;
+    sheared_body->add_component<proteus::physics::PhysicsBody2DComponent>();
+    shear_root->add_child(std::move(sheared_body));
+    proteus::SceneTree shear_scene(std::move(shear_root));
+    proteus::physics::PhysicsScene2D shear_physics;
+    require(!shear_physics.step(shear_scene, 1.0f / 60.0f, error) &&
+            error.find("orthogonal") != std::string::npos &&
+            shear_physics.body_count() == 0,
+            "sheared 2D transform was not rejected before body creation");
     return 0;
 }

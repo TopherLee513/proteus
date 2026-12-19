@@ -42,6 +42,8 @@ public:
     bool step(real_t delta_seconds, uint32_t velocity_iterations = 8,
               uint32_t position_iterations = 3);
     uint32_t body_count() const;
+    /** Number of touching contacts from the most recently completed step. */
+    uint32_t contact_count() const;
 
 private:
     struct Impl;

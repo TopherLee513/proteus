@@ -128,6 +128,16 @@ uint32_t PhysicsWorld2D::body_count() const {
     return static_cast<uint32_t>(impl_->bodies.size());
 }
 
+uint32_t PhysicsWorld2D::contact_count() const {
+    if (!impl_) return 0;
+    uint32_t contacts = 0;
+    for (const b2Contact* contact = impl_->world.GetContactList(); contact;
+         contact = contact->GetNext()) {
+        if (contact->IsTouching()) ++contacts;
+    }
+    return contacts;
+}
+
 } // namespace proteus::physics
 
 struct ProteusPhysics2DWorld {
