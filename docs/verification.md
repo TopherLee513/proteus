@@ -2966,6 +2966,26 @@ unverified.
   `SDL_RenderGeometry`. Simply swapping the release tarball cannot update the
   installed 2.0.13 library. The same distinction applies to NXDK's 2.0.9 fork;
   its full SDL build remains unverified.
+- Follow-up SDL 2.0.18 PS3 trial: official source archive SHA256 is
+  `94d40cd73dbfa10bb6eadfbc28f355992bb2d6ef6761ad9d4074eff95ee5711c`.
+  `recipes/patches/sdl2-2.0.18-psl1ght.patch` applies to the pristine release
+  with `patch -p3` and integrates the pinned PSL1GHT platform drivers. Using
+  PS3DEV PPU GCC 7.2.0 with `--host=powerpc64-ps3-elf`, static-only output, and
+  haptic/HIDAPI/sensor disabled, SDL compiled and installed into
+  `build/port-probes/sdl2-2.0.18-ps3-prefix`. A standalone consumer using
+  `SDL_RenderGeometry` links with `--no-undefined` as a big-endian PPU ELF.
+  The PSL1GHT renderer has no `QueueGeometry` callback and explicitly reports
+  geometry unsupported; neither consumer execution nor target rendering was
+  tested. The system SDK remains at 2.0.13. The same patch is generated from
+  the upstream archive plus pinned drivers; it is not a maintained SDL fork.
+  SDL's upstream revision-header helper raced under `make -j2`; the complete
+  build/install succeeded with `make -j1`, and the serial build emitted no
+  compiler warnings or errors.
+- Xbox SDL 2.0.18 attempt: grafting NXDK's pinned native drivers into the
+  upstream source did not produce a complete library. Build blockers remain in
+  generic Win32/NXDK threading and semaphore integration after other Win32
+  assumptions were reached. No Xbox 2.0.18 consumer link is claimed. NXDK SDL
+  2.0.9 remains the only verified Xbox SDL archive/consumer combination.
 - Xbox compiler probe: Ubuntu's matching LLD 18.1.3 package was extracted into
   `build/host-tools/llvm-lld-18/` (not installed globally) and added to PATH
   for the probe. With the local NXDK 2023 checkout and a workspace-only

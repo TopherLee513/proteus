@@ -1,0 +1,47 @@
+# Platform media and rendering compatibility
+
+This table records the strongest evidence currently available for the sample
+runtime. “Build/link” means the dependency and/or consumer compiled for the
+target; it does not prove decoding, playback, input delivery, or pixels on the
+device. “Runtime” means the behavior was exercised on the named host profile.
+Unknown or untested cells are intentionally not described as supported.
+
+| Platform | Display / 2D draw | Images | Audio | Video | 3D assets | Input |
+| --- | --- | --- | --- | --- | --- | --- |
+| Linux | SDL2 dummy sample and OpenGL/Vulkan offscreen pixels runtime-tested; interactive display not covered by this record | PNG load and textured OBJ/glTF rendering exercised in sample/offscreen tests | WAV playback started with dummy SDL audio; MP3 dependency available in host media bundle, decode/playback not separately verified | Optional FFmpeg path only; no end-to-end video test recorded | OBJ and static glTF/GLB import and textured rendering tested | SDL keyboard/mouse/controller event tests; physical devices not covered |
+| Android arm64 | SDL2 and Engine sample `libmain.so` compile/link; APK/device display unverified | SDL2_image with PNG/JPEG backends compiles and links; device decode unverified | SDL2_mixer with WAV/minimp3 compiles and links; device playback unverified | No Android MediaCodec adapter or playback test recorded | cgltf importer compiles/links in Engine; device load/render unverified | NDK sensor and SDL input code compile/link; device delivery unverified |
+| Wii | SDL2 2.32.10 OGC port and geometry consumer compile/link; GX geometry adapter compile/link; no device pixels | SDK SDL2_image package is discoverable; Proteus image decode/render not target-tested | SDL2 audio bridge compiles; no confirmed mixer/device playback test | No Proteus video playback; host-conversion/THP strategy only | cgltf importer and sample compile/link; target asset load/render unverified | PAD/WPAD adapters compile/link; device buttons/motion unverified |
+| GameCube | SDL2 2.32.10 OGC port and geometry consumer compile/link; GX geometry adapter compile/link; no device pixels | SDK SDL2_image package is discoverable; Proteus image decode/render not target-tested | SDL2 audio bridge compiles; no confirmed mixer/device playback test | No Proteus video playback; host-conversion/THP strategy only | cgltf importer and sample compile/link; target asset load/render unverified | PAD adapter compiles/link; controller behavior unverified |
+| Wii U | SDL2 2.32.10 and GX2 mesh/texture paths compile/link; no device pixels | SDK SDL2_image package is discoverable; Proteus image decode/render not target-tested | SDL2_mixer package is discoverable and Engine bridge builds; device decode/playback unverified | Wii U FFmpeg/H.264 projects are research leads; Proteus decoder and playback are unavailable | cgltf importer and sample compile/link; target asset load/render unverified | VPAD adapter compiles/link; GamePad, touch, motion, and audio behavior unverified |
+| PS3 | SDK SDL2 2.0.13 consumer and RSX renderer compile/link; no target pixels. Patched upstream SDL 2.0.18 static archive compiles/installs in an isolated prefix and an independent PPU geometry consumer links; the PSL1GHT renderer has no geometry queue, so `SDL_RenderGeometry` returns unsupported | Proteus libpng fallback and consumer compile/link; runtime decode/render unverified; JPEG/WebP unavailable | Queued WAV path and SDL consumer compile/link; SDL2_mixer is absent from inspected SDK; device playback unverified | No Proteus video playback; FFmpeg and `cellVdec` routes are unverified | cgltf importer and sample compile/link; target asset load/render unverified | `io/pad.h` adapter compiles/link; controller delivery and SIXAXIS behavior unverified |
+| Original Xbox (nxdk) | SDL2 2.0.9 native video/software renderer archive and init/window/renderer consumer compile/link as PE32; no device pixels. Upstream 2.0.18 trial did not produce an archive; Win32/NXDK thread and semaphore APIs remain incompatible | NXDK SDL2_image sources exist in the SDK, but Proteus integration/decode test is not recorded | NXDK SDL audio sources exist; Proteus mixer integration and playback are not tested | No Proteus video playback | cgltf importer is not established for this target; no model load/render test | NXDK SDL joystick source builds; Proteus controller behavior is unverified |
+| Xbox 360, Vita, PSP, PS4, other experimental profiles | No end-to-end media/display evidence in the current platform audit | Not established | Not established | Not established | Not established | Not established |
+
+## SDL_RenderGeometry status
+
+The upstream API is available starting in SDL 2.0.18. Current installed SDK
+versions inspected here are PS3 SDL 2.0.13 and NXDK SDL 2.0.9; neither exposes
+that API. Patched upstream SDL 2.32.10 libraries and independent geometry
+consumers compile/link for Wii and GameCube, but target output has not been
+tested. The PS3 2.0.18 experiment compiled/installed a static archive and linked
+an independent consumer, but the PSL1GHT renderer still lacks `QueueGeometry`
+and cannot draw these calls. The Xbox 2.0.18 attempt stopped before archive
+creation on Win32/NXDK threading APIs. See the [SDL patch notes](../../recipes/patches/README.md)
+and [platform build status](../platforms/status.md).
+
+## Interpretation and next validation
+
+- Keep format support per decoder/backend, not just per platform. For example,
+  “PNG” requires a working decoder and texture upload; finding SDL2_image or
+  libpng alone is not runtime evidence.
+- Treat audio codec availability separately from the audio device. SDL2_mixer
+  can decode a format while a platform audio callback or mixer route still
+  needs validation.
+- Video remains unavailable in Proteus on all listed consoles. Wii U FFmpeg,
+  Wii THP, and PS3 decoder/SPU work are investigation paths, not supported
+  playback claims. See [video strategy](../video-media-strategy.md).
+- Next tests should use a single sample package containing a known PNG, WAV,
+  MP3, font, OBJ, and glTF; each platform should report load/decode, submit,
+  and presentation/playback results separately. Console output requires an
+  emulator or physical device and cannot be inferred from cross-linking.
+

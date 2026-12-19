@@ -83,3 +83,5 @@ The Project menu includes **Export Project…** for launcher folders, platform p
 ProteusSDK's initial per-target build profile templates for Linux, Android, Wii U, and PS3 are in [build_profiles.json](templates/proteussdk/build_profiles.json), with their current limits and Godot export gate described in [build profiles](docs/platforms/build-profiles.md). The profile file is a template proposal; the Workbench does not consume it yet.
 
 Parser and asset dependency availability varies by SDK. The [file-format dependency plan](docs/file-format-dependencies.md) records the local JSON/XML/glTF findings, planned INI support, per-target acceptance evidence, and the post-alpha Godot source/shader investigation. It is a roadmap only. The Engine has a bounded JSON scene loader; XML, INI, and all Godot source integration remain unimplemented.
+
+See the [platform media and rendering compatibility chart](docs/compatibility/platform-media.md) for the current evidence by platform. It distinguishes compile/link results from actual runtime decoding, playback, input, and display tests.

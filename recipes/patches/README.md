@@ -9,16 +9,12 @@ not sufficient: upstream SDL's renderer ABI and platform backend selection
 changed, and the PS3 fork has its own PSL1GHT RSX renderer while NXDK has its
 own Xbox video/input/audio integration.
 
-The source baselines are to remain upstream references plus a sequence of
-small, reviewable patches, not maintained Proteus forks. The first patch set
-must pin each exact base revision and archive hash, then add the upstream
-geometry API and a backend `QueueGeometry` implementation (or explicitly
-route unsupported geometry through a tested software path). Follow-up patches
-should address current SDL internals and target-specific build fixes. The PS3
-PSL1GHT baseline has been configured locally with its native audio/video,
-renderer, input, thread and timer drivers; compilation is being probed. No
-PS3 geometry patch or library is verified yet. NXDK's existing SDL 2.0.9
-source has not yet been built as a complete library.
+The source baselines should remain upstream references plus reviewable patch
+series, not maintained Proteus forks. Pin each exact base revision and archive
+hash. A full port requires a compiled archive, an independent target consumer
+link, a working geometry queue or tested software fallback, and separate
+runtime pixel/input/audio checks. A public geometry symbol alone is not a
+working renderer implementation.
 
 Do not mark either migration complete until the patch series applies to its
 pinned source, the SDL archive compiles, and an independent target C consumer
@@ -28,6 +24,50 @@ API is the shared fallback; it does not make every SDL2 call interchangeable.
 
 Patch series should preserve upstream license/copyright headers. Do not update
 vendor SDK installs; stage candidate builds under the Proteus workspace.
+
+### PS3 SDL 2.0.18 port trial
+
+`sdl2-2.0.18-psl1ght.patch` applies to the official `SDL2-2.0.18.tar.gz`
+archive (SHA256
+`94d40cd73dbfa10bb6eadfbc28f355992bb2d6ef6761ad9d4074eff95ee5711c`). It
+grafts the pinned PSL1GHT audio, video, renderer, joystick, thread, and timer
+drivers into the upstream release and adapts the driver-registration and
+internal callback APIs. Apply it with `patch -p3` from the extracted source
+directory. The generated `configure` is included so the release tarball can
+configure without regenerating Autotools files.
+
+With PS3DEV PPU GCC 7.2.0, the static archive compiled and installed into the
+ignored Proteus probe prefix. A standalone consumer that creates an SDL
+window/renderer and calls `SDL_RenderGeometry` compiled and linked with
+`--no-undefined` as a big-endian PPU ELF. The trial exposed and fixed stale
+PSL1GHT joystick callback ordering and the old timer implementation's duplicate
+`SDL_GetTicks` symbol. The patch also avoids duplicate renderer source
+registration, removes two unused legacy callbacks, handles geometry commands as
+unsupported, and fixes a duplicated `const` qualifier for the PS3 compiler.
+The configure profile disables haptic, HIDAPI and sensor drivers because this
+port does not provide those backends. The clean archive build and install pass
+serially. An initial `make -j2` hit a race in SDL's upstream revision-header
+helper, so use `make -j1` for this patch until that build rule is made
+parallel-safe. The consumer was relinked against the freshly installed
+archive. No compiler warnings or errors were reported by the serial build.
+
+This is not a usable geometry port yet. The PSL1GHT renderer does not implement
+`QueueGeometry`; the API call therefore returns unsupported when used with
+that renderer. No PS3 binary was run. The SDK-installed SDL 2.0.13 is untouched.
+Keep this patch experimental until the renderer callback and runtime tests are
+complete.
+
+### Xbox SDL 2.0.18 port attempt
+
+The upstream release was tried with NXDK's pinned Xbox audio, video, joystick,
+and software-renderer sources. No complete archive was produced. SDL 2.0.18
+selects generic Win32 paths that NXDK does not provide, including SAL and
+Unicode annotations, Win32 debugger logging, file-error APIs, memory queries,
+newer SIMD intrinsics, and dynamically selected thread primitives. Targeted
+workspace-only changes passed those initial errors but the build then stopped
+at the Win32 semaphore/thread ABI. This is not an SDL 2.0.18 Xbox port and no
+2.0.18 consumer link is claimed. The existing NXDK SDL 2.0.9 archive and
+consumer remain the only verified SDL package path for original Xbox.
 
 ### PS3 first compatibility patch
 
