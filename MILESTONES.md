@@ -60,6 +60,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 ## M5 — Portable runtime system services
 - [ ] Define independent core/system/filesystem/input/audio/threading targets and stable C ABI.
 - [ ] Implement lifecycle, timing, memory, logging, files, threads, synchronization, input and audio on Linux and Wii U.
+- [x] Add an optional SDL2-backed C file service for binary read/write, size/existence queries, and owned-buffer release; host tests and installed C consumer pass, Wii U/PS3 consumers compile/link. Android packaged-asset reads rely on SDL paths, and platform writes require caller-selected writable paths.
 - [ ] Account for endianness, alignment, cache coherency and limited memory; explicit unsupported features.
 - [ ] Verify native sample with files, controller and audio; prioritize PS3 system backend next.
 - [ ] Stabilize the Proteus-owned Godot-inspired math/value types, `Array`, `Dictionary`, `Variant`, component attachments, and Node2D/Node3D/NodeUI scene tree.

@@ -2010,3 +2010,20 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   enabled state, callback-driven component and child creation, and next-frame
   activation. The linked probe builds as static ELF32 big-endian PowerPC for
   Wii U and static ELF64 big-endian PPU for PS3; neither was executed.
+
+## SDL2 file service (2026-12-19)
+
+- Added `Proteus::proteus-filesystem-sdl2`, a separate static library with a C
+  ABI for whole-file binary reads/writes, size/existence queries, and matching
+  allocation release. It uses SDL_RWops, keeping platform-specific file
+  handles out of the public API.
+- Linux GCC/G++ passed the service test for binary bytes including NUL and
+  `0xff`, empty files, size/existence, missing files, invalid arguments, and
+  output reset on read failure. The complete configured Engine CTest suite
+  passed 23/23 tests.
+- Installed the Engine under `/tmp/proteus-filesystem-engine-install`; a
+  separate C-only `find_package(ProteusEngine)` consumer built and ran.
+- Wii U and PS3 each built and linked the service plus C ABI probe against the
+  platform SDL2 port, producing static big-endian ELF32 PowerPC and ELF64 PPU
+  executables. Neither was run. This does not verify target filesystem
+  permissions, Android asset packaging, or hardware behavior.
