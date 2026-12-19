@@ -7,6 +7,7 @@ int main(void) {
     ProteusPhysics3DWorld *world = 0;
     ProteusPhysics3DBody body = 0;
     ProteusPhysics3DBody sphere = 0;
+    ProteusPhysics3DBody capsule = 0;
     ProteusPhysics3DBody invalid_body = 0;
     float x = 0, y = 0, z = 0;
     float vx = 0, vy = 0, vz = 0;
@@ -22,6 +23,12 @@ int main(void) {
                                      1, &body) != PROTEUS_PHYSICS3D_OK || !body) return 3;
     if (proteus_physics3d_create_sphere(world, 2, 2, 0, 0.5f, 1, &sphere) !=
         PROTEUS_PHYSICS3D_OK || !sphere) return 11;
+    if (proteus_physics3d_create_capsule(world, 4, 2, 0, 0.4f, 1.2f, 1,
+                                          &capsule) != PROTEUS_PHYSICS3D_OK || !capsule)
+        return 25;
+    if (proteus_physics3d_create_capsule(world, 4, 2, 0, 0.4f, 0, 1,
+                                          &invalid_body) != PROTEUS_PHYSICS3D_INVALID_ARGUMENT ||
+        invalid_body != 0) return 26;
     if (proteus_physics3d_create_sphere(world, 0, 0, 0, 0, 1, &invalid_body) !=
         PROTEUS_PHYSICS3D_INVALID_ARGUMENT || invalid_body != 0) return 12;
     if (proteus_physics3d_set_rotation(world, sphere, 0, 0, 2, 2) !=
@@ -83,9 +90,11 @@ int main(void) {
             PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
         proteus_physics3d_get_restitution(world, body, &restitution) !=
             PROTEUS_PHYSICS3D_UNKNOWN_BODY) return 7;
-    if (proteus_physics3d_body_count(world) != 1) return 8;
+    if (proteus_physics3d_body_count(world) != 2) return 8;
     if (proteus_physics3d_destroy_body(world, sphere) != PROTEUS_PHYSICS3D_OK ||
-        proteus_physics3d_body_count(world) != 0) return 13;
+        proteus_physics3d_body_count(world) != 1) return 13;
+    if (proteus_physics3d_destroy_body(world, capsule) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_body_count(world) != 0) return 27;
     proteus_physics3d_world_destroy(world);
     return 0;
 }

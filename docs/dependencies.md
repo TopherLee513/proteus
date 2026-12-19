@@ -99,9 +99,9 @@ header, scoped to Bullet targets, to map the legacy `<memory.h>` spelling to
 the SDK's `<string.h>` declarations.
 The optional Engine Bullet adapter is enabled with
 `-DPROTEUS_ENGINE_ENABLE_BULLET=ON` and uses pinned commit
-`126b6762200b1a9ec8df39b8fd53cb2ad62fb146`. It wraps box and sphere bodies,
-transforms, linear/angular velocity, friction/restitution, contacts, and
-stepping behind Proteus-owned C++ and C interfaces. Linux simulation tests and
+`126b6762200b1a9ec8df39b8fd53cb2ad62fb146`. It wraps box, sphere, and capsule
+bodies, transforms, linear/angular velocity, friction/restitution, contacts,
+and stepping behind Proteus-owned C++ and C interfaces. Linux simulation tests and
 an installed C-only consumer pass; Android arm64, GameCube, Wii, Wii U, and PS3
 Engine source builds and C consumer links pass. The PS3 build now uses the
 tracked include shim rather than an ad hoc compiler flag. These checks do not

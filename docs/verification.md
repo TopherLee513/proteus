@@ -2416,6 +2416,18 @@ the Proteus Bullet adapter, and the independent Bullet consumer when
   its CMake minimum-version deprecation warning, and Bullet retains its
   `MAX_ITERATIONS` macro redefinition warning.
 
+## Bullet capsule shape (2026-12-19)
+
+Added a Y-axis capsule collider with positive radius and cylinder-height
+validation to the Bullet-backed C++ and stable C APIs. The host simulation
+test covers creation, invalid zero dimensions, and destruction. The complete
+Engine suite passed 39/39 CTests; the installed C-only package consumer also
+created a capsule and passed. Updated C ABI consumers compile and link for
+Android arm64 (NDK r30), GameCube, Wii, Wii U, and PS3; `file` identifies the
+expected AArch64 PIE, PPC ELF32, and PPU ELF64 outputs. No target binary was
+executed, so character-controller behavior and target physics remain
+unverified.
+
 ## Android target ImGui consumer (2026-12-19)
 
 - Built the optional `proteus-imgui-sdl2` Engine target from the pinned Dear

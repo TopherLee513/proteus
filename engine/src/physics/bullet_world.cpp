@@ -147,6 +147,15 @@ Body3DHandle PhysicsWorld3D::create_sphere(Vector3 position, real_t radius,
     return impl_->add_body(position, std::make_unique<btSphereShape>(radius), mass);
 }
 
+Body3DHandle PhysicsWorld3D::create_capsule(Vector3 position, real_t radius,
+                                            real_t cylinder_height, real_t mass) {
+    if (!impl_ || !finite(position) || !std::isfinite(radius) ||
+        !std::isfinite(cylinder_height) || !std::isfinite(mass) || radius <= 0 ||
+        cylinder_height <= 0 || mass < 0 || impl_->next_handle == 0) return 0;
+    return impl_->add_body(position,
+        std::make_unique<btCapsuleShape>(radius, cylinder_height), mass);
+}
+
 bool PhysicsWorld3D::destroy_body(Body3DHandle handle) {
     if (!impl_) return false;
     const auto found = impl_->bodies.find(handle);
@@ -337,6 +346,23 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_create_sphere(
     const auto body = world->world.create_sphere({px, py, pz}, radius, mass);
     if (!body) return PROTEUS_PHYSICS3D_RESOURCE_ERROR;
     *out = body;
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_create_capsule(
+    ProteusPhysics3DWorld *world, float x, float y, float z,
+    float radius, float cylinder_height, float mass,
+    ProteusPhysics3DBody *body_out) try {
+    if (body_out) *body_out = 0;
+    if (!world || !body_out || !std::isfinite(x) || !std::isfinite(y) ||
+        !std::isfinite(z) || !std::isfinite(radius) || radius <= 0 ||
+        !std::isfinite(cylinder_height) || cylinder_height <= 0 ||
+        !std::isfinite(mass) || mass < 0)
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    const ProteusPhysics3DBody body = world->world.create_capsule(
+        {x, y, z}, radius, cylinder_height, mass);
+    if (!body) return PROTEUS_PHYSICS3D_RESOURCE_ERROR;
+    *body_out = body;
     return PROTEUS_PHYSICS3D_OK;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
 

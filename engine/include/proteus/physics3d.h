@@ -43,6 +43,11 @@ ProteusPhysics3DResult proteus_physics3d_create_box(
 ProteusPhysics3DResult proteus_physics3d_create_sphere(
     ProteusPhysics3DWorld *world, float position_x, float position_y,
     float position_z, float radius, float mass, ProteusPhysics3DBody *body_out);
+/** Create a Y-axis capsule with positive radius/height; zero mass is static. */
+ProteusPhysics3DResult proteus_physics3d_create_capsule(
+    ProteusPhysics3DWorld *world, float position_x, float position_y,
+    float position_z, float radius, float cylinder_height, float mass,
+    ProteusPhysics3DBody *body_out);
 ProteusPhysics3DResult proteus_physics3d_destroy_body(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body);
 /** Set/get body orientation; quaternion order is x,y,z,w and is normalized. */

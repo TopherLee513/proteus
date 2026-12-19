@@ -17,13 +17,17 @@ int main() {
     const auto floor = world.create_box({0.0f, -0.5f, 0.0f}, {10.0f, 0.5f, 10.0f}, 0.0f);
     const auto body = world.create_box({0.0f, 4.0f, 0.0f}, {0.5f, 0.5f, 0.5f});
     const auto sphere = world.create_sphere({3.0f, 3.0f, 0.0f}, 0.5f);
-    require(floor != 0 && body != 0 && sphere != 0,
-            "valid static box, dynamic box, or sphere was not created");
+    const auto capsule = world.create_capsule({10.0f, 3.0f, 0.0f}, 0.4f, 1.2f);
+    require(floor != 0 && body != 0 && sphere != 0 && capsule != 0,
+            "valid static box, dynamic box, sphere, or capsule was not created");
     require(world.create_box({}, {1.0f, 0.0f, 1.0f}) == 0,
             "zero half extent was accepted");
     require(world.create_sphere({}, 0.0f) == 0,
             "zero sphere radius was accepted");
-    require(world.body_count() == 3, "body count did not match created bodies");
+    require(world.create_capsule({}, 0.0f, 1.0f) == 0 &&
+            world.create_capsule({}, 0.5f, 0.0f) == 0,
+            "invalid capsule dimensions were accepted");
+    require(world.body_count() == 4, "body count did not match created bodies");
     require(world.set_rotation(body, {0.0f, 0.0f, 2.0f, 2.0f}),
             "valid non-normalized quaternion was rejected");
     proteus::Quaternion rotation{};
@@ -96,9 +100,11 @@ int main() {
     require(!world.get_friction(body, material_value) &&
             !world.get_restitution(body, material_value),
             "destroyed material handle still resolved");
-    require(world.body_count() == 2, "destroyed body remains counted");
+    require(world.body_count() == 3, "destroyed body remains counted");
     require(world.destroy_body(sphere), "sphere destruction failed");
-    require(world.body_count() == 1, "destroyed sphere remains counted");
+    require(world.body_count() == 2, "destroyed sphere remains counted");
+    require(world.destroy_body(capsule), "capsule destruction failed");
+    require(world.body_count() == 1, "destroyed capsule remains counted");
 
     proteus::physics::PhysicsWorld3D bounce_world({0.0f, -9.8f, 0.0f});
     const auto bounce_floor = bounce_world.create_box(

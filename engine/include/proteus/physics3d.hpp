@@ -45,6 +45,9 @@ public:
     /** Create a sphere using a positive radius and mass (zero means static). */
     Body3DHandle create_sphere(Vector3 position, real_t radius,
                               real_t mass = 1.0f);
+    /** Create a Y-axis capsule with positive radius/height and mass. */
+    Body3DHandle create_capsule(Vector3 position, real_t radius,
+                                real_t cylinder_height, real_t mass = 1.0f);
     bool destroy_body(Body3DHandle body);
     /** Set/get normalized quaternion orientation in x,y,z,w component order. */
     bool set_rotation(Body3DHandle body, Quaternion rotation);
