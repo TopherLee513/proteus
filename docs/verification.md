@@ -2693,7 +2693,8 @@ unverified.
   `TextureRect`, retain primary/GamePad button display routing checks, play
   `sound.wav` through SDL's dummy audio driver, reject controller-speaker
   routing with a diagnostic, and check the explicit video-decoder-unavailable
-  path. Linux focused CTest passed (1/1).
+  path. Linux focused CTest passed (1/1), then the complete Engine suite passed
+  (38/38).
 - Rebuilt `proteus-ui-sdl2` for Wii, Wii U, and PS3. This establishes archive
   compile/link only, not on-device presentation or audio playback. PS3 has no
   SDL2_image or SDL2_ttf target in the selected SDK profile; therefore image
