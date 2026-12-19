@@ -38,7 +38,9 @@ Sdl2UiRenderer::Sdl2UiRenderer(void* renderer) : renderer_(renderer) {}
 Sdl2UiRenderer::~Sdl2UiRenderer() {
     for (auto& item : textures_) if (item.second.native) SDL_DestroyTexture(static_cast<SDL_Texture*>(item.second.native));
     for (auto& item : labels_) if (item.second) SDL_DestroyTexture(static_cast<SDL_Texture*>(item.second));
+#if PROTEUS_UI_HAS_TTF
     if (font_size_ > 0) proteus_ttf_close();
+#endif
 }
 
 bool Sdl2UiRenderer::available() const { return renderer_ != nullptr; }

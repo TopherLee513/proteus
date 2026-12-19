@@ -110,9 +110,36 @@ function(proteus_find_sdl2_component package target header library)
       IMPORTED_LOCATION "${${package}_LIBRARY}"
       INTERFACE_INCLUDE_DIRECTORIES "${${package}_INCLUDE_DIR}"
       INTERFACE_LINK_LIBRARIES "${SDL2_TARGET}")
+    if(_platform STREQUAL "ps3" AND package STREQUAL "SDL2_mixer")
+      # The PS3DEV SDL2_mixer 2.0.4 archive references these bundled codec
+      # libraries, but its pkg-config file omits them from Libs.private.
+      set(_mixer_codec_libraries)
+      set(_mixer_codec_missing)
+      foreach(_codec mikmod vorbisfile vorbis ogg)
+        string(TOUPPER "${_codec}" _codec_upper)
+        find_library(_proteus_ps3_${_codec_upper}_LIBRARY NAMES ${_codec}
+          PATHS ${_library_paths} NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+        if(_proteus_ps3_${_codec_upper}_LIBRARY)
+          list(APPEND _mixer_codec_libraries "${_proteus_ps3_${_codec_upper}_LIBRARY}")
+        else()
+          list(APPEND _mixer_codec_missing "${_codec}")
+        endif()
+      endforeach()
+      if(_mixer_codec_missing)
+        message(WARNING "PS3 SDL2_mixer is missing transitive codec archives: ${_mixer_codec_missing}")
+      else()
+        set_property(TARGET ${target} APPEND PROPERTY
+          INTERFACE_LINK_LIBRARIES "${_mixer_codec_libraries}")
+      endif()
+    endif()
     set(${package}_TARGET ${target} PARENT_SCOPE)
     if(CMAKE_CROSSCOMPILING)
-      message(WARNING "${package} resolved as a raw library; verify SDK-specific static transitive dependencies")
+      if(_platform STREQUAL "ps3" AND package STREQUAL "SDL2_mixer" AND
+         NOT _mixer_codec_missing)
+        message(STATUS "PS3 SDL2_mixer raw archive linked with MikMod/Vorbis portlib dependencies")
+      else()
+        message(WARNING "${package} resolved as a raw library; verify SDK-specific static transitive dependencies")
+      endif()
     endif()
   endif()
   set(${package}_FOUND "${${package}_FOUND}" PARENT_SCOPE)

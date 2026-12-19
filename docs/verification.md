@@ -2697,9 +2697,15 @@ unverified.
   (38/38).
 - Rebuilt `proteus-ui-sdl2` for Wii, Wii U, and PS3. This establishes archive
   compile/link only, not on-device presentation or audio playback. PS3 has no
-  SDL2_image or SDL2_ttf target in the selected SDK profile; therefore image
-  and font nodes report unavailable there. FFmpeg is disabled on all three
-  profiles, and MP3 decoder availability is not verified per console SDK.
+  SDL2_image or SDL2_ttf target; the libpng fallback now enables PNG image
+  loading there, while font nodes remain unavailable. FFmpeg is disabled on
+  all three profiles, and MP3 decoder availability is not verified per SDK.
+- A dedicated `proteus_ui_image_link_probe` now links the UI and PNG decoder
+  into final ELF executables on Wii, Wii U, and PS3. The PS3 installed Engine
+  package consumer also links the UI target. That check exposed a dead TTF
+  destructor reference when TTF is disabled and missing PS3 SDL2_mixer
+  MikMod/Vorbis transitive archives; the destructor is feature-guarded and the
+  SDK resolver now attaches those archives. No ELF was run on target.
 
 ## PS3 PNG image fallback (2026-12-19)
 
