@@ -1103,6 +1103,35 @@ int main() {
                                     markSceneChanged();
                                 }
                             };
+                            auto editSceneFloatRange = [&](const char* label, const char* key,
+                                                           float fallback, float minimum,
+                                                           float maximum) {
+                                float value = fallback;
+                                const auto found = node->properties.find(key);
+                                if (found != node->properties.end())
+                                    std::sscanf(found->second.c_str(), "%f", &value);
+                                if (ImGui::InputFloat(label, &value, 0.1f, 1.0f, "%.3f")) {
+                                    value = std::clamp(value, minimum, maximum);
+                                    char serialized[64];
+                                    std::snprintf(serialized, sizeof(serialized), "%.6g", value);
+                                    node->properties[key] = serialized;
+                                    markSceneChanged();
+                                }
+                            };
+                            auto editSceneBitfield = [&](const char* label, const char* key,
+                                                         int fallback, int minimum) {
+                                int value = fallback;
+                                const auto found = node->properties.find(key);
+                                if (found != node->properties.end())
+                                    std::sscanf(found->second.c_str(), "%d", &value);
+                                if (ImGui::InputInt(label, &value)) {
+                                    value = std::clamp(value, minimum, 65535);
+                                    char serialized[16];
+                                    std::snprintf(serialized, sizeof(serialized), "%d", value);
+                                    node->properties[key] = serialized;
+                                    markSceneChanged();
+                                }
+                            };
                             if (node->type == "Control" || node->type == "TextureRect" || node->type == "Button" || node->type == "WiiUGamePadViewport") {
                                 if (edit_vec2("Position (x, y)", node->properties["position"])) markSceneChanged();
                                 if (edit_vec2("Size (width, height)", node->properties["size"])) markSceneChanged();
@@ -1134,19 +1163,36 @@ int main() {
                                         node->properties["physics_dimensions"] = "0.5,0.5,0.5";
                                     if (physicsShapeIndex != 0 && node->properties["physics_mass"].empty())
                                         node->properties["physics_mass"] = "1";
+                                    if (physicsShapeIndex != 0 && node->properties["physics_friction"].empty())
+                                        node->properties["physics_friction"] = "0.5";
+                                    if (physicsShapeIndex != 0 && node->properties["physics_restitution"].empty())
+                                        node->properties["physics_restitution"] = "0";
+                                    if (physicsShapeIndex != 0 && node->properties["physics_collision_layer"].empty())
+                                        node->properties["physics_collision_layer"] = "1";
+                                    if (physicsShapeIndex != 0 && node->properties["physics_collision_mask"].empty())
+                                        node->properties["physics_collision_mask"] = "65535";
                                     markSceneChanged();
                                 }
                                 if (physicsShapeIndex != 0) {
                                     auto& dimensions = node->properties["physics_dimensions"];
                                     if (dimensions.empty()) dimensions = "0.5,0.5,0.5";
                                     if (edit_vec3("Collider dimensions", dimensions)) markSceneChanged();
-                                    editSceneFloat("Mass (0 = static)", "physics_mass", 1.0f);
+                                    editSceneFloatRange("Mass (0 = static)", "physics_mass",
+                                        1.0f, 0.0f, 10000000.0f);
+                                    editSceneFloatRange("Friction", "physics_friction",
+                                        0.5f, 0.0f, 10000.0f);
+                                    editSceneFloatRange("Restitution (0–1)",
+                                        "physics_restitution", 0.0f, 0.0f, 1.0f);
+                                    editSceneBitfield("Collision layer (bitfield)",
+                                        "physics_collision_layer", 1, 1);
+                                    editSceneBitfield("Collision mask (bitfield)",
+                                        "physics_collision_mask", 65535, 0);
                                     bool physicsEnabled = node->properties["physics_enabled"] != "false";
                                     if (ImGui::Checkbox("Physics enabled", &physicsEnabled)) {
                                         node->properties["physics_enabled"] = physicsEnabled ? "true" : "false";
                                         markSceneChanged();
                                     }
-                                    ImGui::TextDisabled("Box uses half extents; sphere uses X radius; capsule uses X radius and Y cylinder height. Requires a Bullet-enabled runtime.");
+                                    ImGui::TextDisabled("Box uses half extents; sphere uses X radius; capsule uses X radius and Y cylinder height. Collision uses Bullet's reciprocal group/mask filtering. Requires a Bullet-enabled runtime.");
                                 }
                             }
                             if (node->type == "Camera3D") {

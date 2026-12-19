@@ -2477,6 +2477,16 @@ unverified.
   change; Wii U also rebuilt the JsonCpp scene loader. These are compile/link
   checks only. Non-uniform or uniform collider scaling and shear remain
   unsupported.
+- Scene collider configuration now carries friction, restitution and 16-bit
+  collision layer/mask values. The JSON loader validates those values and the
+  Inspector exposes them. `PhysicsScene3D` applies materials and Bullet group
+  and mask filters to each body. Linux tests verify that non-reciprocal masks
+  suppress contacts, reciprocal masks restore them, and malformed bitfields
+  are rejected, including through `PhysicsScene3D` component attachment. The
+  updated Bullet-enabled Engine suite passed **38/38**. The Workbench suite
+  passed **15/15** and the GUI rebuilt after Inspector range validation was
+  added. Wii U compiled/linked the scene adapter and JSON loader; PS3
+  compiled/linked the scene adapter. No target execution was performed.
 - The complete configured Bullet-enabled Linux Engine CTest suite passed
   **38/38**. After installation, the independent package consumer rebuilt
   against the final install and passed **1/1** CTest.

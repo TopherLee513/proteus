@@ -9,9 +9,15 @@ namespace proteus::physics {
 
 std::atomic<uint64_t> PhysicsBody3DComponent::next_id_{1};
 
-PhysicsBody3DComponent::PhysicsBody3DComponent(Shape shape, Vector3 dimensions, real_t mass)
+PhysicsBody3DComponent::PhysicsBody3DComponent(Shape shape, Vector3 dimensions,
+                                             real_t mass, real_t friction,
+                                             real_t restitution,
+                                             uint16_t collision_layer,
+                                             uint16_t collision_mask)
     : id_(next_id_.fetch_add(1, std::memory_order_relaxed)),
-      shape_(shape), dimensions_(dimensions), mass_(mass) {
+      shape_(shape), dimensions_(dimensions), mass_(mass), friction_(friction),
+      restitution_(restitution), collision_layer_(collision_layer),
+      collision_mask_(collision_mask) {
     if (id_ == 0) id_ = next_id_.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -159,6 +165,13 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
             PendingBody pending{impl_->physics_world, handle};
             if (!impl_->physics_world.set_rotation(handle, quaternion_from_basis(pose.basis))) {
                 error = "invalid initial rotation for node: " + entry.node->name;
+                return false;
+            }
+            if (!impl_->physics_world.set_friction(handle, component.friction()) ||
+                !impl_->physics_world.set_restitution(handle, component.restitution()) ||
+                !impl_->physics_world.set_collision_filter(
+                    handle, component.collision_layer(), component.collision_mask())) {
+                error = "invalid physics material or collision filter for node: " + entry.node->name;
                 return false;
             }
             found = impl_->registrations.emplace(

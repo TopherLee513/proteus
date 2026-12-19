@@ -21,7 +21,10 @@ public:
 
     explicit PhysicsBody3DComponent(Shape shape = Shape::Box,
                                     Vector3 dimensions = {0.5f, 0.5f, 0.5f},
-                                    real_t mass = 1.0f);
+                                    real_t mass = 1.0f, real_t friction = 0.5f,
+                                    real_t restitution = 0.0f,
+                                    uint16_t collision_layer = 1,
+                                    uint16_t collision_mask = 0xffff);
     PhysicsBody3DComponent(const PhysicsBody3DComponent&) = delete;
     PhysicsBody3DComponent& operator=(const PhysicsBody3DComponent&) = delete;
 
@@ -33,6 +36,10 @@ public:
     Vector3 dimensions() const { return dimensions_; }
     /** Rigid body mass; zero means static. */
     real_t mass() const { return mass_; }
+    real_t friction() const { return friction_; }
+    real_t restitution() const { return restitution_; }
+    uint16_t collision_layer() const { return collision_layer_; }
+    uint16_t collision_mask() const { return collision_mask_; }
 
 private:
     static std::atomic<uint64_t> next_id_;
@@ -40,6 +47,10 @@ private:
     Shape shape_;
     Vector3 dimensions_;
     real_t mass_;
+    real_t friction_;
+    real_t restitution_;
+    uint16_t collision_layer_;
+    uint16_t collision_mask_;
 };
 
 /** Drives Bullet bodies for components in a SceneTree and writes simulated

@@ -166,7 +166,7 @@ int main() {
         require(max_audio && max_audio->output_route.device_id == 0xffffffffu,
             "Maximum 32-bit audio device id was not parsed");
 #if defined(PROTEUS_SCENE_JSON_TEST_PHYSICS3D)
-        auto physics_scene = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","children":[{"type":"Node3D","name":"RigidBody","position":"1,2,3","physics_shape":"capsule","physics_dimensions":"0.4,1.2,0.4","physics_mass":"2.5","physics_enabled":"false"}]}})", error);
+        auto physics_scene = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","children":[{"type":"Node3D","name":"RigidBody","position":"1,2,3","physics_shape":"capsule","physics_dimensions":"0.4,1.2,0.4","physics_mass":"2.5","physics_friction":"0.8","physics_restitution":"0.6","physics_collision_layer":"4","physics_collision_mask":"10","physics_enabled":"false"}]}})", error);
         auto* physics_node = physics_scene && !physics_scene->children().empty()
             ? dynamic_cast<proteus::Node3D*>(physics_scene->children()[0].get()) : nullptr;
         auto* physics_body = physics_node
@@ -175,11 +175,16 @@ int main() {
                     proteus::physics::PhysicsBody3DComponent::Shape::Capsule &&
                 physics_body->dimensions().x == .4f && physics_body->dimensions().y == 1.2f &&
                 physics_body->dimensions().z == .4f && physics_body->mass() == 2.5f &&
+                physics_body->friction() == .8f && physics_body->restitution() == .6f &&
+                physics_body->collision_layer() == 4 && physics_body->collision_mask() == 10 &&
                 !physics_body->enabled,
-            "Serialized physics collider configuration was not attached to Node3D");
+            "Serialized physics collider, material, or filter configuration was not attached to Node3D");
         auto bad_physics = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","physics_shape":"triangle"}})", error);
         require(!bad_physics && error.find("physics_shape") != std::string::npos,
             "Unknown serialized physics shape was accepted");
+        const auto bad_filter = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","physics_shape":"box","physics_collision_layer":"65536"}})", error);
+        require(!bad_filter && error.find("physics_collision_layer") != std::string::npos,
+            "Out-of-range physics collision layer was accepted");
 #endif
         const auto wrong_version = load(R"({"schema_version":2,"root":{"type":"Node","name":"Root"}})", error);
         require(!wrong_version && error.find("schema_version 1") != std::string::npos,

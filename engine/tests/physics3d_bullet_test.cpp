@@ -164,5 +164,23 @@ int main() {
     const float rough_speed = slide_velocity(1.0f);
     require(slick_speed > 3.5f && rough_speed < slick_speed * 0.5f,
             "surface friction did not reduce sliding speed");
+
+    proteus::physics::PhysicsWorld3D filter_world({0.0f, 0.0f, 0.0f});
+    const auto filter_floor = filter_world.create_box({0.0f, 0.0f, 0.0f},
+        {1.0f, 1.0f, 1.0f}, 0.0f);
+    const auto filter_body = filter_world.create_box({0.0f, 0.0f, 0.0f},
+        {0.5f, 0.5f, 0.5f}, 1.0f);
+    require(filter_floor && filter_body &&
+            filter_world.set_collision_filter(filter_floor, 0x0002, 0x0002) &&
+            filter_world.set_collision_filter(filter_body, 0x0001, 0xffff),
+            "collision filter setup failed");
+    require(filter_world.step(1.0f / 60.0f) && filter_world.contact_count() == 0,
+            "non-matching collision layers still generated contacts");
+    require(filter_world.set_collision_filter(filter_floor, 0x0002, 0x0001) &&
+            filter_world.set_collision_filter(filter_body, 0x0001, 0x0002) &&
+            filter_world.step(1.0f / 60.0f) && filter_world.contact_count() > 0,
+            "reciprocal collision masks did not restore contacts");
+    require(!filter_world.set_collision_filter(filter_body, 0, 0xffff),
+            "zero collision layer was accepted");
     return 0;
 }

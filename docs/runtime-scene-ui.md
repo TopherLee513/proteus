@@ -118,7 +118,11 @@ each frame when that optional target is installed. Applications using the
 runtime APIs directly remain responsible for stepping it. Bodies can be nested
 under translated and rotated `Node3D` ancestors, but body and ancestor
 transforms must have unit scale and no shear. The Inspector does not yet expose
-material, collision layer/mask, or joints.
+joint settings. Friction, restitution, and 16-bit collision layer/mask values
+are authored in the Inspector and stored as `physics_friction`,
+`physics_restitution`, `physics_collision_layer`, and
+`physics_collision_mask` scene properties. Bullet uses its reciprocal group
+and mask filter: both bodies must permit the other's layer for contact.
 
 When the optional `Proteus::proteus-scene-gltf` target is built, its
 `SceneGltfRenderer` loads and caches a `MeshInstance3D`'s static glTF scene,

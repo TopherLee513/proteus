@@ -68,6 +68,8 @@ public:
     /** Set/get normalized bounce coefficient in [0, 1]. */
     bool set_restitution(Body3DHandle body, real_t restitution);
     bool get_restitution(Body3DHandle body, real_t& restitution) const;
+    /** Set Bullet collision group and mask (16-bit bitfields); defaults are 1/all. */
+    bool set_collision_filter(Body3DHandle body, uint16_t layer, uint16_t mask);
     bool get_angular_velocity(Body3DHandle body, Vector3& velocity) const;
     bool set_angular_velocity(Body3DHandle body, Vector3 velocity);
     /** Teleport a body while updating Bullet interpolation and broadphase state. */

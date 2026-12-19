@@ -15,6 +15,8 @@ struct PhysicsWorld3D::Impl {
         std::unique_ptr<btCollisionShape> shape;
         std::unique_ptr<btDefaultMotionState> motion;
         std::unique_ptr<btRigidBody> rigid;
+        int collision_group = 1;
+        int collision_mask = -1;
     };
 
     Impl(Vector3 gravity)
@@ -241,6 +243,21 @@ bool PhysicsWorld3D::get_restitution(Body3DHandle handle, real_t& restitution) c
     const auto found = impl_->bodies.find(handle);
     if (found == impl_->bodies.end()) return false;
     restitution = found->second.rigid->getRestitution();
+    return true;
+}
+
+bool PhysicsWorld3D::set_collision_filter(Body3DHandle handle, uint16_t layer,
+                                         uint16_t mask) {
+    if (!impl_ || layer == 0) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    auto& body = found->second;
+    impl_->world.removeRigidBody(body.rigid.get());
+    body.collision_group = static_cast<int>(layer);
+    body.collision_mask = static_cast<int>(mask);
+    impl_->world.addRigidBody(body.rigid.get(), body.collision_group,
+                             body.collision_mask);
+    body.rigid->activate(true);
     return true;
 }
 

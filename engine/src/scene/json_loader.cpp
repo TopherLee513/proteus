@@ -84,6 +84,20 @@ const std::string* property(const std::map<std::string, std::string>& properties
     return &found->second;
 }
 
+uint16_t property_bitfield(const std::map<std::string, std::string>& properties,
+                           const char* key, uint16_t fallback,
+                           bool allow_zero, const std::string& node_name) {
+    const auto* text = property(properties, key);
+    if (!text) return fallback;
+    float value[1]{};
+    parse_components(*text, value, 1, key, node_name);
+    if (value[0] < (allow_zero ? 0.0f : 1.0f) || value[0] > 65535.0f ||
+        std::floor(value[0]) != value[0])
+        throw std::runtime_error("Node '" + node_name + "' property '" + key +
+                                 "' must be a valid 16-bit bitfield");
+    return static_cast<uint16_t>(value[0]);
+}
+
 std::string resolve_resource(const std::string& resource_root, const std::string& relative,
                              const std::string& node_name, const char* property_name) {
     if (relative.empty()) return {};
@@ -210,8 +224,21 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
             float mass[1]{1.0f};
             if (const auto* value = property(node->properties, "physics_mass"))
                 parse_components(*value, mass, 1, "physics_mass", name);
+            float friction[1]{0.5f};
+            if (const auto* value = property(node->properties, "physics_friction"))
+                parse_components(*value, friction, 1, "physics_friction", name);
+            float restitution[1]{0.0f};
+            if (const auto* value = property(node->properties, "physics_restitution"))
+                parse_components(*value, restitution, 1, "physics_restitution", name);
+            if (friction[0] < 0.0f || restitution[0] < 0.0f || restitution[0] > 1.0f)
+                throw std::runtime_error("Node '" + name + "' has invalid physics material values");
+            const uint16_t collision_layer = property_bitfield(
+                node->properties, "physics_collision_layer", 1, false, name);
+            const uint16_t collision_mask = property_bitfield(
+                node->properties, "physics_collision_mask", 0xffff, true, name);
             auto& body = node3d->add_component<physics::PhysicsBody3DComponent>(
-                collider_shape, Vector3{dimensions[0], dimensions[1], dimensions[2]}, mass[0]);
+                collider_shape, Vector3{dimensions[0], dimensions[1], dimensions[2]}, mass[0],
+                friction[0], restitution[0], collision_layer, collision_mask);
             body.enabled = property_bool(node->properties, "physics_enabled", true, name);
         }
 #endif

@@ -78,5 +78,30 @@ int main() {
             "scaled rigid body hierarchy was silently accepted");
     require(error.find("unit-scale") != std::string::npos && scaled_physics.body_count() == 0,
             "scaled body rejection omitted its transform limitation");
+
+    const auto filtered_contact_count = [&](uint16_t layer_a, uint16_t mask_a,
+                                            uint16_t layer_b, uint16_t mask_b) {
+        auto filter_root = std::make_unique<proteus::Node>("FilterRoot");
+        auto static_node = std::make_unique<proteus::Node3D>("StaticBody");
+        static_node->add_component<proteus::physics::PhysicsBody3DComponent>(
+            proteus::physics::PhysicsBody3DComponent::Shape::Box,
+            proteus::Vector3{1, 1, 1}, 0, 0.5f, 0.0f, layer_a, mask_a);
+        filter_root->add_child(std::move(static_node));
+        auto dynamic_node = std::make_unique<proteus::Node3D>("DynamicBody");
+        dynamic_node->add_component<proteus::physics::PhysicsBody3DComponent>(
+            proteus::physics::PhysicsBody3DComponent::Shape::Box,
+            proteus::Vector3{0.5f, 0.5f, 0.5f}, 1, 0.5f, 0.0f, layer_b, mask_b);
+        filter_root->add_child(std::move(dynamic_node));
+        proteus::SceneTree filter_scene(std::move(filter_root));
+        proteus::physics::PhysicsScene3D filter_physics({0, 0, 0});
+        std::string filter_error;
+        require(filter_physics.step(filter_scene, 1.0f / 60.0f, filter_error),
+                "scene collision filter setup failed");
+        return filter_physics.world().contact_count();
+    };
+    require(filtered_contact_count(0x0002, 0x0002, 0x0001, 0xffff) == 0,
+            "scene bridge ignored a non-reciprocal collider filter");
+    require(filtered_contact_count(0x0002, 0x0001, 0x0001, 0x0002) > 0,
+            "scene bridge failed to apply reciprocal collider filters");
     return 0;
 }
