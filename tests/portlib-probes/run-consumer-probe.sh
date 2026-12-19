@@ -22,6 +22,16 @@ case "$mode" in
             -c "${repo_root}/tests/portlib-probes/box2d_consumer.cpp" -o "$object"
         "$compiler" -nostdlib -r "$object" "${prefix}/lib/libbox2d.a" -o "$linked"
         ;;
+    ppc-ode)
+        : "${DEVKITPRO:?Set DEVKITPRO to the devkitPro installation root}"
+        compiler="${DEVKITPRO}/devkitPPC/bin/powerpc-eabi-g++"
+        prefix="${DEVKITPRO}/portlibs/ppc"
+        object="${output_dir}/ode_consumer.o"
+        linked="${output_dir}/ode_consumer.linked.o"
+        "$compiler" -std=gnu++17 -O2 -I"${prefix}/include" \
+            -c "${repo_root}/tests/portlib-probes/ode_consumer.cpp" -o "$object"
+        "$compiler" -nostdlib -r "$object" "${prefix}/lib/libode.a" -o "$linked"
+        ;;
     switch-bullet)
         : "${DEVKITPRO:?Set DEVKITPRO to the devkitPro installation root}"
         compiler="${DEVKITPRO}/devkitA64/bin/aarch64-none-elf-g++"

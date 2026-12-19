@@ -6,7 +6,17 @@ Run from any working directory:
 
 ```sh
 DEVKITPRO=/opt/devkitpro tests/portlib-probes/run-consumer-probe.sh ppc-box2d
+DEVKITPRO=/opt/devkitpro tests/portlib-probes/run-consumer-probe.sh ppc-ode
 DEVKITPRO=/opt/devkitpro tests/portlib-probes/run-consumer-probe.sh switch-bullet
 ```
 
-An optional second argument chooses the output directory. The default is under `${TMPDIR:-/tmp}/proteus-portlib-probes/`. The PowerPC probe consumes the `ppc-box2d` package (Box2D 2.4.1) used by devkitPro's Wii/GameCube PowerPC toolchain. The Switch probe consumes `switch-bulletphysics` (Bullet 2.88) and its Dynamics, Collision, and LinearMath archives. Package availability can vary by local devkitPro installation.
+An optional second argument chooses the output directory. The default is under `${TMPDIR:-/tmp}/proteus-portlib-probes/`. The PowerPC probes consume `ppc-box2d` (Box2D 2.4.1) and `ppc-ode` (ODE 0.16.4) packages. The Switch probe consumes `switch-bulletphysics` (Bullet 2.88) and its Dynamics, Collision, and LinearMath archives. Package availability can vary by local devkitPro installation.
+
+`box2d-cmake-consumer/` independently checks an installed Box2D 2.4 package
+with `find_package` and links a small target executable. `bullet-cmake-consumer/`
+links the three built Bullet archives as a separate target executable; pass
+`PROTEUS_BULLET_SOURCE_DIR` and `PROTEUS_BULLET_LIBRARY_DIR` when configuring.
+For the current PS3 toolchain, add
+`-DCMAKE_CXX_FLAGS=-I<compat-dir>` where `compat-dir/memory.h` includes
+`<string.h>`. This workaround is not an installed package patch yet.
+These consumers do not run on the host or assert device runtime support.

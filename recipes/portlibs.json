@@ -5,7 +5,7 @@
       "id": "box2d",
       "name": "Box2D",
       "license": "MIT",
-      "summary": "Optional 2D rigid-body physics candidate. A C++17 consumer compiles and relocatably links against the installed devkitPro PowerPC Box2D 2.4.1 archive; upstream source rebuilds and runtime validation are still open.",
+      "summary": "Optional 2D rigid-body physics candidate. Box2D 2.4.1 source built and linked into Wii U and PS3 target consumer executables; hardware runtime validation remains open.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -33,6 +33,24 @@
           "path": "ppc-box2d",
           "revision": "2.4.1-2",
           "package": "ppc-box2d"
+        },
+        {
+          "platform": "wiiu",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "Erin Catto",
+          "url": "https://github.com/erincatto/box2d.git",
+          "revision": "9ebbbcd960ad424e03e5de6e66a40764c16f51bc",
+          "package": "proteus-box2d-2.4.1"
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "Erin Catto",
+          "url": "https://github.com/erincatto/box2d.git",
+          "revision": "9ebbbcd960ad424e03e5de6e66a40764c16f51bc",
+          "package": "proteus-box2d-2.4.1"
         }
       ]
     },
@@ -40,13 +58,13 @@
       "id": "bullet",
       "name": "Bullet Physics",
       "license": "Zlib",
-      "summary": "Optional 3D rigid-body/collision candidate. A headless C++17 consumer compiles and relocatably links against the installed devkitPro Switch Bullet 2.88 archives; upstream source rebuilds and runtime validation are still open.",
+      "summary": "Optional 3D rigid-body/collision candidate. Pinned 2.88 source built and linked CMake consumer executables for Wii U and PS3; PS3 requires a memory.h compatibility patch. The installed Switch portlib consumer probe passes.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
         "provider": "Bullet Physics",
         "url": "https://github.com/bulletphysics/bullet3.git",
-        "revision": "2.88"
+        "revision": "126b6762200b1a9ec8df39b8fd53cb2ad62fb146"
       },
       "ports": [
         {
@@ -58,6 +76,70 @@
           "path": "switch/bulletphysics",
           "revision": "2.88-3",
           "package": "switch-bulletphysics"
+        },
+        {
+          "platform": "wiiu",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "Bullet Physics",
+          "url": "https://github.com/bulletphysics/bullet3.git",
+          "revision": "126b6762200b1a9ec8df39b8fd53cb2ad62fb146",
+          "package": "proteus-bullet-2.88"
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "Bullet Physics",
+          "url": "https://github.com/bulletphysics/bullet3.git",
+          "revision": "126b6762200b1a9ec8df39b8fd53cb2ad62fb146",
+          "package": "proteus-bullet-2.88",
+          "compatibility": "PS3 profile currently requires an include shim mapping memory.h to string.h; convert to a reviewed recipe patch before publishing the port."
+        }
+      ]
+    },
+    {
+      "id": "ode",
+      "name": "Open Dynamics Engine",
+      "license": "BSD-3-Clause OR LGPL-2.1-or-later",
+      "summary": "Optional 3D rigid-body physics alternative. devkitPro ppc-ode 0.16.4-1 is installed in the shared PowerPC portlib prefix and an ODE consumer links to a Wii U executable; PS3 has no installed package.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "Open Dynamics Engine contributors",
+        "url": "https://github.com/odedevs/ode.git",
+        "revision": "0.16.4"
+      },
+      "ports": [
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/ode",
+          "revision": "0.16.4-1",
+          "package": "ppc-ode"
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/ode",
+          "revision": "0.16.4-1",
+          "package": "ppc-ode"
+        },
+        {
+          "platform": "wiiu",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "devkitPro",
+          "url": "https://github.com/devkitPro/pacman-packages.git",
+          "path": "ppc/ode",
+          "revision": "0.16.4-1",
+          "package": "ppc-ode"
         }
       ]
     },

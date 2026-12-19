@@ -1828,3 +1828,55 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   -DPROTEUS_ENGINE_ENABLE_GLTF=OFF`, and `cmake --fresh --preset android-arm64
   -DPROTEUS_ENGINE_ENABLE_GLTF=OFF`; builds used `ninja -C` on the generated
   binary directories. No tests in this section executed target code.
+
+## Physics port builds (2026-12-18)
+
+- Box2D source was fetched from upstream tag `v2.4.1`, commit
+  `9ebbbcd960ad424e03e5de6e66a40764c16f51bc`, into `/tmp` only. For both Wii U
+  and PS3, configured with the Proteus dispatcher and disabled upstream test,
+  testbed, and documentation targets:
+
+  ```sh
+  cmake -S /tmp/proteus-physics-sources/box2d \
+    -B /tmp/proteus-physics-builds/box2d-wiiu -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE=/home/topher/dev/git/proteus/cmake/toolchains/Proteus.cmake \
+    -DPROTEUS_PLATFORM=wiiu -DPROTEUS_SDK_ROOT=/opt/devkitpro \
+    -DPROTEUS_WORKSPACE=/tmp/proteus-physics-workspace \
+    -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+    -DBOX2D_BUILD_UNIT_TESTS=OFF -DBOX2D_BUILD_TESTBED=OFF -DBOX2D_BUILD_DOCS=OFF
+  cmake --build /tmp/proteus-physics-builds/box2d-wiiu --target box2d --parallel 2
+  cmake --install /tmp/proteus-physics-builds/box2d-wiiu \
+    --prefix /tmp/proteus-physics-builds/box2d-wiiu/install
+  ```
+
+  The same commands passed for PS3 after replacing `box2d-wiiu` with
+  `box2d-ps3`, `wiiu` with `ps3`, `/opt/devkitpro` with
+  `/home/topher/bin/ps3dev`, and `--parallel 2` with `--parallel 4`.
+  `tests/portlib-probes/box2d-cmake-consumer` then configured and linked against
+  each temporary install. The Wii U result is static ELF32 big-endian PowerPC;
+  PS3 is static ELF64 big-endian PPU. No hardware or emulator execution was
+  performed.
+- The shared devkitPro `portlibs/ppc` prefix contains `ppc-box2d` 2.4.1-2 and
+  `ppc-ode` 0.16.4-1; the Wii U toolchain reports this prefix in its search
+  roots. A CMake consumer linked ODE to a Wii U ELF. GCC 16 reports deprecated
+  arithmetic between enum types in ODE headers. No equivalent physics package
+  was found in the inspected PS3 `ppu`/`portlibs/ppu` prefixes.
+- Bullet 2.88 source at commit `126b6762200b1a9ec8df39b8fd53cb2ad62fb146`
+  configured for Wii U with Bullet 3, demos, extras, tests, Python, networking,
+  and graphical benchmarks disabled. `LinearMath`, `BulletCollision`, and
+  `BulletDynamics` static archives built. The `tests/portlib-probes/bullet-cmake-consumer`
+  CMake consumer linked a static ELF32 big-endian PowerPC executable. One
+  upstream warning remains: `MAX_ITERATIONS` is redefined in
+  `btContinuousConvexCollision.cpp`; no target execution was performed.
+- The same Bullet 2.88 profile configured for PS3. The initial source build
+  failed because Bullet includes `<memory.h>`, which the installed PS3 sysroot
+  does not provide. Reconfiguring with
+  `-DCMAKE_CXX_FLAGS=-I/tmp/proteus-physics-shims/ps3` where that directory
+  contains a `memory.h` that includes `<string.h>` allowed all 154 Ninja steps
+  to complete and produced the three static archives. The consumer needs the
+  same include flag; the first consumer attempt without it failed at
+  `btSerializer.h`, then the retry linked successfully to an ELF64 big-endian
+  PPU executable. This validates the toolchain and a temporary workaround,
+  not a distributable PS3 port recipe. PS3 SDK emits a CMake deprecation
+  warning for its vendor toolchain's `cmake_minimum_required(VERSION 2.8)`.
+  No target execution was performed.
