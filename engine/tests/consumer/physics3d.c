@@ -10,6 +10,7 @@ int main(void) {
     float friction = 0, restitution = 0;
     uint32_t contact_count = 0;
     ProteusPhysics3DContact contact;
+    ProteusPhysics3DRaycastHit ray_hit;
     if (proteus_physics3d_world_create(0, -9.8f, 0, &world) != PROTEUS_PHYSICS3D_OK)
         return 1;
     if (proteus_physics3d_create_box(world, 0, 1, 0, .5f, .5f, .5f, 1, &body) !=
@@ -43,6 +44,8 @@ int main(void) {
         PROTEUS_PHYSICS3D_OK) return 10;
     if (contact_count == 0 && proteus_physics3d_get_contact(world, 0, &contact) !=
         PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 11;
+    if (proteus_physics3d_raycast(world, 4, 5, 0, 4, -2, 0, &ray_hit) !=
+            PROTEUS_PHYSICS3D_OK || !ray_hit.hit || ray_hit.body != capsule) return 14;
     if (proteus_physics3d_body_count(world) != 3) return 12;
     proteus_physics3d_world_destroy(world);
     return 0;

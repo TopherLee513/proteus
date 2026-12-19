@@ -15,6 +15,7 @@ int main(void) {
     float friction = 0, restitution = 0;
     uint32_t contact_count = 99;
     ProteusPhysics3DContact contact;
+    ProteusPhysics3DRaycastHit ray_hit;
     float qx = 0, qy = 0, qz = 0, qw = 0;
     if (proteus_physics3d_api_version() != 1) return 1;
     if (proteus_physics3d_world_create(0, -9.8f, 0, &world) != PROTEUS_PHYSICS3D_OK)
@@ -29,6 +30,12 @@ int main(void) {
     if (proteus_physics3d_create_capsule(world, 4, 2, 0, 0.4f, 0, 1,
                                           &invalid_body) != PROTEUS_PHYSICS3D_INVALID_ARGUMENT ||
         invalid_body != 0) return 26;
+    if (proteus_physics3d_raycast(world, 4, 5, 0, 4, 0, 0, &ray_hit) !=
+            PROTEUS_PHYSICS3D_OK || !ray_hit.hit || ray_hit.body != capsule ||
+        proteus_physics3d_raycast(world, 10, 5, 0, 10, 0, 0, &ray_hit) !=
+            PROTEUS_PHYSICS3D_OK || ray_hit.hit || ray_hit.body != 0) return 28;
+    if (proteus_physics3d_raycast(world, 0, 0, 0, 0, 0, 0, &ray_hit) !=
+        PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 29;
     if (proteus_physics3d_create_sphere(world, 0, 0, 0, 0, 1, &invalid_body) !=
         PROTEUS_PHYSICS3D_INVALID_ARGUMENT || invalid_body != 0) return 12;
     if (proteus_physics3d_set_rotation(world, sphere, 0, 0, 2, 2) !=

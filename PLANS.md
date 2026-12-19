@@ -168,6 +168,13 @@ body destruction; an installed C-only consumer passes and updated C ABI
 consumers link across Android arm64, GameCube, Wii, Wii U, and PS3. Character
 controller behavior and target simulation remain open.
 
+The 3D physics interface now supports closest-hit ray segments with Proteus
+body handles, hit position, surface normal, and normalized segment fraction.
+Host checks cover capsule hits, valid misses, and invalid zero-length or
+non-finite endpoints. The installed C-only consumer passes, and C consumers
+link for Android arm64, GameCube, Wii, Wii U, and PS3. Scene selection and
+target runtime behavior remain unverified.
+
 The Box2D 2.4.1 Engine adapter and C consumer now also compile/link on Android
 arm64, GameCube, and Wii using its pinned source. These additions broaden the
 source-built physics matrix; the Android profile still lacks SDL2/media

@@ -302,6 +302,28 @@ bool PhysicsWorld3D::get_contact(uint32_t index, ContactPoint3D& contact) const 
     return impl_ && impl_->contact_at(index, contact);
 }
 
+bool PhysicsWorld3D::raycast(Vector3 start, Vector3 end, RaycastHit3D& result) const {
+    result = {};
+    if (!impl_ || !finite(start) || !finite(end)) return false;
+    const btVector3 from(start.x, start.y, start.z);
+    const btVector3 to(end.x, end.y, end.z);
+    if ((to - from).length2() <= SIMD_EPSILON * SIMD_EPSILON) return false;
+    btCollisionWorld::ClosestRayResultCallback callback(from, to);
+    impl_->world.rayTest(from, to, callback);
+    if (!callback.hasHit()) return true;
+    const auto* object = callback.m_collisionObject;
+    const Body3DHandle handle = impl_->handle_for(object);
+    if (!handle) return true;
+    result.hit = true;
+    result.body = handle;
+    result.position = {callback.m_hitPointWorld.x(), callback.m_hitPointWorld.y(),
+                       callback.m_hitPointWorld.z()};
+    result.normal = {callback.m_hitNormalWorld.x(), callback.m_hitNormalWorld.y(),
+                     callback.m_hitNormalWorld.z()};
+    result.fraction = callback.m_closestHitFraction;
+    return true;
+}
+
 } // namespace proteus::physics
 
 struct ProteusPhysics3DWorld {
@@ -497,6 +519,26 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_get_contact(
     contact_out->normal_z = contact.normal.z;
     contact_out->distance = contact.distance;
     contact_out->normal_impulse = contact.normal_impulse;
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_raycast(
+    const ProteusPhysics3DWorld *world,
+    float sx, float sy, float sz, float ex, float ey, float ez,
+    ProteusPhysics3DRaycastHit *hit_out) try {
+    if (!world || !hit_out) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::physics::RaycastHit3D hit{};
+    if (!world->world.raycast({sx, sy, sz}, {ex, ey, ez}, hit))
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    hit_out->hit = hit.hit ? 1u : 0u;
+    hit_out->body = hit.body;
+    hit_out->position_x = hit.position.x;
+    hit_out->position_y = hit.position.y;
+    hit_out->position_z = hit.position.z;
+    hit_out->normal_x = hit.normal.x;
+    hit_out->normal_y = hit.normal.y;
+    hit_out->normal_z = hit.normal.z;
+    hit_out->fraction = hit.fraction;
     return PROTEUS_PHYSICS3D_OK;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
 

@@ -22,6 +22,15 @@ typedef struct ProteusPhysics3DContact {
     float normal_impulse;
 } ProteusPhysics3DContact;
 
+/** Closest shape hit along a finite ray segment; hit is 0 or 1. */
+typedef struct ProteusPhysics3DRaycastHit {
+    uint32_t hit;
+    ProteusPhysics3DBody body;
+    float position_x, position_y, position_z;
+    float normal_x, normal_y, normal_z;
+    float fraction;
+} ProteusPhysics3DRaycastHit;
+
 typedef enum ProteusPhysics3DResult {
     PROTEUS_PHYSICS3D_OK = 0,
     PROTEUS_PHYSICS3D_INVALID_ARGUMENT = 1,
@@ -88,6 +97,12 @@ ProteusPhysics3DResult proteus_physics3d_get_contact_count(
 ProteusPhysics3DResult proteus_physics3d_get_contact(
     const ProteusPhysics3DWorld *world, uint32_t index,
     ProteusPhysics3DContact *contact_out);
+/** Cast a finite segment; valid misses return OK with hit=0. */
+ProteusPhysics3DResult proteus_physics3d_raycast(
+    const ProteusPhysics3DWorld *world,
+    float start_x, float start_y, float start_z,
+    float end_x, float end_y, float end_z,
+    ProteusPhysics3DRaycastHit *hit_out);
 ProteusPhysics3DResult proteus_physics3d_step(
     ProteusPhysics3DWorld *world, float delta_seconds,
     uint32_t max_substeps, float fixed_timestep);

@@ -28,6 +28,19 @@ int main() {
             world.create_capsule({}, 0.5f, 0.0f) == 0,
             "invalid capsule dimensions were accepted");
     require(world.body_count() == 4, "body count did not match created bodies");
+    proteus::physics::RaycastHit3D ray_hit{};
+    require(world.raycast({10.0f, 5.0f, 0.0f}, {10.0f, 0.0f, 0.0f}, ray_hit),
+            "valid capsule ray query was rejected");
+    require(ray_hit.hit && ray_hit.body == capsule && ray_hit.normal.y > 0.9f &&
+            ray_hit.fraction > 0.0f && ray_hit.fraction < 1.0f,
+            "ray query did not report the closest capsule hit");
+    require(world.raycast({100.0f, 5.0f, 0.0f}, {100.0f, 0.0f, 0.0f}, ray_hit) &&
+            !ray_hit.hit && ray_hit.body == 0,
+            "valid ray miss was not reported separately from invalid input");
+    require(!world.raycast({1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f}, ray_hit) &&
+            !world.raycast({0.0f, 0.0f, 0.0f},
+                {std::numeric_limits<float>::infinity(), 0.0f, 0.0f}, ray_hit),
+            "zero-length or non-finite ray was accepted");
     require(world.set_rotation(body, {0.0f, 0.0f, 2.0f, 2.0f}),
             "valid non-normalized quaternion was rejected");
     proteus::Quaternion rotation{};

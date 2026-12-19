@@ -22,10 +22,19 @@ struct ContactPoint3D {
     real_t normal_impulse = 0;
 };
 
+/** Closest shape hit along a finite ray segment. */
+struct RaycastHit3D {
+    bool hit = false;
+    Body3DHandle body = 0;
+    Vector3 position{};
+    Vector3 normal{};
+    real_t fraction = 1.0f;
+};
+
 /** Optional Bullet-backed 3D rigid-body world.
  *
  * Available when the Engine is configured with
- * `PROTEUS_ENGINE_ENABLE_BULLET=ON`. Shapes include boxes and spheres; body
+ * `PROTEUS_ENGINE_ENABLE_BULLET=ON`. Shapes include boxes, spheres, and capsules; body
  * handles are valid only for the world that created them. Bullet types are
  * intentionally absent from this public interface.
  */
@@ -66,6 +75,8 @@ public:
     /** Query current contacts from the most recently completed simulation step. */
     uint32_t contact_count() const;
     bool get_contact(uint32_t index, ContactPoint3D& contact) const;
+    /** Cast a segment; returns false for invalid endpoints, true for hit or miss. */
+    bool raycast(Vector3 start, Vector3 end, RaycastHit3D& result) const;
     /** Advance the simulation by a positive finite timestep. */
     bool step(real_t delta_seconds, uint32_t max_substeps = 1,
               real_t fixed_timestep = 1.0f / 60.0f);

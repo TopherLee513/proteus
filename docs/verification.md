@@ -2428,6 +2428,17 @@ expected AArch64 PIE, PPC ELF32, and PPU ELF64 outputs. No target binary was
 executed, so character-controller behavior and target physics remain
 unverified.
 
+## Bullet ray queries (2026-12-19)
+
+Added closest-hit segment raycasts to the Proteus C++ and C APIs. The result
+reports hit/miss, Proteus body handle, world position, surface normal, and
+normalized segment fraction. Non-finite and zero-length segments are rejected;
+a valid miss is a successful query with `hit=0`. Linux physics tests pass for
+capsule hits, misses, and invalid endpoints, the full Engine suite passes
+39/39 CTests, and the installed C-only consumer links and runs the raycast.
+Updated C ABI consumers compile and link for Android arm64, GameCube, Wii,
+Wii U, and PS3; the outputs were not run on target hardware or a device.
+
 ## Android target ImGui consumer (2026-12-19)
 
 - Built the optional `proteus-imgui-sdl2` Engine target from the pinned Dear
