@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <atomic>
+#include <chrono>
 #include <thread>
 
 namespace {
@@ -67,6 +68,11 @@ void require(bool condition, const char *message) {
 }
 
 int main() {
+    const auto sleep_start = std::chrono::steady_clock::now();
+    proteus_thread_sleep_ms(2);
+    require(std::chrono::steady_clock::now() - sleep_start >=
+                std::chrono::milliseconds(1),
+            "thread sleep returned before its requested delay");
     ProteusMutex *mutex = proteus_mutex_create();
     require(mutex != nullptr, "mutex creation failed");
     require(proteus_mutex_try_lock(mutex) == PROTEUS_SYNC_OK,

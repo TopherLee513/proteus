@@ -2046,17 +2046,17 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
 
 - Added `Proteus::proteus-threading-sdl2` with a C ABI for thread creation,
   join/detach, mutex lock/try-lock/unlock, condition-variable wait/signal/
-  broadcast, and error retrieval. Handle
+  broadcast, millisecond sleep, and error retrieval. Handle
   consumption and mutex destruction requirements are documented in
   `docs/engine/threading.md`.
 - Linux host concurrency tests passed, including a competing-thread busy
-  try-lock case, condition-variable predicate wait/signal, and 10,000
-  protected counter increments. The full configured Engine CTest suite passed
-  25/25 tests.
+  try-lock case, condition-variable predicate wait/signal, 2 ms sleep, and
+  10,000 protected counter increments. The full configured Engine CTest suite
+  passed 25/25 tests.
 - Installed the Engine and built/ran an independent C-only consumer linked to
   `Proteus::proteus-threading-sdl2`.
 - C ABI link probes built for Wii, GameCube, Wii U, and PS3. `file` identifies
   static ELF32 big-endian PowerPC outputs for Wii/GameCube/Wii U and static
   ELF64 big-endian PPU for PS3. None of the target executables was run.
-- The module does not yet provide sleep, condition variables, cancellation, or
-  runtime evidence on console hardware.
+- The module does not yet provide semaphores, cancellation, or runtime evidence
+  on console hardware.

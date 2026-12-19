@@ -16,6 +16,10 @@ struct ProteusCondition {
     SDL_cond *condition = nullptr;
 };
 
+extern "C" void proteus_thread_sleep_ms(uint32_t milliseconds) {
+    SDL_Delay(milliseconds);
+}
+
 extern "C" ProteusThread *proteus_thread_create(
     ProteusThreadFunction function, const char *name, void *userdata) {
     if (!function) {

@@ -2,7 +2,8 @@
 
 `Proteus::proteus-threading-sdl2` is an optional static library that exposes
 SDL2 thread and mutex primitives through a C ABI in
-`<proteus/threading.h>`. Build-only consumers do not need this target.
+`<proteus/threading.h>`. It also exposes millisecond thread sleep. Build-only
+consumers do not need this target.
 
 Threads receive a C callback and caller-owned userdata. The callback and
 userdata must remain valid until the callback returns. A created thread handle
@@ -19,7 +20,7 @@ before destroying it, and ensure no waiters or signalers remain before
 destroying a condition variable. SDL errors are available through
 `proteus_threading_error()`.
 
-This first slice does not provide sleep, semaphores, cancellation, thread
+This first slice does not provide semaphores, cancellation, thread
 priority/affinity, or a platform-independent error message lifetime. It has
 not been run on console hardware. Console SDKs may
 impose additional threading and lifecycle constraints that need device tests.

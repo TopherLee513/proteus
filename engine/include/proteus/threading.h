@@ -1,6 +1,8 @@
 #ifndef PROTEUS_THREADING_H
 #define PROTEUS_THREADING_H
 
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -16,6 +18,11 @@ typedef enum ProteusSyncResult {
     PROTEUS_SYNC_INVALID_ARGUMENT = 2,
     PROTEUS_SYNC_ERROR = 3
 } ProteusSyncResult;
+
+/** Suspend the calling thread for at least the requested number of
+ * milliseconds. A zero duration yields the thread when supported by SDL.
+ */
+void proteus_thread_sleep_ms(uint32_t milliseconds);
 
 /** Create an SDL-backed thread. The callback and userdata must remain valid
  * until the callback returns. A null name is allowed. Join or detach the
