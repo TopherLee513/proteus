@@ -15,6 +15,10 @@ endforeach()
 add_executable(proteus-bullet-consumer main.cpp)
 target_compile_features(proteus-bullet-consumer PRIVATE cxx_std_17)
 target_include_directories(proteus-bullet-consumer PRIVATE "${PROTEUS_BULLET_SOURCE_DIR}/src")
+if(PROTEUS_PLATFORM STREQUAL "ps3")
+  target_include_directories(proteus-bullet-consumer PRIVATE
+    "${CMAKE_CURRENT_LIST_DIR}/../../../engine/compat/ps3")
+endif()
 target_link_libraries(proteus-bullet-consumer PRIVATE
   "${PROTEUS_BULLET_LIBRARY_DIR}/libBulletDynamics.a"
   "${PROTEUS_BULLET_LIBRARY_DIR}/libBulletCollision.a"

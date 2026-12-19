@@ -37,7 +37,7 @@ archive, consumer link, or Proteus GX/GX2/RSX renderer. See
 | Android arm64 | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; their C consumers link as AArch64 PIEs using NDK r30. Bullet consumer covers spheres, transforms, velocity, materials, and contact-query APIs. APK packaging/device execution remain unverified. |
 | GameCube / Wii | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; C consumers link as static big-endian ELF32 PowerPC. Bullet consumer covers spheres, transforms, velocity, materials, and contact-query APIs. No hardware execution. |
 | Wii U | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPC executables. The Bullet consumer covers spheres, transforms, velocity, materials, and contact-query APIs; no target execution. |
-| PS3 | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPU executables. Bullet requires the temporary `memory.h` compatibility include documented in `docs/verification.md`. Its consumer covers spheres, transforms, velocity, materials, and contact-query APIs; no target execution. |
+| PS3 | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPU executables. Bullet's missing `memory.h` is supplied by the tracked, target-scoped `engine/compat/ps3/memory.h`. Its consumer covers spheres, transforms, velocity, materials, and contact-query APIs; no target execution. |
 | Other profiles | Prior standalone probes cover installed devkitPro Box2D/ODE PowerPC archives and Switch Bullet. The optional Proteus Bullet adapter has not been built for other targets. |
 
 The Bullet adapter currently exposes axis-aligned boxes, sphere colliders,

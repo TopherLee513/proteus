@@ -116,8 +116,8 @@ not a declaration that the whole toolchain or platform suite is complete.
 The optional Engine physics vertical slices now include Box2D-backed 2D and
 Bullet-backed 3D box and sphere bodies behind Proteus-owned C++ and stable C APIs. The
 Bullet path passes Linux simulation and installed C-consumer checks and
-compiles/links as Wii U and PS3 consumer executables; the PS3 compile uses a
-temporary compatibility include for Bullet's unavailable `memory.h`. No
+compiles/links as Wii U and PS3 consumer executables; PS3 now uses a tracked,
+target-scoped compatibility header for Bullet's unavailable `memory.h`. No
 physics target has been run on hardware, and scene serialization/component
 integration is still open. The native GX2 shader source contract and GLSL
 syntax/stage-link checks pass on the host; authentic CafeGLSL/GFD packaging is

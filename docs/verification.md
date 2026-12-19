@@ -2395,6 +2395,27 @@ successfully:
   is not yet tested. Collision callbacks, additional shapes, joints, scene
   serialization, and integration with scene nodes are not implemented.
 
+## Tracked PS3 Bullet compatibility include (2026-12-19)
+
+The earlier PS3 Bullet commands above used a temporary `/tmp` include path.
+That workaround is superseded by `engine/compat/ps3/memory.h`, which includes
+the PS3 SDK's `<string.h>` declarations for Bullet's legacy `<memory.h>`
+include. CMake adds that directory only to the three pinned Bullet targets,
+the Proteus Bullet adapter, and the independent Bullet consumer when
+`PROTEUS_PLATFORM=ps3`; upstream source remains untouched.
+
+- Reconfigured `build/engine/ps3` with `cmake -S engine -B build/engine/ps3
+  -DCMAKE_CXX_FLAGS=` and rebuilt `proteus_physics3d_bullet_c_test`. All 157
+  Bullet, Engine, and consumer compile/link steps passed with PS3Dev GCC/G++
+  7.2.0. `file` reports a statically linked ELF64 big-endian PPU executable.
+- Configured and built `tests/portlib-probes/bullet-cmake-consumer` with the
+  Proteus PS3 toolchain, `PROTEUS_PLATFORM=ps3`, and no CXX flags. It linked
+  against the just-built Bullet archives as a static ELF64 big-endian PPU
+  executable, proving the standalone consumer also gets the scoped include.
+- Neither executable was run on PS3 hardware. The vendor toolchain still emits
+  its CMake minimum-version deprecation warning, and Bullet retains its
+  `MAX_ITERATIONS` macro redefinition warning.
+
 ## Android target ImGui consumer (2026-12-19)
 
 - Built the optional `proteus-imgui-sdl2` Engine target from the pinned Dear

@@ -94,16 +94,18 @@ and Wii U/PS3 probe links pass. The devkitPro PowerPC prefix
 also contains Box2D 2.4.1 and ODE 0.16.4; an ODE consumer linked to a Wii U
 executable. Bullet 2.88 has a passing
 Switch portlib consumer link probe and source builds plus target executable
-links for Wii U and PS3. PS3 currently needs an uninstalled compatibility
-header mapping Bullet's `<memory.h>` include to `<string.h>`.
+links for Wii U and PS3. PS3 uses the tracked `engine/compat/ps3/memory.h`
+header, scoped to Bullet targets, to map the legacy `<memory.h>` spelling to
+the SDK's `<string.h>` declarations.
 The optional Engine Bullet adapter is enabled with
 `-DPROTEUS_ENGINE_ENABLE_BULLET=ON` and uses pinned commit
-`126b6762200b1a9ec8df39b8fd53cb2ad62fb146`. It currently wraps box-shaped
-rigid bodies, position and linear velocity behind Proteus-owned C++ and C
-interfaces. Linux simulation tests and an installed C-only consumer pass; the
-Wii U and PS3 Engine source builds and C consumer links pass. PS3 requires the
-temporary include shim described in `docs/verification.md`. These checks do
-not establish target runtime behavior or hardware support.
+`126b6762200b1a9ec8df39b8fd53cb2ad62fb146`. It wraps box and sphere bodies,
+transforms, linear/angular velocity, friction/restitution, contacts, and
+stepping behind Proteus-owned C++ and C interfaces. Linux simulation tests and
+an installed C-only consumer pass; Android arm64, GameCube, Wii, Wii U, and PS3
+Engine source builds and C consumer links pass. The PS3 build now uses the
+tracked include shim rather than an ad hoc compiler flag. These checks do not
+establish target runtime behavior or hardware support.
 The probes in `tests/portlib-probes/` also validate relocatable links against
 installed PowerPC Box2D/ODE and Switch Bullet archives. These results do not
 prove target runtime behavior or hardware support. Box2D is opt-in, and no

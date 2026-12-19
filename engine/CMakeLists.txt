@@ -174,6 +174,10 @@ if(PROTEUS_ENGINE_ENABLE_BULLET)
     set_target_properties(${_bullet_target} PROPERTIES
       INTERFACE_INCLUDE_DIRECTORIES
         "$<BUILD_INTERFACE:${proteus_bullet_SOURCE_DIR}/src>")
+    if(PROTEUS_PLATFORM STREQUAL "ps3")
+      target_include_directories(${_bullet_target} PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/compat/ps3")
+    endif()
     install(TARGETS ${_bullet_target} EXPORT ProteusEngineTargets
       ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
   endforeach()
@@ -186,6 +190,10 @@ if(PROTEUS_ENGINE_ENABLE_BULLET)
   target_compile_features(proteus-physics3d-bullet PUBLIC cxx_std_17)
   target_include_directories(proteus-physics3d-bullet PRIVATE
     "${proteus_bullet_SOURCE_DIR}/src")
+  if(PROTEUS_PLATFORM STREQUAL "ps3")
+    target_include_directories(proteus-physics3d-bullet PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/compat/ps3")
+  endif()
   target_link_libraries(proteus-physics3d-bullet PRIVATE
     BulletDynamics BulletCollision LinearMath)
   set(PROTEUS_ENGINE_HAS_BULLET ON)

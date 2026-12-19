@@ -16,7 +16,8 @@ An optional second argument chooses the output directory. The default is under `
 with `find_package` and links a small target executable. `bullet-cmake-consumer/`
 links the three built Bullet archives as a separate target executable; pass
 `PROTEUS_BULLET_SOURCE_DIR` and `PROTEUS_BULLET_LIBRARY_DIR` when configuring.
-For the current PS3 toolchain, add
-`-DCMAKE_CXX_FLAGS=-I<compat-dir>` where `compat-dir/memory.h` includes
-`<string.h>`. This workaround is not an installed package patch yet.
+For PS3, configure with `PROTEUS_PLATFORM=ps3`; the consumer automatically
+adds the tracked `engine/compat/ps3/memory.h` compatibility include, matching
+the Engine's Bullet recipe. This shim is scoped to Bullet targets and forwards
+the legacy include to the SDK's standard `<string.h>` declarations.
 These consumers do not run on the host or assert device runtime support.
