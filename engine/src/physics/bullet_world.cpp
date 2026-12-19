@@ -172,6 +172,16 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_set_linear_velocity(
         PROTEUS_PHYSICS3D_UNKNOWN_BODY;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
 
+extern "C" ProteusPhysics3DResult proteus_physics3d_get_linear_velocity(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float *vx, float *vy, float *vz) try {
+    if (!world || !body || !vx || !vy || !vz) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::Vector3 velocity{};
+    if (!world->world.get_linear_velocity(body, velocity)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+    *vx = velocity.x; *vy = velocity.y; *vz = velocity.z;
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
 extern "C" ProteusPhysics3DResult proteus_physics3d_get_position(
     const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
     float *x, float *y, float *z) try {

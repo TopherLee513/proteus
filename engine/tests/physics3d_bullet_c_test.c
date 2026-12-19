@@ -8,6 +8,7 @@ int main(void) {
     ProteusPhysics3DBody body = 0;
     ProteusPhysics3DBody invalid_body = 0;
     float x = 0, y = 0, z = 0;
+    float vx = 0, vy = 0, vz = 0;
     if (proteus_physics3d_api_version() != 1) return 1;
     if (proteus_physics3d_world_create(0, -9.8f, 0, &world) != PROTEUS_PHYSICS3D_OK)
         return 2;
@@ -18,6 +19,8 @@ int main(void) {
         invalid_body != 0) return 4;
     if (proteus_physics3d_set_linear_velocity(world, body, 0, -1, 0) !=
         PROTEUS_PHYSICS3D_OK) return 9;
+    if (proteus_physics3d_get_linear_velocity(world, body, &vx, &vy, &vz) !=
+        PROTEUS_PHYSICS3D_OK || vx != 0 || vy != -1 || vz != 0) return 10;
     if (proteus_physics3d_step(world, 1.0f / 30.0f, 1, 1.0f / 60.0f) !=
         PROTEUS_PHYSICS3D_OK) return 5;
     ProteusPhysics3DResult position_result =
@@ -30,6 +33,8 @@ int main(void) {
     }
     if (proteus_physics3d_destroy_body(world, body) != PROTEUS_PHYSICS3D_OK ||
         proteus_physics3d_get_position(world, body, &x, &y, &z) !=
+            PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
+        proteus_physics3d_get_linear_velocity(world, body, &vx, &vy, &vz) !=
             PROTEUS_PHYSICS3D_UNKNOWN_BODY) return 7;
     if (proteus_physics3d_body_count(world) != 0) return 8;
     proteus_physics3d_world_destroy(world);

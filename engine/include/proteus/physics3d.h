@@ -32,6 +32,9 @@ ProteusPhysics3DResult proteus_physics3d_destroy_body(
 ProteusPhysics3DResult proteus_physics3d_set_linear_velocity(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
     float velocity_x, float velocity_y, float velocity_z);
+ProteusPhysics3DResult proteus_physics3d_get_linear_velocity(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float *velocity_x_out, float *velocity_y_out, float *velocity_z_out);
 ProteusPhysics3DResult proteus_physics3d_get_position(
     const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
     float *x_out, float *y_out, float *z_out);
