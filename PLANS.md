@@ -136,8 +136,9 @@ The Bullet 3D adapter now creates dynamic or static spheres alongside boxes
 through both public APIs. The Bullet-enabled Engine suite passes 39/39 host
 tests, and updated C consumers compile/link for GameCube, Wii, Wii U, and PS3.
 An Android arm64 consumer also links against NDK r30 as an AArch64 PIE. These
-target ELFs remain compile/link evidence only; contacts, rotations, joints,
-APK/device validation, and scene-node ownership are still future work.
+target ELFs remain compile/link evidence only; collision events, joints,
+rotational collision validation, APK/device validation, and scene-node
+ownership are still future work.
 
 The Box2D 2.4.1 Engine adapter and C consumer now also compile/link on Android
 arm64, GameCube, and Wii using its pinned source. These additions broaden the

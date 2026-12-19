@@ -24,6 +24,18 @@ int main() {
     require(world.create_sphere({}, 0.0f) == 0,
             "zero sphere radius was accepted");
     require(world.body_count() == 3, "body count did not match created bodies");
+    require(world.set_rotation(body, {0.0f, 0.0f, 2.0f, 2.0f}),
+            "valid non-normalized quaternion was rejected");
+    proteus::Quaternion rotation{};
+    require(world.get_rotation(body, rotation), "body rotation lookup failed");
+    require(std::fabs(rotation.z - 0.70710678f) < 0.0001f &&
+            std::fabs(rotation.w - 0.70710678f) < 0.0001f,
+            "body rotation was not normalized");
+    require(!world.set_rotation(body, {0.0f, 0.0f, 0.0f, 0.0f}),
+            "zero quaternion was accepted");
+    require(!world.set_rotation(body,
+            {0.0f, 0.0f, std::numeric_limits<float>::infinity(), 1.0f}),
+            "non-finite quaternion was accepted");
     for (int i = 0; i < 120; ++i)
         require(world.step(1.0f / 60.0f), "fixed timestep was rejected");
     proteus::Vector3 position{};
@@ -40,6 +52,7 @@ int main() {
             "non-finite timestep was accepted");
     require(world.destroy_body(body), "body destruction failed");
     require(!world.get_position(body, position), "destroyed handle still resolved");
+    require(!world.get_rotation(body, rotation), "destroyed rotation handle still resolved");
     require(world.body_count() == 2, "destroyed body remains counted");
     require(world.destroy_body(sphere), "sphere destruction failed");
     require(world.body_count() == 1, "destroyed sphere remains counted");

@@ -10,6 +10,7 @@ int main(void) {
     ProteusPhysics3DBody invalid_body = 0;
     float x = 0, y = 0, z = 0;
     float vx = 0, vy = 0, vz = 0;
+    float qx = 0, qy = 0, qz = 0, qw = 0;
     if (proteus_physics3d_api_version() != 1) return 1;
     if (proteus_physics3d_world_create(0, -9.8f, 0, &world) != PROTEUS_PHYSICS3D_OK)
         return 2;
@@ -19,6 +20,15 @@ int main(void) {
         PROTEUS_PHYSICS3D_OK || !sphere) return 11;
     if (proteus_physics3d_create_sphere(world, 0, 0, 0, 0, 1, &invalid_body) !=
         PROTEUS_PHYSICS3D_INVALID_ARGUMENT || invalid_body != 0) return 12;
+    if (proteus_physics3d_set_rotation(world, sphere, 0, 0, 2, 2) !=
+        PROTEUS_PHYSICS3D_OK) return 14;
+    if (proteus_physics3d_get_rotation(world, sphere, &qx, &qy, &qz, &qw) !=
+        PROTEUS_PHYSICS3D_OK || fabsf(qz - 0.70710678f) > 0.0001f ||
+        fabsf(qw - 0.70710678f) > 0.0001f) return 15;
+    if (proteus_physics3d_set_rotation(world, sphere, 0, 0, 0, 0) !=
+        PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 16;
+    if (proteus_physics3d_set_rotation(world, sphere, 0, 0, INFINITY, 1) !=
+        PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 17;
     if (proteus_physics3d_create_box(world, 0, 0, 0, 1, 0, 1,
                                      1, &invalid_body) != PROTEUS_PHYSICS3D_INVALID_ARGUMENT ||
         invalid_body != 0) return 4;
@@ -40,6 +50,8 @@ int main(void) {
         proteus_physics3d_get_position(world, body, &x, &y, &z) !=
             PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
         proteus_physics3d_get_linear_velocity(world, body, &vx, &vy, &vz) !=
+            PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
+        proteus_physics3d_get_rotation(world, body, &qx, &qy, &qz, &qw) !=
             PROTEUS_PHYSICS3D_UNKNOWN_BODY) return 7;
     if (proteus_physics3d_body_count(world) != 1) return 8;
     if (proteus_physics3d_destroy_body(world, sphere) != PROTEUS_PHYSICS3D_OK ||

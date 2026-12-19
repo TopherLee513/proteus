@@ -67,7 +67,7 @@
       "id": "bullet",
       "name": "Bullet Physics",
       "license": "Zlib",
-      "summary": "Optional 3D rigid-body dependency with a Proteus-owned Bullet adapter for box and sphere bodies. Pinned 2.88 Engine source builds and C consumer executables link on Linux, Android arm64, GameCube, Wii, Wii U, and PS3; PS3 requires a temporary memory.h compatibility shim. The installed Switch portlib consumer probe also passes.",
+      "summary": "Optional 3D rigid-body dependency with a Proteus-owned Bullet adapter for box and sphere bodies, quaternion orientation, and basic stepping. Pinned 2.88 Engine source builds and C consumer executables link on Linux, Android arm64, GameCube, Wii, Wii U, and PS3; PS3 requires a temporary memory.h compatibility shim. The installed Switch portlib consumer probe also passes.",
       "upstream": {
         "role": "upstream",
         "kind": "git",

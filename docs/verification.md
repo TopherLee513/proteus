@@ -2293,8 +2293,9 @@ successfully:
   FetchContent uses the pinned revision under the Engine binary `_deps`.
 - The new `proteus::physics::PhysicsWorld3D` wraps Bullet with private
   implementation ownership, 64-bit Proteus body handles, axis-aligned box and
-  sphere bodies, linear velocity, current position, and bounded fixed-substep
-  stepping. The separate `Proteus::proteus-physics3d-bullet` target has a C++
+  sphere bodies, normalized quaternion orientation, linear velocity, current
+  position, and bounded fixed-substep stepping. The separate
+  `Proteus::proteus-physics3d-bullet` target has a C++
   API and stable C ABI; public headers contain no Bullet types.
 - Linux command: configure `engine` into `build/engine/bullet-linux` with
   `-DPROTEUS_ENGINE_ENABLE_BULLET=ON`
@@ -2337,12 +2338,24 @@ successfully:
   archives; `file` confirms static big-endian PPC ELF32 outputs. Wii U and PS3
   are also statically linked big-endian PPC ELF32 and PPU ELF64 outputs. None
   of these binaries was executed. The Android consumer described above also
-  remains unexecuted.
+  remains unexecuted. The quaternion C ABI was added afterward and all five
+  target consumers were rebuilt and linked successfully.
+- Added `set_rotation`/`get_rotation` to the Bullet C++ and C interfaces using
+  normalized `x,y,z,w` quaternions; setters update Bullet's rigid-body
+  transform, interpolation transform, motion state, broadphase AABB, and
+  activation. Linux tests cover non-normalized input, normalized round-trip,
+  zero/non-finite quaternion rejection, and stale handles. The installed
+  C-only consumer using the new API configured,
+  linked, and ran from `/tmp/proteus-bullet-rotation-install`. Android,
+  GameCube, Wii, Wii U, and PS3 C consumers all rebuilt and linked afterward.
+  `file` still identifies AArch64 PIE, PPC ELF32, and PPU ELF64 outputs as
+  expected; no target binary was run.
 - These builds validate source compilation and executable linking only.
   Physics runtime behavior, performance, memory use, and collision results
-  remain unverified on Android and console hardware. Collision callbacks, rotated
-  shapes, joints, scene serialization, and integration with scene nodes are
-  not implemented.
+  remain unverified on Android and console hardware. Linux tests validate
+  quaternion normalization and retrieval, but rotational collision behavior
+  is not yet tested. Collision callbacks, additional shapes, joints, scene
+  serialization, and integration with scene nodes are not implemented.
 
 ## Android target ImGui consumer (2026-12-19)
 

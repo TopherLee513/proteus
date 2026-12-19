@@ -33,6 +33,13 @@ ProteusPhysics3DResult proteus_physics3d_create_sphere(
     float position_z, float radius, float mass, ProteusPhysics3DBody *body_out);
 ProteusPhysics3DResult proteus_physics3d_destroy_body(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body);
+/** Set/get body orientation; quaternion order is x,y,z,w and is normalized. */
+ProteusPhysics3DResult proteus_physics3d_set_rotation(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float x, float y, float z, float w);
+ProteusPhysics3DResult proteus_physics3d_get_rotation(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float *x_out, float *y_out, float *z_out, float *w_out);
 ProteusPhysics3DResult proteus_physics3d_set_linear_velocity(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
     float velocity_x, float velocity_y, float velocity_z);

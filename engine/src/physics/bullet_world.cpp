@@ -60,6 +60,10 @@ namespace {
 bool finite(Vector3 value) {
     return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
 }
+bool finite(Quaternion value) {
+    return std::isfinite(value.x) && std::isfinite(value.y) &&
+           std::isfinite(value.z) && std::isfinite(value.w);
+}
 }
 
 PhysicsWorld3D::PhysicsWorld3D(Vector3 gravity) {
@@ -94,6 +98,41 @@ bool PhysicsWorld3D::destroy_body(Body3DHandle handle) {
     if (found == impl_->bodies.end()) return false;
     impl_->world.removeRigidBody(found->second.rigid.get());
     impl_->bodies.erase(found);
+    return true;
+}
+
+bool PhysicsWorld3D::set_rotation(Body3DHandle handle, Quaternion rotation) {
+    if (!impl_ || !finite(rotation)) return false;
+    const double norm = std::sqrt(static_cast<double>(rotation.x) * rotation.x +
+                                  static_cast<double>(rotation.y) * rotation.y +
+                                  static_cast<double>(rotation.z) * rotation.z +
+                                  static_cast<double>(rotation.w) * rotation.w);
+    if (!std::isfinite(norm) || norm <= 0.0) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+
+    const btQuaternion normalized(
+        static_cast<btScalar>(rotation.x / norm),
+        static_cast<btScalar>(rotation.y / norm),
+        static_cast<btScalar>(rotation.z / norm),
+        static_cast<btScalar>(rotation.w / norm));
+    auto& rigid = *found->second.rigid;
+    btTransform transform = rigid.getWorldTransform();
+    transform.setRotation(normalized);
+    rigid.setWorldTransform(transform);
+    rigid.setInterpolationWorldTransform(transform);
+    if (found->second.motion) found->second.motion->setWorldTransform(transform);
+    impl_->world.updateSingleAabb(&rigid);
+    rigid.activate(true);
+    return true;
+}
+
+bool PhysicsWorld3D::get_rotation(Body3DHandle handle, Quaternion& rotation) const {
+    if (!impl_) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    const btQuaternion value = found->second.rigid->getWorldTransform().getRotation();
+    rotation = {value.x(), value.y(), value.z(), value.w()};
     return true;
 }
 
@@ -188,6 +227,27 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_destroy_body(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body) try {
     if (!world || !body) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
     return world->world.destroy_body(body) ? PROTEUS_PHYSICS3D_OK : PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_set_rotation(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float x, float y, float z, float w) try {
+    if (!world || !body || !std::isfinite(x) || !std::isfinite(y) ||
+        !std::isfinite(z) || !std::isfinite(w) ||
+        (x == 0 && y == 0 && z == 0 && w == 0))
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    return world->world.set_rotation(body, {x, y, z, w}) ? PROTEUS_PHYSICS3D_OK :
+        PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_get_rotation(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float *x, float *y, float *z, float *w) try {
+    if (!world || !body || !x || !y || !z || !w) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::Quaternion rotation{};
+    if (!world->world.get_rotation(body, rotation)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+    *x = rotation.x; *y = rotation.y; *z = rotation.z; *w = rotation.w;
+    return PROTEUS_PHYSICS3D_OK;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
 
 extern "C" ProteusPhysics3DResult proteus_physics3d_set_linear_velocity(

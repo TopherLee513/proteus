@@ -33,6 +33,9 @@ public:
     Body3DHandle create_sphere(Vector3 position, real_t radius,
                               real_t mass = 1.0f);
     bool destroy_body(Body3DHandle body);
+    /** Set/get normalized quaternion orientation in x,y,z,w component order. */
+    bool set_rotation(Body3DHandle body, Quaternion rotation);
+    bool get_rotation(Body3DHandle body, Quaternion& rotation) const;
     bool set_linear_velocity(Body3DHandle body, Vector3 velocity);
     bool get_position(Body3DHandle body, Vector3& position) const;
     bool get_linear_velocity(Body3DHandle body, Vector3& velocity) const;

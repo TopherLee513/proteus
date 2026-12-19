@@ -4,15 +4,20 @@ int main(void) {
     ProteusPhysics3DWorld *world = 0;
     ProteusPhysics3DBody body = 0;
     ProteusPhysics3DBody sphere = 0;
+    float qx = 0, qy = 0, qz = 0, qw = 0;
     if (proteus_physics3d_world_create(0, -9.8f, 0, &world) != PROTEUS_PHYSICS3D_OK)
         return 1;
     if (proteus_physics3d_create_box(world, 0, 1, 0, .5f, .5f, .5f, 1, &body) !=
         PROTEUS_PHYSICS3D_OK) return 2;
     if (proteus_physics3d_create_sphere(world, 2, 1, 0, .5f, 1, &sphere) !=
         PROTEUS_PHYSICS3D_OK) return 3;
+    if (proteus_physics3d_set_rotation(world, body, 0, 0, 0.70710678f,
+                                       0.70710678f) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_get_rotation(world, body, &qx, &qy, &qz, &qw) !=
+            PROTEUS_PHYSICS3D_OK) return 4;
     if (proteus_physics3d_step(world, 1.0f / 60.0f, 1, 1.0f / 60.0f) !=
-        PROTEUS_PHYSICS3D_OK) return 4;
-    if (proteus_physics3d_body_count(world) != 2) return 5;
+        PROTEUS_PHYSICS3D_OK) return 5;
+    if (proteus_physics3d_body_count(world) != 2) return 6;
     proteus_physics3d_world_destroy(world);
     return 0;
 }
