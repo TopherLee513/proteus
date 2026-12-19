@@ -134,6 +134,6 @@ not validate dependency fetching or target runtime behavior through the GUI.
 
 The Bullet 3D adapter now creates dynamic or static spheres alongside boxes
 through both public APIs. The Bullet-enabled Engine suite passes 39/39 host
-tests, and updated C consumers compile/link for Wii U and PS3. These target
-ELFs remain compile/link evidence only; contacts, rotations, joints, and scene
-node ownership are still future work.
+tests, and updated C consumers compile/link for GameCube, Wii, Wii U, and PS3.
+These target ELFs remain compile/link evidence only; contacts, rotations,
+joints, and scene-node ownership are still future work.

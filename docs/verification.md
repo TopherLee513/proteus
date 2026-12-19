@@ -2308,9 +2308,11 @@ successfully:
   a zero radius. Both physics CTests pass. Installed the Engine to
   `/tmp/proteus-bullet-sphere-install`; the independent C-only consumer
   configured, linked, and ran against the installed package with both shapes.
-  Rebuilt the C consumer for Wii U
-  and PS3; `file` confirms statically linked big-endian PPC ELF32 and PPU
-  ELF64 outputs. These binaries were not executed.
+  Rebuilt the C consumer for GameCube, Wii, Wii U, and PS3. GameCube/Wii use
+  separate 158-step Engine configurations that compile all three Bullet source
+  archives; `file` confirms static big-endian PPC ELF32 outputs. Wii U and PS3
+  are also statically linked big-endian PPC ELF32 and PPU ELF64 outputs. None
+  of these binaries was executed.
 - These builds validate source compilation and executable linking only.
   Physics runtime behavior, performance, memory use, and collision results
   remain unverified on Wii U and PS3 hardware. Collision callbacks, rotated
