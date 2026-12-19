@@ -27,8 +27,9 @@ typedef struct ProteusGfxGx2RenderTarget ProteusGfxGx2RenderTarget;
  * offscreen color/depth targets. Zero disables the limit. A value below the
  * current allocation total returns INVALID_STATE. Shader code, display
  * buffers, allocator overhead, and SDK/runtime allocations are excluded.
- * GX2 mesh/target creation may allocate temporarily before their exact SDK
- * allocation size is checked against the budget.
+ * GX2 target sizes are checked before allocation. Mesh creation checks the
+ * vertex/index payload first; allocator alignment overhead is checked after
+ * the SDK reports the final GX2R sizes.
  */
 ProteusGfxGx2Result proteus_gfx_gx2_set_memory_budget(uint32_t budget_bytes);
 /** Read current and peak accounted bytes and the configured budget. */

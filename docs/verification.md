@@ -1237,7 +1237,8 @@ bytes. The trackers account for GX2R mesh allocations, RGBA8 texture surfaces,
 and color/depth render targets; the RSX tracker accounts for mesh payloads,
 aligned RGBA8 image payloads, and color/depth surfaces. Excluded: shader code,
 display buffers, SDK/runtime allocations, allocator metadata/alignment waste,
-and temporary allocations made before GX2 reports an exact mesh/target size.
+and temporary GX2R mesh alignment overhead before the SDK reports its exact
+size. GX2 target allocations are sized and checked before memory allocation.
 Thus this limits resources retained by these APIs; it is not a total GPU or
 system-memory cap. Budgets are capped at 4 GiB because the shared counter uses
 32-bit bytes, and setting a limit below current tracked use is rejected.
