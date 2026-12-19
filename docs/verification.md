@@ -2027,3 +2027,17 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   platform SDL2 port, producing static big-endian ELF32 PowerPC and ELF64 PPU
   executables. Neither was run. This does not verify target filesystem
   permissions, Android asset packaging, or hardware behavior.
+
+## Portable core clock and logging (2026-12-19)
+
+- Added `proteus_time_monotonic_ns()` using `std::chrono::steady_clock` and
+  `proteus_log_write()` with four validated severity levels and stderr output.
+  These APIs add no SDL dependency and are part of `Proteus::proteus-engine`.
+- Linux CTest checks monotonic nondecreasing samples and valid/invalid logging
+  inputs. Wii U and PS3 compile and link the same C ABI probe into static
+  big-endian PowerPC/PPU executables. Neither was run.
+- Reinstalled `Proteus::proteus-engine` to
+  `/tmp/proteus-core-services-install`; an independent C-only CMake consumer
+  called the clock and logger successfully.
+- Threads, synchronization, sleep, custom allocation, memory telemetry, and
+  log callbacks/filters remain unimplemented.
