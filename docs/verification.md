@@ -2457,11 +2457,10 @@ unverified.
   components, creates their bodies, syncs initial and simulated position and
   quaternion to `Node3D`, and destroys registrations when a component is
   disabled or removed from the scene.
-- Scene rigid bodies must not have a `Node3D` ancestor. This bridge currently
-  treats node transforms as world transforms; it returns an error for nested
-  spatial bodies instead of silently syncing the wrong coordinates. Collider
-  properties were connected to schema-v1 JSON and the Editor later in this
-  verification section.
+- The initial bridge treated supported rigid-body transforms as world
+  transforms; nested rigid transforms were added afterward and are recorded
+  below. Collider properties were connected to schema-v1 JSON and the Editor
+  later in this verification section.
 - Configured a separate Linux Engine build with Bullet 2.88 from
   `/tmp/proteus-physics-sources/bullet`, then built
   `proteus_physics3d_bullet_test`, `proteus_physics3d_bullet_c_test`, and
@@ -2469,6 +2468,15 @@ unverified.
   stable C ABI, and scene creation/rotation/position/removal behavior. The
   pinned Bullet source emitted its existing CMake policy/deprecation warnings
   and `MAX_ITERATIONS` macro redefinition warning.
+- Extended `Node3D::global_transform()` to compose spatial ancestors. The
+  Bullet scene bridge now converts simulated world poses back into node-local
+  coordinates for translated and rotated, unit-scale hierarchies. Its test
+  checks the composed initial pose, falling-body synchronization, and explicit
+  rejection of scaled transforms. The updated Linux Bullet suite passed
+  **38/38**. Wii U and PS3 recompiled and linked the scene adapter after this
+  change; Wii U also rebuilt the JsonCpp scene loader. These are compile/link
+  checks only. Non-uniform or uniform collider scaling and shear remain
+  unsupported.
 - The complete configured Bullet-enabled Linux Engine CTest suite passed
   **38/38**. After installation, the independent package consumer rebuilt
   against the final install and passed **1/1** CTest.

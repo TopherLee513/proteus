@@ -115,9 +115,10 @@ runtime JSON loader creates a `PhysicsBody3DComponent` from these properties;
 without Bullet it preserves them as ordinary strings and does not create a
 body. The generated SDL2 project template creates and steps `PhysicsScene3D`
 each frame when that optional target is installed. Applications using the
-runtime APIs directly remain responsible for stepping it. Body nodes must not
-have a `Node3D` ancestor. The Inspector does not yet expose material, collision
-layer/mask, or joints.
+runtime APIs directly remain responsible for stepping it. Bodies can be nested
+under translated and rotated `Node3D` ancestors, but body and ancestor
+transforms must have unit scale and no shear. The Inspector does not yet expose
+material, collision layer/mask, or joints.
 
 When the optional `Proteus::proteus-scene-gltf` target is built, its
 `SceneGltfRenderer` loads and caches a `MeshInstance3D`'s static glTF scene,

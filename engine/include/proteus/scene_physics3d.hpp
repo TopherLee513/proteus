@@ -43,9 +43,10 @@ private:
 };
 
 /** Drives Bullet bodies for components in a SceneTree and writes simulated
- * world poses back to root-level Node3D nodes. Node3D bodies must not have a
- * Node3D ancestor; hierarchical rigid-body transforms are not implemented.
- * Call step after game logic each frame. Removed/disabled components have
+ * world poses back to Node3D nodes, including nested nodes beneath rigid
+ * translation/rotation ancestors. Body and ancestor transforms must have unit
+ * scale and no shear; unsupported transforms return an error. Call step after
+ * game logic each frame. Removed/disabled components have
  * their bodies retired on the next successful step.
  */
 class PhysicsScene3D final {

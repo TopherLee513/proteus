@@ -73,10 +73,34 @@ void collect_body_nodes(Node& node, std::vector<BodyNode>& output) {
     for (const auto& child : node.children()) collect_body_nodes(*child, output);
 }
 
-bool has_spatial_ancestor(const Node3D& node) {
-    for (const Node* parent = node.parent(); parent; parent = parent->parent())
-        if (dynamic_cast<const Node3D*>(parent)) return true;
-    return false;
+bool is_unit_rotation(const Basis& basis) {
+    const Vector3 x = basis.rows[0], y = basis.rows[1], z = basis.rows[2];
+    constexpr real_t tolerance = 1.0e-3f;
+    return std::isfinite(x.x) && std::isfinite(x.y) && std::isfinite(x.z) &&
+        std::isfinite(y.x) && std::isfinite(y.y) && std::isfinite(y.z) &&
+        std::isfinite(z.x) && std::isfinite(z.y) && std::isfinite(z.z) &&
+        std::fabs(dot(x, x) - 1.0f) <= tolerance &&
+        std::fabs(dot(y, y) - 1.0f) <= tolerance &&
+        std::fabs(dot(z, z) - 1.0f) <= tolerance &&
+        std::fabs(dot(x, y)) <= tolerance && std::fabs(dot(x, z)) <= tolerance &&
+        std::fabs(dot(y, z)) <= tolerance &&
+        std::fabs(dot(x, cross(y, z)) - 1.0f) <= tolerance;
+}
+
+Vector3 inverse_rigid_vector(const Basis& basis, Vector3 vector) {
+    return {dot(basis.rows[0], vector), dot(basis.rows[1], vector),
+            dot(basis.rows[2], vector)};
+}
+
+Vector3 local_position_from_world(const Transform3D& parent, Vector3 world_position) {
+    return inverse_rigid_vector(parent.basis, world_position - parent.origin);
+}
+
+Basis local_basis_from_world(const Transform3D& parent, const Basis& world_basis) {
+    Basis local;
+    for (std::size_t axis = 0; axis < 3; ++axis)
+        local.rows[axis] = inverse_rigid_vector(parent.basis, world_basis.rows[axis]);
+    return local;
 }
 
 } // namespace
@@ -107,8 +131,10 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
     seen.reserve(active.size());
     for (const auto& entry : active) {
         const auto& component = *entry.component;
-        if (has_spatial_ancestor(*entry.node)) {
-            error = "Bullet rigid bodies currently require Node3D nodes without Node3D ancestors: " + entry.node->name;
+        const Transform3D parent_transform = entry.node->global_parent_transform();
+        if (!is_unit_rotation(parent_transform.basis) ||
+            !is_unit_rotation(entry.node->transform.basis)) {
+            error = "Bullet rigid bodies require unit-scale, non-sheared Node3D transforms: " + entry.node->name;
             return false;
         }
         if (!seen.insert(component.id()).second) {
@@ -155,8 +181,10 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
             error = "registered physics body became invalid";
             return false;
         }
-        entry.node->transform.origin = position;
-        entry.node->transform.basis = basis_from_quaternion(rotation);
+        const Transform3D parent_transform = entry.node->global_parent_transform();
+        entry.node->transform.origin = local_position_from_world(parent_transform, position);
+        entry.node->transform.basis = local_basis_from_world(
+            parent_transform, basis_from_quaternion(rotation));
     }
 
     for (auto it = impl_->registrations.begin(); it != impl_->registrations.end();) {

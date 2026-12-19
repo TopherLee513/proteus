@@ -99,6 +99,8 @@ public:
     using Node::Node;
     const char* class_name() const override { return "Node3D"; }
     Transform3D transform;
+    /** Compose transforms from Node3D ancestors, excluding this node. */
+    Transform3D global_parent_transform() const;
     /** Compose this local transform with every Node3D ancestor. */
     Transform3D global_transform() const;
 };

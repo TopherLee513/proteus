@@ -43,14 +43,40 @@ int main() {
     require(physics.body_count() == 0, "removed scene component left a stale physics body");
 
     auto nested_root = std::make_unique<proteus::Node3D>("SpatialRoot");
+    nested_root->transform.origin = {10.0f, 0.0f, 0.0f};
+    nested_root->transform.basis.rows[0] = {0.0f, 1.0f, 0.0f};
+    nested_root->transform.basis.rows[1] = {-1.0f, 0.0f, 0.0f};
     auto nested_body = std::make_unique<proteus::Node3D>("NestedBody");
+    nested_body->transform.origin = {2.0f, 0.0f, 0.0f};
     nested_body->add_component<proteus::physics::PhysicsBody3DComponent>();
-    nested_root->add_child(std::move(nested_body));
+    auto* nested_body_ptr = static_cast<proteus::Node3D*>(
+        nested_root->add_child(std::move(nested_body)));
     proteus::SceneTree nested_scene(std::move(nested_root));
-    require(!physics.step(nested_scene, 1.0f / 60.0f, error),
-            "hierarchical rigid body was accepted without local/world conversion");
-    require(error.find("Node3D ancestors") != std::string::npos,
-            "hierarchical body error did not explain the current limitation");
-    require(physics.body_count() == 0, "rejected hierarchy created a physics body");
+    const auto nested_world_before = nested_body_ptr->global_transform();
+    require(std::fabs(nested_world_before.origin.x - 10.0f) < 0.001f &&
+            std::fabs(nested_world_before.origin.y - 2.0f) < 0.001f,
+            "nested body initial world position was not composed correctly");
+    require(physics.step(nested_scene, 1.0f / 60.0f, error),
+            "nested rigid body under a rigid transform was rejected");
+    for (int i = 0; i < 30; ++i)
+        require(physics.step(nested_scene, 1.0f / 60.0f, error),
+                "nested rigid body physics step failed");
+    const auto nested_world_after = nested_body_ptr->global_transform();
+    require(std::fabs(nested_world_after.origin.x - 10.0f) < 0.001f &&
+            nested_world_after.origin.y < nested_world_before.origin.y - 0.1f &&
+            nested_body_ptr->transform.origin.x < 2.0f,
+            "nested body world pose did not synchronize back into parent-local coordinates");
+
+    auto scaled_root = std::make_unique<proteus::Node3D>("ScaledRoot");
+    scaled_root->transform.basis.rows[0] = {2.0f, 0.0f, 0.0f};
+    auto scaled_body = std::make_unique<proteus::Node3D>("ScaledBody");
+    scaled_body->add_component<proteus::physics::PhysicsBody3DComponent>();
+    scaled_root->add_child(std::move(scaled_body));
+    proteus::SceneTree scaled_scene(std::move(scaled_root));
+    proteus::physics::PhysicsScene3D scaled_physics;
+    require(!scaled_physics.step(scaled_scene, 1.0f / 60.0f, error),
+            "scaled rigid body hierarchy was silently accepted");
+    require(error.find("unit-scale") != std::string::npos && scaled_physics.body_count() == 0,
+            "scaled body rejection omitted its transform limitation");
     return 0;
 }
