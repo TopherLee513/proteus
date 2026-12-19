@@ -2977,13 +2977,15 @@ unverified.
   prefix; this is not a complete Engine or SDL application build. No Xbox
   binary was run. The installed NXDK itself was not changed. A clean SDL2
   source archive from local `XboxDev/nxdk-sdl` commit
-  `ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8` confirms version 2.0.9 and
-  includes native Xbox video/audio/joystick source. Its `Makefile.xbox` writes
-  `libSDL2.lib` directly into `$NXDK_DIR/lib`, so it was inspected but not
-  executed. A workspace CMake configure detects only Generic and enables dummy
-  drivers, so it is not an Xbox backend build. This source has no
-  `SDL_RenderGeometry`; a safe staged build wrapper and API patch series remain
-  work items.
+  `ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8` confirms version 2.0.9. Its
+  `Makefile.xbox` selects native Xbox audio/video/joystick/software-renderer
+  sources but writes the archive into `$NXDK_DIR/lib`. The tracked
+  `recipes/patches/nxdk-sdl2-workspace-output.patch` makes that destination
+  configurable. With `SDL2_OUTPUT_DIR` pointed into `build/port-probes/`, the
+  static archive compiled; an independent init/window/renderer/clear/present
+  consumer linked as PE32 using `nxdk-cc` and `nxdk-link`. The source does not
+  include `SDL_RenderGeometry`, and no Xbox binary was run. A separate CMake
+  configure selected Generic dummy drivers; it is not the Xbox backend path.
 - SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
   official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
   describes several community ports but does not list Wii, Wii U, or PS3 as

@@ -302,6 +302,17 @@
           "package": "wiiu-sdl2"
         },
         {
+          "platform": "xbox",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "XboxDev NXDK SDL2",
+          "url": "https://github.com/XboxDev/nxdk-sdl.git",
+          "revision": "ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8",
+          "package": "proteus-sdl2-nxdk-2.0.9",
+          "patches": ["recipes/patches/nxdk-sdl2-workspace-output.patch"],
+          "compatibility": "SDL 2.0.9 Xbox-specific sources build into a workspace archive using this patch, and an independent SDL init/window/renderer consumer links as PE32. SDL_RenderGeometry is absent; no Xbox binary was run."
+        },
+        {
           "platform": "android",
           "role": "recipe",
           "kind": "git",

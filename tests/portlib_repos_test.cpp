@@ -23,6 +23,7 @@ int main() {
     bool ogc_gamecube = false;
     bool ogc_wii = false;
     bool ps3_patch = false;
+    bool xbox_patch = false;
     bool wiiu = false;
     for (const auto& port : sdl->ports) {
         if (port.platform == "wiiu" && port.source.url.find("devkitPro/SDL.git") != std::string::npos && port.source.revision == "wiiu-sdl2-2.32") wiiu = true;
@@ -43,8 +44,15 @@ int main() {
                 port.source.compatibility.find("SDL_RenderGeometry") == std::string::npos) return 1;
             ps3_patch = true;
         }
+        if (port.platform == "xbox" && port.source.package == "proteus-sdl2-nxdk-2.0.9") {
+            if (port.source.revision != "ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8" ||
+                port.source.patches.size() != 1 ||
+                port.source.patches.front() != "recipes/patches/nxdk-sdl2-workspace-output.patch" ||
+                port.source.compatibility.find("SDL_RenderGeometry") == std::string::npos) return 1;
+            xbox_patch = true;
+        }
     }
-    if (!wiiu || !ogc_gamecube || !ogc_wii || !ps3_patch) {
+    if (!wiiu || !ogc_gamecube || !ogc_wii || !ps3_patch || !xbox_patch) {
         std::cerr << "SDL2 platform recipe missing\n";
         return 1;
     }

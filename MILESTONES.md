@@ -425,7 +425,8 @@ Host GUI uses SDL2 for windowing/input and official Dear ImGui backends. SDLRend
 - [x] Compile patched SDL2 2.32.10 static libraries for Wii and GameCube and link independent C consumers that call `SDL_RenderGeometry`; installed SDKs remain untouched and no target execution is claimed.
 - [x] Confirm the current PS3 SDK profile has SDL2 2.0.13 and the NXDK profile has SDL2 2.0.9; both predate `SDL_RenderGeometry` (upstream API floor 2.0.18).
 - [x] Pin the PS3 PSL1GHT SDL2 source commit, patch the outdated `rsxInit` call for current PS3DEV headers, build/install the static baseline in the workspace, and link an independent window/renderer consumer as PPU ELF. This validates SDL 2.0.13 only; no target execution or geometry API.
-- [ ] Pin the PS3 PSL1GHT and NXDK SDL2 source baselines, toolchain inputs, and hashes; build each baseline before applying API patches.
+- [x] Pin the NXDK SDL2 2.0.9 source commit; add a patch to redirect its Xbox makefile archive output into a workspace; build its native Xbox SDL source set and link an independent SDL window/renderer consumer as PE32 without modifying NXDK. No target execution or geometry API.
+- [x] Pin the PS3 PSL1GHT and NXDK SDL2 source baselines and record source revisions and relevant toolchains before API patches.
 - [ ] Add patch-series backports for `SDL_RenderGeometry` and native renderer queue support to PS3 and NXDK SDL2, then build each static library and link an independent C consumer.
 - [ ] Add conformance tests for textured/indexed triangle geometry, vertex colors, texture color/alpha modulation, blend modes, clipping, invalid inputs, and software fallback equivalence. Compare output pixels where a readback path exists.
 - [ ] Inventory optional SDL2_net, image, mixer, TTF, sensor, camera, and controller-output dependencies per SDK; register only source or SDK packages with verified provenance, license, and compile/link evidence.

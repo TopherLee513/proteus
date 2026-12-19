@@ -43,6 +43,18 @@ SDL initialization, window/renderer creation, clear, and present links as a
 64-bit big-endian PowerPC ELF with `--no-undefined`. No target binary was run.
 This compatibility patch does not yet update SDL2 or add `SDL_RenderGeometry`.
 
+### NXDK workspace output patch
+
+`nxdk-sdl2-workspace-output.patch` is based on `XboxDev/nxdk-sdl` commit
+`ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8` (SDL 2.0.9). It adds
+`SDL2_OUTPUT_DIR` to `Makefile.xbox`, defaulting to the existing
+`$NXDK_DIR/lib` behavior. For Proteus builds, set that variable to a staged
+workspace directory so compilation does not write into the SDK. The patch
+applies cleanly to the pinned makefile. Using it, the Xbox-specific SDL2 static
+archive compiled and an independent init/window/renderer/present consumer
+linked as PE32. No Xbox binary was run. SDL 2.0.9 does not provide
+`SDL_RenderGeometry`; the API backport and graphics validation remain open.
+
 ## SDL2 2.32.10: OGC (GameCube/Wii)
 
 `sdl2-2.32.10-ogc.patch` adds
