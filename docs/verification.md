@@ -1195,6 +1195,20 @@ selection with the caller.
   resource retirement are untested on PS3. No emulator or hardware run was
   performed.
 
+## GX2 immediate resource retirement (2026-12-19)
+
+GX2 mesh, owned texture, and offscreen target destruction now call
+`GX2DrawDone()` before releasing GPU-visible memory. The C API documents that
+these destroy calls can block; a deferred-release queue remains future work.
+This closes the immediate use-after-free window when a caller destroys a
+resource after submitting draws without first ending a render-target pass.
+
+- Rebuilt `proteus-gfx-gx2` in `build/engine/wiiu` with devkitPPC GCC 16.2.0.
+- Rebuilt `proteus_gx2_geometry_link_probe`; the Wii U ELF linked successfully.
+- This was compile/link verification only. No Wii U execution or display
+  validation was performed, and RSX destruction still requires callers to
+  keep resources alive until the associated GPU work completes.
+
 ## RSX render-target clear pass (2026-12-15)
 
 Added `proteus_gfx_rsx_render_target_begin_clear()` so a reused offscreen

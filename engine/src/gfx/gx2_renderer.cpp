@@ -353,6 +353,10 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_create_rgba8(
 
 extern "C" void proteus_gfx_gx2_texture_destroy(ProteusGfxGx2Texture *texture) {
     if (!texture || texture->borrowed_view) return;
+    // GX2 commands consume resources asynchronously. The C ABI exposes
+    // immediate destruction rather than deferred GPU handles, so drain the
+    // command queue before releasing memory that submitted draws may reference.
+    GX2DrawDone();
     if (texture->owns_image && texture->native.surface.image)
         MEMFreeToDefaultHeap(texture->native.surface.image);
     delete texture;
@@ -477,6 +481,9 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_render_target_create(
 
 extern "C" void proteus_gfx_gx2_render_target_destroy(ProteusGfxGx2RenderTarget *target) {
     if (!target || target == active_render_target) return;
+    // Keep the target's image/depth allocations alive until prior GPU work is
+    // finished, including draws submitted after the last explicit pass end.
+    GX2DrawDone();
     destroy_render_target_allocations(target);
     delete target;
 }
@@ -580,6 +587,8 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_mesh_create(
 
 extern "C" void proteus_gfx_gx2_mesh_destroy(ProteusGfxGx2Mesh *mesh) {
     if (!mesh) return;
+    // GX2R buffers may still be referenced by queued indexed draws.
+    GX2DrawDone();
     release_mesh_buffers(mesh);
     delete mesh;
 }

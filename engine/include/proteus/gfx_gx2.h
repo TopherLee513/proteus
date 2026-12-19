@@ -130,8 +130,9 @@ ProteusGfxGx2Result proteus_gfx_gx2_mesh_create(
     const uint32_t *indices, uint32_t index_count,
     ProteusGfxGx2Mesh **mesh_out);
 
-/** Release GX2R allocations owned by a mesh. Safe to call with NULL; destroy
- * meshes before shutting down the caller-owned GX2 allocator/runtime.
+/** Release GX2R allocations owned by a mesh. Safe to call with NULL; waits
+ * synchronously for queued draws. Destroy meshes before shutting down the
+ * caller-owned GX2 allocator/runtime.
  */
 void proteus_gfx_gx2_mesh_destroy(ProteusGfxGx2Mesh *mesh);
 
@@ -151,7 +152,9 @@ ProteusGfxGx2Result proteus_gfx_gx2_texture_create_rgba8(
     const uint8_t *pixels, uint32_t width, uint32_t height,
     uint32_t pitch_bytes, ProteusGfxGx2Texture **texture_out);
 
-/** Release the GX2 texture allocation. Complete GPU use before destroying it. */
+/** Release the GX2 texture allocation after synchronously waiting for queued
+ * draws. Borrowed render-target texture views are not destroyed independently.
+ */
 void proteus_gfx_gx2_texture_destroy(ProteusGfxGx2Texture *texture);
 
 /** Return the image allocation size used by a GX2 texture. */
@@ -165,6 +168,9 @@ ProteusGfxGx2Result proteus_gfx_gx2_texture_memory_bytes(
  */
 ProteusGfxGx2Result proteus_gfx_gx2_render_target_create(
     uint32_t width, uint32_t height, ProteusGfxGx2RenderTarget **target_out);
+/** Release target allocations after synchronously waiting for queued draws.
+ * Destroying the currently active target is ignored.
+ */
 void proteus_gfx_gx2_render_target_destroy(ProteusGfxGx2RenderTarget *target);
 /** Bind the target color/depth surfaces, set matching viewport/scissor, and
  * clear color plus depth. This changes global GX2 state. Offscreen passes
