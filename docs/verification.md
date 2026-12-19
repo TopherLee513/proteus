@@ -1880,3 +1880,27 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   not a distributable PS3 port recipe. PS3 SDK emits a CMake deprecation
   warning for its vendor toolchain's `cmake_minimum_required(VERSION 2.8)`.
   No target execution was performed.
+
+## OpenSceneGraph source probe (2026-12-18)
+
+- Fetched official upstream tag `OpenSceneGraph-3.6.5` to `/tmp` at commit
+  `a827840baf0786d72e11ac16d5338a4ee25779db`. No OSG files were added to the
+  Engine or vendored into Proteus.
+- Configured the Linux profile through the Proteus dispatcher with
+  applications, examples, plugins, docs, and GL/GLES options disabled. OSG's
+  `osg` target was selected with both OSG and OpenThreads static. CMake
+  generated successfully; initial configure took 458 seconds and reported
+  missing optional plugins/data dependencies (including Jasper, GDAL, GTA,
+  DCMTK, GStreamer, Poppler-glib, and GTK). The `None` windowing setting
+  produced an upstream “Windowing system not supported” status message while
+  still generating build files.
+- The source core build is in progress at `/tmp/proteus-osg-builds/linux` with Release ABI
+  settings and `-O0` compiler optimization for a compiler-compatibility probe.
+  GCC 13 has emitted legacy deprecated-copy and overloaded-virtual warnings.
+  It is not marked passed until `osg` and its static OpenThreads dependency
+  finish linking.
+- `tests/osg-probes/build-core.sh` now records the same bounded profile for
+  Linux, Android arm64, GameCube, Wii, Wii U, and PS3. No cross-target OSG
+  result is claimed yet. These profiles build core only; they do not validate
+  plugins, rendering, OSG consumer linkage, target execution, or GX/GX2/RSX
+  support.

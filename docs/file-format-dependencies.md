@@ -51,21 +51,38 @@ optional parsers must not break unrelated builds.
 
 ## OpenSceneGraph evaluation
 
-OpenSceneGraph is not being added to the Engine dependency graph. Its project
-site currently identifies OSG 3.6.5 as the stable release. The OpenMW fork is
-based on the OSG 3.6 branch and documents performance changes tuned especially
-for OpenMW animation; those changes are not a general Proteus renderer benefit.
-OSG's scene graph and plugin ecosystem are substantially broader than the
-current renderer facade, and the console targets need GX/GX2/RSX adapters rather
-than an OpenGL desktop context. No Wii U or PS3 OSG build has been attempted.
+OpenSceneGraph is not part of the Engine dependency graph. The upstream site
+currently identifies 3.6.5 as stable. The OpenMW fork is based on the OSG 3.6
+branch and describes animation-oriented changes specific to OpenMW; those
+changes are not evidence of a general Proteus renderer benefit. OSG's scene
+graph and plugin ecosystem are much broader than the current renderer facade,
+and its renderer is OpenGL-oriented. It does not provide Proteus GX, GX2, or RSX
+adapters.
 
-Revisit OSG only if a concrete need appears for its import or scene traversal
-features. Then first build a minimal, plugin-disabled host and console library
-using target sysroot dependencies, verify the license/notice set for the exact
-fork revision, and link a small independent consumer. Do not make OSG a runtime
-requirement or use the OpenMW fork as a substitute for Proteus's explicit
-graphics backends. Source references: [OSG release status](https://www.openscenegraph.com/)
-and [OpenMW's OSG fork rationale](https://github.com/OpenMW/osg).
+The pinned upstream 3.6.5 source was fetched at commit
+`a827840baf0786d72e11ac16d5338a4ee25779db`. The Linux Proteus CMake configure
+completed with applications, plugins, examples, docs, and GL/GLES profiles
+disabled. Configuration took about 7.5 minutes on this host and reported
+optional format/plugin dependencies absent; `OSG_WINDOWING_SYSTEM=None` also
+reported “Windowing system not supported” but still generated successfully.
+The source `osg` core target is being compiled as static code with OpenThreads
+static, using `-O0` for a compiler-compatibility probe. It has emitted many
+legacy deprecated-copy warnings under GCC 13; the result is not yet recorded
+as passed until the archive finishes.
+
+Use [`tests/osg-probes/build-core.sh`](../tests/osg-probes/build-core.sh) with
+`PROTEUS_OSG_SOURCE_DIR` to run the same core-only profile on Linux, Android,
+GameCube, Wii, Wii U, and PS3. A core build does not include osgDB plugins,
+applications, examples, a target windowing system, or a Proteus renderer
+bridge. A successful compile therefore proves only source/compiler
+compatibility. Require independent consumer links and tests for any portlib
+adoption. Do not use host OSG headers or libraries for a console cross-build.
+
+The system package `libopenscenegraph-dev` 3.6.5 is also installed on this
+Linux host; it is host-only package evidence. Source references:
+[OSG release status](https://www.openscenegraph.com/),
+[upstream CMake build notes](https://github.com/openscenegraph/OpenSceneGraph),
+and [OpenMW's OSG fork](https://github.com/OpenMW/osg).
 
 ## Per-platform feature decision
 

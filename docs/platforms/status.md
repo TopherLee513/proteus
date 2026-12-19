@@ -12,6 +12,15 @@
 | Android | NDK r25b and its CMake toolchain are present. A fresh configure using only `ANDROID_NDK_ROOT` resolved the NDK toolchain, selected Clang 14.0.6 for arm64-v8a / API 24, and compiled the Engine, scene, and NDK accelerometer/gyroscope adapter libraries. The manager's SDK discovery fixture also passes for `ANDROID_NDK_ROOT` and `ANDROID_NDK_HOME`. Separate earlier probes compiled scene JSON/JsonCpp 1.9.6. The testbed reads scene files through SDL_RWops for APK asset support and the Linux menu path passes; SDL2 and its Android project are not available in this workspace, so Android SDL-backed application/APK linking and execution remain unverified. Sensor delivery has not been tested on device or emulator. This host also lacks Gradle and Android SDK platform 35. |
 | Switch, 3DS, PSP, Vita, PS2, PS4, Dreamcast, Xbox 360, Windows | Experimental wrappers. Target compilation and linking are unverified in the publication audit. |
 
+## Optional OpenSceneGraph evaluation
+
+The upstream 3.6.5 checkout is pinned at
+`a827840baf0786d72e11ac16d5338a4ee25779db`. Linux CMake configuration passed
+for a static, plugin-disabled `osg` core profile; the Linux core compile is
+still in progress. No OSG cross-build result is recorded yet. The repeatable
+profile is documented in `tests/osg-probes/README.md`. A compile-only OSG core
+does not provide a GX/GX2/RSX renderer or establish runtime support.
+
 ## Engine preset and renderer probe update (2026-12-18)
 
 - Engine presets are in `engine/CMakePresets.json`, separate from root Manager
