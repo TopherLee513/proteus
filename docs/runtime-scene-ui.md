@@ -117,8 +117,11 @@ authors these fields, and generated SDL2 projects step this world when the
 optional target is installed. The bridge composes parent translation and
 rotation, and accepts positive non-uniform scale while the resulting axes stay
 orthogonal. Degenerate, mirrored, or sheared transforms are rejected. Direct
-consumers own the step schedule. Runtime and hardware support on consoles
-remains unverified.
+consumers own the step schedule. Runtime box resizing preserves the body and
+its velocity; the scene driver detects Node2D scale changes and replaces the
+fixture on the next physics step. Linux tests cover refreshed contact bounds.
+Android arm64, GameCube, Wii, Wii U, and PS3 C consumers link, and scene
+adapters compile; target behavior on consoles remains unverified.
 
 `Node3D` and `MeshInstance3D` Inspector properties also support an optional
 Bullet collider: `physics_shape` (`box`, `sphere`, or `capsule`),

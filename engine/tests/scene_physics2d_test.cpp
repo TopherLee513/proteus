@@ -45,6 +45,27 @@ int main() {
             physics.body_count() == 0,
             "removed Node2D left a stale Box2D body");
 
+    auto resize_root = std::make_unique<proteus::Node2D>("ResizeWorld");
+    auto resize_floor = std::make_unique<proteus::Node2D>("ResizeFloor");
+    resize_floor->position = {0, -1.0f};
+    resize_floor->add_component<proteus::physics::PhysicsBody2DComponent>(
+        proteus::Vector2{5, 0.5f}, false);
+    resize_root->add_child(std::move(resize_floor));
+    auto resize_body = std::make_unique<proteus::Node2D>("ResizeBody");
+    resize_body->add_component<proteus::physics::PhysicsBody2DComponent>(
+        proteus::Vector2{0.25f, 0.25f}, true);
+    auto* resize_body_ptr = resize_body.get();
+    resize_root->add_child(std::move(resize_body));
+    proteus::SceneTree resize_scene(std::move(resize_root));
+    proteus::physics::PhysicsScene2D resize_physics;
+    require(resize_physics.step(resize_scene, 1.0f / 60.0f, error) &&
+            resize_physics.world().contact_count() == 0,
+            "initial 2D scene collider unexpectedly overlapped the floor");
+    resize_body_ptr->scale = {1, 3};
+    require(resize_physics.step(resize_scene, 1.0f / 60.0f, error) &&
+            resize_physics.world().contact_count() > 0,
+            "Node2D scale edit did not resize the registered Box2D fixture");
+
     auto scaled_root = std::make_unique<proteus::Node2D>("ScaledWorld");
     scaled_root->scale = {2.0f, 1.0f};
     auto floor = std::make_unique<proteus::Node2D>("Floor");

@@ -32,6 +32,8 @@ public:
     Body2DHandle create_box(Vector2 position, Vector2 half_extents,
                             bool dynamic_body = true, real_t density = 1.0f,
                             real_t rotation = 0.0f);
+    /** Resize an existing box fixture without replacing its body or velocity. */
+    bool resize_box(Body2DHandle body, Vector2 half_extents);
     bool destroy_body(Body2DHandle body);
     bool set_linear_velocity(Body2DHandle body, Vector2 velocity);
     bool get_position(Body2DHandle body, Vector2& position) const;

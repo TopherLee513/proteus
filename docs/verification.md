@@ -2670,3 +2670,19 @@ unverified.
   The refreshed Bullet C ABI consumer linked for Android arm64, GameCube, Wii,
   Wii U, and PS3. Cross-builds establish compile/link only, never target
   behavior.
+
+## Box2D live fixture resizing (2026-12-19)
+
+- Added type-checked `PhysicsWorld2D::resize_box` and
+  `proteus_physics2d_resize_box`. The adapter creates a replacement fixture
+  before removing the previous one, retaining the same body, linear velocity,
+  density, friction, restitution, sensor flag, and collision filter.
+- `PhysicsScene2D` tracks effective scaled half-extents and resizes the fixture
+  on the next step after Node2D scale changes. Linux tests verify preserved
+  velocity, stale/invalid input handling, changed contact bounds, and the
+  scene-driven scale path.
+- Linux CTest cases `physics2d_box2d_world`, `physics2d_box2d_c_abi`, and
+  `physics2d_scene_sync` passed (3/3); the full Engine suite passed 38/38.
+  The Box2D adapter, scene adapter, and C
+  consumer compiled/linked for Android arm64, GameCube, Wii, Wii U, and PS3;
+  Wii also rebuilt `proteus-scene-json`. No target runtime was performed.

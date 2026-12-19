@@ -36,6 +36,10 @@ ProteusPhysics2DResult proteus_physics2d_create_box(
     ProteusPhysics2DWorld *world, float position_x, float position_y,
     float half_width, float half_height, int dynamic_body, float density,
     ProteusPhysics2DBody *body_out);
+/** Resize an existing box while preserving its body and linear velocity. */
+ProteusPhysics2DResult proteus_physics2d_resize_box(
+    ProteusPhysics2DWorld *world, ProteusPhysics2DBody body,
+    float half_width, float half_height);
 /** Destroy a body handle belonging to world. */
 ProteusPhysics2DResult proteus_physics2d_destroy_body(
     ProteusPhysics2DWorld *world, ProteusPhysics2DBody body);

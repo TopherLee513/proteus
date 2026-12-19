@@ -33,19 +33,20 @@ archive, consumer link, or Proteus GX/GX2/RSX renderer. See
 
 | Target | Current evidence |
 | --- | --- |
-| Linux | Box2D 2.4.1 and Bullet 2.88 simulation and C ABI tests pass. Bullet's C++/C APIs cover box/sphere/capsule bodies, live collider resizing, hinge joints, contacts, and ray queries. `PhysicsScene2D`/`PhysicsScene3D` map scene components, serialize physics properties, and synchronize transforms; scene hinges and live scale-driven 3D collider resizing are tested. |
-| Android arm64 | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; their C consumers link as AArch64 PIEs using NDK r30. The latest Bullet C consumer covers live box/sphere/capsule resizing; the 3D scene adapter compiles. APK packaging/device execution remain unverified. |
-| GameCube / Wii | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; C consumers link as static big-endian ELF32 PowerPC. The latest Bullet C consumer covers live box/sphere/capsule resizing; the scene adapter compiles on both, and Wii also builds scene JSON. No hardware execution. |
-| Wii U | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPC executables. The Bullet consumer covers boxes, spheres, capsules, live resize, and hinge preservation; the scene adapter with serialized body/joint components compiles and links. No target execution. |
-| PS3 | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPU executables. Bullet's missing `memory.h` is supplied by the tracked, target-scoped `engine/compat/ps3/memory.h`. Its consumer covers boxes, spheres, capsules, live resize, and hinge preservation; the scene adapter compiles and links. No target execution. |
+| Linux | Box2D 2.4.1 and Bullet 2.88 simulation and C ABI tests pass. Both world APIs support live collider resizing. `PhysicsScene2D`/`PhysicsScene3D` map scene components, serialize physics properties, and synchronize transforms; 2D/3D scale-driven resizing and scene hinges are tested. |
+| Android arm64 | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; their C consumers link as AArch64 PIEs using NDK r30. Latest Box2D and Bullet C consumers cover live resize; both physics scene adapters compile. APK packaging/device execution remain unverified. |
+| GameCube / Wii | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; C consumers link as static big-endian ELF32 PowerPC. Latest Box2D and Bullet C consumers cover live resize; both scene adapters compile, and Wii also builds scene JSON. No hardware execution. |
+| Wii U | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPC executables. Both C consumers cover live resize; 2D/3D scene adapters compile, and Wii U also builds the 3D scene JSON loader. No target execution. |
+| PS3 | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPU executables. Bullet's missing `memory.h` is supplied by the tracked, target-scoped `engine/compat/ps3/memory.h`. Both C consumers cover live resize; 2D/3D scene adapters compile. No target execution. |
 | Other profiles | Prior standalone probes cover installed devkitPro Box2D/ODE PowerPC archives and Switch Bullet. The optional Proteus Bullet adapter has not been built for other targets. |
 
 The optional Bullet adapter exposes boxes, spheres, Y-axis capsules, live
 shape resizing, hinge constraints, pose/velocity/material/filter controls,
 contact snapshots, raycasts, and stepping. The scene bridge connects 3D body
 and hinge components to those APIs, loads their properties from scene JSON,
-tracks Node3D scale edits, and synchronizes body poses. Box2D scene physics
-supports Node2D box colliders. Console build/link evidence does not establish
+tracks Node3D scale edits, and synchronizes body poses. Box2D's C++/C API
+supports live box-fixture resizing, and the scene bridge applies Node2D scale
+edits after registration. Console build/link evidence does not establish
 runtime behavior, performance, or memory usage on hardware.
 
 ## Engine preset and renderer probe update (2026-12-18)

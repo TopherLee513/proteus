@@ -36,8 +36,9 @@ private:
 
 /** Synchronizes Box2D boxes with Node2D positions and rotations. Positive
  * non-uniform scale is supported when the composed axes remain orthogonal;
- * degenerate, mirrored, and sheared transforms make step return false.
- * Removed or disabled components are retired on the next successful step.
+ * scale edits resize fixtures on the next step. Degenerate, mirrored, and
+ * sheared transforms make step return false. Removed or disabled components
+ * are retired on the next successful step.
  */
 class PhysicsScene2D final {
 public:

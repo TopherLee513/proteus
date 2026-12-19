@@ -23,6 +23,15 @@ int main() {
     require(floor != 0 && body != 0, "valid static/dynamic boxes were not created");
     require(world.create_box({0.0f, 0.0f}, {0.0f, 1.0f}) == 0,
             "zero half extent was accepted");
+    require(world.set_linear_velocity(body, {0.0f, 2.0f}) &&
+            world.resize_box(body, {0.75f, 0.75f}),
+            "valid live box resize was rejected");
+    proteus::Vector2 resized_velocity{};
+    require(world.get_linear_velocity(body, resized_velocity) &&
+            std::fabs(resized_velocity.y - 2.0f) < 0.0001f &&
+            !world.resize_box(body, {0.0f, 1.0f}) &&
+            !world.resize_box(99999, {1.0f, 1.0f}),
+            "resize changed body velocity or accepted invalid/stale dimensions");
     require(world.body_count() == 2, "body count did not match created bodies");
 
     for (int i = 0; i < 120; ++i)
@@ -40,6 +49,15 @@ int main() {
     require(world.destroy_body(body), "body destruction failed");
     require(!world.get_position(body, position), "destroyed handle still resolved");
     require(world.body_count() == 1, "destroyed body remains counted");
+
+    proteus::physics::PhysicsWorld2D resize_world({0, 0});
+    const auto resize_floor = resize_world.create_box({0, 0}, {0.25f, 0.25f}, false);
+    const auto resize_contact_body = resize_world.create_box({1.0f, 0}, {0.25f, 0.25f});
+    require(resize_floor && resize_contact_body && resize_world.step(1.0f / 60.0f) &&
+            resize_world.contact_count() == 0 &&
+            resize_world.resize_box(resize_floor, {0.75f, 0.25f}) &&
+            resize_world.step(1.0f / 60.0f) && resize_world.contact_count() > 0,
+            "live fixture resize did not update Box2D contact bounds");
 
     proteus::physics::PhysicsWorld2D invalid_gravity(
         {std::numeric_limits<float>::infinity(), 0.0f});

@@ -14,6 +14,12 @@ int main(void) {
         return 2;
     if (proteus_physics2d_create_box(world, 0.0f, 2.0f, 0.5f, 0.5f, 1, 1.0f, &body) !=
         PROTEUS_PHYSICS2D_OK || body == 0) return 3;
+    if (proteus_physics2d_resize_box(world, body, 0.75f, 0.25f) !=
+            PROTEUS_PHYSICS2D_OK ||
+        proteus_physics2d_resize_box(world, body, 0.0f, 1.0f) !=
+            PROTEUS_PHYSICS2D_INVALID_ARGUMENT ||
+        proteus_physics2d_resize_box(world, 999999, 1.0f, 1.0f) !=
+            PROTEUS_PHYSICS2D_UNKNOWN_BODY) return 9;
     if (proteus_physics2d_create_box(world, 0.0f, 0.0f, 0.0f, 1.0f, 1, 1.0f, &invalid_body) !=
         PROTEUS_PHYSICS2D_INVALID_ARGUMENT) return 4;
     if (proteus_physics2d_step(world, 1.0f / 60.0f, 8, 3) != PROTEUS_PHYSICS2D_OK)

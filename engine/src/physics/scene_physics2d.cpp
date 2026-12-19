@@ -63,7 +63,7 @@ Vector2 local_position(const Transform2D& parent, Vector2 world_position) {
 } // namespace
 
 struct PhysicsScene2D::Impl {
-    struct Registration { Body2DHandle body = 0; };
+    struct Registration { Body2DHandle body = 0; Vector2 half_extents{}; };
     explicit Impl(Vector2 gravity) : physics_world(gravity) {}
     PhysicsWorld2D physics_world;
     std::unordered_map<uint64_t, Registration> registrations;
@@ -102,22 +102,32 @@ bool PhysicsScene2D::step(SceneTree& scene, real_t delta_seconds, std::string& e
             error = "duplicate PhysicsBody2DComponent identity";
             return false;
         }
+        const Vector2 collider_half_extents{
+            component.half_extents().x * world_scale.x,
+            component.half_extents().y * world_scale.y};
         auto found = impl_->registrations.find(component.id());
-        if (found != impl_->registrations.end()) continue;
-        const real_t world_rotation = std::atan2(local.x.y, local.x.x);
-        const auto handle = impl_->physics_world.create_box(
-            local.origin,
-            {component.half_extents().x * world_scale.x,
-             component.half_extents().y * world_scale.y}, component.dynamic_body(),
-            component.density(), world_rotation);
-        if (!handle) {
-            error = "invalid Box2D collider dimensions or density for node: " + entry.node->name;
-            return false;
+        if (found == impl_->registrations.end()) {
+            const real_t world_rotation = std::atan2(local.x.y, local.x.x);
+            const auto handle = impl_->physics_world.create_box(
+                local.origin, collider_half_extents, component.dynamic_body(),
+                component.density(), world_rotation);
+            if (!handle) {
+                error = "invalid Box2D collider dimensions or density for node: " + entry.node->name;
+                return false;
+            }
+            PendingBody pending{impl_->physics_world, handle};
+            found = impl_->registrations.emplace(component.id(),
+                Impl::Registration{handle, collider_half_extents}).first;
+            pending.handle = 0;
+        } else if (found->second.half_extents.x != collider_half_extents.x ||
+                   found->second.half_extents.y != collider_half_extents.y) {
+            if (!impl_->physics_world.resize_box(found->second.body,
+                                                  collider_half_extents)) {
+                error = "failed to resize Box2D collider for node: " + entry.node->name;
+                return false;
+            }
+            found->second.half_extents = collider_half_extents;
         }
-        PendingBody pending{impl_->physics_world, handle};
-        found = impl_->registrations.emplace(
-            component.id(), Impl::Registration{handle}).first;
-        pending.handle = 0;
     }
 
     if (!impl_->physics_world.step(delta_seconds, velocity_iterations, position_iterations)) {

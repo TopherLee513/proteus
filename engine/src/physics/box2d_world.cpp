@@ -13,8 +13,9 @@ namespace proteus::physics {
 struct PhysicsWorld2D::Impl {
     explicit Impl(Vector2 gravity) : world(b2Vec2(gravity.x, gravity.y)) {}
 
+    struct Body { b2Body* value = nullptr; };
     b2World world;
-    std::unordered_map<Body2DHandle, b2Body*> bodies;
+    std::unordered_map<Body2DHandle, Body> bodies;
     Body2DHandle next_handle = 1;
 };
 
@@ -62,7 +63,7 @@ Body2DHandle PhysicsWorld2D::create_box(Vector2 position, Vector2 half_extents,
 
     const Body2DHandle handle = impl_->next_handle++;
     try {
-        impl_->bodies.emplace(handle, body);
+        impl_->bodies.emplace(handle, Impl::Body{body});
     } catch (...) {
         impl_->world.DestroyBody(body);
         throw;
@@ -70,11 +71,36 @@ Body2DHandle PhysicsWorld2D::create_box(Vector2 position, Vector2 half_extents,
     return handle;
 }
 
+bool PhysicsWorld2D::resize_box(Body2DHandle handle, Vector2 half_extents) {
+    if (!impl_ || !finite(half_extents) || half_extents.x <= 0 || half_extents.y <= 0)
+        return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end() || !found->second.value) return false;
+    b2Body* body = found->second.value;
+    b2Fixture* previous = body->GetFixtureList();
+    if (!previous || previous->GetNext()) return false;
+
+    b2PolygonShape shape;
+    shape.SetAsBox(half_extents.x, half_extents.y);
+    b2FixtureDef definition;
+    definition.shape = &shape;
+    definition.density = previous->GetDensity();
+    definition.friction = previous->GetFriction();
+    definition.restitution = previous->GetRestitution();
+    definition.isSensor = previous->IsSensor();
+    definition.filter = previous->GetFilterData();
+    b2Fixture* replacement = body->CreateFixture(&definition);
+    if (!replacement) return false;
+    body->DestroyFixture(previous);
+    body->SetAwake(true);
+    return true;
+}
+
 bool PhysicsWorld2D::destroy_body(Body2DHandle handle) {
     if (!impl_) return false;
     const auto found = impl_->bodies.find(handle);
     if (found == impl_->bodies.end()) return false;
-    impl_->world.DestroyBody(found->second);
+    impl_->world.DestroyBody(found->second.value);
     impl_->bodies.erase(found);
     return true;
 }
@@ -83,7 +109,7 @@ bool PhysicsWorld2D::set_linear_velocity(Body2DHandle handle, Vector2 velocity) 
     if (!impl_ || !finite(velocity)) return false;
     const auto found = impl_->bodies.find(handle);
     if (found == impl_->bodies.end()) return false;
-    found->second->SetLinearVelocity(b2Vec2(velocity.x, velocity.y));
+    found->second.value->SetLinearVelocity(b2Vec2(velocity.x, velocity.y));
     return true;
 }
 
@@ -91,7 +117,7 @@ bool PhysicsWorld2D::get_position(Body2DHandle handle, Vector2& position) const 
     if (!impl_) return false;
     const auto found = impl_->bodies.find(handle);
     if (found == impl_->bodies.end()) return false;
-    const b2Vec2 value = found->second->GetPosition();
+    const b2Vec2 value = found->second.value->GetPosition();
     position = {value.x, value.y};
     return true;
 }
@@ -100,7 +126,7 @@ bool PhysicsWorld2D::get_rotation(Body2DHandle handle, real_t& rotation) const {
     if (!impl_) return false;
     const auto found = impl_->bodies.find(handle);
     if (found == impl_->bodies.end()) return false;
-    rotation = found->second->GetAngle();
+    rotation = found->second.value->GetAngle();
     return true;
 }
 
@@ -108,7 +134,7 @@ bool PhysicsWorld2D::get_linear_velocity(Body2DHandle handle, Vector2& velocity)
     if (!impl_) return false;
     const auto found = impl_->bodies.find(handle);
     if (found == impl_->bodies.end()) return false;
-    const b2Vec2 value = found->second->GetLinearVelocity();
+    const b2Vec2 value = found->second.value->GetLinearVelocity();
     velocity = {value.x, value.y};
     return true;
 }
@@ -180,6 +206,18 @@ extern "C" ProteusPhysics2DResult proteus_physics2d_create_box(
     if (handle == 0) return PROTEUS_PHYSICS2D_RESOURCE_ERROR;
     *body_out = handle;
     return PROTEUS_PHYSICS2D_OK;
+} catch (...) { return PROTEUS_PHYSICS2D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics2DResult proteus_physics2d_resize_box(
+    ProteusPhysics2DWorld *world, ProteusPhysics2DBody body,
+    float half_width, float half_height) try {
+    if (!world || !body || !std::isfinite(half_width) ||
+        !std::isfinite(half_height) || half_width <= 0 || half_height <= 0)
+        return PROTEUS_PHYSICS2D_INVALID_ARGUMENT;
+    proteus::Vector2 position;
+    if (!world->world.get_position(body, position)) return PROTEUS_PHYSICS2D_UNKNOWN_BODY;
+    return world->world.resize_box(body, {half_width, half_height}) ?
+        PROTEUS_PHYSICS2D_OK : PROTEUS_PHYSICS2D_INVALID_ARGUMENT;
 } catch (...) { return PROTEUS_PHYSICS2D_RESOURCE_ERROR; }
 
 extern "C" ProteusPhysics2DResult proteus_physics2d_destroy_body(
