@@ -57,13 +57,12 @@ surface before RSX presents it. The library rebuilds cleanly with `make -j1`,
 and independent flat and textured consumers link as big-endian PPU ELFs with
 `--no-undefined`. This proves the callback code compiles and links, not that
 pixel output is correct on target. No PS3 binary was run, and the
-SDK-installed SDL 2.0.13 is untouched. The PSL1GHT command loop applies
-`SDL_RENDERCMD_SETVIEWPORT` and `SDL_RENDERCMD_SETCLIPRECT` to the framebuffer
-surface, so the software rasterizer receives the active clip bounds. An
-independent consumer using `SDL_RenderSetClipRect`, `SDL_RenderGeometry`, and
-clip reset compiles and links as a PPU ELF. No PS3 binary was run, so clip
-pixels, blending, and textured output still need checking on emulator or
-hardware.
+SDK-installed SDL 2.0.13 is untouched. The PSL1GHT renderer retains viewport
+state across separately flushed SDL command queues, then applies
+`SDL_RENDERCMD_SETCLIPRECT` to the framebuffer surface. An independent consumer
+using clip set, geometry, and clip reset compiles and links as a PPU ELF. No
+PS3 binary was run, so pixel-level clipping, blending, and textured output
+still need checking on emulator or hardware.
 
 ### Xbox SDL 2.0.18 port attempt
 
@@ -90,11 +89,13 @@ configuration disables SDL's dynamic API, so the backported symbols are
 directly linked from the static archive.
 
 The patched SDL2 source set compiles with NXDK and creates an isolated
-`libSDL2.lib`. A separate sample invoking both flat and textured geometry
-functions compiles and links with NXDK LLD 18.1.3 as PE32. The SDK install is
-untouched and the executable was not run. The geometry copy is still
-experimental: pixel output, blending, clipping, and Xbox framebuffer behavior
-need emulator or hardware checks.
+`libSDL2.lib`. The software renderer retains viewport state across SDL's
+separately flushed viewport and clip calls. A host-side dummy-video pixel test
+using the same patched software renderer passes flat and textured clipped
+geometry and clip reset. The updated Xbox archive and an independent geometry
+consumer relink as PE32 with NXDK LLD 18.1.3. This host pixel test does not
+exercise the NXDK display driver; Xbox framebuffer output, blending, and
+runtime still need emulator or hardware checks. The SDK install is untouched.
 
 ### PS3 first compatibility patch
 

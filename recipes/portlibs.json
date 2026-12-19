@@ -322,7 +322,7 @@
           "revision": "ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8",
           "package": "proteus-sdl2-nxdk-2.0.9",
           "patches": ["recipes/patches/nxdk-sdl2-workspace-output.patch", "recipes/patches/nxdk-sdl2-geometry-backport.patch"],
-          "compatibility": "Pinned SDL 2.0.9 Xbox sources with the workspace-output and geometry-backport patches build into an isolated archive. Flat and textured SDL_RenderGeometry consumer compiles/links as PE32. Runtime pixels and execution are unverified; the upstream 2.0.18 attempt did not build."
+          "compatibility": "Pinned SDL 2.0.9 Xbox sources with workspace-output and geometry-backport patches build into an isolated archive. Flat/textured geometry plus the retained viewport/clip state compile for NXDK and an independent consumer relinks as PE32. A host dummy-video test passes flat/textured software-raster clipping and clip reset; Xbox driver pixels and execution remain unverified. The upstream 2.0.18 attempt did not build."
         },
         {
           "platform": "android",

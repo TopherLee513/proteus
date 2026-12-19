@@ -2981,10 +2981,12 @@ unverified.
   runtime remain unverified. The system SDK remains at 2.0.13. The patch is
   generated from the upstream archive plus pinned drivers; it is not a
   maintained SDL fork.
-  The PSL1GHT command loop now applies viewport and clip commands to the
-  framebuffer surface, and a consumer calling clip set/reset plus geometry
-  compiles and links as a PPU ELF. This verifies command handling compiles, not
-  pixel-level clip semantics; no PS3 binary was executed.
+  The PSL1GHT renderer now retains the current viewport in renderer data across
+  separately flushed command queues, then applies clip commands to the
+  framebuffer surface. After that fix, the library rebuilt/installed serially
+  and a consumer calling clip set, geometry, and reset linked with
+  `--no-undefined` as a big-endian PPU ELF. This verifies compile/link only;
+  no PS3 binary was executed and pixel-level clip behavior remains unknown.
   SDL's upstream revision-header helper raced under `make -j2`; the complete
   build/install succeeded with `make -j1`, and the serial build emitted no
   compiler warnings or errors.
@@ -3005,8 +3007,15 @@ unverified.
   No target binary was executed. NXDK emitted its repeated
   `__STDC_NO_THREADS__` builtin-macro warning during compilation, and LLD
   reported its existing `.edata=.rdata` merge warning; both build and link
-  completed successfully. Geometry pixels, clipping, blends, audio, input
-  behavior, and runtime are unverified. The SDK install was untouched.
+  completed successfully. A host-configured build of the same patched software
+  renderer has a temporary SDL internal-header prelude adjustment for
+  `SDL_threadprio.c`; its legacy sensor declaration also emits an enum/int
+  mismatch warning. The committed C++ probe at
+  `tests/portlib-probes/nxdk_sdl2_clip_geometry.cpp` passes with the SDL dummy
+  video driver: flat and textured triangles stay inside the clip and geometry
+  draws after clip reset. This validates the shared software rasterizer, not
+  Xbox framebuffer output. Xbox driver pixels, blend modes, audio/input, and
+  device runtime remain unverified. The SDK install was untouched.
 - Xbox compiler probe: Ubuntu's matching LLD 18.1.3 package was extracted into
   `build/host-tools/llvm-lld-18/` (not installed globally) and added to PATH
   for the probe. With the local NXDK 2023 checkout and a workspace-only

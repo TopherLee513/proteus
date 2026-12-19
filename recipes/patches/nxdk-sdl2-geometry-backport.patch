@@ -1,10 +1,7 @@
-diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/include/SDL_render.h build/port-probes/nxdk-sdl2-geometry-backport/include/SDL_render.h
+diff -rN '--unified=0' '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/include/SDL_render.h build/port-probes/nxdk-sdl2-geometry-backport/include/SDL_render.h
 --- build/port-probes/nxdk-sdl2-source/include/SDL_render.h	2022-07-02 11:12:09.000000000 -0400
 +++ build/port-probes/nxdk-sdl2-geometry-backport/include/SDL_render.h	2026-12-19 16:28:00.207144770 -0500
-@@ -127,6 +127,14 @@
- struct SDL_Texture;
- typedef struct SDL_Texture SDL_Texture;
- 
+@@ -129,0 +130,8 @@
 +/** A vertex used by SDL_RenderGeometry. */
 +typedef struct SDL_Vertex
 +{
@@ -13,13 +10,8 @@ diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/n
 +    SDL_FPoint tex_coord;
 +} SDL_Vertex;
 +
- 
- /* Function prototypes */
- 
-@@ -1087,6 +1095,25 @@
-  */
- extern DECLSPEC void *SDLCALL SDL_RenderGetMetalCommandEncoder(SDL_Renderer * renderer);
- 
+@@ -1088,0 +1097,19 @@
++
 +/** Draw indexed or unindexed triangles using the active SDL renderer. */
 +extern DECLSPEC int SDLCALL SDL_RenderGeometry(SDL_Renderer *renderer,
 +                                                SDL_Texture *texture,
@@ -38,17 +30,10 @@ diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/n
 +                                                  const void *indices,
 +                                                  int num_indices,
 +                                                  int size_indices);
-+
- /* Ends C function definitions when using C++ */
- #ifdef __cplusplus
- }
-diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/SDL_render.c build/port-probes/nxdk-sdl2-geometry-backport/src/render/SDL_render.c
+diff -rN '--unified=0' '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/SDL_render.c build/port-probes/nxdk-sdl2-geometry-backport/src/render/SDL_render.c
 --- build/port-probes/nxdk-sdl2-source/src/render/SDL_render.c	2022-07-02 11:12:09.000000000 -0400
 +++ build/port-probes/nxdk-sdl2-geometry-backport/src/render/SDL_render.c	2026-12-19 16:31:07.663604872 -0500
-@@ -617,6 +617,118 @@
-     return retval;
- }
- 
+@@ -619,0 +620,112 @@
 +static int
 +QueueCmdGeometry(SDL_Renderer *renderer, SDL_Texture *texture,
 +                 const float *xy, int xy_stride, const int *color, int color_stride,
@@ -161,50 +146,29 @@ diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/n
 +    return retval < 0 ? retval : FlushRenderCommandsIfNotBatching(renderer);
 +}
 +
- 
- static int UpdateLogicalSize(SDL_Renderer *renderer);
- 
-diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/SDL_sysrender.h build/port-probes/nxdk-sdl2-geometry-backport/src/render/SDL_sysrender.h
+diff -rN '--unified=0' '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/SDL_sysrender.h build/port-probes/nxdk-sdl2-geometry-backport/src/render/SDL_sysrender.h
 --- build/port-probes/nxdk-sdl2-source/src/render/SDL_sysrender.h	2022-07-02 11:12:09.000000000 -0400
 +++ build/port-probes/nxdk-sdl2-geometry-backport/src/render/SDL_sysrender.h	2026-12-19 16:28:07.196161727 -0500
-@@ -80,7 +80,8 @@
-     SDL_RENDERCMD_DRAW_LINES,
-     SDL_RENDERCMD_FILL_RECTS,
-     SDL_RENDERCMD_COPY,
+@@ -83 +83,2 @@
 -    SDL_RENDERCMD_COPY_EX
 +    SDL_RENDERCMD_COPY_EX,
 +    SDL_RENDERCMD_GEOMETRY
- } SDL_RenderCommandType;
- 
- typedef struct SDL_RenderCommand
-@@ -140,6 +141,12 @@
-     int (*QueueCopyEx) (SDL_Renderer * renderer, SDL_RenderCommand *cmd, SDL_Texture * texture,
-                         const SDL_Rect * srcquad, const SDL_FRect * dstrect,
-                         const double angle, const SDL_FPoint *center, const SDL_RendererFlip flip);
+@@ -142,0 +144,6 @@
 +    int (*QueueGeometry) (SDL_Renderer *renderer, SDL_RenderCommand *cmd,
 +                          SDL_Texture *texture, const float *xy, int xy_stride,
 +                          const int *color, int color_stride, const float *uv,
 +                          int uv_stride, int num_vertices, const void *indices,
 +                          int num_indices, int size_indices, float scale_x,
 +                          float scale_y);
-     int (*RunCommandQueue) (SDL_Renderer * renderer, SDL_RenderCommand *cmd, void *vertices, size_t vertsize);
-     int (*UpdateTexture) (SDL_Renderer * renderer, SDL_Texture * texture,
-                           const SDL_Rect * rect, const void *pixels,
-diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/software/SDL_render_sw.c build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_render_sw.c
+diff -rN '--unified=0' '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/software/SDL_render_sw.c build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_render_sw.c
 --- build/port-probes/nxdk-sdl2-source/src/render/software/SDL_render_sw.c	2022-07-02 11:12:09.000000000 -0400
-+++ build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_render_sw.c	2026-12-19 16:30:30.829513674 -0500
-@@ -24,6 +24,7 @@
- 
- #include "../SDL_sysrender.h"
- #include "SDL_render_sw_c.h"
++++ build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_render_sw.c	2026-12-19 17:27:00.988278559 -0500
+@@ -26,0 +27 @@
 +#include "SDL_triangle.h"
- #include "SDL_hints.h"
- #include "SDL_assert.h"
- 
-@@ -317,6 +318,68 @@
-     return 0;
- }
- 
+@@ -43,0 +45,2 @@
++    SDL_Rect viewport;
++    SDL_bool viewport_valid;
+@@ -319,0 +323,62 @@
 +typedef struct GeometryFillData
 +{
 +    SDL_Point dst;
@@ -267,21 +231,43 @@ diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/n
 +    return 0;
 +}
 +
- static int
- SW_RenderCopyEx(SDL_Renderer * renderer, SDL_Surface *surface, SDL_Texture * texture,
-                 const SDL_Rect * srcrect, const SDL_Rect * final_rect,
-@@ -575,6 +638,7 @@
-     SDL_Surface *surface = SW_ActivateRenderer(renderer);
-     const SDL_Rect *viewport = NULL;
-     const SDL_Rect *cliprect = NULL;
+@@ -576,2 +641,3 @@
+-    const SDL_Rect *viewport = NULL;
+-    const SDL_Rect *cliprect = NULL;
++    SDL_Rect viewport = data->viewport;
++    SDL_bool viewport_valid = data->viewport_valid;
 +    int i;
- 
-     if (!surface) {
-         return -1;
-@@ -699,6 +763,40 @@
-                 break;
-             }
- 
+@@ -590,2 +656,5 @@
+-                viewport = &cmd->data.viewport.rect;
+-                SDL_SetClipRect(data->surface, viewport);
++                viewport = cmd->data.viewport.rect;
++                data->viewport = viewport;
++                data->viewport_valid = SDL_TRUE;
++                viewport_valid = SDL_TRUE;
++                SDL_SetClipRect(surface, &viewport);
+@@ -596,9 +665,9 @@
+-                SDL_assert(viewport != NULL);
+-                cliprect = cmd->data.cliprect.enabled ? &cmd->data.cliprect.rect : NULL;
+-                if (cliprect) {
+-                    SDL_Rect clip_rect;
+-                    clip_rect.x = cliprect->x + viewport->x;
+-                    clip_rect.y = cliprect->y + viewport->y;
+-                    clip_rect.w = cliprect->w;
+-                    clip_rect.h = cliprect->h;
+-                    SDL_IntersectRect(viewport, &clip_rect, &clip_rect);
++                SDL_assert(viewport_valid);
++                if (!viewport_valid) {
++                    return SDL_SetError("Renderer viewport was not set before clip rect");
++                }
++                if (cmd->data.cliprect.enabled) {
++                    SDL_Rect clip_rect = cmd->data.cliprect.rect;
++                    clip_rect.x += viewport.x;
++                    clip_rect.y += viewport.y;
++                    SDL_IntersectRect(&viewport, &clip_rect, &clip_rect);
+@@ -607 +676 @@
+-                    SDL_SetClipRect(surface, viewport);
++                    SDL_SetClipRect(surface, &viewport);
+@@ -701,0 +771,34 @@
 +            case SDL_RENDERCMD_GEOMETRY: {
 +                const int count = (int)cmd->data.draw.count;
 +                SDL_Texture *texture = cmd->data.draw.texture;
@@ -316,18 +302,9 @@ diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/n
 +                break;
 +            }
 +
-             case SDL_RENDERCMD_NO_OP:
-                 break;
-         }
-@@ -807,6 +905,7 @@
-     renderer->QueueFillRects = SW_QueueFillRects;
-     renderer->QueueCopy = SW_QueueCopy;
-     renderer->QueueCopyEx = SW_QueueCopyEx;
+@@ -809,0 +913 @@
 +    renderer->QueueGeometry = SW_QueueGeometry;
-     renderer->RunCommandQueue = SW_RunCommandQueue;
-     renderer->RenderReadPixels = SW_RenderReadPixels;
-     renderer->RenderPresent = SW_RenderPresent;
-diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/software/SDL_triangle.c build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_triangle.c
+diff -rN '--unified=0' '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/software/SDL_triangle.c build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_triangle.c
 --- build/port-probes/nxdk-sdl2-source/src/render/software/SDL_triangle.c	1969-12-31 19:00:00.000000000 -0500
 +++ build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_triangle.c	2026-12-19 16:37:40.708594758 -0500
 @@ -0,0 +1,814 @@
@@ -1145,7 +1122,7 @@ diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/n
 +#endif /* !SDL_RENDER_DISABLED */
 +
 +/* vi: set ts=4 sw=4 expandtab: */
-diff -ruN '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/software/SDL_triangle.h build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_triangle.h
+diff -rN '--unified=0' '--exclude=*.obj' '--exclude=*.d' '--exclude=.git' build/port-probes/nxdk-sdl2-source/src/render/software/SDL_triangle.h build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_triangle.h
 --- build/port-probes/nxdk-sdl2-source/src/render/software/SDL_triangle.h	1969-12-31 19:00:00.000000000 -0500
 +++ build/port-probes/nxdk-sdl2-geometry-backport/src/render/software/SDL_triangle.h	2026-12-19 16:28:16.439184178 -0500
 @@ -0,0 +1,42 @@

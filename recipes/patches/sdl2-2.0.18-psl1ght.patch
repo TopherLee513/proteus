@@ -22739,8 +22739,8 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
  
 diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-pristine/src/render/psl1ght/SDL_PSL1GHTrender.c build/port-probes/sdl2-2.0.18-upstream/src/render/psl1ght/SDL_PSL1GHTrender.c
 --- build/port-probes/sdl2-2.0.18-pristine/src/render/psl1ght/SDL_PSL1GHTrender.c	1969-12-31 19:00:00.000000000 -0500
-+++ build/port-probes/sdl2-2.0.18-upstream/src/render/psl1ght/SDL_PSL1GHTrender.c	2026-12-19 16:43:48.169537151 -0500
-@@ -0,0 +1,991 @@
++++ build/port-probes/sdl2-2.0.18-upstream/src/render/psl1ght/SDL_PSL1GHTrender.c	2026-12-19 17:10:49.386488252 -0500
+@@ -0,0 +1,998 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2011 Sam Lantinga <slouken@libsdl.org>
@@ -22848,6 +22848,8 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +    int current_screen;
 +    SDL_Surface *screens[3];
 +    void *textures[3];
++    SDL_Rect viewport;
++    SDL_bool viewport_valid;
 +    gcmContextData *context; // Context to keep track of the RSX buffer.
 +} PSL1GHT_RenderData;
 +
@@ -23537,8 +23539,10 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +static int
 +PSL1GHT_RunCommandQueue(SDL_Renderer * renderer, SDL_RenderCommand *cmd, void *vertices, size_t vertsize)
 +{
++    PSL1GHT_RenderData *data = (PSL1GHT_RenderData *) renderer->driverdata;
 +    SDL_Surface *surface = PSL1GHT_ActivateRenderer(renderer);
-+    const SDL_Rect *viewport = NULL;
++    SDL_Rect viewport = data->viewport;
++    SDL_bool viewport_valid = data->viewport_valid;
 +
 +    if (!surface) {
 +        return -1;
@@ -23551,24 +23555,27 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +            }
 +
 +            case SDL_RENDERCMD_SETVIEWPORT: {
-+                viewport = &cmd->data.viewport.rect;
-+                SDL_SetClipRect(surface, viewport);
++                viewport = cmd->data.viewport.rect;
++                data->viewport = viewport;
++                data->viewport_valid = SDL_TRUE;
++                viewport_valid = SDL_TRUE;
++                SDL_SetClipRect(surface, &viewport);
 +                break;
 +            }
 +
 +            case SDL_RENDERCMD_SETCLIPRECT: {
-+                SDL_assert(viewport != NULL);
-+                if (!viewport) {
++                SDL_assert(viewport_valid);
++                if (!viewport_valid) {
 +                    return SDL_SetError("Renderer viewport was not set before clip rect");
 +                }
 +                if (cmd->data.cliprect.enabled) {
 +                    SDL_Rect clip_rect = cmd->data.cliprect.rect;
-+                    clip_rect.x += viewport->x;
-+                    clip_rect.y += viewport->y;
-+                    SDL_IntersectRect(viewport, &clip_rect, &clip_rect);
++                    clip_rect.x += viewport.x;
++                    clip_rect.y += viewport.y;
++                    SDL_IntersectRect(&viewport, &clip_rect, &clip_rect);
 +                    SDL_SetClipRect(surface, &clip_rect);
 +                } else {
-+                    SDL_SetClipRect(surface, viewport);
++                    SDL_SetClipRect(surface, &viewport);
 +                }
 +                break;
 +            }
