@@ -92,6 +92,10 @@ public:
     Vector2 position{};
     Vector2 scale{1, 1};
     real_t rotation = 0;
+    /** Compose this node's local 2D transform with Node2D ancestors. */
+    Transform2D global_transform() const;
+    /** Compose Node2D ancestors, excluding this node. */
+    Transform2D global_parent_transform() const;
 };
 
 class Node3D : public Node {

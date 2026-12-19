@@ -5,6 +5,30 @@
 
 namespace proteus {
 
+namespace {
+Transform2D local_transform(const Node2D& node) {
+    const real_t cosine = std::cos(node.rotation);
+    const real_t sine = std::sin(node.rotation);
+    return {{cosine * node.scale.x, sine * node.scale.x},
+            {-sine * node.scale.y, cosine * node.scale.y}, node.position};
+}
+}
+
+Transform2D Node2D::global_parent_transform() const {
+    std::vector<const Node2D*> ancestry;
+    for (const Node* current = parent(); current; current = current->parent())
+        if (const auto* spatial = dynamic_cast<const Node2D*>(current))
+            ancestry.push_back(spatial);
+    Transform2D result;
+    for (auto it = ancestry.rbegin(); it != ancestry.rend(); ++it)
+        result = compose_transform(result, local_transform(**it));
+    return result;
+}
+
+Transform2D Node2D::global_transform() const {
+    return compose_transform(global_parent_transform(), local_transform(*this));
+}
+
 Transform3D Node3D::global_parent_transform() const {
     std::vector<const Node3D*> ancestry;
     for (const Node* current = parent(); current; current = current->parent())

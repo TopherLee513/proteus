@@ -2,6 +2,9 @@
 #if defined(PROTEUS_SCENE_JSON_TEST_PHYSICS3D)
 #include <proteus/scene_physics3d.hpp>
 #endif
+#if defined(PROTEUS_SCENE_JSON_TEST_PHYSICS2D)
+#include <proteus/scene_physics2d.hpp>
+#endif
 
 #include <cstdio>
 #include <filesystem>
@@ -185,6 +188,21 @@ int main() {
         const auto bad_filter = load(R"({"schema_version":1,"root":{"type":"Node3D","name":"World","physics_shape":"box","physics_collision_layer":"65536"}})", error);
         require(!bad_filter && error.find("physics_collision_layer") != std::string::npos,
             "Out-of-range physics collision layer was accepted");
+#endif
+#if defined(PROTEUS_SCENE_JSON_TEST_PHYSICS2D)
+        auto physics2d_scene = load(R"({"schema_version":1,"root":{"type":"Node2D","name":"World","children":[{"type":"Node2D","name":"Body2D","position":"2,3","rotation":"0.5","physics2d_shape":"box","physics2d_dimensions":"0.25,0.75","physics2d_dynamic":"false","physics2d_density":"2.5","physics2d_enabled":"true"}]}})", error);
+        auto* physics2d_node = physics2d_scene && !physics2d_scene->children().empty()
+            ? dynamic_cast<proteus::Node2D*>(physics2d_scene->children()[0].get()) : nullptr;
+        auto* physics2d_body = physics2d_node
+            ? physics2d_node->get_component<proteus::physics::PhysicsBody2DComponent>() : nullptr;
+        require(physics2d_body && physics2d_body->half_extents().x == 0.25f &&
+                physics2d_body->half_extents().y == 0.75f &&
+                !physics2d_body->dynamic_body() && physics2d_body->density() == 2.5f &&
+                physics2d_body->enabled,
+            "Serialized 2D physics collider was not attached to Node2D");
+        const auto bad_physics2d = load(R"({"schema_version":1,"root":{"type":"Node2D","name":"World","physics2d_shape":"box","physics2d_dimensions":"0,-1"}})", error);
+        require(!bad_physics2d && error.find("physics2d") != std::string::npos,
+            "Invalid serialized 2D collider dimensions were accepted");
 #endif
         const auto wrong_version = load(R"({"schema_version":2,"root":{"type":"Node","name":"Root"}})", error);
         require(!wrong_version && error.find("schema_version 1") != std::string::npos,

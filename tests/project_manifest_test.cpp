@@ -67,6 +67,9 @@ int main() {
         require(cmakeText.find("Proteus::proteus-physics3d-scene") != std::string::npos &&
                 cmakeText.find("PROTEUS_SAMPLE_HAS_PHYSICS3D=1") != std::string::npos,
             "Generated CMake app does not conditionally link the optional physics scene backend");
+        require(cmakeText.find("Proteus::proteus-physics2d-scene") != std::string::npos &&
+                cmakeText.find("PROTEUS_SAMPLE_HAS_PHYSICS2D=1") != std::string::npos,
+            "Generated CMake app does not conditionally link the optional 2D physics scene backend");
         require(cmakeText.find("LINK_GROUP:RESCAN,SDL2_mixer::SDL2_mixer-static,SDL2::SDL2-static") != std::string::npos,
             "Generated CMake app does not rescan static SDL audio link dependencies");
         std::ifstream source(projectRoot / "src/main.cpp");
@@ -80,6 +83,7 @@ int main() {
                 sourceText.find("scene_tree->dispatch_input") != std::string::npos &&
                 sourceText.find("proteus_sdl2_translate_event") != std::string::npos &&
                 sourceText.find("physics_scene->step") != std::string::npos &&
+                sourceText.find("physics_scene2d->step") != std::string::npos &&
                 sourceText.find("Start selected") != std::string::npos,
             "Generated app does not load, render, step physics, and route input through its main scene");
         require(sourceText.find("--frames") != std::string::npos &&

@@ -2,6 +2,9 @@
 #if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
 #include <proteus/scene_physics3d.hpp>
 #endif
+#if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS2D)
+#include <proteus/scene_physics2d.hpp>
+#endif
 
 #include <json/json.h>
 
@@ -200,6 +203,25 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
             parse_components(*rotation, value, 1, "rotation", name);
             node2d->rotation = value[0];
         }
+#if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS2D)
+        if (const auto* shape = property(node->properties, "physics2d_shape")) {
+            if (*shape != "box")
+                throw std::runtime_error("Node '" + name + "' has an unknown physics2d_shape: " + *shape);
+            float dimensions[2]{0.5f, 0.5f};
+            if (const auto* value = property(node->properties, "physics2d_dimensions"))
+                parse_components(*value, dimensions, 2, "physics2d_dimensions", name);
+            float density[1]{1.0f};
+            if (const auto* value = property(node->properties, "physics2d_density"))
+                parse_components(*value, density, 1, "physics2d_density", name);
+            if (dimensions[0] <= 0 || dimensions[1] <= 0 || density[0] <= 0)
+                throw std::runtime_error("Node '" + name + "' has invalid physics2d box dimensions or density");
+            const bool dynamic_body = property_bool(
+                node->properties, "physics2d_dynamic", true, name);
+            auto& body = node2d->add_component<physics::PhysicsBody2DComponent>(
+                Vector2{dimensions[0], dimensions[1]}, dynamic_body, density[0]);
+            body.enabled = property_bool(node->properties, "physics2d_enabled", true, name);
+        }
+#endif
     }
     if (auto* node3d = dynamic_cast<Node3D*>(node.get())) {
         float position[3]{};

@@ -26,14 +26,16 @@ public:
     PhysicsWorld2D& operator=(const PhysicsWorld2D&) = delete;
 
     bool is_valid() const;
-    /** Create an axis-aligned box. `half_extents` and density must be positive.
+    /** Create a box. `half_extents` and density must be positive; rotation is radians.
      * Returns zero when arguments are invalid or the handle space is exhausted.
      */
     Body2DHandle create_box(Vector2 position, Vector2 half_extents,
-                            bool dynamic_body = true, real_t density = 1.0f);
+                            bool dynamic_body = true, real_t density = 1.0f,
+                            real_t rotation = 0.0f);
     bool destroy_body(Body2DHandle body);
     bool set_linear_velocity(Body2DHandle body, Vector2 velocity);
     bool get_position(Body2DHandle body, Vector2& position) const;
+    bool get_rotation(Body2DHandle body, real_t& rotation) const;
     bool get_linear_velocity(Body2DHandle body, Vector2& velocity) const;
 
     /** Advance simulation by a positive finite timestep. */

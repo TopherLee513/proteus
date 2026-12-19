@@ -107,6 +107,17 @@ return their local transform. The current renderer consumes that composed
 transform. Euler editing, full node-owned resource lifetime, and 3D rendering
 on the native console backends remain pending.
 
+## Optional 2D physics
+
+With `PROTEUS_ENGINE_ENABLE_BOX2D=ON`, `Proteus::proteus-physics2d-scene`
+connects enabled `PhysicsBody2DComponent`s to `Node2D` boxes. Scene JSON uses
+`physics2d_shape=box`, `physics2d_dimensions` (half extents),
+`physics2d_dynamic`, `physics2d_density`, and `physics2d_enabled`. The Inspector
+authors these fields, and generated SDL2 projects step this world when the
+optional target is installed. The bridge composes parent translation and
+rotation, but requires unit scale and no shear; direct consumers own the step
+schedule. Runtime and hardware support on consoles remains unverified.
+
 `Node3D` and `MeshInstance3D` Inspector properties also support an optional
 Bullet collider: `physics_shape` (`box`, `sphere`, or `capsule`),
 `physics_dimensions` (three comma-separated values), `physics_mass` (zero for

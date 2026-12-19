@@ -35,15 +35,18 @@ PhysicsWorld2D& PhysicsWorld2D::operator=(PhysicsWorld2D&&) noexcept = default;
 bool PhysicsWorld2D::is_valid() const { return static_cast<bool>(impl_); }
 
 Body2DHandle PhysicsWorld2D::create_box(Vector2 position, Vector2 half_extents,
-                                       bool dynamic_body, real_t density) {
+                                       bool dynamic_body, real_t density,
+                                       real_t rotation) {
     if (!impl_ || !finite(position) || !finite(half_extents) ||
-        !std::isfinite(density) || half_extents.x <= 0 || half_extents.y <= 0 ||
+        !std::isfinite(density) || !std::isfinite(rotation) ||
+        half_extents.x <= 0 || half_extents.y <= 0 ||
         density <= 0 || impl_->next_handle == 0)
         return 0;
 
     b2BodyDef body_definition;
     body_definition.type = dynamic_body ? b2_dynamicBody : b2_staticBody;
     body_definition.position.Set(position.x, position.y);
+    body_definition.angle = rotation;
     b2Body* body = impl_->world.CreateBody(&body_definition);
     if (!body) return 0;
 
@@ -90,6 +93,14 @@ bool PhysicsWorld2D::get_position(Body2DHandle handle, Vector2& position) const 
     if (found == impl_->bodies.end()) return false;
     const b2Vec2 value = found->second->GetPosition();
     position = {value.x, value.y};
+    return true;
+}
+
+bool PhysicsWorld2D::get_rotation(Body2DHandle handle, real_t& rotation) const {
+    if (!impl_) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    rotation = found->second->GetAngle();
     return true;
 }
 

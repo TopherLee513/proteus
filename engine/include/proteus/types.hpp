@@ -65,6 +65,16 @@ struct Transform2D {
     Vector2 origin;
 };
 
+inline Vector2 transform_vector(const Transform2D& transform, Vector2 value) {
+    return transform.x * value.x + transform.y * value.y;
+}
+
+inline Transform2D compose_transform(const Transform2D& parent,
+                                     const Transform2D& local) {
+    return {transform_vector(parent, local.x), transform_vector(parent, local.y),
+            parent.origin + transform_vector(parent, local.origin)};
+}
+
 // Godot Transform3D: basis plus origin. Euler rotation is not stored.
 struct Transform3D {
     Basis basis;

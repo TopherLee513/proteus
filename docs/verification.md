@@ -2129,6 +2129,34 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   `file` identifies static ELF32 big-endian PowerPC executables. Neither was
   run on hardware.
 
+## Box2D Node2D scene integration (2026-12-19)
+
+- Added `proteus-physics2d-scene` as an optional bridge from enabled
+  `PhysicsBody2DComponent`s to Box2D boxes. `Node2D::global_transform()` now
+  composes ancestor position, rotation, and scale. The bridge currently accepts
+  only unit-scale, non-sheared body hierarchies, synchronizes simulated world
+  position and radians back to node-local coordinates, and cleans up bodies on
+  node removal or disable.
+- Scene JSON and the Inspector now author 2D box half-extents, dynamic/static
+  mode, density, and enabled state. The generated SDL2 application links and
+  advances the optional 2D scene physics target when it is installed.
+- Linux GCC/G++ build with Box2D 2.4.1 passed the complete Engine suite,
+  **38/38**, including `physics2d_scene_sync` and runtime JSON validation of
+  valid and invalid 2D collider properties. Workbench GUI rebuilt and the
+  `project_manifest` and `external_cmake_pipeline` tests passed **2/2**, with
+  assertions for generated 2D physics linkage and stepping.
+- The Wii U build compiled/linked `proteus-physics2d-scene` and
+  `proteus-scene-json`; PS3 compiled/linked the scene adapter. PS3 currently
+  has no configured JsonCpp, so its scene JSON target is unavailable. No target
+  binaries were executed.
+- Installed the Box2D-enabled Linux Engine to `/tmp/proteus-2d-engine-install`,
+  generated an empty-directory project with `proteus --init`, and configured
+  and built its generated SDL2 application against the installed package. Added
+  a Box2D body to the generated main scene and ran three SDL dummy-driver
+  frames; it loaded the scene, started its sample audio, advanced physics, and
+  exited successfully. The package is host/Linux-only and this is not a console
+  sample build.
+
 ## Engine value type probes (2026-12-19)
 
 - Extended `engine_types_test.cpp` to exercise nil and typed `Variant` values,

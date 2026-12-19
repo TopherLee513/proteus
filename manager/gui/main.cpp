@@ -1143,6 +1143,40 @@ int main() {
                                     ImGui::TreePop();
                                 }
                             }
+                            if (node->type == "Node2D") {
+                                if (edit_vec2("Position", node->properties["position"])) markSceneChanged();
+                                if (edit_vec2("Scale", node->properties["scale"])) markSceneChanged();
+                                editSceneFloat("Rotation (radians)", "rotation", 0.0f);
+                                auto& shape = node->properties["physics2d_shape"];
+                                const char* shape_names[] = {"None", "Box"};
+                                const char* shape_values[] = {"", "box"};
+                                int shape_index = shape == "box" ? 1 : 0;
+                                if (ImGui::Combo("2D physics collider", &shape_index,
+                                                 shape_names, 2)) {
+                                    shape = shape_values[shape_index];
+                                    if (shape_index != 0 && node->properties["physics2d_dimensions"].empty())
+                                        node->properties["physics2d_dimensions"] = "0.5,0.5";
+                                    if (shape_index != 0 && node->properties["physics2d_density"].empty())
+                                        node->properties["physics2d_density"] = "1";
+                                    markSceneChanged();
+                                }
+                                if (shape_index != 0) {
+                                    auto& dimensions = node->properties["physics2d_dimensions"];
+                                    if (dimensions.empty()) dimensions = "0.5,0.5";
+                                    if (edit_vec2("Box half extents", dimensions)) markSceneChanged();
+                                    editSceneFloatRange("Density", "physics2d_density", 1.0f,
+                                        0.001f, 1000000.0f);
+                                    if (node->properties["physics2d_dynamic"].empty())
+                                        node->properties["physics2d_dynamic"] = "true";
+                                    editSceneFlag("Dynamic body", "physics2d_dynamic");
+                                    bool enabled = node->properties["physics2d_enabled"] != "false";
+                                    if (ImGui::Checkbox("2D physics enabled", &enabled)) {
+                                        node->properties["physics2d_enabled"] = enabled ? "true" : "false";
+                                        markSceneChanged();
+                                    }
+                                    ImGui::TextDisabled("Box2D scene physics requires the optional Box2D Engine build; transforms must have unit scale.");
+                                }
+                            }
                             if (node->type == "Node3D" || node->type == "MeshInstance3D" ||
                                 node->type == "Camera3D" || node->type == "DirectionalLight3D") {
                                 if (edit_vec3("Position", node->properties["position"])) markSceneChanged();
