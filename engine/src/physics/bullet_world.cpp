@@ -254,6 +254,21 @@ bool PhysicsWorld3D::get_position(Body3DHandle handle, Vector3& position) const 
     return true;
 }
 
+bool PhysicsWorld3D::set_position(Body3DHandle handle, Vector3 position) {
+    if (!impl_ || !finite(position)) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    auto& rigid = *found->second.rigid;
+    btTransform transform = rigid.getWorldTransform();
+    transform.setOrigin(btVector3(position.x, position.y, position.z));
+    rigid.setWorldTransform(transform);
+    rigid.setInterpolationWorldTransform(transform);
+    if (found->second.motion) found->second.motion->setWorldTransform(transform);
+    impl_->world.updateSingleAabb(&rigid);
+    rigid.activate(true);
+    return true;
+}
+
 bool PhysicsWorld3D::get_linear_velocity(Body3DHandle handle, Vector3& velocity) const {
     if (!impl_) return false;
     const auto found = impl_->bodies.find(handle);
@@ -494,6 +509,15 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_get_position(
     if (!world->world.get_position(body, position)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
     *x = position.x; *y = position.y; *z = position.z;
     return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_set_position(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float x, float y, float z) try {
+    if (!world || !body || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    return world->world.set_position(body, {x, y, z}) ? PROTEUS_PHYSICS3D_OK :
+        PROTEUS_PHYSICS3D_UNKNOWN_BODY;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
 
 extern "C" ProteusPhysics3DResult proteus_physics3d_get_contact_count(

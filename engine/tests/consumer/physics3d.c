@@ -6,6 +6,7 @@ int main(void) {
     ProteusPhysics3DBody sphere = 0;
     ProteusPhysics3DBody capsule = 0;
     float qx = 0, qy = 0, qz = 0, qw = 0;
+    float px = 0, py = 0, pz = 0;
     float avx = 0, avy = 0, avz = 0;
     float friction = 0, restitution = 0;
     uint32_t contact_count = 0;
@@ -20,6 +21,10 @@ int main(void) {
     if (proteus_physics3d_create_capsule(world, 4, 1, 0, .4f, 1.2f, 1,
                                          &capsule) != PROTEUS_PHYSICS3D_OK || !capsule)
         return 13;
+    if (proteus_physics3d_set_position(world, body, 0, 1.5f, 0) !=
+            PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_get_position(world, body, &px, &py, &pz) !=
+            PROTEUS_PHYSICS3D_OK || py < 1.49f || py > 1.51f) return 15;
     if (proteus_physics3d_set_rotation(world, body, 0, 0, 0.70710678f,
                                        0.70710678f) != PROTEUS_PHYSICS3D_OK ||
         proteus_physics3d_get_rotation(world, body, &qx, &qy, &qz, &qw) !=

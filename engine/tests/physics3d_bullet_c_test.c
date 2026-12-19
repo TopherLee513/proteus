@@ -22,6 +22,10 @@ int main(void) {
         return 2;
     if (proteus_physics3d_create_box(world, 0, 2, 0, 0.5f, 0.5f, 0.5f,
                                      1, &body) != PROTEUS_PHYSICS3D_OK || !body) return 3;
+    if (proteus_physics3d_set_position(world, body, 0, 2.5f, 0) !=
+            PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_set_position(world, body, 0, INFINITY, 0) !=
+            PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 30;
     if (proteus_physics3d_create_sphere(world, 2, 2, 0, 0.5f, 1, &sphere) !=
         PROTEUS_PHYSICS3D_OK || !sphere) return 11;
     if (proteus_physics3d_create_capsule(world, 4, 2, 0, 0.4f, 1.2f, 1,
@@ -79,13 +83,15 @@ int main(void) {
     ProteusPhysics3DResult position_result =
         proteus_physics3d_get_position(world, body, &x, &y, &z);
     if (position_result != PROTEUS_PHYSICS3D_OK ||
-        !isfinite(x) || !isfinite(y) || !isfinite(z) || y >= 2.0f) {
+        !isfinite(x) || !isfinite(y) || !isfinite(z) || y >= 2.5f) {
         fprintf(stderr, "position result=%d xyz=%f,%f,%f body=%llu\n",
                 (int)position_result, x, y, z, (unsigned long long)body);
         return 6;
     }
     if (proteus_physics3d_destroy_body(world, body) != PROTEUS_PHYSICS3D_OK ||
         proteus_physics3d_get_position(world, body, &x, &y, &z) !=
+            PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
+        proteus_physics3d_set_position(world, body, 0, 1, 0) !=
             PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
         proteus_physics3d_get_linear_velocity(world, body, &vx, &vy, &vz) !=
             PROTEUS_PHYSICS3D_UNKNOWN_BODY ||

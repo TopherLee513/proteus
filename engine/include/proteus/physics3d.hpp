@@ -70,6 +70,8 @@ public:
     bool get_restitution(Body3DHandle body, real_t& restitution) const;
     bool get_angular_velocity(Body3DHandle body, Vector3& velocity) const;
     bool set_angular_velocity(Body3DHandle body, Vector3 velocity);
+    /** Teleport a body while updating Bullet interpolation and broadphase state. */
+    bool set_position(Body3DHandle body, Vector3 position);
     bool get_position(Body3DHandle body, Vector3& position) const;
     bool get_linear_velocity(Body3DHandle body, Vector3& velocity) const;
     /** Query current contacts from the most recently completed simulation step. */

@@ -2439,6 +2439,16 @@ capsule hits, misses, and invalid endpoints, the full Engine suite passes
 Updated C ABI consumers compile and link for Android arm64, GameCube, Wii,
 Wii U, and PS3; the outputs were not run on target hardware or a device.
 
+## Bullet position teleport (2026-12-19)
+
+Added position updates through the Proteus C++ and C APIs. The implementation
+updates Bullet's world and interpolation transforms, motion state, broadphase
+AABB, and activation. Linux tests cover finite round-trip, non-finite rejection,
+and stale handles; the full Engine suite passes 39/39 CTests. The installed
+C-only consumer also sets and reads a position. Updated C ABI consumers compile
+and link for Android arm64, GameCube, Wii, Wii U, and PS3; target execution is
+unverified.
+
 ## Android target ImGui consumer (2026-12-19)
 
 - Built the optional `proteus-imgui-sdl2` Engine target from the pinned Dear

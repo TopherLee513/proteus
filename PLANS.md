@@ -175,6 +175,12 @@ non-finite endpoints. The installed C-only consumer passes, and C consumers
 link for Android arm64, GameCube, Wii, Wii U, and PS3. Scene selection and
 target runtime behavior remain unverified.
 
+Body position updates now refresh the rigid transform, interpolation state,
+motion state, and broadphase AABB, so teleports are visible to later physics
+queries. Linux tests cover set/get, invalid coordinates, and destroyed handles;
+the installed C-only consumer passes and the C ABI links across Android arm64,
+GameCube, Wii, Wii U, and PS3. Target behavior remains unverified.
+
 The Box2D 2.4.1 Engine adapter and C consumer now also compile/link on Android
 arm64, GameCube, and Wii using its pinned source. These additions broaden the
 source-built physics matrix; the Android profile still lacks SDL2/media

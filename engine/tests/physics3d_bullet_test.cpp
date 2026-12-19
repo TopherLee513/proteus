@@ -28,6 +28,15 @@ int main() {
             world.create_capsule({}, 0.5f, 0.0f) == 0,
             "invalid capsule dimensions were accepted");
     require(world.body_count() == 4, "body count did not match created bodies");
+    require(world.set_position(body, {0.0f, 4.5f, 0.0f}),
+            "finite position update was rejected");
+    proteus::Vector3 teleported_position{};
+    require(world.get_position(body, teleported_position) &&
+            std::fabs(teleported_position.y - 4.5f) < 0.0001f,
+            "body position update was not retained");
+    require(!world.set_position(body,
+            {0.0f, std::numeric_limits<float>::infinity(), 0.0f}),
+            "non-finite position was accepted");
     proteus::physics::RaycastHit3D ray_hit{};
     require(world.raycast({10.0f, 5.0f, 0.0f}, {10.0f, 0.0f, 0.0f}, ray_hit),
             "valid capsule ray query was rejected");
@@ -110,6 +119,7 @@ int main() {
     require(!world.get_rotation(body, rotation), "destroyed rotation handle still resolved");
     require(!world.get_angular_velocity(body, velocity),
             "destroyed angular velocity handle still resolved");
+    require(!world.set_position(body, {}), "destroyed body accepted a position update");
     require(!world.get_friction(body, material_value) &&
             !world.get_restitution(body, material_value),
             "destroyed material handle still resolved");

@@ -91,6 +91,10 @@ ProteusPhysics3DResult proteus_physics3d_get_angular_velocity(
 ProteusPhysics3DResult proteus_physics3d_get_position(
     const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
     float *x_out, float *y_out, float *z_out);
+/** Teleport a body while refreshing its collision broadphase state. */
+ProteusPhysics3DResult proteus_physics3d_set_position(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float position_x, float position_y, float position_z);
 /** Query contacts from the most recently completed simulation step. */
 ProteusPhysics3DResult proteus_physics3d_get_contact_count(
     const ProteusPhysics3DWorld *world, uint32_t *count_out);
