@@ -3,13 +3,13 @@ if(NOT UNIX)
 endif()
 include(GNUInstallDirs)
 find_package(Threads REQUIRED)
-include("${CMAKE_SOURCE_DIR}/cmake/EnsureHostDeps.cmake")
-include("${CMAKE_SOURCE_DIR}/cmake/HostDepsPins.cmake")
-proteus_ensure_host_deps()
-set(jsoncpp_DIR "${PROTEUS_HOST_PREFIX}/lib/cmake/jsoncpp" CACHE PATH "Fetched jsoncpp config" FORCE)
-set(nlohmann_json_DIR "${PROTEUS_HOST_PREFIX}/share/cmake/nlohmann_json" CACHE PATH "Fetched nlohmann-json config" FORCE)
-find_package(jsoncpp REQUIRED CONFIG NO_DEFAULT_PATH PATHS "${PROTEUS_HOST_PREFIX}")
-find_package(nlohmann_json REQUIRED CONFIG NO_DEFAULT_PATH PATHS "${PROTEUS_HOST_PREFIX}")
+include("${CMAKE_SOURCE_DIR}/cmake/EnsureNativeDependencies.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/NativeDependencyPins.cmake")
+proteus_ensure_native_dependencies()
+set(jsoncpp_DIR "${PROTEUS_NATIVE_DEPS_PREFIX}/lib/cmake/jsoncpp" CACHE PATH "Fetched jsoncpp config" FORCE)
+set(nlohmann_json_DIR "${PROTEUS_NATIVE_DEPS_PREFIX}/share/cmake/nlohmann_json" CACHE PATH "Fetched nlohmann-json config" FORCE)
+find_package(jsoncpp REQUIRED CONFIG NO_DEFAULT_PATH PATHS "${PROTEUS_NATIVE_DEPS_PREFIX}")
+find_package(nlohmann_json REQUIRED CONFIG NO_DEFAULT_PATH PATHS "${PROTEUS_NATIVE_DEPS_PREFIX}")
 if(TARGET jsoncpp_static)
   set(proteus_jsoncpp jsoncpp_static)
 elseif(TARGET JsonCpp::JsonCpp)
@@ -26,6 +26,9 @@ target_compile_definitions(proteus-core PUBLIC
   "PROTEUS_JSONCPP_VERSION=\"${PROTEUS_JSONCPP_TAG}\""
   "PROTEUS_NLOHMANN_JSON_VERSION=\"${PROTEUS_NLOHMANN_JSON_TAG}\"")
 target_compile_definitions(proteus-core PRIVATE
+  "PROTEUS_NATIVE_DEPS_ID=\"${PROTEUS_NATIVE_DEPS_ID}\""
+  "PROTEUS_NATIVE_C_COMPILER=\"${CMAKE_C_COMPILER}\""
+  "PROTEUS_NATIVE_CXX_COMPILER=\"${CMAKE_CXX_COMPILER}\""
   "PROTEUS_RELEASE_VERSION=\"${PROJECT_VERSION}\""
   "PROTEUS_GITHUB_REPOSITORY=\"TopherLee513/proteus\""
   "PROTEUS_ENGINE_VERSION=\"${PROJECT_VERSION}\""
@@ -36,7 +39,7 @@ install(FILES core/host.hpp core/project.hpp DESTINATION ${CMAKE_INSTALL_INCLUDE
 install(DIRECTORY
   "${CMAKE_SOURCE_DIR}/cmake"
   "${CMAKE_SOURCE_DIR}/engine"
-  "${CMAKE_SOURCE_DIR}/host-deps"
+  "${CMAKE_SOURCE_DIR}/dependencies"
   "${CMAKE_SOURCE_DIR}/proteus-toolchain"
   "${CMAKE_SOURCE_DIR}/recipes"
   "${CMAKE_SOURCE_DIR}/schemas"

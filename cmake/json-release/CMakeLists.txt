@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 project(ProteusJsonRelease LANGUAGES CXX)
-include("${CMAKE_CURRENT_SOURCE_DIR}/../HostDepsPins.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/../NativeDependencyPins.cmake")
 include(ExternalProject)
 
 set(prefix "${CMAKE_INSTALL_PREFIX}")

@@ -2,19 +2,71 @@
 
 ## Native host prefix
 
-The Editor/Manager and native Engine builds share the bundle defined in
-[`cmake/HostDepsPins.cmake`](../cmake/HostDepsPins.cmake). It includes SDL2 and
+The Editor/Manager and native Engine builds share the bundle in
+[`cmake/NativeDependencyPins.cmake`](../cmake/NativeDependencyPins.cmake). It includes SDL2 and
 its image, mixer, font and network libraries, SDL2-backed raylib, Dear ImGui,
 jsoncpp and nlohmann-json. The first configure fetches the pinned release tags.
 
-CMake options `PROTEUS_HOST_PREFIX` and `PROTEUS_HOST_DEPS_BUILD` select the
-installed prefix and dependency build directory. The default host dependency
-build tree is under `build/_deps/host-deps-build`; optional Engine FetchContent
-sources use `<engine-binary-dir>/_deps`. The GUI's workspace build also keeps
-dependency build files under `cache/_deps`. Use a matching pair of
-directories when changing the native compiler or ABI. An existing complete
-prefix enables offline builds. Use the same prefix for the CLI, GUI and native
-Engine when building all three with the same toolchain.
+The source project is `dependencies/host/`. CMake options
+`PROTEUS_NATIVE_DEPS_PREFIX` and `PROTEUS_NATIVE_DEPS_BUILD` select the
+installed prefix and source/build tree; `PROTEUS_HOST_PREFIX` and
+`PROTEUS_HOST_DEPS_BUILD` remain deprecated aliases. Defaults are
+`build/dependencies/native` and `build/_deps/dependencies/native`. The Manager
+can plan or explicitly prepare a workspace-local copy under
+`cache/dependencies/native`; it fingerprints dependency pins and the native
+compiler and refuses to overwrite a nonempty unowned prefix. These are native
+development dependencies, not console portlibs. They are fetched only by an
+explicit Manager action or by native CMake configure when the pinned prefix is
+not already present. Keep a matching prefix/build pair when changing compiler
+or ABI. Optional Engine FetchContent sources use the Engine build's `_deps`.
+
+## SDK acquisition and source patching
+
+SDK Manager acquisition is a reviewed, per-provider operation. Git SDK sources
+must use a pinned revision; archives require HTTPS and SHA256. A detected SDK
+path or a downloaded source checkout is not a verified compiler: run the
+compile/link probe and record its result. NXDK, PS3DEV/PSL1GHT,
+[VitaSDK](https://github.com/vitasdk/vdpm), and
+[LibXenon](https://github.com/Free60Project/libxenon) installations have
+distinct layouts and licenses. The [NXDK project](https://github.com/XboxDev/nxdk)
+documents its Linux prerequisites and recursive checkout. SDK bootstrap
+scripts and package managers can execute substantial code; the Manager does
+not silently run downloaded installers. Prefer provider package managers or
+official documented bootstrap steps, and record the exact SDK/toolchain
+revision locally. ReXGlue is an Xbox 360 PowerPC recompilation workflow/tool,
+not a LibXenon SDK and not a native Xbox 360 compiler.
+
+For SDL2 APIs missing from an older console port (for example
+`SDL_RenderGeometry` in SDL 2.0.13), a declaration-only shim is not sufficient:
+it cannot reproduce the renderer's arbitrary geometry, texture, blend, and
+scissor behavior. Preserve the SDL2 API contract by cloning the exact upstream
+port source into a managed source checkout, applying a reviewable patch series,
+building into a Proteus-owned prefix, and linking a consumer probe. Keep patches
+and upstream provenance in the recipe catalog. Do not mutate SDK-installed
+SDL2 files or claim general API support until renderer behavior is tested.
+Proteus can offer a separately documented subset adapter for a known renderer,
+but that is not a drop-in SDL2 implementation. Prefer this clone-and-patch
+workflow over a permanent divergent SDL2 fork; reconsider SDL3 only after the
+specific console ports, API migration cost, and license/provenance are assessed.
+SDL documents `SDL_RenderGeometry` as available since version 2.0.18:
+[SDL_RenderGeometry API](https://wiki.libsdl.org/SDL2/SDL_RenderGeometry).
+
+## Networking and remote diagnostics roadmap
+
+The current SDL_net wrapper is a small socket helper, not a host/client game
+network stack or debug server. The planned runtime API should define a
+transport-independent, versioned message framing layer, bounded payloads,
+timeouts, cancellation, and explicit capability reporting. Add host-native
+client/server transport first, then separate SDK socket adapters for Wii U,
+PS3, and other targets. Wii U-to-PS3 interoperability requires both adapters
+to link and communicate on devices; shared API shape alone does not prove it.
+The debug service should be a host process receiving opt-in target telemetry
+(frame timings, memory counters, logs, and capability data), with protocol
+versioning, rate limits, and no target-side host GUI dependencies. Neither
+cross-console networking nor remote performance inspection is implemented by
+the current SDL_net helper. [ReXGlue](https://github.com/rexglue/rexglue-sdk) is
+a separate host-side Xbox 360 PowerPC recompilation tool; it does not replace
+LibXenon for native Xbox 360 builds.
 
 ## Target dependency discovery
 

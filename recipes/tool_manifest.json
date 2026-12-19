@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "tools": [
+    {
+      "id": "rexglue",
+      "name": "ReXGlue SDK",
+      "role": "host-recompiler",
+      "platform": "xbox360",
+      "url": "https://github.com/rexglue/rexglue-sdk",
+      "install_method": "Separate recursive source checkout and host build; pin a reviewed upstream revision, inspect license and submodules, then build manually.",
+      "status": "catalog-only",
+      "not_a_target_sdk": true,
+      "notes": "Recompiles Xbox 360 PowerPC code into native C++; it is not LibXenon and does not compile Proteus Xbox 360 target binaries."
+    }
+  ]
+}

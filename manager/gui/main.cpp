@@ -1577,6 +1577,17 @@ int main() {
             if (ImGui::BeginTabItem("SDK Install / Updates", nullptr, flagsFor("SDK Install / Updates"))) {
                 selectedTab = "SDK Install / Updates";
                 const auto proteusSource = workspace.root / "sources" / "proteus";
+                ImGui::SeparatorText("Native Engine Development Environment");
+                ImGui::TextWrapped("Prepare the pinned host bundle used by the Workbench and native Proteus Engine: SDL2 and media modules, raylib, Dear ImGui, and JSON libraries. This always uses the host compiler, independent of the selected console SDK.");
+                if (ImGui::Button("Plan native dependencies")) launch("engine-deps-plan");
+                ImGui::SameLine();
+                if (ImGui::Button("Prepare Engine environment…")) pending = "engine-deps-install";
+                if (pending == "engine-deps-install") {
+                    ImGui::TextWrapped("This fetches pinned upstream sources and builds them into %s. It does not install or modify a console SDK.", (workspace.root / "cache/dependencies/native").string().c_str());
+                    if (ImGui::Button("Confirm dependency build")) { launch(pending); pending.clear(); }
+                    ImGui::SameLine(); if (ImGui::Button("Cancel dependency build")) pending.clear();
+                }
+                ImGui::Separator();
                 ImGui::SeparatorText("Proteus Components");
                 if (fs::is_directory(proteusSource)) {
                     ImGui::TextColored(ImVec4(.48f, .88f, .56f, 1.f), "Proteus source checkout available");
@@ -1617,7 +1628,7 @@ int main() {
                 if (ImGui::Button("Plan SDK install")) launch("sdk-plan");
                 ImGui::SameLine(); if (ImGui::Button("Install selected SDK")) pending = "sdk-install";
                 ImGui::SameLine(); if (ImGui::Button("Update selected SDK")) pending = "sdk-update";
-                if (!pending.empty() && pending != "proteus-source-install") {
+                if (!pending.empty() && pending != "proteus-source-install" && pending != "engine-deps-install") {
                     ImGui::Separator();
                     ImGui::TextWrapped("Review the selected SDK and operation before continuing. External installers may download and compile source.");
                     if (ImGui::Button("Confirm operation")) { launch(pending); pending.clear(); }

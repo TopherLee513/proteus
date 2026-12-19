@@ -25,14 +25,14 @@ cmake/Proteus.cmake            # compatibility entry point
 engine/                        # Proteus Engine, a project the manager configures
 engine/include/proteus/        # engine headers, including types.hpp
 engine/src/                    # engine, SDL2 bridges, raylib SDL2 platform layer
-host-deps/                     # pinned SDL2, raylib, and ImGui build
+dependencies/host/             # pinned native Workbench + Engine dependency build
 recipes/portlibs.json          # portlib and console-fork repository manifest
 recipes/ schemas/ docs/ tests/
 ```
 
 Manager targets are `proteus-core` (`Proteus::manager`), `proteus`, and `proteus-gui`. Engine targets are exported from the engine build as `Proteus::proteus-engine` and the SDL support libraries. Linux project builds from the manager use the native compiler. Console project builds use the Proteus.cmake copy the manager installs under its workspace `toolchain/` directory. Build the manager and the engine in separate binary directories.
 
-Native manager and engine builds use the fetched prefix `build/host-deps` (`cmake/EnsureHostDeps.cmake`): SDL 2.32.0, SDL2_image, SDL2_mixer, SDL2_ttf, SDL2_net, raylib 5.5 built against that SDL, and Dear ImGui. They do not link the host's installed SDL2 or raylib. A console configure links that platform's SDL2 fork when it is present. `engine/include/proteus/sdl2_compat.h` selects the available calls at compile time.
+Native Manager and Engine builds share the pinned bundle in `dependencies/host/`: SDL 2.32.0, SDL2_image, SDL2_mixer, SDL2_ttf, SDL2_net, raylib 5.5 built against that SDL, Dear ImGui, jsoncpp, and nlohmann-json. The normal native CMake build uses `build/dependencies/native`; the SDK Manager can prepare a workspace-local copy after a plan and explicit confirmation. Legacy `PROTEUS_HOST_PREFIX`/`PROTEUS_HOST_DEPS_BUILD` cache options remain aliases. These are native development libraries, not console portlibs. Console builds use target SDK packages. `engine/include/proteus/sdl2_compat.h` selects available calls at compile time.
 
 ## SDK matrix and toolchains
 Create descriptors and adapters for GameCube (devkitPPC/libogc/GX), Wii (devkitPPC/libogc/GX), Wii U (devkitPPC/wut/GX2), PS3 (PSL1GHT/RSX), PS4 (OpenOrbis, validate available graphics interfaces), PSP (PSPSDK/GU), PS Vita (VitaSDK/GXM), Android (NDK/GLES/Vulkan), Linux (GCC/Clang/OpenGL/Vulkan), Windows (MSVC/MinGW, later). Reserve original Xbox/nxdk and Xbox 360/libxenon; rexglue is a separate recompilation workflow, not a native Xbox 360 SDK.

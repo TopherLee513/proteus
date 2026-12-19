@@ -7,7 +7,16 @@ Proteus has two release deliverables, the native Workbench and the portable runt
 | Workbench | `manager/` | Shared host services, CLI, and Dear ImGui GUI with SDL2. SDK profiles, source acquisition, CMake jobs, logs, and install inventory. |
 | Toolchain | `proteus-toolchain/` | Platform selection, vendor toolchain discovery or overrides, managed target prefixes, and dependency find modules. |
 | Runtime | `engine/` | C ABI core, SDL2 and companion libraries where available, raylib integration, and optional silent FFmpeg video. |
-| Host dependencies | `host-deps/` | Shared native prefix for build dependencies. Console builds use target SDKs and portlibs. |
+| Native dependencies | `dependencies/host/` | Pinned native development bundle shared by Workbench and native Engine. Console builds use target SDKs and portlibs. |
+
+## SDK Manager and network roadmap
+
+- [x] Rename and clarify the shared native dependency bundle; add an explicit SDK Manager plan/confirmed setup action with compiler fingerprinting.
+- [ ] Move all native dependency fetching behind the Manager workflow; make the root CMake manager release build consume an already prepared prefix or fail with a clear setup instruction.
+- [ ] Extend SDK Manager acquisition with provider-specific preview, pinned source/archive provenance, destination isolation, compiler verification, and update status for PS3DEV, NXDK, LibXenon, and VitaSDK. Keep ReXGlue in a distinct host-tool catalog.
+- [ ] Add reviewed SDL2 source clone + patch-series support, with PS3's SDL 2.0.13 geometry gap as the first compatibility probe. Require a linked consumer and renderer behavior test before declaring support.
+- [ ] Design a bounded, versioned runtime networking protocol; implement native localhost client/server first, then independently validate Wii U and PS3 socket adapters and cross-device communication.
+- [ ] Add an opt-in host debug service for target logs, frame timing, memory counters, and capability reports. Separate transport probes, emulator evidence, and physical hardware results.
 
 ## ProteusSDK project and editor direction
 

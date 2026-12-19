@@ -338,6 +338,31 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   for(const auto& channel:channels){bool found=false;for(const auto& release:releases){if(!release.isObject())continue;const auto tag=release.get("tag_name","").asString();if(tag.rfind(channel.first,0)!=0)continue;found=true;const auto version=tag.substr(channel.first.size());const auto url=release.get("html_url","").asString();log(channel.second+" release "+tag+(newer(version)?" — update available":" — current or older")+"\n  "+url+"\n");break;}if(!found)log("No "+channel.second+" release found (expected tag prefix "+channel.first+").\n");}
   return 0;
  }
+ if(action=="engine-deps-plan"||action=="engine-deps-install"){
+  const auto source=proteus_data_dir()/"dependencies"/"host";
+  if(!fs::is_regular_file(source/"CMakeLists.txt"))throw std::runtime_error("Native Engine dependency recipe is missing: "+source.string());
+  const auto prefix=root/"cache"/"dependencies"/"native";
+  const auto build=root/"cache"/"_build"/"dependencies"/"native";
+  log("Native Workbench + Engine development dependencies\nSource: "+source.string()+"\nInstall prefix: "+prefix.string()+"\nBuild tree: "+build.string()+"\nPinned bundle: SDL2, SDL2_image, SDL2_mixer, SDL2_ttf, SDL2_net, raylib, Dear ImGui, jsoncpp, nlohmann-json.\nCompiler: host compiler only; selected console SDK is not used.\n");
+  if(action=="engine-deps-plan")return 0;
+  log("This operation fetches and builds the pinned upstream dependencies. It does not install or modify a console SDK.\n");
+  fs::create_directories(prefix.parent_path());
+  const auto id=std::string(PROTEUS_NATIVE_DEPS_ID);
+  const auto stamp=prefix/".proteus-native-deps-stamp";
+  if(fs::is_regular_file(stamp)&&fs::is_regular_file(prefix/"lib/cmake/SDL2/SDL2Config.cmake")){
+   std::ifstream in(stamp);std::string installed;std::getline(in,installed);
+   if(installed==id){log("Matching dependency prefix is already installed for this compiler fingerprint.\n");return 0;}
+   throw std::runtime_error("Dependency prefix exists with a different compiler or dependency fingerprint; choose a new workspace or inspect "+prefix.string());
+  }
+  if(fs::exists(prefix)&&!fs::is_empty(prefix))throw std::runtime_error("Dependency prefix is nonempty but has no matching ownership stamp; refusing to overwrite: "+prefix.string());
+  fs::create_directories(build.parent_path());
+  int rc=run({"cmake","-S",source.string(),"-B",build.string(),"-DCMAKE_BUILD_TYPE=Release","-DCMAKE_INSTALL_PREFIX="+prefix.string(),"-DCMAKE_C_COMPILER=" PROTEUS_NATIVE_C_COMPILER,"-DCMAKE_CXX_COMPILER=" PROTEUS_NATIVE_CXX_COMPILER},log);
+  if(rc)return rc;
+  rc=run({"cmake","--build",build.string(),"--parallel","2"},log);if(rc)return rc;
+  if(!fs::is_regular_file(prefix/"lib/cmake/SDL2/SDL2Config.cmake"))throw std::runtime_error("Dependency build returned success but SDL2 package config is missing; inspect build log and prefix");
+  const auto temp=fs::path(stamp.string()+".partial");{std::ofstream out(temp,std::ios::trunc);out<<id<<"\n";if(!out)throw std::runtime_error("Could not write dependency fingerprint");}fs::rename(temp,stamp);
+  log("Native dependency bundle compiled and installed. The Manager, native Engine, and GUI can share this prefix.\n");return 0;
+ }
  if(action=="repos"){
   auto repos=load_portlib_repos(portlib_manifest_path());
   log("Portlib manifest: "+portlib_manifest_path().string()+"\n");
@@ -368,6 +393,11 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
  if(action=="sdk-catalog-install"||action=="sdk-plan"){
   for(const auto& r:sdk_catalog())if(r.platform==p.platform){
    log("Provider: "+r.name+"\nSource: "+r.url+"\n");
+   if(p.platform=="ps3"&&p.kind!="archive"){
+    log("PS3DEV source bootstrap spans multiple repositories and is not automated by this recipe. Use a reviewed prebuilt release with an exact HTTPS URL and SHA256, or follow the documented multi-repository source build manually.\n");
+    if(action=="sdk-catalog-install")throw std::runtime_error("Select archive acquisition and provide the reviewed PS3DEV release URL and SHA256");
+    return 0;
+   }
    if(!r.group.empty()){log("Install official package group: "+r.group+"\n");if(action=="sdk-plan")return 0;int available=run({"dkp-pacman","--version"},log);if(available)throw std::runtime_error("Install official devkitPro pacman first: https://github.com/devkitPro/pacman/releases");Project request=j;request.name=r.group;int rc=execute("dkp-install",p,request,log);if(rc)return rc;Profile fresh=p;fresh.sdk.clear();fresh.toolchain.clear();fresh=discover(fresh);rc=execute("sdk-verify",fresh,j,log);if(!rc)save(fresh);return rc;}
    if(p.kind=="archive") {log("Install checksum-verified archive to "+sdk_dir(p).string()+"\n");if(action=="sdk-plan")return 0;int rc=execute("sdk-install",p,j,log);if(rc)return rc;}
    else {
@@ -565,9 +595,9 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   env["PKG_CONFIG_PATH"]=previous==env.end()||previous->second.empty()?pc:pc+":"+previous->second;
   log("Platform sysroot: "+sys.string()+"\n");
   Args a={"cmake","-S",source.string(),"-B",b.string(),"-DCMAKE_BUILD_TYPE="+j.config,"-DCMAKE_INSTALL_PREFIX="+sys.string(),"-DCMAKE_PREFIX_PATH="+sys.string()};
-  if(j.name=="proteus-engine"&&fs::is_regular_file(source/"CMakeLists.txt")&&fs::is_regular_file(source.parent_path()/"cmake/EnsureHostDeps.cmake")){
-   a.push_back("-DPROTEUS_HOST_PREFIX="+(root/"cache/host-deps").string());
-   a.push_back("-DPROTEUS_HOST_DEPS_BUILD="+(root/"cache/_deps/host-deps-build").string());
+  if(j.name=="proteus-engine"&&fs::is_regular_file(source/"CMakeLists.txt")&&fs::is_regular_file(source.parent_path()/"cmake/EnsureNativeDependencies.cmake")){
+   a.push_back("-DPROTEUS_NATIVE_DEPS_PREFIX="+(root/"cache/dependencies/native").string());
+   a.push_back("-DPROTEUS_NATIVE_DEPS_BUILD="+(root/"cache/_deps/dependencies/native").string());
   }
   if(p.platform=="linux") log("Linux project build uses the native compiler.\n");
   else {

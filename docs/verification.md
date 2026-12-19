@@ -2846,3 +2846,19 @@ unverified.
     -DPROTEUS_CONSUMER_IMGUI_GX2=ON
   cmake --build build/consumer/wiiu-imgui-gx2 -j2
   ```
+
+## Native dependency and SDK Manager integration (2026-12-19)
+
+- Moved the pinned native dependency project from `host-deps/` to
+  `dependencies/host/`, renamed its CMake helper and pin file, and added an SDK
+  Manager action that previews the host-only bundle before an explicit build.
+  The action has not yet been compiled into or exercised through the GUI.
+- `cmake -S . -B build/proteus-gui` configured and regenerated successfully;
+  this also verified moving the stale dependency build cache to the new source
+  path and migrating the installed prefix only when pins/compiler match.
+- `git diff --check` and JSON parsing for `recipes/sdk_manifest.json` and
+  `recipes/tool_manifest.json` pass.
+- The host Manager compile was attempted, but the build produced no compiler
+  output for 30 seconds and was stopped. Manager binary, SDK action, console SDK
+  acquisition, SDL geometry compatibility, networking, and debug server remain
+  unverified by this change.

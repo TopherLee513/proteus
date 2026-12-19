@@ -29,7 +29,7 @@ cmake --build "build/bridge-$platform" --parallel 2
 The default probe links Proteus's SDL2 lifecycle bridge and SDL2 window and
 software-renderer helper. To add Dear ImGui, configure a separate probe build
 with `-DPROBE=imgui -DIMGUI=/absolute/path/to/imgui`. Use the pinned ImGui
-revision in `cmake/HostDepsPins.cmake`. This builds Dear ImGui and its
+revision in `cmake/NativeDependencyPins.cmake`. This builds Dear ImGui and its
 official SDL2 platform and SDLRenderer2 backends. The cross build disables
 ImGui's desktop shell launcher. `-DPROBE=engine-imgui` links the installed
 Engine wrapper; for Android this probe builds SDLActivity-compatible shared

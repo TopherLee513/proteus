@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
-project(ProteusHostDeps LANGUAGES C CXX)
-include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/HostDepsPins.cmake")
+project(ProteusNativeDependencies LANGUAGES C CXX)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/NativeDependencyPins.cmake")
 include(ExternalProject)
 set(prefix "${CMAKE_INSTALL_PREFIX}")
 set(common
@@ -165,7 +165,7 @@ ExternalProject_Add(nlohmann_json
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --parallel 2
   INSTALL_COMMAND ${CMAKE_COMMAND} --install <BINARY_DIR>)
 
-add_custom_target(finalize-host-prefix ALL
+add_custom_target(finalize-native-prefix ALL
   COMMAND ${CMAKE_COMMAND} -DPREFIX=${prefix} -P ${CMAKE_CURRENT_SOURCE_DIR}/FinalizePrefix.cmake
   DEPENDS sdl2 sdl2_image sdl2_mixer sdl2_ttf sdl2_net raylib imgui jsoncpp nlohmann_json
   VERBATIM)

@@ -17,7 +17,7 @@ set(SUPPORT_MODULE_RAUDIO OFF CACHE BOOL "Desktop miniaudio unavailable on these
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build static raylib" FORCE)
 add_subdirectory("${PROTEUS_RAYLIB_SOURCE}" upstream)
 set_property(SOURCE "${PROTEUS_RAYLIB_SOURCE}/src/rtextures.c" TARGET_DIRECTORY raylib
-  APPEND PROPERTY COMPILE_OPTIONS "-include" "${CMAKE_CURRENT_LIST_DIR}/../../../host-deps/raylib/qoi_rename.h")
+  APPEND PROPERTY COMPILE_OPTIONS "-include" "${CMAKE_CURRENT_LIST_DIR}/../../../dependencies/host/raylib/qoi_rename.h")
 install(FILES "${PROTEUS_RAYLIB_SOURCE}/LICENSE" DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/raylib")
 
 # Correct the desktop dependency baked into upstream's generated SDL metadata.
