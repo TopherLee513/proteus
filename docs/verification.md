@@ -2905,9 +2905,15 @@ unverified.
 - The existing Proteus dispatcher remains the appropriate configure entry
   point: it includes the SDK toolchain by absolute path, which sets NXDK's
   compiler wrappers, Xbox link commands, sysroot, libraries, and pkg-config.
-  A separate CMake binary is not needed. The existing NXDK object compilation
-  evidence stands; executable linking and Xbox execution remain blocked or
-  untested.
+  A separate CMake binary is not needed. Later isolated probes extracted LLD
+  18.1.3 from its Ubuntu package into `build/host-tools/llvm-lld-18/` and built
+  the NXDK C++ runtime in a workspace overlay without touching the installed
+  SDK. With that LLD directory on PATH at link time, Proteus compiled and
+  linked both a C Xbox executable and a C++ executable using `std::string`.
+  A fresh Engine configure/build also produced its scene JSON static library
+  with optional glTF disabled. It did not build an SDL application: SDL2 and
+  the Engine image, mixer, ttf, network, and raylib target dependencies are
+  unavailable in the selected prefix. No Xbox binary was run.
 - Recommendation: keep one Proteus SDK inventory backed by provider-specific
   install/update adapters; continue using dkp-pacman for devkitPro-owned
   packages and keep other vendor SDKs in separate roots. A Proteus package
@@ -2916,3 +2922,59 @@ unverified.
   Upstream references: [NXDK README](https://github.com/XboxDev/nxdk#readme),
   [NXDK toolchain](https://github.com/XboxDev/nxdk/blob/master/share/toolchain-nxdk.cmake),
   and [devkitPro pacman](https://github.com/devkitPro/pacman).
+
+## Console SDL2 update and compiler probes (2026-12-19)
+
+- The latest SDL 2.x release available for this probe was SDL 2.32.10. This
+  release includes `SDL_RenderGeometry` (introduced in 2.0.18). Wii U's local
+  SDK already has 2.32.10; local Wii and GameCube devkitPro packages are
+  2.28.5, PS3 headers are 2.0.13, and NXDK headers are 2.0.9. SDL's official
+  API documentation is at
+  [SDL_RenderGeometry](https://wiki.libsdl.org/SDL2/SDL_RenderGeometry); the
+  local package baseline is visible in devkitPro's
+  [Wii SDL2 recipe](https://github.com/devkitPro/pacman-packages/blob/master/wii/SDL2/PKGBUILD).
+- Downloaded the upstream 2.32.10 source and adapted the devkitPro OGC patch
+  in an ignored workspace probe. The update required reconciling SDL's
+  renderer allocation callback ABI, joystick GUID constructor, OGC bootstrap
+  registration, and current CMake options. Wii and GameCube SDL2 static
+  libraries both compiled with devkitPPC GCC 16.2.0. Each was installed only
+  under `build/port-probes/`.
+- Independent CMake consumers using those installed package configs compiled
+  and linked `SDL_Init`, window/renderer creation, and `SDL_RenderGeometry` for
+  Wii (`.elf`) and GameCube (`.elf`). Neither binary was run. These results
+  establish compile/link compatibility for that sample, not full SDL behavior,
+  hardware support, or a maintainable upstream port. The adapted OGC patch has
+  not yet been committed as a recipe.
+- The existing Wii U SDL2 2.32.10 package needs no version bump. An initial
+  PS3 configure attempt against the Proteus PSL1GHT toolchain fails in upstream
+  SDL's CMake selection with `Threads are needed by many SDL subsystems and
+  may not be disabled`; the mainline build does not select a PS3 thread/video
+  backend. A separate PSL1GHT port exists in
+  [SDL2_PSL1GHT](https://github.com/sergiou87/SDL2_PSL1GHT), but its current
+  downstream patch set and upstream compatibility still need to be acquired,
+  reviewed, and ported. Simply swapping the release tarball cannot update the
+  installed 2.0.13 library. The same distinction applies to NXDK's 2.0.9 fork.
+- Xbox compiler probe: Ubuntu's matching LLD 18.1.3 package was extracted into
+  `build/host-tools/llvm-lld-18/` (not installed globally) and added to PATH
+  for the probe. With the local NXDK 2023 checkout and a workspace-only
+  `libc++.lib` overlay built from its existing `hello++` sample, a C-only
+  Proteus-dispatched project compiled and linked an Xbox executable. A fresh
+  Proteus Engine configure detected the C/C++ toolchain and built its scene
+  JSON static library with optional glTF disabled. SDL2, image, mixer, ttf,
+  network, and raylib target dependencies are still unavailable in this SDK
+  prefix; this is not a complete Engine or SDL application build. No Xbox
+  binary was run. The installed NXDK itself was not changed.
+- SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
+  official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
+  describes several community ports but does not list Wii, Wii U, or PS3 as
+  known-working platforms. Keep SDL3 as a later experiment after the SDL2
+  platform profiles have reproducible patches and linked samples.
+- SFML is not a suitable common console layer for Proteus: its official
+  [support FAQ](https://www.sfml-dev.org/faq/general/) lists desktop and
+  Android/iOS targets, and its [build requirements](https://www.sfml-dev.org/faq/build-use/)
+  bring a separate C++ multimedia stack. No console build was attempted.
+- Next checks: promote the OGC adaptation into a pinned, reviewable recipe;
+  validate runtime on real Wii/GameCube hardware; forward-port the PSL1GHT
+  renderer before claiming PS3 2.0.18+; and inspect the NXDK SDL2 fork and
+  Xbox SDL_RenderGeometry path before updating its package. SDL3/SFML remain
+  exploratory and are not Engine dependencies.
