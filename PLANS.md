@@ -138,3 +138,8 @@ tests, and updated C consumers compile/link for GameCube, Wii, Wii U, and PS3.
 An Android arm64 consumer also links against NDK r30 as an AArch64 PIE. These
 target ELFs remain compile/link evidence only; contacts, rotations, joints,
 APK/device validation, and scene-node ownership are still future work.
+
+The Box2D 2.4.1 Engine adapter and C consumer now also compile/link on Android
+arm64, GameCube, and Wii using its pinned source. These additions broaden the
+source-built physics matrix; the Android profile still lacks SDL2/media
+dependencies for a complete application, and no target binary was executed.

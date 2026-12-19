@@ -2074,6 +2074,23 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   local validation with `PROTEUS_ENGINE_ENABLE_GLTF=OFF` allowed the remaining
   host Engine targets to build. This does not change the default glTF setting.
 
+## Box2D additional target builds (2026-12-19)
+
+- Used the same pinned Box2D 2.4.1 source override and the Engine's
+  `PROTEUS_ENGINE_BUILD_PHYSICS_PROBES=ON` target. Configured independent fresh
+  binary directories with glTF/OpenGL, Engine tests, and examples disabled,
+  then built `proteus_physics2d_box2d_c_test`.
+- Android arm64 used `ANDROID_NDK_ROOT=/home/topher/bin/android-ndk-r30`,
+  ABI `arm64-v8a`, API 24, and Clang 21.0.0. The Box2D source, Proteus
+  adapter, and C consumer compiled and linked. `file` identifies an AArch64
+  little-endian PIE using the Android system linker. It was not packaged into
+  an APK or run on a device; this profile reports SDL2 and media dependencies
+  unavailable.
+- GameCube and Wii used `/opt/devkitpro`, devkitPPC GCC/G++ 16.2.0, and the
+  pinned source. Both built the Box2D archive, Proteus adapter, and C consumer;
+  `file` identifies static ELF32 big-endian PowerPC executables. Neither was
+  run on hardware.
+
 ## Engine value type probes (2026-12-19)
 
 - Extended `engine_types_test.cpp` to exercise nil and typed `Variant` values,

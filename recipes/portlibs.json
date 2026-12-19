@@ -5,7 +5,7 @@
       "id": "box2d",
       "name": "Box2D",
       "license": "MIT",
-      "summary": "Optional 2D rigid-body physics candidate. Box2D 2.4.1 source built and linked into Wii U and PS3 target consumer executables; hardware runtime validation remains open.",
+      "summary": "Optional 2D rigid-body physics dependency. Box2D 2.4.1 Engine source and C consumers build/link on Android arm64, GameCube, Wii, Wii U, and PS3; hardware/device runtime validation remains open.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -14,6 +14,15 @@
         "revision": "v2.4.1"
       },
       "ports": [
+        {
+          "platform": "android",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "Erin Catto",
+          "url": "https://github.com/erincatto/box2d.git",
+          "revision": "9ebbbcd960ad424e03e5de6e66a40764c16f51bc",
+          "package": "proteus-box2d-2.4.1"
+        },
         {
           "platform": "gamecube",
           "role": "recipe",
