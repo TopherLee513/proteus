@@ -147,7 +147,7 @@
       "id": "sdl2",
       "name": "SDL2",
       "license": "Zlib",
-      "summary": "Window, input, audio, and software rendering. Console packages are older forks or patched 2.28 recipes, not the fetched 2.32 host build.",
+      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build; console packages are older forks or patched recipes, separate from the fetched host build.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -184,6 +184,16 @@
           "url": "https://github.com/devkitPro/SDL.git",
           "revision": "wiiu-sdl2-2.32",
           "package": "wiiu-sdl2"
+        },
+        {
+          "platform": "android",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "libsdl",
+          "url": "https://github.com/libsdl-org/SDL.git",
+          "revision": "7a44b1ab002cee6efa56d3b4c0e146b7fbaed80b",
+          "package": "proteus-sdl2-android",
+          "compatibility": "SDL 2.32.0 static arm64-v8a/API 24 build verified with NDK r30; use the Proteus Android CMake toolchain and disable shared libraries. Android APK packaging/runtime is separate and unverified."
         },
         {
           "platform": "switch",

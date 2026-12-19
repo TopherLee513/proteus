@@ -47,6 +47,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Reject project/export requirements unsupported by the selected target with named missing format, codec, renderer, or shader features; never silently strip content.
 - [ ] Build zlib on Linux and Wii U; link separate consumer; repeat on PS3 when SDK available.
 - [ ] Add SDL2 (2.x), raylib and Dear ImGui recipes; inspect existing community ports before patching.
+- [x] Add a pinned Android SDL2 2.32.0 source profile and compile/install the static arm64 library into a workspace overlay; the Engine and an independent C consumer link. APK packaging and device execution remain open.
 - [ ] Attempt console builds; validate linked samples and subsystem support, not just archive creation.
 - [ ] Test dependency invalidation, conflicting packages, failed builds, wrong ABI and reproducibility.
 

@@ -2084,3 +2084,27 @@ successfully:
 - The configured Xbox tree remains unable to configure/link because nxdk's
   linker wrapper cannot find `lld`; other SDK profiles without local build
   trees were not included in this run.
+
+## Android SDL2 and runtime JSON dependency follow-up (2026-12-19)
+
+- Built official SDL2 2.32.0 commit
+  `7a44b1ab002cee6efa56d3b4c0e146b7fbaed80b` from the existing local source
+  cache using the public Proteus Android toolchain, NDK r30 / Clang 21.0.0,
+  `arm64-v8a`, and API 24. The static archive and headers were installed only
+  under `build/proteus-workspace/platforms/android/`; no SDK or global prefix
+  was modified.
+- Reconfigured the Android Engine preset with the local pinned JsonCpp 1.9.6
+  source checkout and SDL2 overlay. Configure found SDL2 and compiled
+  `proteus-sdl2`, `proteus-filesystem-sdl2`, `proteus-threading-sdl2`,
+  `proteus-gfx-sdl2`, `proteus-gfx`, `proteus-raylib-sdl2`, `proteus-ui-sdl2`,
+  and `proteus-scene-json`. With Engine tests enabled, all Android test and C
+  ABI probe targets linked.
+- Installed the Engine package to the Android overlay. A separate C-only
+  consumer configured through `find_package(ProteusEngine)` and linked
+  `Proteus::proteus-threading-sdl2`; `file` identified the consumer as an
+  AArch64 Android ELF using `/system/bin/linker64`.
+- No Android executable was run. SDL2_image, mixer, TTF, net, a packaged APK,
+  and Android Java activity integration remain unverified. glTF was disabled.
+- Reproduction commands and the source profile are in
+  `docs/platforms/android.md`; the catalog entry is metadata for the recipe,
+  not a claim that Workbench source recipes execute transactionally.
