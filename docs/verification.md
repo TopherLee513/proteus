@@ -2653,3 +2653,15 @@ unverified.
   detects Node3D scale changes, resizes colliders on the next step, and keeps
   the same rigid body registration; a scene raycast regression confirms the
   refreshed bounds. The scene test passes. Target runtime was not tested.
+
+## Bullet orthogonal non-uniform ancestors (2026-12-19)
+
+- `PhysicsScene3D` now decomposes positive orthogonal ancestor bases into
+  rotation and per-axis scale. Position sync applies the inverse rotation and
+  divides each ancestor scale component; local pose synchronization retains
+  authored local scale. Non-uniform ancestor scale updates collider bounds.
+- Linux scene coverage verifies world collider reach and local position under
+  an X-scaled ancestor, and still rejects a rotated child whose composition
+  introduces shear. The full Bullet-enabled Linux CTest suite passed **38/38**.
+- Wii U and PS3 rebuilt/linked `proteus-physics3d-scene`. These are compile/link
+  checks; no console runtime or hardware validation was performed.

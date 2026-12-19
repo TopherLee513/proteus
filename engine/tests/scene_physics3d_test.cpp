@@ -198,7 +198,7 @@ int main() {
     proteus::SceneTree sheared_scene(std::move(sheared_root));
     proteus::physics::PhysicsScene3D sheared_physics;
     require(!sheared_physics.step(sheared_scene, 1.0f / 60.0f, error) &&
-            error.find("non-sheared") != std::string::npos &&
+            error.find("sheared") != std::string::npos &&
             sheared_physics.body_count() == 0,
             "sheared rigid body transform was silently accepted");
 
@@ -232,14 +232,37 @@ int main() {
     auto scaled_parent = std::make_unique<proteus::Node3D>("NonuniformParent");
     scaled_parent->transform.basis.rows[0] = {2.0f, 0.0f, 0.0f};
     auto child_body = std::make_unique<proteus::Node3D>("ChildBody");
-    child_body->add_component<proteus::physics::PhysicsBody3DComponent>();
+    child_body->transform.origin = {1.0f, 0.0f, 0.0f};
+    child_body->add_component<proteus::physics::PhysicsBody3DComponent>(
+        proteus::physics::PhysicsBody3DComponent::Shape::Box,
+        proteus::Vector3{0.5f, 0.5f, 0.5f}, 0.0f);
+    auto* scaled_child_ptr = child_body.get();
     scaled_parent->add_child(std::move(child_body));
     proteus::SceneTree scaled_parent_scene(std::move(scaled_parent));
     proteus::physics::PhysicsScene3D scaled_parent_physics;
-    require(!scaled_parent_physics.step(scaled_parent_scene, 1.0f / 60.0f, error) &&
-            error.find("uniformly scaled parent") != std::string::npos &&
-            scaled_parent_physics.body_count() == 0,
-            "non-uniform scaled ancestor was not rejected explicitly");
+    proteus::physics::RaycastHit3D ancestor_scale_hit{};
+    require(scaled_parent_physics.step(scaled_parent_scene, 1.0f / 60.0f, error) &&
+            scaled_parent_physics.body_count() == 1 &&
+            std::fabs(scaled_child_ptr->transform.origin.x - 1.0f) < 0.001f &&
+            scaled_parent_physics.world().raycast({4.0f, 0, 0}, {0.0f, 0, 0},
+                                                   ancestor_scale_hit) &&
+            ancestor_scale_hit.hit,
+            "orthogonal non-uniform ancestor scale did not sync position and collider");
+
+    auto sheared_parent = std::make_unique<proteus::Node3D>("ScaledRotatedParent");
+    sheared_parent->transform.basis.rows[0] = {2.0f, 0.0f, 0.0f};
+    auto rotated_child = std::make_unique<proteus::Node3D>("RotatedChild");
+    constexpr float diagonal = 0.70710678f;
+    rotated_child->transform.basis.rows[0] = {diagonal, diagonal, 0};
+    rotated_child->transform.basis.rows[1] = {-diagonal, diagonal, 0};
+    rotated_child->add_component<proteus::physics::PhysicsBody3DComponent>();
+    sheared_parent->add_child(std::move(rotated_child));
+    proteus::SceneTree sheared_ancestor_scene(std::move(sheared_parent));
+    proteus::physics::PhysicsScene3D sheared_ancestor_physics;
+    require(!sheared_ancestor_physics.step(sheared_ancestor_scene,
+                1.0f / 60.0f, error) && error.find("sheared") != std::string::npos &&
+            sheared_ancestor_physics.body_count() == 0,
+            "non-uniform ancestor with a shearing child rotation was accepted");
 
     const auto filtered_contact_count = [&](uint16_t layer_a, uint16_t mask_a,
                                             uint16_t layer_b, uint16_t mask_b) {

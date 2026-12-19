@@ -104,26 +104,6 @@ void collect_joint_nodes(Node& node, std::vector<JointNode>& output) {
     for (const auto& child : node.children()) collect_joint_nodes(*child, output);
 }
 
-bool extract_uniform_basis(const Basis& basis, Basis& rotation, real_t& scale) {
-    const real_t sx = std::sqrt(dot(basis.rows[0], basis.rows[0]));
-    const real_t sy = std::sqrt(dot(basis.rows[1], basis.rows[1]));
-    const real_t sz = std::sqrt(dot(basis.rows[2], basis.rows[2]));
-    constexpr real_t tolerance = 1.0e-3f;
-    if (!std::isfinite(sx) || !std::isfinite(sy) || !std::isfinite(sz) ||
-        sx <= tolerance || sy <= tolerance || sz <= tolerance) return false;
-    scale = (sx + sy + sz) / 3.0f;
-    if (std::fabs(sx - scale) > tolerance * scale ||
-        std::fabs(sy - scale) > tolerance * scale ||
-        std::fabs(sz - scale) > tolerance * scale) return false;
-    rotation.rows[0] = basis.rows[0] * (1.0f / sx);
-    rotation.rows[1] = basis.rows[1] * (1.0f / sy);
-    rotation.rows[2] = basis.rows[2] * (1.0f / sz);
-    return std::fabs(dot(rotation.rows[0], rotation.rows[1])) <= tolerance &&
-        std::fabs(dot(rotation.rows[0], rotation.rows[2])) <= tolerance &&
-        std::fabs(dot(rotation.rows[1], rotation.rows[2])) <= tolerance &&
-        std::fabs(dot(rotation.rows[0], cross(rotation.rows[1], rotation.rows[2])) - 1.0f) <= tolerance;
-}
-
 bool extract_orthogonal_basis(const Basis& basis, Basis& rotation, Vector3& scale) {
     constexpr real_t tolerance = 1.0e-3f;
     const real_t sx = std::sqrt(dot(basis.rows[0], basis.rows[0]));
@@ -146,19 +126,26 @@ Vector3 inverse_rigid_vector(const Basis& basis, Vector3 vector) {
             dot(basis.rows[2], vector)};
 }
 
-Vector3 local_position_from_world(const Basis& parent_rotation, real_t parent_scale,
-                                  Vector3 parent_origin, Vector3 world_position) {
-    return inverse_rigid_vector(parent_rotation, world_position - parent_origin) *
-           (1.0f / parent_scale);
+Vector3 divide_components(Vector3 value, Vector3 divisor) {
+    return {value.x / divisor.x, value.y / divisor.y, value.z / divisor.z};
 }
 
-Basis local_basis_from_world(const Basis& parent_rotation, const Basis& world_rotation,
-                             Vector3 local_scale) {
+Vector3 local_position_from_world(const Basis& parent_rotation, Vector3 parent_scale,
+                                  Vector3 parent_origin, Vector3 world_position) {
+    return divide_components(
+        inverse_rigid_vector(parent_rotation, world_position - parent_origin), parent_scale);
+}
+
+Basis local_basis_from_world(const Basis& parent_rotation, Vector3 parent_scale,
+                             const Basis& world_rotation,
+                             Vector3 world_scale) {
     Basis local;
-    for (std::size_t axis = 0; axis < 3; ++axis)
-        local.rows[axis] = inverse_rigid_vector(parent_rotation,
-                                                world_rotation.rows[axis]) *
-            (axis == 0 ? local_scale.x : (axis == 1 ? local_scale.y : local_scale.z));
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        const real_t scale = axis == 0 ? world_scale.x :
+                             (axis == 1 ? world_scale.y : world_scale.z);
+        local.rows[axis] = divide_components(inverse_rigid_vector(parent_rotation,
+            world_rotation.rows[axis] * scale), parent_scale);
+    }
     return local;
 }
 
@@ -201,12 +188,10 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
     for (const auto& entry : active) {
         const auto& component = *entry.component;
         const Transform3D parent_transform = entry.node->global_parent_transform();
-        Basis parent_rotation, local_rotation;
-        real_t parent_scale = 1.0f;
-        Vector3 local_scale;
-        if (!extract_uniform_basis(parent_transform.basis, parent_rotation, parent_scale) ||
-            !extract_orthogonal_basis(entry.node->transform.basis, local_rotation, local_scale)) {
-            error = "Bullet rigid bodies require a uniformly scaled parent and a positive, non-sheared local Node3D transform: " + entry.node->name;
+        Basis parent_rotation;
+        Vector3 parent_scale;
+        if (!extract_orthogonal_basis(parent_transform.basis, parent_rotation, parent_scale)) {
+            error = "Bullet rigid bodies require a positive orthogonal parent transform: " + entry.node->name;
             return false;
         }
         if (!seen.insert(component.id()).second) {
@@ -388,11 +373,13 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
             return false;
         }
         const Transform3D parent_transform = entry.node->global_parent_transform();
-        Basis parent_rotation, local_rotation;
-        real_t parent_scale = 1.0f;
-        Vector3 local_scale;
-        if (!extract_uniform_basis(parent_transform.basis, parent_rotation, parent_scale) ||
-            !extract_orthogonal_basis(entry.node->transform.basis, local_rotation, local_scale)) {
+        Basis parent_rotation;
+        Vector3 parent_scale;
+        Basis current_world_rotation;
+        Vector3 world_scale;
+        if (!extract_orthogonal_basis(parent_transform.basis, parent_rotation, parent_scale) ||
+            !extract_orthogonal_basis(entry.node->global_transform().basis,
+                                      current_world_rotation, world_scale)) {
             error = "Bullet rigid body transform changed to an unsupported parent scale or shear: " + entry.node->name;
             return false;
         }
@@ -400,7 +387,7 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
             parent_rotation, parent_scale, parent_transform.origin, position);
         const Basis world_rotation = basis_from_quaternion(rotation);
         entry.node->transform.basis = local_basis_from_world(
-            parent_rotation, world_rotation, local_scale);
+            parent_rotation, parent_scale, world_rotation, world_scale);
     }
 
     for (auto it = impl_->registrations.begin(); it != impl_->registrations.end();) {

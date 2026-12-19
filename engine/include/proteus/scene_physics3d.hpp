@@ -83,10 +83,12 @@ private:
 };
 
 /** Drives Bullet bodies and UUID-referenced hinge components in a SceneTree,
- * then writes simulated world poses back to Node3D nodes. Ancestor transforms
- * must have positive uniform scale; body-local box scale may be non-uniform if
- * it remains orthogonal. Call step after game logic each frame. Removed or
- * disabled bodies/joints are retired on the next successful step.
+ * then writes simulated world poses back to Node3D nodes. Positive orthogonal
+ * non-uniform ancestor scale is supported when the composed body basis remains
+ * orthogonal; transforms that introduce shear are rejected. Body-local box
+ * scale may be non-uniform under the same rule. Call step after game logic each
+ * frame. Removed or disabled bodies/joints are retired on the next successful
+ * step.
  */
 class PhysicsScene3D final {
 public:
