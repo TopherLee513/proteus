@@ -58,7 +58,7 @@
       "id": "bullet",
       "name": "Bullet Physics",
       "license": "Zlib",
-      "summary": "Optional 3D rigid-body/collision candidate. Pinned 2.88 source built and linked CMake consumer executables for Wii U and PS3; PS3 requires a memory.h compatibility patch. The installed Switch portlib consumer probe passes.",
+      "summary": "Optional 3D rigid-body dependency with a Proteus-owned Bullet adapter for box bodies. Pinned 2.88 Engine source builds and C consumer executables link on Linux, Wii U, and PS3; PS3 requires a temporary memory.h compatibility shim. The installed Switch portlib consumer probe also passes.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -94,7 +94,7 @@
           "url": "https://github.com/bulletphysics/bullet3.git",
           "revision": "126b6762200b1a9ec8df39b8fd53cb2ad62fb146",
           "package": "proteus-bullet-2.88",
-          "compatibility": "PS3 profile currently requires an include shim mapping memory.h to string.h; convert to a reviewed recipe patch before publishing the port."
+          "compatibility": "PS3 profile currently requires a temporary include shim mapping memory.h to string.h; convert to a reviewed recipe patch before publishing the port."
         }
       ]
     },
