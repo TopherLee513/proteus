@@ -987,6 +987,36 @@ if(PROTEUS_ENGINE_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
   find_package(Threads REQUIRED)
   target_link_libraries(proteus_gfx_memory_budget_test PRIVATE Threads::Threads)
   add_test(NAME gfx_memory_budget COMMAND proteus_gfx_memory_budget_test)
+  add_executable(proteus_gx2_shader_contract_test tests/gx2_shader_contract_test.cpp)
+  target_compile_features(proteus_gx2_shader_contract_test PRIVATE cxx_std_17)
+  add_test(NAME gx2_shader_contract
+    COMMAND proteus_gx2_shader_contract_test "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gx2")
+  find_program(PROTEUS_GLSLANG_VALIDATOR_EXECUTABLE glslangValidator)
+  if(PROTEUS_GLSLANG_VALIDATOR_EXECUTABLE)
+    foreach(shader_stage IN ITEMS
+        basic.vert basic.frag textured.vert textured.frag mvp.vert mvp_textured.vert)
+      if(shader_stage MATCHES "\\.vert$")
+        set(shader_language_stage vert)
+      else()
+        set(shader_language_stage frag)
+      endif()
+      string(REPLACE "." "_" shader_test_suffix "${shader_stage}")
+      add_test(NAME "gx2_glsl_${shader_test_suffix}"
+        COMMAND "${PROTEUS_GLSLANG_VALIDATOR_EXECUTABLE}" -S "${shader_language_stage}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gx2/${shader_stage}")
+    endforeach()
+    foreach(shader_pair IN ITEMS basic/basic textured/textured mvp/basic mvp_textured/textured)
+      string(REPLACE "/" "_" shader_pair_suffix "${shader_pair}")
+      string(REPLACE "/" ";" shader_pair_stages "${shader_pair}")
+      list(GET shader_pair_stages 0 shader_vertex_base)
+      list(GET shader_pair_stages 1 shader_fragment_base)
+      add_test(NAME "gx2_glsl_link_${shader_pair_suffix}"
+        COMMAND "${PROTEUS_GLSLANG_VALIDATOR_EXECUTABLE}" -G
+          --auto-map-bindings --auto-map-locations -l
+          "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gx2/${shader_vertex_base}.vert"
+          "${CMAKE_CURRENT_SOURCE_DIR}/shaders/gx2/${shader_fragment_base}.frag")
+    endforeach()
+  endif()
   add_executable(proteus_input_action_map_test tests/input_action_map_test.cpp)
   target_link_libraries(proteus_input_action_map_test PRIVATE proteus-input)
   add_test(NAME input_action_map COMMAND proteus_input_action_map_test)

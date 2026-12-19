@@ -1260,6 +1260,21 @@ Engine build directories were up to date when rebuilt with `cmake --build
 build/engine/<platform> --parallel 2`; target profiles remain compile/link
 only, with no console binaries executed.
 
+## GX2 shader source validation (2026-12-19)
+
+Added a host test that checks the six GX2 GLSL stage sources against the
+renderer ABI: `aPosition`, `aColor`, `aUv`, `uTexture`, `ProteusTransforms`,
+and the varying locations/types consumed by each pair. When
+`glslangValidator` is present, CTest syntax-checks all six stages and links the
+four color, textured, MVP-color, and MVP-textured stage pairs. The local suite
+passed all twelve GX2 state, source-contract, syntax, and stage-link checks,
+and the complete Engine CTest suite passed 37/37.
+
+These use glslang's OpenGL SPIR-V profile to validate GLSL syntax and matching
+interfaces. They do not validate CafeGLSL extensions, GFD packaging, GX2
+shader binary loading, or Wii U output. CafeGLSL remains absent from the
+installed SDK and host PATH.
+
 ## RSX render-target clear pass (2026-12-15)
 
 Added `proteus_gfx_rsx_render_target_begin_clear()` so a reused offscreen
