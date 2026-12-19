@@ -4,6 +4,8 @@ Proteus is an engine-independent C/C++ portability project. The Workbench manage
 
 **Status:** v0.0.9 development preview. Linux is the reference host. Console wrappers and SDK recipes are experimental. See the [platform status](docs/platforms/status.md), [verification record](docs/verification.md), and [alpha gates](MILESTONES.md).
 
+Want the short version? Read [what the Proteus ecosystem offers](docs/features.md) for its advantages, verified platform highlights, future homebrew ecosystem direction, and AI contribution disclosure.
+
 ## Build the Workbench on Linux
 
 Use CMake 3.21 or newer, Ninja, Git, C and C++17 compilers, pkg-config, and OpenGL development headers. SDK architecture probes also use the `file` command. For a graphical Workbench, install the development headers for your SDL video backend. On Debian or Ubuntu, a typical X11 build environment includes `build-essential cmake ninja-build git pkg-config file libgl1-mesa-dev libx11-dev libxext-dev`.

@@ -231,8 +231,9 @@ runtime support.
 ## M15 — PS3 and Xbox compiler probes
 - [x] Re-run the PS3 C++ path regression fixture and a real PS3 C/C++ configure/build/link/architecture probe.
 - [x] Detect NXDK's `nxdk-cc`/`nxdk-cxx` wrappers and set `NXDK_DIR` for its vendor toolchain; add a synthetic toolchain fixture.
-- [x] Inspect local `nxdk-link`, `nxdk-lib`, and `nxdk-cmake`; record that they are linker, archive librarian, and host-CMake wrapper respectively. Local `nxdk-link` cannot run because host `lld` is absent; the shared SDK was not modified. See `docs/platforms/nxdk.md`.
-- [ ] Install or provide LLVM LLD on the host and repeat NXDK's executable link probe. Current host has `clang` but no `lld`, so original Xbox remains unavailable in the known-working Editor target list.
+- [x] Inspect local `nxdk-link`, `nxdk-lib`, and `nxdk-cmake`; record that they are linker, archive librarian, and host-CMake wrapper respectively. See `docs/platforms/nxdk.md`.
+- [x] Provide LLD 18.1.3 from an isolated host package extraction; build NXDK's missing C++ runtime in a workspace SDK overlay; link Proteus-dispatched C and C++ Xbox executable probes. No global SDK/tool install was changed and no binary was run.
+- [ ] Integrate an explicit LLD dependency/tool check into SDK Manager and repeat a complete SDL-backed Engine application link before listing Xbox as a supported Editor target.
 
 ## M16 — Sample assets and default SDL2 project
 - [x] Add original Proteus mascot/logo assets, an embedded GUI pixel icon, PCM WAV music, licensed font data, JSON and glTF fixtures, and a descriptive sample scene.

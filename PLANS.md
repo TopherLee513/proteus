@@ -19,6 +19,8 @@ Proteus has two release deliverables, the native Workbench and the portable runt
 - [x] Add bounded versioned TCP framing and a persistent C client/server API; the native loopback exchange passes, and Wii U SDL2_net plus PS3 PSL1GHT libnet compile/link probes pass. Device networking and cross-platform interoperability remain open.
 - [ ] Validate short/fragmented transfers, malformed frames, reconnect behavior, network interface startup, and actual Wii U ↔ PS3 communication; add transports for other supported targets.
 - [ ] Add an opt-in host debug service for target logs, frame timing, memory counters, and capability reports. Separate transport probes, emulator evidence, and physical hardware results.
+- [ ] Explore a Proteus homebrew catalog for open-source applications and tools with pinned upstream revisions, reviewed patches, platform build/link evidence, license notices, and redistribution checks. Keep proprietary SDKs and restricted assets outside the catalog.
+- [ ] Explore optional console companion apps that report runtime diagnostics and performance to the SDK Manager over a paired local-network protocol, then add explicit file transfer/install support with per-console adapters and user confirmation. These are product concepts until the protocol, device permissions, and target implementations are reviewed.
 
 ## ProteusSDK project and editor direction
 
