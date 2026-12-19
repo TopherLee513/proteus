@@ -85,17 +85,21 @@ Lua 5.4.9.
 
 ## Physics and ECS candidates
 
-Physics remains optional and is not yet wired into the runtime. Box2D 2.4.1
-(MIT) source built and linked CMake consumer executables with the Wii U and
-PS3 toolchains. The devkitPro PowerPC prefix also contains Box2D 2.4.1 and ODE
-0.16.4; an ODE consumer linked to a Wii U executable. Bullet 2.88 has a passing
+Physics remains optional. Engine builds can enable the Box2D 2.4.1 (MIT)
+adapter with `-DPROTEUS_ENGINE_ENABLE_BOX2D=ON`; the default build does not
+fetch or link it. The adapter exposes Proteus-owned world/body handles,
+provides both C++ and stable C APIs, and keeps Box2D types out of public
+headers. Its host simulation and C ABI tests, installed C-only CMake consumer,
+and Wii U/PS3 probe links pass. The devkitPro PowerPC prefix
+also contains Box2D 2.4.1 and ODE 0.16.4; an ODE consumer linked to a Wii U
+executable. Bullet 2.88 has a passing
 Switch portlib consumer link probe and source builds plus target executable
 links for Wii U and PS3. PS3 currently needs an uninstalled compatibility
 header mapping Bullet's `<memory.h>` include to `<string.h>`.
 The probes in `tests/portlib-probes/` also validate relocatable links against
 installed PowerPC Box2D/ODE and Switch Bullet archives. These results do not
-prove target runtime behavior or hardware support. No candidate is required to
-build Proteus Engine. See
+prove target runtime behavior or hardware support. Box2D is opt-in, and no
+candidate is required for build-only Engine consumers. See
 [`physics-ecs-evaluation.md`](engine/physics-ecs-evaluation.md) for evidence
 and the staged source-build, memory, runtime, and ECS evaluation plan.
 

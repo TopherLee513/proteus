@@ -1955,3 +1955,30 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   `tests/physics-probes/build-console.sh`. No upstream source was modified;
   these probes do not integrate physics into Engine or establish runtime
   behavior.
+
+## Optional Box2D Engine adapter (2026-12-19)
+
+- Enabled `PROTEUS_ENGINE_ENABLE_BOX2D=ON` with local source override
+  `/tmp/proteus-physics-sources/box2d` at pinned Box2D 2.4.1 commit
+  `9ebbbcd960ad424e03e5de6e66a40764c16f51bc`. CMake disabled Box2D tests,
+  testbed, and docs; the Engine fetch path uses the same full commit under
+  `${CMAKE_BINARY_DIR}/_deps` and remains disabled by default.
+- Linux GCC/G++ 13.3.0 built the optional library, C++ test, and C ABI test.
+  `ctest --test-dir build/engine/linux -R 'physics2d_box2d_(world|c_abi)'
+  --output-on-failure` passed both. The C++ test checks fall/collision/settling,
+  invalid dimensions and timesteps, body destruction, and non-finite gravity;
+  the C test checks API versioning, creation, stepping, invalid arguments, and
+  stale handles.
+- Installed the Engine and Box2D packages to `/tmp/proteus-box2d-engine-install`.
+  An independent C-only consumer used `find_package(ProteusEngine CONFIG REQUIRED)`,
+  linked `Proteus::proteus-physics2d-box2d`, and ran successfully.
+- Wii U with devkitPPC GCC/G++ 16.2.0 and PS3 with PS3Dev GCC/G++ 7.2.0 each
+  compiled Box2D, the Proteus adapter, and both C++ and C ABI probes. `file`
+  identifies the outputs as static ELF32 big-endian PowerPC and ELF64 big-endian PPU.
+  Target binaries were not run. Wii U emitted vendor SDL2 package warnings
+  unrelated to Box2D; PS3 also lacks the optional scene JSON package in this
+  configured prefix.
+- Full native Engine build initially attempted cgltf FetchContent and could
+  not resolve GitHub because network DNS was unavailable. Reconfiguring this
+  local validation with `PROTEUS_ENGINE_ENABLE_GLTF=OFF` allowed the remaining
+  host Engine targets to build. This does not change the default glTF setting.

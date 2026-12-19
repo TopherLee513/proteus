@@ -1,6 +1,6 @@
 # Physics and ECS evaluation
 
-Status: physics and ECS remain evaluation-only. No physics or third-party ECS package is enabled in Engine builds.
+Status: Box2D 2.4.1 has an optional Engine 2D adapter. 3D physics and ECS remain evaluation-only; the default Engine build does not fetch or link physics packages.
 
 ## Design constraints
 
@@ -36,6 +36,7 @@ The pinned Box2D 2.4.1 CMake target requires C++11 and uses MIT licensing. Bulle
 
 - **Box2D 2.4.1 / devkitPro PowerPC portlibs:** `tests/portlib-probes/run-consumer-probe.sh ppc-box2d` compiles a small C++17 consumer against the installed `ppc` headers and relocatably links it with `libbox2d.a` using `powerpc-eabi-g++`. This is package consumer evidence; source build and executable links are also separately recorded for Wii U/PS3 below.
 - **Box2D 2.4.1 upstream source / Wii U and PS3:** fetched tag `v2.4.1` at commit `9ebbbcd960ad424e03e5de6e66a40764c16f51bc`; CMake built the static library with tests, testbed, and docs disabled under both Proteus toolchains. It was installed into temporary prefixes and independent CMake consumer executables linked. Wii U output is static big-endian ELF32 PowerPC; PS3 output is static big-endian ELF64 PPU. Neither was run on hardware. Exact commands are in `docs/verification.md`.
+- **Proteus Box2D adapter:** `PROTEUS_ENGINE_ENABLE_BOX2D=ON` fetches the pinned commit into CMake's `_deps` directory; `PROTEUS_BOX2D_SOURCE_DIR` supports offline builds. `proteus::physics::PhysicsWorld2D` uses Proteus-owned 64-bit body handles and a private implementation so public headers do not expose Box2D. Linux CTest covers simulation and the stable C ABI. An installed C-only `find_package(ProteusEngine)` consumer linked and ran. Wii U and PS3 compiled and linked both C++ and C ABI probes; neither target was run on hardware.
 - **ODE 0.16.4 / devkitPro PowerPC portlibs:** `tests/portlib-probes/run-consumer-probe.sh ppc-ode` compiles a C++17 world-step consumer and relocatably links it with `libode.a`. A separate CMake consumer also linked a Wii U PowerPC executable through the Proteus toolchain. ODE headers emit enum-arithmetic deprecation warnings with GCC 16; runtime behavior is unverified.
 - **Bullet 2.88 source / Wii U and PS3:** built `LinearMath`, `BulletCollision`, and `BulletDynamics` static archives from pinned upstream source; tracked CMake consumers linked ELF32 big-endian Wii U and ELF64 big-endian PS3 executables. PS3 needs a compatibility `memory.h` shim mapping the unavailable header to `<string.h>` during both library and consumer compilation; the tracked test shim is not yet an installed package patch. Neither executable was run on target hardware.
 - **Bullet 2.88 / devkitPro Switch portlibs:** `tests/portlib-probes/run-consumer-probe.sh switch-bullet` compiled a headless C++17 `btDiscreteDynamicsWorld` consumer and relocatably linked it with the installed Bullet Dynamics, Collision, and LinearMath archives using `aarch64-none-elf-g++`. This is SDK package consumer evidence only; it does not establish Proteus integration, runtime correctness, or hardware support.
