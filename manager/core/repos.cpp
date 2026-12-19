@@ -1,9 +1,11 @@
 #include "host.hpp"
 #include <nlohmann/json.hpp>
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <cctype>
 namespace proteus::host {
 namespace {
 std::string text_field(const nlohmann::json& value, const char* key) {
@@ -21,6 +23,30 @@ RepoLocation location_from(const nlohmann::json& value) {
   location.revision = text_field(value, "revision");
   location.path = text_field(value, "path");
   location.package = text_field(value, "package");
+  location.sha256 = text_field(value, "sha256");
+  location.compatibility = text_field(value, "compatibility");
+  if (!location.sha256.empty()) {
+    if (location.sha256.size() != 64 ||
+        !std::all_of(location.sha256.begin(), location.sha256.end(), [](unsigned char ch) { return std::isxdigit(ch) != 0; })) {
+      throw std::runtime_error("repository location sha256 must contain 64 hexadecimal characters");
+    }
+  }
+  if (value.contains("patches")) {
+    if (!value.at("patches").is_array()) throw std::runtime_error("repository location patches must be an array");
+    for (const auto& patch : value.at("patches")) {
+      if (!patch.is_string()) throw std::runtime_error("repository patch path must be a string");
+      const std::string patch_name = patch.get<std::string>();
+      const fs::path patch_path(patch_name);
+      if (patch_name.empty() || patch_name.find('\\') != std::string::npos ||
+          patch_name.find(':') != std::string::npos || patch_path.is_absolute() || patch_path.has_root_name()) {
+        throw std::runtime_error("repository patch path must be a relative POSIX path");
+      }
+      for (const auto& component : patch_path) {
+        if (component == "..") throw std::runtime_error("repository patch path cannot escape the repository");
+      }
+      location.patches.push_back(patch_name);
+    }
+  }
   if (location.url.empty()) throw std::runtime_error("repository location is missing url");
   if (location.kind.empty()) location.kind = "git";
   return location;

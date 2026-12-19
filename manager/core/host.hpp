@@ -11,7 +11,7 @@ using Log=std::function<void(const std::string&)>;
 struct Profile { std::string platform="linux", sdk, toolchain, url, revision, kind="git", sha256, environment; std::string c_compiler, cxx_compiler, discovery_status; bool detected=false, toolchain_valid=false; };
 struct SDKRecipe { std::string platform, name, url, group, install_method, update_method, community_url; };
 const std::vector<SDKRecipe>& sdk_catalog();
-struct RepoLocation { std::string role, kind, provider, url, revision, path, package; };
+struct RepoLocation { std::string role, kind, provider, url, revision, path, package, sha256, compatibility; std::vector<std::string> patches; };
 struct PortlibPort { std::string platform; RepoLocation source; };
 struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstream; std::vector<PortlibPort> ports; };
 fs::path portlib_manifest_path();

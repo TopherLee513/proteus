@@ -47,6 +47,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Reject project/export requirements unsupported by the selected target with named missing format, codec, renderer, or shader features; never silently strip content.
 - [ ] Build zlib on Linux and Wii U; link separate consumer; repeat on PS3 when SDK available.
 - [ ] Add SDL2 (2.x), raylib and Dear ImGui recipes; inspect existing community ports before patching.
+- [x] Extend the portlib catalog/parser/UI with SHA256 and safe repository-relative patch-series metadata; record the experimental SDL2 2.32.10 OGC recipe for Wii/GameCube. The linked C consumers and parser traversal-rejection check pass; recipe execution/staging remains open.
 - [x] Add a pinned Android SDL2 2.32.0 source profile and compile/install the static arm64 library into a workspace overlay; the Engine and an independent C consumer link. APK packaging and device execution remain open.
 - [x] Build pinned SDL2_image 2.8.4 with the stb PNG/JPEG backend for Android arm64 and link an independent installed Engine image consumer; decoding on device remains unverified.
 - [x] Build pinned SDL2_mixer 2.8.0 with streaming WAV and minimp3 for Android arm64, include minimp3's CC0 notice, and link an independent installed Engine mixer consumer; playback remains unverified.
@@ -417,5 +418,20 @@ Host GUI uses SDL2 for windowing/input and official Dear ImGui backends. SDLRend
 - [x] Install Proteus Engine and link a separate native consumer. Configure, build, and install an external CMake project through the CLI without runtime linkage.
 - [x] Link SDL2 samples for Wii, Wii U, and PS3 using the installed SDKs.
 - [ ] Verify interactive GUI workflows, console packaging, emulator behavior, and physical hardware.
+
+## M21 — SDL2 geometry API and target capability parity
+
+- [x] Add safe repository-relative patch-series metadata to the portlib catalog; retain the Wii/GameCube SDL2 2.32.10 OGC patch and record its archive/source hashes.
+- [x] Compile patched SDL2 2.32.10 static libraries for Wii and GameCube and link independent C consumers that call `SDL_RenderGeometry`; installed SDKs remain untouched and no target execution is claimed.
+- [x] Confirm the current PS3 SDK profile has SDL2 2.0.13 and the NXDK profile has SDL2 2.0.9; both predate `SDL_RenderGeometry` (upstream API floor 2.0.18).
+- [x] Pin the PS3 PSL1GHT SDL2 source commit, patch the outdated `rsxInit` call for current PS3DEV headers, build/install the static baseline in the workspace, and link an independent window/renderer consumer as PPU ELF. This validates SDL 2.0.13 only; no target execution or geometry API.
+- [ ] Pin the PS3 PSL1GHT and NXDK SDL2 source baselines, toolchain inputs, and hashes; build each baseline before applying API patches.
+- [ ] Add patch-series backports for `SDL_RenderGeometry` and native renderer queue support to PS3 and NXDK SDL2, then build each static library and link an independent C consumer.
+- [ ] Add conformance tests for textured/indexed triangle geometry, vertex colors, texture color/alpha modulation, blend modes, clipping, invalid inputs, and software fallback equivalence. Compare output pixels where a readback path exists.
+- [ ] Inventory optional SDL2_net, image, mixer, TTF, sensor, camera, and controller-output dependencies per SDK; register only source or SDK packages with verified provenance, license, and compile/link evidence.
+- [ ] Unify common input/audio/display/network calls while exposing touch, motion/IR, GamePad display/audio, camera, phone sensors, and controller speakers as capability-queried extensions. Report unsupported operations explicitly; do not emulate physical device capabilities with silent no-ops.
+- [ ] Verify geometry, input, audio and optional device features on emulators or hardware independently of source compile/link checks.
+
+Reference: [SDL2 geometry API compatibility](docs/compatibility/graphics.md) and [patch series policy](recipes/patches/README.md).
 
 See [verification notes](docs/verification.md) for the commands and scope of these checks. The runtime and Workbench alpha gates remain open.

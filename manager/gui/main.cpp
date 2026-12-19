@@ -1712,6 +1712,15 @@ int main() {
                     if (!supportsTarget) continue;
                     ImGui::BulletText("%s · %s", repo.name.c_str(), repo.license.c_str());
                     if (!repo.summary.empty()) ImGui::SameLine(), ImGui::TextDisabled("%s", repo.summary.c_str());
+                    for (const auto& port : repo.ports) {
+                        if (port.platform != profile.platform) continue;
+                        const auto& source = port.source;
+                        ImGui::TextDisabled("  %s recipe · %s · %s", port.platform.c_str(), source.provider.c_str(), source.package.c_str());
+                        if (!source.revision.empty()) ImGui::TextDisabled("    Revision: %s", source.revision.c_str());
+                        if (!source.sha256.empty()) ImGui::TextDisabled("    SHA256: %s", source.sha256.c_str());
+                        for (const auto& patch : source.patches) ImGui::TextWrapped("    Patch: %s", patch.c_str());
+                        if (!source.compatibility.empty()) ImGui::TextWrapped("    %s", source.compatibility.c_str());
+                    }
                 }
                 ImGui::BeginDisabled();
                 ImGui::Button("Build Selected Portlib");

@@ -2948,16 +2948,24 @@ unverified.
   `recipes/patches/sdl2-2.32.10-ogc.patch` dry-run applies to pristine 2.32.10
   and recreates the source tree used for the successful builds (excluding
   transient patch reject/backup files and optional CI workflows). The
-  Portlibs Manager cannot yet execute it as a staged source-build recipe.
+  portlib manifest now records its archive SHA256 and patch path, and the CLI
+  lists the candidate without running it. The Portlibs Manager cannot yet
+  execute it as a staged source-build recipe.
 - The existing Wii U SDL2 2.32.10 package needs no version bump. An initial
   PS3 configure attempt against the Proteus PSL1GHT toolchain fails in upstream
   SDL's CMake selection with `Threads are needed by many SDL subsystems and
   may not be disabled`; the mainline build does not select a PS3 thread/video
   backend. A separate PSL1GHT port exists in
-  [SDL2_PSL1GHT](https://github.com/sergiou87/SDL2_PSL1GHT), but its current
-  downstream patch set and upstream compatibility still need to be acquired,
-  reviewed, and ported. Simply swapping the release tarball cannot update the
-  installed 2.0.13 library. The same distinction applies to NXDK's 2.0.9 fork.
+  [SDL2_PSL1GHT](https://github.com/sergiou87/SDL2_PSL1GHT). Its source is now
+  pinned at commit `efbc3a495099647939c1f939331d528c6687d918`. The baseline
+  used an obsolete three-argument `rsxInit`; a tracked patch updates it to
+  current PS3DEV headers. The patched SDL 2.0.13 static library built and
+  installed into the ignored workspace probe. An independent SDL init,
+  window/renderer, clear, and present consumer linked with `--no-undefined`
+  as a big-endian PPU ELF. It has not run on PS3 and still lacks
+  `SDL_RenderGeometry`. Simply swapping the release tarball cannot update the
+  installed 2.0.13 library. The same distinction applies to NXDK's 2.0.9 fork;
+  its full SDL build remains unverified.
 - Xbox compiler probe: Ubuntu's matching LLD 18.1.3 package was extracted into
   `build/host-tools/llvm-lld-18/` (not installed globally) and added to PATH
   for the probe. With the local NXDK 2023 checkout and a workspace-only
@@ -2967,7 +2975,15 @@ unverified.
   JSON static library with optional glTF disabled. SDL2, image, mixer, ttf,
   network, and raylib target dependencies are still unavailable in this SDK
   prefix; this is not a complete Engine or SDL application build. No Xbox
-  binary was run. The installed NXDK itself was not changed.
+  binary was run. The installed NXDK itself was not changed. A clean SDL2
+  source archive from local `XboxDev/nxdk-sdl` commit
+  `ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8` confirms version 2.0.9 and
+  includes native Xbox video/audio/joystick source. Its `Makefile.xbox` writes
+  `libSDL2.lib` directly into `$NXDK_DIR/lib`, so it was inspected but not
+  executed. A workspace CMake configure detects only Generic and enables dummy
+  drivers, so it is not an Xbox backend build. This source has no
+  `SDL_RenderGeometry`; a safe staged build wrapper and API patch series remain
+  work items.
 - SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
   official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
   describes several community ports but does not list Wii, Wii U, or PS3 as

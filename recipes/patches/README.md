@@ -1,5 +1,48 @@
 # Experimental port patch sets
 
+## SDL2 2.0.18+ migration work (PS3 and original Xbox)
+
+The PS3 and NXDK SDKs inspected for this workspace currently provide older
+SDL2 ports (2.0.13 and 2.0.9 respectively). They predate
+`SDL_RenderGeometry`, introduced upstream in 2.0.18. A version bump alone is
+not sufficient: upstream SDL's renderer ABI and platform backend selection
+changed, and the PS3 fork has its own PSL1GHT RSX renderer while NXDK has its
+own Xbox video/input/audio integration.
+
+The source baselines are to remain upstream references plus a sequence of
+small, reviewable patches, not maintained Proteus forks. The first patch set
+must pin each exact base revision and archive hash, then add the upstream
+geometry API and a backend `QueueGeometry` implementation (or explicitly
+route unsupported geometry through a tested software path). Follow-up patches
+should address current SDL internals and target-specific build fixes. The PS3
+PSL1GHT baseline has been configured locally with its native audio/video,
+renderer, input, thread and timer drivers; compilation is being probed. No
+PS3 geometry patch or library is verified yet. NXDK's existing SDL 2.0.9
+source has not yet been built as a complete library.
+
+Do not mark either migration complete until the patch series applies to its
+pinned source, the SDL archive compiles, and an independent target C consumer
+links `SDL_RenderGeometry`. Then separately verify draw output and input/audio
+on emulator or hardware. Until then, the Engine's portable indexed-geometry
+API is the shared fallback; it does not make every SDL2 call interchangeable.
+
+Patch series should preserve upstream license/copyright headers. Do not update
+vendor SDK installs; stage candidate builds under the Proteus workspace.
+
+### PS3 first compatibility patch
+
+`sdl2-2.0.13-psl1ght-rsxinit.patch` is based on
+`sergiou87/SDL2_PSL1GHT` commit
+`efbc3a495099647939c1f939331d528c6687d918`. It changes the PSL1GHT video
+driver to the four-argument `rsxInit` API used by the inspected PS3DEV SDK and
+returns an initialization error instead of relying only on assertions. The
+patch applies cleanly to the pinned source. The unpatched baseline build
+failed at that call; with the patch, the full static SDL2 library builds and
+installs into the ignored Proteus probe workspace. A separate consumer using
+SDL initialization, window/renderer creation, clear, and present links as a
+64-bit big-endian PowerPC ELF with `--no-undefined`. No target binary was run.
+This compatibility patch does not yet update SDL2 or add `SDL_RenderGeometry`.
+
 ## SDL2 2.32.10: OGC (GameCube/Wii)
 
 `sdl2-2.32.10-ogc.patch` adds

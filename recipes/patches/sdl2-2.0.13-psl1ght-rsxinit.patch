@@ -1,0 +1,54 @@
+--- a/src/video/psl1ght/SDL_PSL1GHTvideo.c
++++ b/src/video/psl1ght/SDL_PSL1GHTvideo.c
+@@ -51,7 +51,7 @@
+ static void PSL1GHT_VideoQuit(_THIS);
+ 
+ /* PS3GUI init functions : */
+-static void initializeGPU(SDL_DeviceData * devdata);
++static int initializeGPU(SDL_DeviceData *devdata);
+ 
+ /* PSL1GHT driver bootstrap functions */
+ 
+@@ -84,7 +84,12 @@
+ 
+     PSL1GHT_InitSysEvent(_this);
+ 
+-    initializeGPU(devdata);
++    if (initializeGPU(devdata) < 0) {
++        PSL1GHT_QuitSysEvent(_this);
++        SDL_free(devdata);
++        _this->driverdata = NULL;
++        return -1;
++    }
+     PSL1GHT_InitModes(_this);
+ 
+     gcmSetFlipMode(GCM_FLIP_VSYNC); // Wait for VSYNC to flip
+@@ -103,16 +108,24 @@
+ 
+ }
+ 
+-void initializeGPU( SDL_DeviceData * devdata)
++static int initializeGPU(SDL_DeviceData *devdata)
+ {
+     deprintf (1, "initializeGPU()\n");
+    // Allocate a 1Mb buffer, alligned to a 1Mb boundary to be our shared IO memory with the RSX.
+     void *host_addr = memalign(1024*1024, 1024*1024);
+-    assert(host_addr != NULL);
++    if (host_addr == NULL) {
++        return SDL_SetError("Could not allocate RSX shared memory");
++    }
+ 
+     // Initilise Reality, which sets up the command buffer and shared IO memory
+-    devdata->_CommandBuffer = rsxInit(0x10000, 1024*1024, host_addr);
+-    assert(devdata->_CommandBuffer != NULL);
++    const int rsx_result = rsxInit(&devdata->_CommandBuffer,
++                                   0x10000, 1024 * 1024, host_addr);
++    if (rsx_result != 0 || devdata->_CommandBuffer == NULL) {
++        free(host_addr);
++        devdata->_CommandBuffer = NULL;
++        return SDL_SetError("Could not initialize RSX command buffer");
++    }
++    return 0;
+ }
+ 
+ int

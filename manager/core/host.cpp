@@ -383,6 +383,9 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
     if(!source.path.empty())log(" path "+source.path);
     if(!source.revision.empty())log(" revision "+source.revision);
     if(!source.package.empty())log(" package "+source.package);
+   if(!source.sha256.empty())log(" sha256 "+source.sha256);
+   for(const auto& patch:source.patches)log(" patch "+patch);
+   if(!source.compatibility.empty())log("\n    "+source.compatibility);
     log("\n");
    }
    if(!saw&&!p.platform.empty()&&p.platform!="linux")log("  no "+p.platform+" port recorded\n");

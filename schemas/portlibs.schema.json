@@ -42,7 +42,13 @@
         "revision": { "type": "string" },
         "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
         "path": { "type": "string" },
-        "package": { "type": "string" }
+        "package": { "type": "string" },
+        "compatibility": { "type": "string" },
+        "patches": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
       }
     }
   }

@@ -228,7 +228,7 @@
       "id": "sdl2",
       "name": "SDL2",
       "license": "Zlib",
-      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. A source-controlled experimental OGC patch updates the Wii/GameCube community port to SDL2 2.32.10 with compile/link evidence; the Portlibs Manager cannot yet execute staged source recipes. Console SDK packages remain unchanged and separate from the fetched host build.",
+      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. A source-controlled experimental OGC patch updates the Wii/GameCube community port to SDL2 2.32.10 with compile/link evidence. PS3 migration is pinned to the PSL1GHT SDL2 source plus compatibility patches; NXDK SDL2 remains to be baselined. The Portlibs Manager cannot yet execute staged source recipes, and SDK packages remain unchanged.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -256,6 +256,41 @@
           "path": "wii/SDL2",
           "revision": "2.28.5",
           "package": "wii-sdl2"
+        },
+        {
+          "platform": "gamecube",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "Proteus experimental OGC patch",
+          "url": "https://www.libsdl.org/release/SDL2-2.32.10.tar.gz",
+          "revision": "2.32.10",
+          "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+          "package": "proteus-sdl2-2.32.10-ogc",
+          "patches": ["recipes/patches/sdl2-2.32.10-ogc.patch"],
+          "compatibility": "Experimental source patch compiles and an independent SDL_RenderGeometry consumer links for GameCube. Portlibs Manager staged builds and hardware execution remain unverified."
+        },
+        {
+          "platform": "wii",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "Proteus experimental OGC patch",
+          "url": "https://www.libsdl.org/release/SDL2-2.32.10.tar.gz",
+          "revision": "2.32.10",
+          "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+          "package": "proteus-sdl2-2.32.10-ogc",
+          "patches": ["recipes/patches/sdl2-2.32.10-ogc.patch"],
+          "compatibility": "Experimental source patch compiles and an independent SDL_RenderGeometry consumer links for Wii. Portlibs Manager staged builds and hardware execution remain unverified."
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "sergiou87 SDL2_PSL1GHT compatibility patches",
+          "url": "https://github.com/sergiou87/SDL2_PSL1GHT.git",
+          "revision": "efbc3a495099647939c1f939331d528c6687d918",
+          "package": "proteus-sdl2-psl1ght",
+          "patches": ["recipes/patches/sdl2-2.0.13-psl1ght-rsxinit.patch"],
+          "compatibility": "PSL1GHT SDL2 2.0.13 source baseline is pinned. The rsxInit compatibility patch builds and installs the static archive; an independent window/renderer C consumer links as PPU ELF. SDL_RenderGeometry backport and target execution are not implemented."
         },
         {
           "platform": "wiiu",
