@@ -1,8 +1,9 @@
 # Console rendering link probes
 
 Use an installed Proteus Engine package and the same SDK, workspace, and build
-profile for the probe. These checks build executables for the target. Inspect
-the artifacts on the host and use the intended console to test rendering.
+profile for the probe. These checks build target artifacts; the Android
+`engine-imgui` profile is an SDLActivity-compatible shared library. Inspect
+the artifacts on the host and use the intended device to test rendering.
 
 Run from the repository root with the appropriate SDK environment configured.
 Replace `wiiu` with `wii` or `ps3`. Use separate binary directories for
@@ -30,7 +31,9 @@ software-renderer helper. To add Dear ImGui, configure a separate probe build
 with `-DPROBE=imgui -DIMGUI=/absolute/path/to/imgui`. Use the pinned ImGui
 revision in `cmake/HostDepsPins.cmake`. This builds Dear ImGui and its
 official SDL2 platform and SDLRenderer2 backends. The cross build disables
-ImGui's desktop shell launcher.
+ImGui's desktop shell launcher. `-DPROBE=engine-imgui` links the installed
+Engine wrapper; for Android this probe builds SDLActivity-compatible shared
+`libmain.so` instead of a process executable.
 
 For the versioned portable graphics C facade, configure an installed Engine
 consumer with `-DPROBE=facade`. This verifies the exported facade target and

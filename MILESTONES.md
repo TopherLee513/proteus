@@ -125,6 +125,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Add shader tooling, capability matrix and renderer lab samples.
 
 ## M8 — Target-side ImGui
+- [x] Integrate optional Dear ImGui 1.91.9b SDL2 platform/SDLRenderer2 backend behind Proteus C ABI contexts; compile/link on Wii, Wii U, PS3, and Android arm64 installed-package consumer. Android probe emits SDLActivity-compatible `libmain.so`; visual output, font atlas validation, hardware input, and native GX2/RSX ImGui renderers remain open.
 - [ ] Implement independent Proteus ImGui renderer and input/time integration.
 - [ ] Validate font atlas, texture IDs, indexed draws, clipping, blending and input on Linux and Wii U.
 - [ ] Repeat on RSX when backend ready; no host GUI dependency in target binaries.

@@ -2185,3 +2185,20 @@ successfully:
 - The local SDK has Android API platforms only through 33, Java 21, no Gradle
   executable, and no SDL2 `android-project` with `SDLActivity.java`. Thus the
   documented template's API-35 Gradle APK build remains unverified.
+
+## Android target ImGui consumer (2026-12-19)
+
+- Built the optional `proteus-imgui-sdl2` Engine target from the pinned Dear
+  ImGui 1.91.9b source and installed it into the shared-SDL2 Android overlay.
+  The target includes ImGui core, official SDL2 input and SDLRenderer2 drawing
+  backends, and Proteus' per-context C API wrapper.
+- Configured `tests/console-render` with `PROBE=engine-imgui` against the
+  installed Engine package. Android now builds that probe as a shared
+  `libmain.so` (SDLActivity's expected native library shape) instead of an
+  executable that incorrectly needs a process `main()` entry point. The
+  installed consumer linked as an AArch64/API 24 ELF with `DT_NEEDED` on
+  `libSDL2.so`; it was not packaged or run.
+- Wii, Wii U, and PS3 Engine ImGui compile/link checks were already recorded
+  in the console rendering probes. None of these results validate visual
+  rendering, font atlas lifetime, controller navigation, or a native GX2/RSX
+  ImGui renderer. The current target adapter uses SDLRenderer2.
