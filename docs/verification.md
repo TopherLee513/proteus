@@ -1992,6 +1992,9 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   linked with the installed devkitPPC Wii U SDK as a static ELF32 big-endian
   PowerPC executable and with PS3Dev as a static ELF64 big-endian PPU
   executable. Neither cross-built executable was run.
+- Rebuilt the configured Linux Engine with the optional Box2D adapter enabled;
+  the full CTest suite passed 21/21 tests, including physics, C ABI, runtime
+  scene loading, SDL rendering/input, and portable graphics state checks.
 - `PROTEUS_ENGINE_BUILD_TESTS=ON` now adds the portable type probe to cross
   configurations while keeping host-only CTest registration and graphics
   runtime tests off target. This is not evidence of Godot ABI or serialization
