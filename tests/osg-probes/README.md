@@ -1,10 +1,12 @@
 # OpenSceneGraph cross-compile probe
 
 This profile tests compilation of upstream OpenSceneGraph's `osg` core only. It
-disables applications, examples, documentation, and format plugins; disables
-OSG's GL/GLES feature options and windowing system; and builds static OSG and
-OpenThreads code at `-O0`. It does not build osgDB, graphics plugins, or a
-Proteus renderer bridge. It does not establish application linkage or runtime
+disables applications, examples, documentation, deprecated serializer
+wrappers, and format plugins, and sets OSG's windowing system to `None`. It
+builds static OSG and OpenThreads code at `-O0`; desktop profiles use OSG's GL2
+profile and Android uses GLES2. OSG core still contains GL calls and requires
+the corresponding headers and symbols. This probe does not build osgDB,
+graphics plugins, or a Proteus renderer bridge, and does not establish runtime
 support.
 
 Fetch the reviewed source separately, then run the target profile explicitly:

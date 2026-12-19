@@ -60,23 +60,31 @@ and its renderer is OpenGL-oriented. It does not provide Proteus GX, GX2, or RSX
 adapters.
 
 The pinned upstream 3.6.5 source was fetched at commit
-`a827840baf0786d72e11ac16d5338a4ee25779db`. The Linux Proteus CMake configure
-completed with applications, plugins, examples, docs, and GL/GLES profiles
-disabled. Configuration took about 7.5 minutes on this host and reported
-optional format/plugin dependencies absent; `OSG_WINDOWING_SYSTEM=None` also
-reported “Windowing system not supported” but still generated successfully.
-The source `osg` core target is being compiled as static code with OpenThreads
-static, using `-O0` for a compiler-compatibility probe. It has emitted many
-legacy deprecated-copy warnings under GCC 13; the result is not yet recorded
-as passed until the archive finishes.
+`a827840baf0786d72e11ac16d5338a4ee25779db`. Linux CMake configuration and a
+static source build of `osg` plus OpenThreads completed. A separate consumer
+linked against the archives after explicitly adding `-lGL`, then ran a minimal
+Group/Geode test successfully. This confirms the core retains GL symbols even
+when its `OSG_GL*_AVAILABLE` switches are set off. The build emitted legacy
+deprecated-copy and overloaded-virtual warnings under GCC 13. The Linux probe
+did not include osgDB, plugins, applications, examples, or documentation.
+
+The Android arm64 profile configured successfully through NDK r30/Clang 21
+with GLES2 and is compiling the static OSG core. Wii U configuration failed:
+upstream OpenThreads reports no supported platform backend, and generating
+targets also encounters missing OpenGL include paths. PS3 configuration fails
+OSG's target-run atomic checks and its `GL/gl.h` header probes; the PS3 SDK
+doesn't supply desktop GL. A `OPENTHREADS_ATOMIC_USE_MUTEX=ON` Wii U retry
+passed the atomic-probe stage but CMake generation still failed because OSG
+targets carry `OPENGL_INCLUDE_DIR-NOTFOUND`. No OSG target compile was achieved
+on either console. GameCube and Wii profile attempts remain to be run.
 
 Use [`tests/osg-probes/build-core.sh`](../tests/osg-probes/build-core.sh) with
-`PROTEUS_OSG_SOURCE_DIR` to run the same core-only profile on Linux, Android,
+`PROTEUS_OSG_SOURCE_DIR` to repeat the core-only profile on Linux, Android,
 GameCube, Wii, Wii U, and PS3. A core build does not include osgDB plugins,
-applications, examples, a target windowing system, or a Proteus renderer
-bridge. A successful compile therefore proves only source/compiler
-compatibility. Require independent consumer links and tests for any portlib
-adoption. Do not use host OSG headers or libraries for a console cross-build.
+applications, a target windowing system, or a Proteus renderer bridge. A
+successful compile therefore proves only source/compiler compatibility.
+Require independent consumer links and tests for any portlib adoption. Do not
+use host OSG headers or libraries for a console cross-build.
 
 The system package `libopenscenegraph-dev` 3.6.5 is also installed on this
 Linux host; it is host-only package evidence. Source references:

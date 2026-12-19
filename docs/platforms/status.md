@@ -15,11 +15,15 @@
 ## Optional OpenSceneGraph evaluation
 
 The upstream 3.6.5 checkout is pinned at
-`a827840baf0786d72e11ac16d5338a4ee25779db`. Linux CMake configuration passed
-for a static, plugin-disabled `osg` core profile; the Linux core compile is
-still in progress. No OSG cross-build result is recorded yet. The repeatable
-profile is documented in `tests/osg-probes/README.md`. A compile-only OSG core
-does not provide a GX/GX2/RSX renderer or establish runtime support.
+`a827840baf0786d72e11ac16d5338a4ee25779db`. Linux static `osg` and
+OpenThreads archives built, and an independent GL-linked Group/Geode consumer
+ran. Android arm64 with NDK r30/Clang 21 and GLES2 has configured; its core
+build is in progress. Wii U configure/generation failed because upstream
+OpenThreads has no detected backend and the SDK lacks desktop GL. PS3
+configuration failed OSG's cross-run atomics and GL header checks; the SDK also
+lacks desktop GL. GameCube/Wii remain to probe. No Proteus GX/GX2/RSX renderer
+is supplied by OSG. See `tests/osg-probes/README.md` and
+`docs/verification.md` for exact evidence.
 
 ## Engine preset and renderer probe update (2026-12-18)
 

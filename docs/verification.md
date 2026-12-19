@@ -1886,21 +1886,25 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
 - Fetched official upstream tag `OpenSceneGraph-3.6.5` to `/tmp` at commit
   `a827840baf0786d72e11ac16d5338a4ee25779db`. No OSG files were added to the
   Engine or vendored into Proteus.
-- Configured the Linux profile through the Proteus dispatcher with
-  applications, examples, plugins, docs, and GL/GLES options disabled. OSG's
-  `osg` target was selected with both OSG and OpenThreads static. CMake
-  generated successfully; initial configure took 458 seconds and reported
-  missing optional plugins/data dependencies (including Jasper, GDAL, GTA,
-  DCMTK, GStreamer, Poppler-glib, and GTK). The `None` windowing setting
-  produced an upstream “Windowing system not supported” status message while
-  still generating build files.
-- The source core build is in progress at `/tmp/proteus-osg-builds/linux` with Release ABI
-  settings and `-O0` compiler optimization for a compiler-compatibility probe.
-  GCC 13 has emitted legacy deprecated-copy and overloaded-virtual warnings.
-  It is not marked passed until `osg` and its static OpenThreads dependency
-  finish linking.
-- `tests/osg-probes/build-core.sh` now records the same bounded profile for
-  Linux, Android arm64, GameCube, Wii, Wii U, and PS3. No cross-target OSG
-  result is claimed yet. These profiles build core only; they do not validate
-  plugins, rendering, OSG consumer linkage, target execution, or GX/GX2/RSX
-  support.
+- Linux configured through the Proteus dispatcher with applications,
+  examples, plugins, deprecated serializers, and docs disabled. `osg` and
+  OpenThreads were built statically at `-O0`: all 181 Ninja steps passed.
+  GCC 13 emitted deprecated-copy and overloaded-virtual warnings. An
+  independent Group/Geode consumer first failed to link because the archive
+  references GL symbols, then linked with `-lGL` and ran successfully.
+- Wii U used devkitPPC GCC/G++ 16.2.0. The first configure stopped at
+  OpenThreads' unsupported platform/atomic detection. Retrying with
+  `OPENTHREADS_ATOMIC_USE_MUTEX=ON` passed that probe but generation still
+  failed because the upstream targets include `OPENGL_INCLUDE_DIR-NOTFOUND`.
+  The SDK has no OpenGL headers or libraries; no Wii U OSG object was compiled.
+- PS3 used PS3Dev GCC/G++ 7.2.0. Configure could not run OSG's atomic probes
+  on the target and failed GL header tests (`GL/gl.h` is absent). No PS3 OSG
+  object was compiled.
+- Android arm64 configured through `ANDROID_NDK_ROOT` using NDK r30/Clang 21
+  and GLES2. The static OSG/OpenThreads core build is in progress at
+  `/tmp/proteus-osg-builds/android`; no Android archive or consumer link is
+  claimed until the build completes.
+- `tests/osg-probes/build-core.sh` records profiles for Linux, Android arm64,
+  GameCube, Wii, Wii U, and PS3. The Wii U/PS3 results above are configure
+  failures, not passes. GameCube and Wii attempts remain open. These probes do
+  not validate osgDB plugins, a Proteus renderer bridge, or hardware output.
