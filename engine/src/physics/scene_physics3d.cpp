@@ -99,6 +99,23 @@ bool extract_uniform_basis(const Basis& basis, Basis& rotation, real_t& scale) {
         std::fabs(dot(rotation.rows[0], cross(rotation.rows[1], rotation.rows[2])) - 1.0f) <= tolerance;
 }
 
+bool extract_orthogonal_basis(const Basis& basis, Basis& rotation, Vector3& scale) {
+    constexpr real_t tolerance = 1.0e-3f;
+    const real_t sx = std::sqrt(dot(basis.rows[0], basis.rows[0]));
+    const real_t sy = std::sqrt(dot(basis.rows[1], basis.rows[1]));
+    const real_t sz = std::sqrt(dot(basis.rows[2], basis.rows[2]));
+    if (!std::isfinite(sx) || !std::isfinite(sy) || !std::isfinite(sz) ||
+        sx <= tolerance || sy <= tolerance || sz <= tolerance) return false;
+    scale = {sx, sy, sz};
+    rotation.rows[0] = basis.rows[0] * (1.0f / sx);
+    rotation.rows[1] = basis.rows[1] * (1.0f / sy);
+    rotation.rows[2] = basis.rows[2] * (1.0f / sz);
+    return std::fabs(dot(rotation.rows[0], rotation.rows[1])) <= tolerance &&
+        std::fabs(dot(rotation.rows[0], rotation.rows[2])) <= tolerance &&
+        std::fabs(dot(rotation.rows[1], rotation.rows[2])) <= tolerance &&
+        std::fabs(dot(rotation.rows[0], cross(rotation.rows[1], rotation.rows[2])) - 1.0f) <= tolerance;
+}
+
 Vector3 inverse_rigid_vector(const Basis& basis, Vector3 vector) {
     return {dot(basis.rows[0], vector), dot(basis.rows[1], vector),
             dot(basis.rows[2], vector)};
@@ -111,11 +128,12 @@ Vector3 local_position_from_world(const Basis& parent_rotation, real_t parent_sc
 }
 
 Basis local_basis_from_world(const Basis& parent_rotation, const Basis& world_rotation,
-                             real_t local_scale) {
+                             Vector3 local_scale) {
     Basis local;
     for (std::size_t axis = 0; axis < 3; ++axis)
         local.rows[axis] = inverse_rigid_vector(parent_rotation,
-                                                world_rotation.rows[axis]) * local_scale;
+                                                world_rotation.rows[axis]) *
+            (axis == 0 ? local_scale.x : (axis == 1 ? local_scale.y : local_scale.z));
     return local;
 }
 
@@ -149,10 +167,11 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
         const auto& component = *entry.component;
         const Transform3D parent_transform = entry.node->global_parent_transform();
         Basis parent_rotation, local_rotation;
-        real_t parent_scale = 1.0f, local_scale = 1.0f;
+        real_t parent_scale = 1.0f;
+        Vector3 local_scale;
         if (!extract_uniform_basis(parent_transform.basis, parent_rotation, parent_scale) ||
-            !extract_uniform_basis(entry.node->transform.basis, local_rotation, local_scale)) {
-            error = "Bullet rigid bodies require uniform-scale, non-sheared Node3D transforms: " + entry.node->name;
+            !extract_orthogonal_basis(entry.node->transform.basis, local_rotation, local_scale)) {
+            error = "Bullet rigid bodies require a uniformly scaled parent and a positive, non-sheared local Node3D transform: " + entry.node->name;
             return false;
         }
         if (!seen.insert(component.id()).second) {
@@ -163,9 +182,9 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
         if (found == impl_->registrations.end()) {
             const Transform3D pose = entry.node->global_transform();
             Basis world_rotation;
-            real_t world_scale = 1.0f;
-            if (!extract_uniform_basis(pose.basis, world_rotation, world_scale)) {
-                error = "Bullet rigid body world transform contains shear: " + entry.node->name;
+            Vector3 world_scale;
+            if (!extract_orthogonal_basis(pose.basis, world_rotation, world_scale)) {
+                error = "Bullet rigid body world transform is degenerate or sheared: " + entry.node->name;
                 return false;
             }
             const Vector3 position = pose.origin;
@@ -173,14 +192,25 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
             switch (component.shape()) {
                 case PhysicsBody3DComponent::Shape::Box:
                     handle = impl_->physics_world.create_box(position,
-                        component.dimensions() * world_scale, component.mass()); break;
+                        {component.dimensions().x * world_scale.x,
+                         component.dimensions().y * world_scale.y,
+                         component.dimensions().z * world_scale.z}, component.mass()); break;
                 case PhysicsBody3DComponent::Shape::Sphere:
+                    if (std::fabs(world_scale.x - world_scale.y) > 1.0e-3f ||
+                        std::fabs(world_scale.x - world_scale.z) > 1.0e-3f) {
+                        error = "Bullet sphere colliders require uniform scale: " + entry.node->name;
+                        return false;
+                    }
                     handle = impl_->physics_world.create_sphere(position,
-                        component.dimensions().x * world_scale, component.mass()); break;
+                        component.dimensions().x * world_scale.x, component.mass()); break;
                 case PhysicsBody3DComponent::Shape::Capsule:
+                    if (std::fabs(world_scale.x - world_scale.z) > 1.0e-3f) {
+                        error = "Bullet capsule colliders require equal radial scale: " + entry.node->name;
+                        return false;
+                    }
                     handle = impl_->physics_world.create_capsule(position,
-                        component.dimensions().x * world_scale,
-                        component.dimensions().y * world_scale, component.mass()); break;
+                        component.dimensions().x * world_scale.x,
+                        component.dimensions().y * world_scale.y, component.mass()); break;
             }
             if (!handle) { error = "invalid collider dimensions or mass for node: " + entry.node->name; return false; }
             PendingBody pending{impl_->physics_world, handle};
@@ -217,10 +247,11 @@ bool PhysicsScene3D::step(SceneTree& scene, real_t delta_seconds, std::string& e
         }
         const Transform3D parent_transform = entry.node->global_parent_transform();
         Basis parent_rotation, local_rotation;
-        real_t parent_scale = 1.0f, local_scale = 1.0f;
+        real_t parent_scale = 1.0f;
+        Vector3 local_scale;
         if (!extract_uniform_basis(parent_transform.basis, parent_rotation, parent_scale) ||
-            !extract_uniform_basis(entry.node->transform.basis, local_rotation, local_scale)) {
-            error = "Bullet rigid body transform changed to an unsupported scale or shear: " + entry.node->name;
+            !extract_orthogonal_basis(entry.node->transform.basis, local_rotation, local_scale)) {
+            error = "Bullet rigid body transform changed to an unsupported parent scale or shear: " + entry.node->name;
             return false;
         }
         entry.node->transform.origin = local_position_from_world(

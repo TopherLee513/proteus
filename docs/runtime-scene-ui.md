@@ -129,12 +129,13 @@ without Bullet it preserves them as ordinary strings and does not create a
 body. The generated SDL2 project template creates and steps `PhysicsScene3D`
 each frame when that optional target is installed. Applications using the
 runtime APIs directly remain responsible for stepping it. Bodies can be nested
-under translated, rotated, and uniformly scaled `Node3D` ancestors; body and
-ancestor transforms must use positive uniform scale without shear. The bridge
-applies cumulative scale to primitive collider dimensions and preserves local
-scale while writing simulated poses. Non-uniform scaling remains unsupported,
-and collider dimensions are sampled when the body is first registered; runtime
-scale edits do not rebuild the Bullet shape yet.
+under translated, rotated, and positive uniformly scaled `Node3D` ancestors.
+Box colliders accept positive non-uniform local scale; Y-axis capsules accept
+distinct vertical and equal radial scale; spheres require uniform scale.
+Non-uniform ancestors, mirrored or degenerate bases, and shear are rejected.
+Local scale is preserved during pose synchronization. Collider dimensions are
+sampled when the body is first registered; runtime scale edits do not resize
+Bullet shapes.
 The Inspector does not yet expose joint settings. Friction, restitution, and 16-bit collision layer/mask values
 are authored in the Inspector and stored as `physics_friction`,
 `physics_restitution`, `physics_collision_layer`, and

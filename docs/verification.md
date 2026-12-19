@@ -2570,6 +2570,24 @@ unverified.
   was run. PS3's current configured Engine has no JsonCpp package, so the
   physics-aware scene JSON loader is unavailable in that profile.
 
+## Bullet non-uniform scene collider scale (2026-12-19)
+
+- `PhysicsScene3D` now extracts positive orthogonal body-local scale and applies
+  it independently to box half-extents. Y-axis capsules permit independent
+  vertical scale while requiring equal X/Z radial scale; non-uniformly scaled
+  spheres fail with an explicit diagnostic. Parent transforms remain uniform
+  to ensure simulated rotation cannot introduce shear. Mirrored, degenerate,
+  and sheared local transforms are rejected. Scale changes after registration
+  do not resize an existing collider.
+- Linux Bullet-enabled Engine build passed, and CTest passed **38/38**. The
+  scene test proves a non-uniformly scaled box contacts a static floor, retains
+  its authored scale after sync, preserves an accepted stretched Y capsule,
+  and rejects shear, non-uniform ancestors, and ellipsoid-like sphere scale.
+- Wii U built and linked `proteus-physics3d-scene` and `proteus-scene-json`.
+  PS3 built and linked `proteus-physics3d-scene`; its configured profile has no
+  `proteus-scene-json` target because JsonCpp is unavailable. These are
+  compile/link checks only, not target execution.
+
 ## Android target ImGui consumer (2026-12-19)
 
 - Built the optional `proteus-imgui-sdl2` Engine target from the pinned Dear
