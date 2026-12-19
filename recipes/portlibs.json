@@ -99,6 +99,51 @@
       ]
     },
     {
+      "id": "entt",
+      "name": "EnTT",
+      "license": "MIT",
+      "summary": "Optional header-only ECS candidate. Version 3.14.0 is C++17-compatible; Linux, Wii U, and PS3 consumer compile/link probes pass. It is not integrated into Engine scene storage.",
+      "upstream": {
+        "role": "upstream",
+        "kind": "git",
+        "provider": "skypjack",
+        "url": "https://github.com/skypjack/entt.git",
+        "revision": "4a2d1a8541228a90e02a873dba6a980506c42c03"
+      },
+      "ports": [
+        {
+          "platform": "linux",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "skypjack",
+          "url": "https://github.com/skypjack/entt.git",
+          "revision": "4a2d1a8541228a90e02a873dba6a980506c42c03",
+          "package": "proteus-entt-3.14.0",
+          "compatibility": "Header-only; C++17 registry and parent-component consumer compile/link tested. Runtime and memory behavior are not measured."
+        },
+        {
+          "platform": "wiiu",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "skypjack",
+          "url": "https://github.com/skypjack/entt.git",
+          "revision": "4a2d1a8541228a90e02a873dba6a980506c42c03",
+          "package": "proteus-entt-3.14.0",
+          "compatibility": "Header-only; C++17 registry and parent-component consumer compile/link tested with devkitPPC. Target execution is unverified."
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "skypjack",
+          "url": "https://github.com/skypjack/entt.git",
+          "revision": "4a2d1a8541228a90e02a873dba6a980506c42c03",
+          "package": "proteus-entt-3.14.0",
+          "compatibility": "Header-only; C++17 registry and parent-component consumer compile/link tested with PS3Dev GCC 7.2. Target execution is unverified."
+        }
+      ]
+    },
+    {
       "id": "ode",
       "name": "Open Dynamics Engine",
       "license": "BSD-3-Clause OR LGPL-2.1-or-later",
