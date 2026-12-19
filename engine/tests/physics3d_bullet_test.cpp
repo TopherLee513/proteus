@@ -27,6 +27,23 @@ int main() {
     require(world.create_capsule({}, 0.0f, 1.0f) == 0 &&
             world.create_capsule({}, 0.5f, 0.0f) == 0,
             "invalid capsule dimensions were accepted");
+    require(world.resize_box(body, {0.75f, 0.5f, 0.25f}) &&
+            world.resize_sphere(sphere, 0.75f) &&
+            world.resize_capsule(capsule, 0.5f, 1.5f),
+            "matching collider resize was rejected");
+    require(!world.resize_sphere(body, 1.0f) && !world.resize_box(sphere, {1, 1, 1}) &&
+            !world.resize_capsule(capsule, -1.0f, 1.0f) &&
+            !world.resize_box(99999, {1, 1, 1}),
+            "wrong-shape, invalid, or stale collider resize was accepted");
+    proteus::physics::PhysicsWorld3D resize_probe({0, 0, 0});
+    const auto resize_probe_body = resize_probe.create_sphere({}, 0.25f, 0.0f);
+    proteus::physics::RaycastHit3D resize_hit{};
+    require(resize_probe_body &&
+            resize_probe.raycast({0, 2.0f, 0}, {0, 0.5f, 0}, resize_hit) &&
+            !resize_hit.hit && resize_probe.resize_sphere(resize_probe_body, 1.0f) &&
+            resize_probe.raycast({0, 2.0f, 0}, {0, 0.5f, 0}, resize_hit) &&
+            resize_hit.hit && resize_hit.body == resize_probe_body,
+            "resized collider did not refresh broadphase query bounds");
     require(world.body_count() == 4, "body count did not match created bodies");
     require(world.set_position(body, {0.0f, 4.5f, 0.0f}),
             "finite position update was rejected");
@@ -191,6 +208,12 @@ int main() {
         {1, 0, 0}, {-1, 0, 0});
     require(hinge && hinge_world.joint_count() == 1,
             "valid hinge constraint was not registered");
+    require(hinge_world.set_linear_velocity(hinge_arm, {0, -1.5f, 0}) &&
+            hinge_world.resize_box(hinge_arm, {0.5f, 0.25f, 0.25f}) &&
+            hinge_world.get_linear_velocity(hinge_arm, velocity) &&
+            std::fabs(velocity.y + 1.5f) < 0.0001f &&
+            hinge_world.joint_count() == 1,
+            "resizing changed body velocity or destroyed its hinge registration");
     require(!hinge_world.create_hinge(hinge_anchor, hinge_arm,
                 {0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 1}) &&
             !hinge_world.create_hinge(hinge_anchor, hinge_anchor,

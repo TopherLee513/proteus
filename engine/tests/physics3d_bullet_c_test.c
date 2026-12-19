@@ -34,6 +34,17 @@ int main(void) {
     if (proteus_physics3d_create_capsule(world, 4, 2, 0, 0.4f, 1.2f, 1,
                                           &capsule) != PROTEUS_PHYSICS3D_OK || !capsule)
         return 25;
+    if (proteus_physics3d_resize_box(world, body, 0.75f, 0.5f, 0.25f) !=
+            PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_resize_sphere(world, sphere, 0.75f) != PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_resize_capsule(world, capsule, 0.5f, 1.5f) !=
+            PROTEUS_PHYSICS3D_OK ||
+        proteus_physics3d_resize_sphere(world, body, 1.0f) !=
+            PROTEUS_PHYSICS3D_INVALID_ARGUMENT ||
+        proteus_physics3d_resize_box(world, 999999, 1, 1, 1) !=
+            PROTEUS_PHYSICS3D_UNKNOWN_BODY ||
+        proteus_physics3d_resize_capsule(world, capsule, 0, 1) !=
+            PROTEUS_PHYSICS3D_INVALID_ARGUMENT) return 31;
     if (proteus_physics3d_create_capsule(world, 4, 2, 0, 0.4f, 0, 1,
                                           &invalid_body) != PROTEUS_PHYSICS3D_INVALID_ARGUMENT ||
         invalid_body != 0) return 26;

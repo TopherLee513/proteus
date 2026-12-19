@@ -58,6 +58,10 @@ public:
     /** Create a Y-axis capsule with positive radius/height and mass. */
     Body3DHandle create_capsule(Vector3 position, real_t radius,
                                 real_t cylinder_height, real_t mass = 1.0f);
+    /** Resize a matching primitive in place, preserving body motion and joints. */
+    bool resize_box(Body3DHandle body, Vector3 half_extents);
+    bool resize_sphere(Body3DHandle body, real_t radius);
+    bool resize_capsule(Body3DHandle body, real_t radius, real_t cylinder_height);
     bool destroy_body(Body3DHandle body);
     /** Join two distinct bodies with a free hinge. Pivots and axes are local to
      * each body; both axes must be finite and nonzero. At least one body must

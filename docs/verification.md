@@ -2637,3 +2637,17 @@ unverified.
   successfully. Wii U rebuilt/linked `proteus-physics3d-scene` and
   `proteus-scene-json`; PS3 rebuilt/linked `proteus-physics3d-scene`. No
   console binaries were run; target joint behavior remains unverified.
+
+## Live Bullet collider resizing (2026-12-19)
+
+- Added shape-checked `resize_box`, `resize_sphere`, and `resize_capsule`
+  operations to `PhysicsWorld3D` and the stable C ABI. A resize replaces the
+  owned collision shape on the existing rigid body, recalculates local inertia,
+  refreshes broadphase bounds, and preserves body motion and attached joints.
+- Linux C++ and C ABI tests cover all three shapes, invalid dimensions, stale
+  handles, shape mismatches, and resizing a body with an active hinge.
+- Built `proteus_physics3d_bullet_test` and
+  `proteus_physics3d_bullet_c_test`, then passed focused CTest cases
+  `physics3d_bullet_world` and `physics3d_bullet_c_abi` (2/2). Wii U and PS3
+  rebuilt the Bullet adapter and linked the C consumer. Scene-node scale edits
+  are not yet connected to these operations; target runtime was not tested.

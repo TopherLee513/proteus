@@ -59,6 +59,15 @@ ProteusPhysics3DResult proteus_physics3d_create_capsule(
     ProteusPhysics3DWorld *world, float position_x, float position_y,
     float position_z, float radius, float cylinder_height, float mass,
     ProteusPhysics3DBody *body_out);
+/** Resize the matching primitive while preserving body state and constraints. */
+ProteusPhysics3DResult proteus_physics3d_resize_box(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float half_x, float half_y, float half_z);
+ProteusPhysics3DResult proteus_physics3d_resize_sphere(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float radius);
+ProteusPhysics3DResult proteus_physics3d_resize_capsule(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float radius, float cylinder_height);
 ProteusPhysics3DResult proteus_physics3d_destroy_body(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body);
 /** Create a free hinge with local pivots and local axes for each body. */

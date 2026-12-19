@@ -16,6 +16,7 @@ struct PhysicsWorld3D::Impl {
         std::unique_ptr<btDefaultMotionState> motion;
         std::unique_ptr<btRigidBody> rigid;
         real_t mass = 0;
+        int shape_type = -1;
         int collision_group = 1;
         int collision_mask = -1;
     };
@@ -40,6 +41,7 @@ struct PhysicsWorld3D::Impl {
                           real_t mass) {
         if (next_handle == 0 || !shape) return 0;
         Body body;
+        body.shape_type = shape->getShapeType();
         body.shape = std::move(shape);
         body.mass = mass;
         btTransform transform;
@@ -66,6 +68,27 @@ struct PhysicsWorld3D::Impl {
         }
         world.addRigidBody(inserted.first->second.rigid.get());
         return handle;
+    }
+
+    bool replace_shape(Body3DHandle handle, int shape_type,
+                       std::unique_ptr<btCollisionShape> shape) {
+        const auto found = bodies.find(handle);
+        if (found == bodies.end() || !shape || found->second.shape_type != shape_type)
+            return false;
+        auto& body = found->second;
+        auto& rigid = *body.rigid;
+        btBroadphaseProxy* proxy = rigid.getBroadphaseHandle();
+        if (proxy)
+            broadphase.getOverlappingPairCache()->cleanProxyFromPairs(proxy, &dispatcher);
+        rigid.setCollisionShape(shape.get());
+        body.shape = std::move(shape);
+        btVector3 inertia(0, 0, 0);
+        if (body.mass > 0) body.shape->calculateLocalInertia(body.mass, inertia);
+        rigid.setMassProps(body.mass, inertia);
+        rigid.updateInertiaTensor();
+        world.updateSingleAabb(&rigid);
+        rigid.activate(true);
+        return true;
     }
 
     btDefaultCollisionConfiguration configuration;
@@ -167,6 +190,28 @@ Body3DHandle PhysicsWorld3D::create_capsule(Vector3 position, real_t radius,
         cylinder_height <= 0 || mass < 0 || impl_->next_handle == 0) return 0;
     return impl_->add_body(position,
         std::make_unique<btCapsuleShape>(radius, cylinder_height), mass);
+}
+
+bool PhysicsWorld3D::resize_box(Body3DHandle handle, Vector3 half_extents) {
+    if (!impl_ || !finite(half_extents) || half_extents.x <= 0 ||
+        half_extents.y <= 0 || half_extents.z <= 0) return false;
+    return impl_->replace_shape(handle, BOX_SHAPE_PROXYTYPE,
+        std::make_unique<btBoxShape>(btVector3(half_extents.x, half_extents.y,
+                                               half_extents.z)));
+}
+
+bool PhysicsWorld3D::resize_sphere(Body3DHandle handle, real_t radius) {
+    if (!impl_ || !std::isfinite(radius) || radius <= 0) return false;
+    return impl_->replace_shape(handle, SPHERE_SHAPE_PROXYTYPE,
+        std::make_unique<btSphereShape>(radius));
+}
+
+bool PhysicsWorld3D::resize_capsule(Body3DHandle handle, real_t radius,
+                                    real_t cylinder_height) {
+    if (!impl_ || !std::isfinite(radius) || !std::isfinite(cylinder_height) ||
+        radius <= 0 || cylinder_height <= 0) return false;
+    return impl_->replace_shape(handle, CAPSULE_SHAPE_PROXYTYPE,
+        std::make_unique<btCapsuleShape>(radius, cylinder_height));
 }
 
 bool PhysicsWorld3D::destroy_body(Body3DHandle handle) {
@@ -490,6 +535,40 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_create_capsule(
     if (!body) return PROTEUS_PHYSICS3D_RESOURCE_ERROR;
     *body_out = body;
     return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_resize_box(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float hx, float hy, float hz) try {
+    if (!world || !body || !std::isfinite(hx) || !std::isfinite(hy) ||
+        !std::isfinite(hz) || hx <= 0 || hy <= 0 || hz <= 0)
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::Vector3 position;
+    if (!world->world.get_position(body, position)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+    return world->world.resize_box(body, {hx, hy, hz}) ? PROTEUS_PHYSICS3D_OK :
+                                                     PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_resize_sphere(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body, float radius) try {
+    if (!world || !body || !std::isfinite(radius) || radius <= 0)
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::Vector3 position;
+    if (!world->world.get_position(body, position)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+    return world->world.resize_sphere(body, radius) ? PROTEUS_PHYSICS3D_OK :
+                                                     PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_resize_capsule(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float radius, float cylinder_height) try {
+    if (!world || !body || !std::isfinite(radius) || radius <= 0 ||
+        !std::isfinite(cylinder_height) || cylinder_height <= 0)
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::Vector3 position;
+    if (!world->world.get_position(body, position)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+    return world->world.resize_capsule(body, radius, cylinder_height) ?
+           PROTEUS_PHYSICS3D_OK : PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
 
 extern "C" ProteusPhysics3DResult proteus_physics3d_destroy_body(
