@@ -2275,8 +2275,8 @@ successfully:
   checkout can be supplied with `PROTEUS_BULLET_SOURCE_DIR`; otherwise
   FetchContent uses the pinned revision under the Engine binary `_deps`.
 - The new `proteus::physics::PhysicsWorld3D` wraps Bullet with private
-  implementation ownership, 64-bit Proteus body handles, axis-aligned box
-  bodies, linear velocity, current position, and bounded fixed-substep
+  implementation ownership, 64-bit Proteus body handles, axis-aligned box and
+  sphere bodies, linear velocity, current position, and bounded fixed-substep
   stepping. The separate `Proteus::proteus-physics3d-bullet` target has a C++
   API and stable C ABI; public headers contain no Bullet types.
 - Linux command: configure `engine` into `build/engine/bullet-linux` with
@@ -2302,6 +2302,15 @@ successfully:
   PPU executable. It was not run. The PS3 SDK toolchain and Bullet source emit
   CMake deprecation warnings; Bullet also warns that `MAX_ITERATIONS` is
   redefined in `btContinuousConvexCollision.cpp`.
+- Expanded the Bullet adapter with a sphere collider in both C++ and C APIs.
+  The Linux Bullet simulation test verifies that dynamic boxes and spheres
+  settle on a static floor; the C ABI test verifies sphere creation and rejects
+  a zero radius. Both physics CTests pass. Installed the Engine to
+  `/tmp/proteus-bullet-sphere-install`; the independent C-only consumer
+  configured, linked, and ran against the installed package with both shapes.
+  Rebuilt the C consumer for Wii U
+  and PS3; `file` confirms statically linked big-endian PPC ELF32 and PPU
+  ELF64 outputs. These binaries were not executed.
 - These builds validate source compilation and executable linking only.
   Physics runtime behavior, performance, memory use, and collision results
   remain unverified on Wii U and PS3 hardware. Collision callbacks, rotated

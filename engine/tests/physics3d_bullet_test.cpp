@@ -16,10 +16,14 @@ int main() {
     require(world.is_valid(), "finite gravity did not create world");
     const auto floor = world.create_box({0.0f, -0.5f, 0.0f}, {10.0f, 0.5f, 10.0f}, 0.0f);
     const auto body = world.create_box({0.0f, 4.0f, 0.0f}, {0.5f, 0.5f, 0.5f});
-    require(floor != 0 && body != 0, "valid static and dynamic boxes were not created");
+    const auto sphere = world.create_sphere({3.0f, 3.0f, 0.0f}, 0.5f);
+    require(floor != 0 && body != 0 && sphere != 0,
+            "valid static box, dynamic box, or sphere was not created");
     require(world.create_box({}, {1.0f, 0.0f, 1.0f}) == 0,
             "zero half extent was accepted");
-    require(world.body_count() == 2, "body count did not match created bodies");
+    require(world.create_sphere({}, 0.0f) == 0,
+            "zero sphere radius was accepted");
+    require(world.body_count() == 3, "body count did not match created bodies");
     for (int i = 0; i < 120; ++i)
         require(world.step(1.0f / 60.0f), "fixed timestep was rejected");
     proteus::Vector3 position{};
@@ -29,10 +33,15 @@ int main() {
     require(position.y > 0.2f && position.y < 1.3f,
             "falling body did not settle above floor");
     require(std::fabs(velocity.y) < 0.3f, "settled body retained excessive speed");
+    require(world.get_position(sphere, position), "sphere position lookup failed");
+    require(position.y > 0.2f && position.y < 1.3f,
+            "sphere did not settle above floor");
     require(!world.step(std::numeric_limits<float>::infinity()),
             "non-finite timestep was accepted");
     require(world.destroy_body(body), "body destruction failed");
     require(!world.get_position(body, position), "destroyed handle still resolved");
-    require(world.body_count() == 1, "destroyed body remains counted");
+    require(world.body_count() == 2, "destroyed body remains counted");
+    require(world.destroy_body(sphere), "sphere destruction failed");
+    require(world.body_count() == 1, "destroyed sphere remains counted");
     return 0;
 }

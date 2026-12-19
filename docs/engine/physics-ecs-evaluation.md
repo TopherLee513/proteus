@@ -1,6 +1,6 @@
 # Physics and ECS evaluation
 
-Status: Box2D 2.4.1 provides an optional Engine 2D adapter. Bullet 2.88 now provides an optional Engine 3D box-body adapter behind Proteus-owned C++ and C APIs. Both are off by default. ECS candidates remain evaluation-only; the default Engine build does not fetch or link physics packages.
+Status: Box2D 2.4.1 provides an optional Engine 2D adapter. Bullet 2.88 provides an optional Engine 3D adapter with box and sphere bodies behind Proteus-owned C++ and C APIs. Both are off by default. ECS candidates remain evaluation-only; the default Engine build does not fetch or link physics packages.
 
 ## Design constraints
 
@@ -28,7 +28,7 @@ The pinned Box2D 2.4.1 CMake target requires C++11 and uses MIT licensing. Bulle
 
 1. **Probe matrix:** pin revisions and record licenses; configure/compile/link one headless consumer for Linux, Android, Wii, Wii U, PS3 and nxdk where SDKs are available. Start with Box2D and Flecs, then Bullet. Attempt Jolt and ReactPhysics3D only on profiles whose compiler and architecture prerequisites pass.
 2. **Benchmarks and behavior:** add deterministic fixed-step, collision, serialization and allocation probes. Measure binary size and peak memory. Cross-build results do not establish runtime correctness; run host tests and later hardware/emulator checks separately.
-3. **Proteus APIs:** initial 2D and 3D world/body handle APIs now wrap Box2D and Bullet without exposing vendor types; the 3D adapter currently supports axis-aligned boxes, linear velocity, position queries, and fixed-substep stepping. Add collision events, rotations, shapes, joints, serialization, capability queries, and scene/component integration only with explicit tests.
+3. **Proteus APIs:** initial 2D and 3D world/body handle APIs wrap Box2D and Bullet without exposing vendor types; the 3D adapter supports axis-aligned boxes and spheres, linear velocity, position queries, and fixed-substep stepping. Collision events, rotations, additional shapes, joints, serialization, capability queries, and scene/component integration remain open.
 4. **Optional recipes:** add selected libraries to `recipes/portlibs.json` with immutable revisions, dependency and feature options, license, platform allowlist, patches and evidence. Fetch/build only when explicitly requested by the portlib workflow; never fetch large dependencies while evaluating the CMake toolchain.
 5. **Own code where it is smaller:** retain Proteus-owned scene graph, transform propagation, broad-phase-neutral handles, fixed-step scheduler and serialization. Write narrow math/collision helpers only where requirements are clear and testable; do not recreate a full rigid-body solver merely to avoid a viable dependency.
 

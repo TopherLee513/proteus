@@ -26,6 +26,27 @@ struct PhysicsWorld3D::Impl {
         for (auto& entry : bodies) world.removeRigidBody(entry.second.rigid.get());
     }
 
+    Body3DHandle add_body(Vector3 position, std::unique_ptr<btCollisionShape> shape,
+                          real_t mass) {
+        if (next_handle == 0 || !shape) return 0;
+        Body body;
+        body.shape = std::move(shape);
+        btTransform transform;
+        transform.setIdentity();
+        transform.setOrigin(btVector3(position.x, position.y, position.z));
+        body.motion = std::make_unique<btDefaultMotionState>(transform);
+        btVector3 inertia(0, 0, 0);
+        if (mass > 0) body.shape->calculateLocalInertia(mass, inertia);
+        btRigidBody::btRigidBodyConstructionInfo info(mass, body.motion.get(),
+                                                       body.shape.get(), inertia);
+        body.rigid = std::make_unique<btRigidBody>(info);
+        const Body3DHandle handle = next_handle++;
+        auto inserted = bodies.emplace(handle, std::move(body));
+        if (!inserted.second) return 0;
+        world.addRigidBody(inserted.first->second.rigid.get());
+        return handle;
+    }
+
     btDefaultCollisionConfiguration configuration;
     btCollisionDispatcher dispatcher;
     btDbvtBroadphase broadphase;
@@ -55,24 +76,16 @@ Body3DHandle PhysicsWorld3D::create_box(Vector3 position, Vector3 half_extents,
     if (!impl_ || !finite(position) || !finite(half_extents) || !std::isfinite(mass) ||
         half_extents.x <= 0 || half_extents.y <= 0 || half_extents.z <= 0 || mass < 0 ||
         impl_->next_handle == 0) return 0;
+    return impl_->add_body(position,
+        std::make_unique<btBoxShape>(btVector3(half_extents.x, half_extents.y,
+                                               half_extents.z)), mass);
+}
 
-    Impl::Body body;
-    body.shape = std::make_unique<btBoxShape>(btVector3(half_extents.x, half_extents.y,
-                                                        half_extents.z));
-    btTransform transform;
-    transform.setIdentity();
-    transform.setOrigin(btVector3(position.x, position.y, position.z));
-    body.motion = std::make_unique<btDefaultMotionState>(transform);
-    btVector3 inertia(0, 0, 0);
-    if (mass > 0) body.shape->calculateLocalInertia(mass, inertia);
-    btRigidBody::btRigidBodyConstructionInfo info(mass, body.motion.get(), body.shape.get(), inertia);
-    body.rigid = std::make_unique<btRigidBody>(info);
-
-    const Body3DHandle handle = impl_->next_handle++;
-    auto inserted = impl_->bodies.emplace(handle, std::move(body));
-    if (!inserted.second) return 0;
-    impl_->world.addRigidBody(inserted.first->second.rigid.get());
-    return handle;
+Body3DHandle PhysicsWorld3D::create_sphere(Vector3 position, real_t radius,
+                                           real_t mass) {
+    if (!impl_ || !finite(position) || !std::isfinite(radius) || !std::isfinite(mass) ||
+        radius <= 0 || mass < 0 || impl_->next_handle == 0) return 0;
+    return impl_->add_body(position, std::make_unique<btSphereShape>(radius), mass);
 }
 
 bool PhysicsWorld3D::destroy_body(Body3DHandle handle) {
@@ -153,6 +166,19 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_create_box(
         !std::isfinite(hx) || !std::isfinite(hy) || !std::isfinite(hz) || !std::isfinite(mass) ||
         hx <= 0 || hy <= 0 || hz <= 0 || mass < 0) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
     const auto body = world->world.create_box({px, py, pz}, {hx, hy, hz}, mass);
+    if (!body) return PROTEUS_PHYSICS3D_RESOURCE_ERROR;
+    *out = body;
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_create_sphere(
+    ProteusPhysics3DWorld *world, float px, float py, float pz, float radius,
+    float mass, ProteusPhysics3DBody *out) try {
+    if (out) *out = 0;
+    if (!world || !out || !std::isfinite(px) || !std::isfinite(py) || !std::isfinite(pz) ||
+        !std::isfinite(radius) || !std::isfinite(mass) || radius <= 0 || mass < 0)
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    const auto body = world->world.create_sphere({px, py, pz}, radius, mass);
     if (!body) return PROTEUS_PHYSICS3D_RESOURCE_ERROR;
     *out = body;
     return PROTEUS_PHYSICS3D_OK;

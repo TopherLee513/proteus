@@ -114,7 +114,7 @@ not a declaration that the whole toolchain or platform suite is complete.
 ## Physics and shader progress (2026-12-19)
 
 The optional Engine physics vertical slices now include Box2D-backed 2D and
-Bullet-backed 3D box bodies behind Proteus-owned C++ and stable C APIs. The
+Bullet-backed 3D box and sphere bodies behind Proteus-owned C++ and stable C APIs. The
 Bullet path passes Linux simulation and installed C-consumer checks and
 compiles/links as Wii U and PS3 consumer executables; the PS3 compile uses a
 temporary compatibility include for Bullet's unavailable `memory.h`. No
@@ -131,3 +131,9 @@ Engine-specific switches. The GUI compiles and links; the configured host
 CTest suite passes 15/15, including the new manager option-validation case.
 This makes the physics adapters selectable for future Engine builds; it does
 not validate dependency fetching or target runtime behavior through the GUI.
+
+The Bullet 3D adapter now creates dynamic or static spheres alongside boxes
+through both public APIs. The Bullet-enabled Engine suite passes 39/39 host
+tests, and updated C consumers compile/link for Wii U and PS3. These target
+ELFs remain compile/link evidence only; contacts, rotations, joints, and scene
+node ownership are still future work.

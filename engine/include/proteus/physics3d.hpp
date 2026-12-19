@@ -12,7 +12,7 @@ using Body3DHandle = uint64_t;
 /** Optional Bullet-backed 3D rigid-body world.
  *
  * Available when the Engine is configured with
- * `PROTEUS_ENGINE_ENABLE_BULLET=ON`. Shapes are axis-aligned boxes and body
+ * `PROTEUS_ENGINE_ENABLE_BULLET=ON`. Shapes include boxes and spheres; body
  * handles are valid only for the world that created them. Bullet types are
  * intentionally absent from this public interface.
  */
@@ -29,6 +29,9 @@ public:
     /** Create a box using positive half extents and mass (zero means static). */
     Body3DHandle create_box(Vector3 position, Vector3 half_extents,
                            real_t mass = 1.0f);
+    /** Create a sphere using a positive radius and mass (zero means static). */
+    Body3DHandle create_sphere(Vector3 position, real_t radius,
+                              real_t mass = 1.0f);
     bool destroy_body(Body3DHandle body);
     bool set_linear_velocity(Body3DHandle body, Vector3 velocity);
     bool get_position(Body3DHandle body, Vector3& position) const;

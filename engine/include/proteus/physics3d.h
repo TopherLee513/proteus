@@ -27,6 +27,10 @@ ProteusPhysics3DResult proteus_physics3d_create_box(
     ProteusPhysics3DWorld *world, float position_x, float position_y,
     float position_z, float half_x, float half_y, float half_z,
     float mass, ProteusPhysics3DBody *body_out);
+/** Create a sphere with positive radius; zero mass creates a static body. */
+ProteusPhysics3DResult proteus_physics3d_create_sphere(
+    ProteusPhysics3DWorld *world, float position_x, float position_y,
+    float position_z, float radius, float mass, ProteusPhysics3DBody *body_out);
 ProteusPhysics3DResult proteus_physics3d_destroy_body(
     ProteusPhysics3DWorld *world, ProteusPhysics3DBody body);
 ProteusPhysics3DResult proteus_physics3d_set_linear_velocity(
