@@ -2302,6 +2302,13 @@ successfully:
   PPU executable. It was not run. The PS3 SDK toolchain and Bullet source emit
   CMake deprecation warnings; Bullet also warns that `MAX_ITERATIONS` is
   redefined in `btContinuousConvexCollision.cpp`.
+- Android command: configured `engine` into `build/engine/bullet-android-arm64`
+  with NDK r30 from `ANDROID_NDK_ROOT`, ABI `arm64-v8a`, and API 24, then built
+  `proteus_physics3d_bullet_c_test`. Bullet's three static archives, the
+  Proteus adapter, and the C consumer compiled/linked. `file` and `readelf`
+  identify an AArch64 little-endian PIE with only `libm.so`, `libdl.so`, and
+  `libc.so` as dynamic dependencies. It was not packaged into an APK or run on
+  a device.
 - Expanded the Bullet adapter with a sphere collider in both C++ and C APIs.
   The Linux Bullet simulation test verifies that dynamic boxes and spheres
   settle on a static floor; the C ABI test verifies sphere creation and rejects
@@ -2312,10 +2319,11 @@ successfully:
   separate 158-step Engine configurations that compile all three Bullet source
   archives; `file` confirms static big-endian PPC ELF32 outputs. Wii U and PS3
   are also statically linked big-endian PPC ELF32 and PPU ELF64 outputs. None
-  of these binaries was executed.
+  of these binaries was executed. The Android consumer described above also
+  remains unexecuted.
 - These builds validate source compilation and executable linking only.
   Physics runtime behavior, performance, memory use, and collision results
-  remain unverified on Wii U and PS3 hardware. Collision callbacks, rotated
+  remain unverified on Android and console hardware. Collision callbacks, rotated
   shapes, joints, scene serialization, and integration with scene nodes are
   not implemented.
 
