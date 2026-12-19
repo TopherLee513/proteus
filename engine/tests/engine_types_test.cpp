@@ -47,5 +47,42 @@ int main() {
     mesh.surfaces.push_back(MeshSurface{});
     mesh.surfaces[0].positions.push_back(Vector3{0, 0, 0});
     expect(mesh.surfaces[0].primitive == MeshPrimitive::Triangles, "mesh primitive");
+
+    Variant nil;
+    Variant integer(int64_t{42});
+    Variant text("portable value");
+    expect(nil.type() == Variant::Type::Nil, "default Variant is nil");
+    expect(integer.type() == Variant::Type::Integer && integer.is<int64_t>() &&
+           integer.get_if<int64_t>() && *integer.get_if<int64_t>() == 42,
+           "integer Variant stores and reports its exact type");
+    expect(!integer.is<int>() && integer.get_if<std::string>() == nullptr,
+           "Variant rejects mismatched requested types");
+    expect(text.type() == Variant::Type::String && text.get_if<std::string>() &&
+           *text.get_if<std::string>() == "portable value", "string Variant");
+
+    Dictionary dictionary;
+    dictionary["title"] = Variant("Proteus");
+    dictionary["version"] = Variant(1);
+    dictionary["position"] = Variant(Vector3{1, 2, 3});
+    Array values;
+    values.emplace_back(true);
+    values.emplace_back(real_t{2.5f});
+    dictionary["values"] = Variant(std::move(values));
+    expect(dictionary.size() == 4, "Dictionary inserts distinct keys");
+    expect(dictionary["version"].get_if<int64_t>() &&
+           *dictionary["version"].get_if<int64_t>() == 1,
+           "Dictionary integer value round-trips");
+    const auto* stored_position = dictionary["position"].get_if<Vector3>();
+    expect(stored_position && stored_position->z == 3, "Dictionary vector value round-trips");
+    const auto* stored_values = dictionary["values"].as_array();
+    expect(stored_values && stored_values->size() == 2 &&
+           stored_values->at(0).type() == Variant::Type::Bool &&
+           stored_values->at(1).type() == Variant::Type::Float,
+           "Array values retain heterogeneous types");
+    Variant dictionary_value(dictionary);
+    expect(dictionary_value.type() == Variant::Type::Dictionary &&
+           dictionary_value.as_dictionary() &&
+           dictionary_value.as_dictionary()->size() == dictionary.size(),
+           "Dictionary Variant preserves entries");
     return fails == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -1982,3 +1982,17 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   not resolve GitHub because network DNS was unavailable. Reconfiguring this
   local validation with `PROTEUS_ENGINE_ENABLE_GLTF=OFF` allowed the remaining
   host Engine targets to build. This does not change the default glTF setting.
+
+## Engine value type probes (2026-12-19)
+
+- Extended `engine_types_test.cpp` to exercise nil and typed `Variant` values,
+  exact type queries, heterogeneous `Array` contents, insertion-ordered
+  `Dictionary` lookups, and nested Dictionary/Variant storage.
+- Linux GCC/G++ passed the `engine_types` CTest. The same target compiled and
+  linked with the installed devkitPPC Wii U SDK as a static ELF32 big-endian
+  PowerPC executable and with PS3Dev as a static ELF64 big-endian PPU
+  executable. Neither cross-built executable was run.
+- `PROTEUS_ENGINE_BUILD_TESTS=ON` now adds the portable type probe to cross
+  configurations while keeping host-only CTest registration and graphics
+  runtime tests off target. This is not evidence of Godot ABI or serialization
+  compatibility; the type API remains Proteus-owned.
