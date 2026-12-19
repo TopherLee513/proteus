@@ -14,8 +14,10 @@ Proteus has two release deliverables, the native Workbench and the portable runt
 - [x] Rename and clarify the shared native dependency bundle; add an explicit SDK Manager plan/confirmed setup action with compiler fingerprinting.
 - [ ] Move all native dependency fetching behind the Manager workflow; make the root CMake manager release build consume an already prepared prefix or fail with a clear setup instruction.
 - [ ] Extend SDK Manager acquisition with provider-specific preview, pinned source/archive provenance, destination isolation, compiler verification, and update status for PS3DEV, NXDK, LibXenon, and VitaSDK. Keep ReXGlue in a distinct host-tool catalog.
+- [ ] Use provider adapters behind one SDK inventory; retain dkp-pacman for devkitPro packages and keep unrelated vendor SDKs in separate roots. Only add a Proteus-signed portlib catalog after staged ownership, licensing, provenance, signature, and rollback checks are implemented.
 - [ ] Add reviewed SDL2 source clone + patch-series support, with PS3's SDL 2.0.13 geometry gap as the first compatibility probe. Require a linked consumer and renderer behavior test before declaring support.
-- [ ] Design a bounded, versioned runtime networking protocol; implement native localhost client/server first, then independently validate Wii U and PS3 socket adapters and cross-device communication.
+- [x] Add bounded versioned TCP framing and a persistent C client/server API; the native loopback exchange passes, and Wii U SDL2_net plus PS3 PSL1GHT libnet compile/link probes pass. Device networking and cross-platform interoperability remain open.
+- [ ] Validate short/fragmented transfers, malformed frames, reconnect behavior, network interface startup, and actual Wii U ↔ PS3 communication; add transports for other supported targets.
 - [ ] Add an opt-in host debug service for target logs, frame timing, memory counters, and capability reports. Separate transport probes, emulator evidence, and physical hardware results.
 
 ## ProteusSDK project and editor direction

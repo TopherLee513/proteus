@@ -2856,9 +2856,63 @@ unverified.
 - `cmake -S . -B build/proteus-gui` configured and regenerated successfully;
   this also verified moving the stale dependency build cache to the new source
   path and migrating the installed prefix only when pins/compiler match.
+- The root Manager, CLI, and GUI targets then built successfully. The full root
+  CTest run reached the Engine suite, where 37 of 38 tests passed; the TCP
+  loopback test could not create a socket inside the restricted sandbox. Its
+  focused loopback test passed when run outside that restriction, as recorded
+  below. The SDK Manager action compiled but was not interactively exercised.
 - `git diff --check` and JSON parsing for `recipes/sdk_manifest.json` and
   `recipes/tool_manifest.json` pass.
-- The host Manager compile was attempted, but the build produced no compiler
-  output for 30 seconds and was stopped. Manager binary, SDK action, console SDK
-  acquisition, SDL geometry compatibility, networking, and debug server remain
-  unverified by this change.
+- Console SDK acquisition and SDL geometry compatibility remain unverified by
+  this dependency-manager change. The later networking section records the
+  separate Engine work.
+
+## Proteus TCP transport foundation (2026-12-19)
+
+- Replaced the SDL2_net connect-and-close probe with persistent client/listener
+  endpoints, raw byte operations, and versioned 16-byte big-endian frames with
+  a 1 MiB payload bound. Too-small receive buffers drain the payload to keep the
+  TCP stream synchronized.
+- Native configure/build of `proteus_network_loopback_test` passed. Its client
+  and server exchanged request/reply frames, validated message type and
+  sequence, and verified that a too-small output buffer does not desynchronize
+  the next frame. `ctest --test-dir build/proteus-gui/engine-native -R
+  network_tcp_framing --output-on-failure` passed when run outside the restricted
+  sandbox, which blocks socket creation.
+- Wii U `devkitPPC` GCC/G++ 16.2.0 with the installed SDL2_net package compiled
+  and linked `proteus_net_link_probe.elf`.
+- PS3 GCC/G++ 7.2.0 compiled and linked `proteus_net_link_probe` against
+  PSL1GHT `libnet.a`, `libsysmodule.a`, and `liblv2.a`. This uses numeric IPv4
+  only. Neither target binary was executed; network interface startup,
+  authentication, performance, and Wii U-to-PS3 communication remain
+  unverified. Wii and GameCube have no SDL2_net package in the inspected SDKs.
+- Installed Engine packages under `/tmp/proteus-net-ps3` and
+  `/tmp/proteus-net-wiiu`; independent C consumers configured and linked via
+  `Proteus::proteus-net` for both targets. PS3 package configuration correctly
+  avoids an SDL2_net dependency and carries the PSL1GHT native libraries; Wii U
+  resolves the SDK SDL2_net package. Consumer executables were not run.
+
+## NXDK tool and ecosystem review (2026-12-19)
+
+- Inspected the local NXDK checkout at `/home/topher/bin/nxdk`, commit
+  `a48ed10ae6e6e5affe090677b62d765a09cada9e` (2023-05-06). The tree was not
+  modified or updated.
+- `nxdk-link` runs `lld -flavor link` with Xbox executable options;
+  `nxdk-lib` delegates to `llvm-lib`; and `nxdk-cmake` calls host `cmake` with
+  `share/toolchain-nxdk.cmake`. It is not a separate CMake distribution. The
+  host has `llvm-lib`, but neither `lld` nor `ld.lld` is available in PATH or
+  the inspected NXDK tree. Upstream documents LLD as a prerequisite.
+- The existing Proteus dispatcher remains the appropriate configure entry
+  point: it includes the SDK toolchain by absolute path, which sets NXDK's
+  compiler wrappers, Xbox link commands, sysroot, libraries, and pkg-config.
+  A separate CMake binary is not needed. The existing NXDK object compilation
+  evidence stands; executable linking and Xbox execution remain blocked or
+  untested.
+- Recommendation: keep one Proteus SDK inventory backed by provider-specific
+  install/update adapters; continue using dkp-pacman for devkitPro-owned
+  packages and keep other vendor SDKs in separate roots. A Proteus package
+  repository should start with independently licensed portlibs after staged
+  install ownership and signing are ready, not redistribute SDK bundles.
+  Upstream references: [NXDK README](https://github.com/XboxDev/nxdk#readme),
+  [NXDK toolchain](https://github.com/XboxDev/nxdk/blob/master/share/toolchain-nxdk.cmake),
+  and [devkitPro pacman](https://github.com/devkitPro/pacman).

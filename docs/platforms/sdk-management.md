@@ -145,6 +145,11 @@ layouts are not interchangeable. nxdk prerequisites are host tools (LLVM/Clang,
 LLD, make, bison/flex, Git, CMake); clone with submodules, activate with
 `bin/activate`, and use a reviewed source revision. Update by selecting a
 reviewed new commit and rebuilding, rather than mutating a dirty SDK checkout.
+Within nxdk, `nxdk-link` is the executable linker wrapper, `nxdk-lib` is the
+archive librarian wrapper, and `nxdk-cmake` calls the host CMake executable
+with nxdk's toolchain file. Proteus uses its own dispatcher to select the
+vendor toolchain and does not need a different CMake binary. See the detailed
+[NXDK integration notes](nxdk.md), including the state of the local install.
 LibXenon documents Linux prerequisites (`flex`, `bison`, multilib GCC on x86_64,
 GMP, MPFR, MPC, texinfo, Git, build tools, wget, and file), then
 `toolchain/build-xenon-toolchain toolchain`; follow with `libxenon` and

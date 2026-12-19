@@ -53,18 +53,22 @@ SDL documents `SDL_RenderGeometry` as available since version 2.0.18:
 
 ## Networking and remote diagnostics roadmap
 
-The current SDL_net wrapper is a small socket helper, not a host/client game
-network stack or debug server. The planned runtime API should define a
-transport-independent, versioned message framing layer, bounded payloads,
-timeouts, cancellation, and explicit capability reporting. Add host-native
-client/server transport first, then separate SDK socket adapters for Wii U,
-PS3, and other targets. Wii U-to-PS3 interoperability requires both adapters
-to link and communicate on devices; shared API shape alone does not prove it.
+The Engine now exposes a small TCP client/listener C API and a bounded,
+versioned frame format over SDL2_net on host/Wii U and PSL1GHT libnet on PS3.
+This is a host-client foundation, not a
+complete game network stack. It has no authentication/encryption, timeout, or
+automatic retry. See [Proteus TCP networking](engine/networking.md). Separate
+Platform transports are now implemented for Wii U, PS3, and native SDL2_net
+builds. The current source tree has Wii U SDL2_net and PS3 PSL1GHT
+`libnet` transport implementations, and both compile/link probes pass. The
+PS3 adapter accepts numeric IPv4 addresses only. Wii U-to-PS3 interoperability
+still requires both adapters to communicate on devices; compile/link alone
+does not prove it. See the [PSL1GHT source](https://github.com/ps3dev/PSL1GHT).
 The debug service should be a host process receiving opt-in target telemetry
 (frame timings, memory counters, logs, and capability data), with protocol
 versioning, rate limits, and no target-side host GUI dependencies. Neither
 cross-console networking nor remote performance inspection is implemented by
-the current SDL_net helper. [ReXGlue](https://github.com/rexglue/rexglue-sdk) is
+the current SDL_net transport. [ReXGlue](https://github.com/rexglue/rexglue-sdk) is
 a separate host-side Xbox 360 PowerPC recompilation tool; it does not replace
 LibXenon for native Xbox 360 builds.
 

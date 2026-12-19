@@ -68,6 +68,8 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add dependency-free monotonic nanosecond timing and severity-tagged C logging to `proteus-engine`; Linux behavior test passes and Wii U/PS3 C probes compile/link. Wall-clock conversion, callback routing, filtering, and target execution remain open.
 - [x] Add an optional SDL2-backed C file service for binary read/write, size/existence queries, and owned-buffer release; host tests and installed C consumer pass, Wii U/PS3 consumers compile/link. Android packaged-asset reads rely on SDL paths, and platform writes require caller-selected writable paths.
 - [x] Add an optional SDL2-backed C thread, mutex, condition-variable, and millisecond sleep service with explicit handle ownership and nonblocking try-lock results; host concurrency tests and an installed C consumer pass, and C ABI probes compile/link for GameCube, Wii, Wii U, and PS3. No target binaries were run; cancellation and platform runtime validation remain open.
+- [x] Add a bounded versioned TCP frame protocol and persistent client/listener C API; native loopback exchange passes, and Wii U SDL2_net plus PS3 PSL1GHT libnet compile/link probes pass. Short/fragmented transfers, malformed frames, runtime interface setup, and target network behavior remain unverified.
+- [ ] Validate Wii U ↔ PS3 communication on devices, add transports for other platforms, and build the opt-in host debug/telemetry service.
 - [x] Add a PNG-only libpng image fallback when SDL2_image is unavailable. Forced Linux fallback tests verify file/memory pixel equivalence and reject invalid/truncated inputs; PS3 libpng 1.4 compiles, the installed Engine package discovers PNG/zlib, and an independent C ABI consumer links. JPEG/WebP decoding and PS3 runtime output are not provided by this fallback.
 - [ ] Account for endianness, alignment, cache coherency and limited memory; explicit unsupported features.
 - [ ] Verify native sample with files, controller and audio; prioritize PS3 system backend next.
@@ -229,6 +231,7 @@ runtime support.
 ## M15 — PS3 and Xbox compiler probes
 - [x] Re-run the PS3 C++ path regression fixture and a real PS3 C/C++ configure/build/link/architecture probe.
 - [x] Detect NXDK's `nxdk-cc`/`nxdk-cxx` wrappers and set `NXDK_DIR` for its vendor toolchain; add a synthetic toolchain fixture.
+- [x] Inspect local `nxdk-link`, `nxdk-lib`, and `nxdk-cmake`; record that they are linker, archive librarian, and host-CMake wrapper respectively. Local `nxdk-link` cannot run because host `lld` is absent; the shared SDK was not modified. See `docs/platforms/nxdk.md`.
 - [ ] Install or provide LLVM LLD on the host and repeat NXDK's executable link probe. Current host has `clang` but no `lld`, so original Xbox remains unavailable in the known-working Editor target list.
 
 ## M16 — Sample assets and default SDL2 project
