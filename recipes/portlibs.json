@@ -228,7 +228,7 @@
       "id": "sdl2",
       "name": "SDL2",
       "license": "Zlib",
-      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. Experimental OGC patches update Wii/GameCube to SDL2 2.32.10 with compile/link evidence. A PS3 SDL 2.0.18 PSL1GHT patch implements a software-triangle geometry queue and compiles/links flat and textured consumers; target output remains untested. NXDK remains on verified SDL 2.0.9; its 2.0.18 trial did not build. The Portlibs Manager cannot yet execute staged source recipes, and SDK packages remain unchanged.",
+      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. Experimental OGC patches update Wii/GameCube to SDL2 2.32.10 with compile/link evidence. A PS3 SDL 2.0.18 PSL1GHT patch implements a software-triangle geometry queue and compiles/links flat and textured consumers; target output remains untested. NXDK SDL 2.0.9 now has a workspace geometry backport with PE32 consumer link evidence; target output remains untested. The upstream NXDK SDL 2.0.18 trial did not build. The Portlibs Manager cannot yet execute staged source recipes, and SDK packages remain unchanged.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -321,8 +321,8 @@
           "url": "https://github.com/XboxDev/nxdk-sdl.git",
           "revision": "ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8",
           "package": "proteus-sdl2-nxdk-2.0.9",
-          "patches": ["recipes/patches/nxdk-sdl2-workspace-output.patch"],
-          "compatibility": "SDL 2.0.9 Xbox-specific sources build into a workspace archive using this patch, and an independent SDL init/window/renderer consumer links as PE32. SDL_RenderGeometry is absent; no Xbox binary was run."
+          "patches": ["recipes/patches/nxdk-sdl2-workspace-output.patch", "recipes/patches/nxdk-sdl2-geometry-backport.patch"],
+          "compatibility": "Pinned SDL 2.0.9 Xbox sources with the workspace-output and geometry-backport patches build into an isolated archive. Flat and textured SDL_RenderGeometry consumer compiles/links as PE32. Runtime pixels and execution are unverified; the upstream 2.0.18 attempt did not build."
         },
         {
           "platform": "android",

@@ -2990,7 +2990,21 @@ unverified.
   upstream source did not produce a complete library. Build blockers remain in
   generic Win32/NXDK threading and semaphore integration after other Win32
   assumptions were reached. No Xbox 2.0.18 consumer link is claimed. NXDK SDL
-  2.0.9 remains the only verified Xbox SDL archive/consumer combination.
+  2.0.9 remains the available baseline for the geometry backport below.
+- NXDK SDL 2.0.9 geometry backport: applied
+  `recipes/patches/nxdk-sdl2-geometry-backport.patch` after
+  `nxdk-sdl2-workspace-output.patch` on commit
+  `ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8`. It adds the SDL 2.0.18-style
+  `SDL_Vertex`, `SDL_RenderGeometry` APIs and a software triangle queue, adapted
+  to the older NXDK 2.0.9 config and blend flags. The full SDL Xbox source set
+  compiled with NXDK; the isolated static archive was written to
+  `build/port-probes/nxdk-sdl2-geometry-prefix/libSDL2.lib`. An independent
+  flat/textured geometry consumer compiled and linked as PE32 using LLD 18.1.3.
+  No target binary was executed. NXDK emitted its repeated
+  `__STDC_NO_THREADS__` builtin-macro warning during compilation, and LLD
+  reported its existing `.edata=.rdata` merge warning; both build and link
+  completed successfully. Geometry pixels, clipping, blends, audio, input
+  behavior, and runtime are unverified. The SDK install was untouched.
 - Xbox compiler probe: Ubuntu's matching LLD 18.1.3 package was extracted into
   `build/host-tools/llvm-lld-18/` (not installed globally) and added to PATH
   for the probe. With the local NXDK 2023 checkout and a workspace-only

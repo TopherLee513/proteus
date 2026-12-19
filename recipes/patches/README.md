@@ -71,8 +71,27 @@ Unicode annotations, Win32 debugger logging, file-error APIs, memory queries,
 newer SIMD intrinsics, and dynamically selected thread primitives. Targeted
 workspace-only changes passed those initial errors but the build then stopped
 at the Win32 semaphore/thread ABI. This is not an SDL 2.0.18 Xbox port and no
-2.0.18 consumer link is claimed. The existing NXDK SDL 2.0.9 archive and
-consumer remain the only verified SDL package path for original Xbox.
+2.0.18 consumer link is claimed. The workable Xbox path is the separately
+documented SDL 2.0.9 geometry backport, not this release graft.
+
+### NXDK SDL 2.0.9 geometry backport
+
+Apply `nxdk-sdl2-workspace-output.patch` first, then
+`nxdk-sdl2-geometry-backport.patch` to the pinned
+`XboxDev/nxdk-sdl` commit `ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8`. The
+second patch adds `SDL_Vertex`, `SDL_RenderGeometry` and its raw API, extends
+the render command queue, and adds software triangle fill/texturing based on
+SDL's later triangle rasterizer. It removes the later-only multiply blend
+branch so the helper builds against 2.0.9's blit flags. Xbox's default SDL
+configuration disables SDL's dynamic API, so the backported symbols are
+directly linked from the static archive.
+
+The patched SDL2 source set compiles with NXDK and creates an isolated
+`libSDL2.lib`. A separate sample invoking both flat and textured geometry
+functions compiles and links with NXDK LLD 18.1.3 as PE32. The SDK install is
+untouched and the executable was not run. The geometry copy is still
+experimental: pixel output, blending, clipping, and Xbox framebuffer behavior
+need emulator or hardware checks.
 
 ### PS3 first compatibility patch
 
@@ -98,7 +117,8 @@ workspace directory so compilation does not write into the SDK. The patch
 applies cleanly to the pinned makefile. Using it, the Xbox-specific SDL2 static
 archive compiled and an independent init/window/renderer/present consumer
 linked as PE32. No Xbox binary was run. SDL 2.0.9 does not provide
-`SDL_RenderGeometry`; the API backport and graphics validation remain open.
+`SDL_RenderGeometry` in its baseline; see the following section for the
+experimental API/renderer backport and remaining graphics validation.
 
 ## SDL2 2.32.10: OGC (GameCube/Wii)
 
