@@ -228,7 +228,7 @@
       "id": "sdl2",
       "name": "SDL2",
       "license": "Zlib",
-      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. Experimental OGC patches update Wii/GameCube to SDL2 2.32.10 with compile/link evidence. A PS3 SDL 2.0.18 PSL1GHT patch trial compiles and links an API consumer, but its renderer does not implement geometry. NXDK remains on verified SDL 2.0.9; its 2.0.18 trial did not build. The Portlibs Manager cannot yet execute staged source recipes, and SDK packages remain unchanged.",
+      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. Experimental OGC patches update Wii/GameCube to SDL2 2.32.10 with compile/link evidence. A PS3 SDL 2.0.18 PSL1GHT patch implements a software-triangle geometry queue and compiles/links flat and textured consumers; target output remains untested. NXDK remains on verified SDL 2.0.9; its 2.0.18 trial did not build. The Portlibs Manager cannot yet execute staged source recipes, and SDK packages remain unchanged.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -302,7 +302,7 @@
           "sha256": "94d40cd73dbfa10bb6eadfbc28f355992bb2d6ef6761ad9d4074eff95ee5711c",
           "package": "proteus-sdl2-2.0.18-psl1ght-experimental",
           "patches": ["recipes/patches/sdl2-2.0.18-psl1ght.patch"],
-          "compatibility": "Experimental patch compiles/installs a static library and an independent SDL_RenderGeometry consumer links as PPU ELF. The PSL1GHT renderer returns unsupported for geometry; target execution is unverified. Patch contains platform code derived from SDL2_PSL1GHT commit efbc3a495099647939c1f939331d528c6687d918."
+          "compatibility": "Experimental patch compiles/installs a static library with flat and textured SDL_RenderGeometry queued through SDL's software triangle rasterizer. Independent consumers link as PPU ELF; target pixels and execution are unverified. The PSL1GHT command loop currently ignores SDL_RENDERCMD_SETCLIPRECT. Patch contains platform code derived from SDL2_PSL1GHT commit efbc3a495099647939c1f939331d528c6687d918."
         },
         {
           "platform": "wiiu",

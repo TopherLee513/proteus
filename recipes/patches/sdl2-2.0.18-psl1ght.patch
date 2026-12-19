@@ -22739,8 +22739,8 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
  
 diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-pristine/src/render/psl1ght/SDL_PSL1GHTrender.c build/port-probes/sdl2-2.0.18-upstream/src/render/psl1ght/SDL_PSL1GHTrender.c
 --- build/port-probes/sdl2-2.0.18-pristine/src/render/psl1ght/SDL_PSL1GHTrender.c	1969-12-31 19:00:00.000000000 -0500
-+++ build/port-probes/sdl2-2.0.18-upstream/src/render/psl1ght/SDL_PSL1GHTrender.c	2026-12-19 15:58:07.768887862 -0500
-@@ -0,0 +1,848 @@
++++ build/port-probes/sdl2-2.0.18-upstream/src/render/psl1ght/SDL_PSL1GHTrender.c	2026-12-19 16:19:39.280993384 -0500
+@@ -0,0 +1,969 @@
 +/*
 +  Simple DirectMedia Layer
 +  Copyright (C) 1997-2011 Sam Lantinga <slouken@libsdl.org>
@@ -22775,6 +22775,7 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +#include "../software/SDL_blendpoint.h"
 +#include "../software/SDL_drawline.h"
 +#include "../software/SDL_drawpoint.h"
++#include "../software/SDL_triangle.h"
 +
 +#include <rsx/rsx.h>
 +#include <unistd.h>
@@ -22800,6 +22801,10 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +static int PSL1GHT_SetRenderTarget(SDL_Renderer *renderer, SDL_Texture *texture);
 +static int PSL1GHT_QueueSetViewport(SDL_Renderer * renderer, SDL_RenderCommand *cmd);
 +static int PSL1GHT_QueueSetDrawColor(SDL_Renderer * renderer, SDL_RenderCommand *cmd);
++static int PSL1GHT_QueueGeometry(SDL_Renderer *renderer, SDL_RenderCommand *cmd, SDL_Texture *texture,
++                                 const float *xy, int xy_stride, const int *color, int color_stride,
++                                 const float *uv, int uv_stride, int num_vertices, const void *indices,
++                                 int num_indices, int size_indices, float scale_x, float scale_y);
 +static void PSL1GHT_SetTextureScaleMode(SDL_Renderer * renderer, SDL_Texture * texture, SDL_ScaleMode scaleMode);
 +static int PSL1GHT_UpdateViewport(SDL_Renderer * renderer);
 +static int PSL1GHT_RenderClear(SDL_Renderer * renderer);
@@ -22851,6 +22856,19 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +    SDL_Rect    srcRect;
 +    SDL_Rect   dstRect;
 +} PSL1GHT_CopyData;
++
++typedef struct
++{
++    SDL_Point dst;
++    SDL_Color color;
++} PSL1GHT_GeometryFillData;
++
++typedef struct
++{
++    SDL_Point src;
++    SDL_Point dst;
++    SDL_Color color;
++} PSL1GHT_GeometryCopyData;
 +
 +
 +static void waitFlip()
@@ -22972,6 +22990,7 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +    renderer->QueueFillRects = PSL1GHT_QueueFillRects;
 +    renderer->QueueCopy = PSL1GHT_QueueCopy;
 +    renderer->QueueCopyEx = PSL1GHT_QueueCopyEx;
++    renderer->QueueGeometry = PSL1GHT_QueueGeometry;
 +    renderer->RunCommandQueue = PSL1GHT_RunCommandQueue;
 +    renderer->RenderReadPixels = PSL1GHT_RenderReadPixels;
 +    renderer->RenderPresent = PSL1GHT_RenderPresent;
@@ -23166,6 +23185,105 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +    {
 +        verts[i].x = points[i].x;
 +        verts[i].y = points[i].y;
++    }
++    return 0;
++}
++
++static int
++PSL1GHT_QueueGeometry(SDL_Renderer *renderer, SDL_RenderCommand *cmd,
++                      SDL_Texture *texture, const float *xy, int xy_stride,
++                      const int *color, int color_stride, const float *uv,
++                      int uv_stride, int num_vertices, const void *indices,
++                      int num_indices, int size_indices, float scale_x,
++                      float scale_y)
++{
++    const int count = indices ? num_indices : num_vertices;
++    const size_t vertex_size = texture ? sizeof(PSL1GHT_GeometryCopyData)
++                                       : sizeof(PSL1GHT_GeometryFillData);
++    Uint8 *vertices = (Uint8 *)SDL_AllocateRenderVertices(
++        renderer, (size_t)count * vertex_size, 0, &cmd->data.draw.first);
++    int i;
++
++    if (!vertices) {
++        return -1;
++    }
++    cmd->data.draw.count = count;
++
++    for (i = 0; i < count; ++i) {
++        const int index = indices
++            ? (size_indices == 4 ? (int)((const Uint32 *)indices)[i]
++               : size_indices == 2 ? (int)((const Uint16 *)indices)[i]
++                                   : (int)((const Uint8 *)indices)[i])
++            : i;
++        const float *position = (const float *)((const char *)xy + index * xy_stride);
++        const SDL_Color vertex_color = *(const SDL_Color *)((const char *)color + index * color_stride);
++        SDL_Point dst;
++
++        dst.x = (int)(position[0] * scale_x + renderer->viewport.x);
++        dst.y = (int)(position[1] * scale_y + renderer->viewport.y);
++        trianglepoint_2_fixedpoint(&dst);
++
++        if (texture) {
++            const float *texcoord = (const float *)((const char *)uv + index * uv_stride);
++            PSL1GHT_GeometryCopyData *vertex = (PSL1GHT_GeometryCopyData *)vertices + i;
++            vertex->src.x = (int)(texcoord[0] * texture->w);
++            vertex->src.y = (int)(texcoord[1] * texture->h);
++            trianglepoint_2_fixedpoint(&vertex->src);
++            vertex->dst = dst;
++            vertex->color = vertex_color;
++        } else {
++            PSL1GHT_GeometryFillData *vertex = (PSL1GHT_GeometryFillData *)vertices + i;
++            vertex->dst = dst;
++            vertex->color = vertex_color;
++        }
++    }
++    return 0;
++}
++
++static int
++PSL1GHT_RenderGeometry(SDL_Renderer *renderer, SDL_RenderCommand *cmd,
++                      void *vertices)
++{
++    SDL_Surface *destination = PSL1GHT_ActivateRenderer(renderer);
++    const int count = (int)cmd->data.draw.count;
++    int i;
++
++    if (!destination) {
++        return -1;
++    }
++
++    if (cmd->data.draw.texture) {
++        SDL_Texture *texture = cmd->data.draw.texture;
++        SDL_Surface *source = (SDL_Surface *)texture->driverdata;
++        PSL1GHT_GeometryCopyData *triangle = (PSL1GHT_GeometryCopyData *)
++            (((Uint8 *)vertices) + cmd->data.draw.first);
++
++        SDL_SetSurfaceColorMod(source, cmd->data.draw.r, cmd->data.draw.g,
++                               cmd->data.draw.b);
++        SDL_SetSurfaceAlphaMod(source, cmd->data.draw.a);
++        SDL_SetSurfaceBlendMode(source, cmd->data.draw.blend);
++
++        for (i = 0; i < count; i += 3, triangle += 3) {
++            if (SDL_SW_BlitTriangle(source,
++                                    &triangle[0].src, &triangle[1].src, &triangle[2].src,
++                                    destination,
++                                    &triangle[0].dst, &triangle[1].dst, &triangle[2].dst,
++                                    triangle[0].color, triangle[1].color, triangle[2].color) < 0) {
++                return -1;
++            }
++        }
++    } else {
++        PSL1GHT_GeometryFillData *triangle = (PSL1GHT_GeometryFillData *)
++            (((Uint8 *)vertices) + cmd->data.draw.first);
++
++        for (i = 0; i < count; i += 3, triangle += 3) {
++            if (SDL_SW_FillTriangle(destination,
++                                    &triangle[0].dst, &triangle[1].dst, &triangle[2].dst,
++                                    cmd->data.draw.blend,
++                                    triangle[0].color, triangle[1].color, triangle[2].color) < 0) {
++                return -1;
++            }
++        }
 +    }
 +    return 0;
 +}
@@ -23477,7 +23595,10 @@ diff -ruN '--exclude=configure~' '--exclude=test' build/port-probes/sdl2-2.0.18-
 +            }
 +
 +            case SDL_RENDERCMD_GEOMETRY:
-+                return SDL_Unsupported();
++                if (PSL1GHT_RenderGeometry(renderer, cmd, vertices) < 0) {
++                    return -1;
++                }
++                break;
 +
 +            case SDL_RENDERCMD_NO_OP:
 +                break;

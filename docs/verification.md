@@ -2974,10 +2974,15 @@ unverified.
   haptic/HIDAPI/sensor disabled, SDL compiled and installed into
   `build/port-probes/sdl2-2.0.18-ps3-prefix`. A standalone consumer using
   `SDL_RenderGeometry` links with `--no-undefined` as a big-endian PPU ELF.
-  The PSL1GHT renderer has no `QueueGeometry` callback and explicitly reports
-  geometry unsupported; neither consumer execution nor target rendering was
-  tested. The system SDK remains at 2.0.13. The same patch is generated from
-  the upstream archive plus pinned drivers; it is not a maintained SDL fork.
+  The PSL1GHT renderer now queues flat and textured calls through SDL's
+  software triangle rasterizer on the framebuffer surface. Separate untextured
+  and textured consumers link with `--no-undefined` as big-endian PPU ELFs.
+  Neither binary was executed, so output pixels, blend behavior, and target
+  runtime remain unverified. The system SDK remains at 2.0.13. The patch is
+  generated from the upstream archive plus pinned drivers; it is not a
+  maintained SDL fork.
+  The current PSL1GHT command loop still ignores `SDL_RENDERCMD_SETCLIPRECT`,
+  so clip-rectangle semantics are a known incomplete part of this renderer.
   SDL's upstream revision-header helper raced under `make -j2`; the complete
   build/install succeeded with `make -j1`, and the serial build emitted no
   compiler warnings or errors.

@@ -51,11 +51,16 @@ helper, so use `make -j1` for this patch until that build rule is made
 parallel-safe. The consumer was relinked against the freshly installed
 archive. No compiler warnings or errors were reported by the serial build.
 
-This is not a usable geometry port yet. The PSL1GHT renderer does not implement
-`QueueGeometry`; the API call therefore returns unsupported when used with
-that renderer. No PS3 binary was run. The SDK-installed SDL 2.0.13 is untouched.
-Keep this patch experimental until the renderer callback and runtime tests are
-complete.
+The PSL1GHT renderer now installs `QueueGeometry` and uses SDL's software
+triangle rasterizer to draw flat and textured triangles into its framebuffer
+surface before RSX presents it. The library rebuilds cleanly with `make -j1`,
+and independent flat and textured consumers link as big-endian PPU ELFs with
+`--no-undefined`. This proves the callback code compiles and links, not that
+pixel output is correct on target. No PS3 binary was run, and the
+SDK-installed SDL 2.0.13 is untouched. The PSL1GHT command loop currently
+ignores `SDL_RENDERCMD_SETCLIPRECT`, so `SDL_RenderSetClipRect` is not supported
+by this patch yet. Keep it experimental until clip handling is implemented and
+pixel, blend, clipping, and textured output are checked on emulator or hardware.
 
 ### Xbox SDL 2.0.18 port attempt
 

@@ -13,21 +13,22 @@ Unknown or untested cells are intentionally not described as supported.
 | Wii | SDL2 2.32.10 OGC port and geometry consumer compile/link; GX geometry adapter compile/link; no device pixels | SDK SDL2_image package is discoverable; Proteus image decode/render not target-tested | SDL2 audio bridge compiles; no confirmed mixer/device playback test | No Proteus video playback; host-conversion/THP strategy only | cgltf importer and sample compile/link; target asset load/render unverified | PAD/WPAD adapters compile/link; device buttons/motion unverified |
 | GameCube | SDL2 2.32.10 OGC port and geometry consumer compile/link; GX geometry adapter compile/link; no device pixels | SDK SDL2_image package is discoverable; Proteus image decode/render not target-tested | SDL2 audio bridge compiles; no confirmed mixer/device playback test | No Proteus video playback; host-conversion/THP strategy only | cgltf importer and sample compile/link; target asset load/render unverified | PAD adapter compiles/link; controller behavior unverified |
 | Wii U | SDL2 2.32.10 and GX2 mesh/texture paths compile/link; no device pixels | SDK SDL2_image package is discoverable; Proteus image decode/render not target-tested | SDL2_mixer package is discoverable and Engine bridge builds; device decode/playback unverified | Wii U FFmpeg/H.264 projects are research leads; Proteus decoder and playback are unavailable | cgltf importer and sample compile/link; target asset load/render unverified | VPAD adapter compiles/link; GamePad, touch, motion, and audio behavior unverified |
-| PS3 | SDK SDL2 2.0.13 consumer and RSX renderer compile/link; no target pixels. Patched upstream SDL 2.0.18 static archive compiles/installs in an isolated prefix and an independent PPU geometry consumer links; the PSL1GHT renderer has no geometry queue, so `SDL_RenderGeometry` returns unsupported | Proteus libpng fallback and consumer compile/link; runtime decode/render unverified; JPEG/WebP unavailable | Queued WAV path and SDL consumer compile/link; SDL2_mixer is absent from inspected SDK; device playback unverified | No Proteus video playback; FFmpeg and `cellVdec` routes are unverified | cgltf importer and sample compile/link; target asset load/render unverified | `io/pad.h` adapter compiles/link; controller delivery and SIXAXIS behavior unverified |
+| PS3 | SDK SDL2 2.0.13 consumer and RSX renderer compile/link; no target pixels. Patched upstream SDL 2.0.18 builds/installs in an isolated prefix; its PSL1GHT renderer queues flat and textured geometry through SDL's software triangle rasterizer on the framebuffer, and an independent textured geometry consumer links as PPU ELF. Clip-rectangle commands remain ignored. No target pixels or execution | Proteus libpng fallback and consumer compile/link; runtime decode/render unverified; JPEG/WebP unavailable | Queued WAV path and SDL consumer compile/link; SDL2_mixer is absent from inspected SDK; device playback unverified | No Proteus video playback; FFmpeg and `cellVdec` routes are unverified | cgltf importer and sample compile/link; target asset load/render unverified | `io/pad.h` adapter compiles/link; controller delivery and SIXAXIS behavior unverified |
 | Original Xbox (nxdk) | SDL2 2.0.9 native video/software renderer archive and init/window/renderer consumer compile/link as PE32; no device pixels. Upstream 2.0.18 trial did not produce an archive; Win32/NXDK thread and semaphore APIs remain incompatible | NXDK SDL2_image sources exist in the SDK, but Proteus integration/decode test is not recorded | NXDK SDL audio sources exist; Proteus mixer integration and playback are not tested | No Proteus video playback | cgltf importer is not established for this target; no model load/render test | NXDK SDL joystick source builds; Proteus controller behavior is unverified |
 | Xbox 360, Vita, PSP, PS4, other experimental profiles | No end-to-end media/display evidence in the current platform audit | Not established | Not established | Not established | Not established | Not established |
 
 ## SDL_RenderGeometry status
 
-The upstream API is available starting in SDL 2.0.18. Current installed SDK
-versions inspected here are PS3 SDL 2.0.13 and NXDK SDL 2.0.9; neither exposes
-that API. Patched upstream SDL 2.32.10 libraries and independent geometry
-consumers compile/link for Wii and GameCube, but target output has not been
-tested. The PS3 2.0.18 experiment compiled/installed a static archive and linked
-an independent consumer, but the PSL1GHT renderer still lacks `QueueGeometry`
-and cannot draw these calls. The Xbox 2.0.18 attempt stopped before archive
-creation on Win32/NXDK threading APIs. See the [SDL patch notes](../../recipes/patches/README.md)
-and [platform build status](../platforms/status.md).
+The upstream API is available starting in SDL 2.0.18. Current SDK versions
+inspected here remain PS3 SDL 2.0.13 and NXDK SDL 2.0.9; neither installed
+package exposes that API. Patched upstream SDL 2.32.10 libraries and independent
+geometry consumers compile/link for Wii and GameCube, but target output has not
+been tested. The PS3 2.0.18 patch now includes a PSL1GHT geometry queue using
+SDL's software triangle rasterizer; both flat and textured consumer samples
+compile/link, but target pixels and runtime behavior remain unverified. The
+Xbox 2.0.18 attempt stopped before archive creation on Win32/NXDK threading
+APIs. See the [SDL patch notes](../../recipes/patches/README.md) and
+[platform build status](../platforms/status.md).
 
 ## Interpretation and next validation
 
