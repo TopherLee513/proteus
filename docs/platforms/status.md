@@ -12,6 +12,12 @@
 | Android | NDK r30 / Clang 21.0.0 configured arm64-v8a/API 24. SDL2 2.32.0, SDL2_image 2.8.4 (stb PNG/JPEG), SDL2_mixer 2.8.0 (WAV/minimp3), and SDL2_ttf 2.24.0 (bundled FreeType) were built static for the normal Engine profile. In a separate APK profile, shared SDL2 plus static media archives built; Engine and sample `libmain.so` linked as AArch64 ELF with `DT_NEEDED` on `libSDL2.so`. The optional Engine ImGui wrapper and installed SDL renderer consumer also link as AArch64 `libmain.so`. Independent C-only threading, image, mixer, and TTF consumers also link. Gradle/APK packaging is still unverified: the local SDK has only API 33, Gradle is absent, and SDL's Android Java project is unavailable. Device execution, media decode/playback, glyph output, and sensor delivery remain open. |
 | Switch, 3DS, PSP, Vita, PS2, PS4, Dreamcast, Xbox 360, Windows | Experimental wrappers. Target compilation and linking are unverified in the publication audit. |
 
+The PS3 `Proteus::proteus-ui-rsx` scene adapter now compiles and links with the
+PS3DEV toolchain, and a separate project links it through the installed Engine
+package. It submits Button fills and TextureRect meshes through the existing
+RSX shader pipeline; text controls are explicitly unavailable because this
+SDK profile has no SDL2_ttf. Target output remains unverified.
+
 ## Optional OpenSceneGraph evaluation
 
 The upstream 3.6.5 checkout is pinned at

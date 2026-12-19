@@ -262,6 +262,24 @@ visibility, raster output, texture channel order, state interaction, emulator
 behavior, and physical PS3 rendering remain unverified. The consumer probe
 only references API symbols and does not initialize or call RSX.
 
+### PS3 RSX scene UI
+
+When `proteus-gfx-rsx`, `proteus-scene`, and the Proteus image target are
+available, the Engine also exports `Proteus::proteus-ui-rsx` and
+`proteus/ui_rsx.hpp`. Construct `RsxUiRenderer` with the application's live
+RSX context, matching Proteus RSX pipeline, and target surface dimensions, then
+call `draw(scene_root, error)` while that surface is bound. The adapter caches
+per-node quads and decoded textures, submits Button fills and TextureRects, and
+supports all four `TextureRect::AspectMode` values. Cover mode uses an RSX
+scissor. `set_font()` enables Label and Button captions only when the target
+SDL2_ttf port was found. The renderer changes viewport/scissor/blend state and
+does not restore prior state; the application remains responsible for surface
+binding, presentation, and lifetime ordering.
+
+PS3DEV currently builds and links the adapter, but the inspected SDK has no
+SDL2_ttf target, so text nodes return an explicit error. The image fallback is
+PNG-only. No RSX UI pixels have been validated on an emulator or PS3 hardware.
+
 ## Build the Engine and use it from a separate project
 
 Install the Engine into the matching platform overlay. Set `imgui_src` to a

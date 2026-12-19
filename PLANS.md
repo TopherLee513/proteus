@@ -37,8 +37,10 @@ installs assets beside the executable. The game testbed bundles an original
 mascot PNG, PCM WAV, DejaVu Sans font plus license, JSON, and glTF fixtures.
 Image/font/audio paths use the installed Engine support modules where present;
 native SDL2 WAV playback remains available without SDL2_mixer. The sample scene
-JSON documents intended node/resource relationships, but loading that document
-into the runtime is still future work.
+JSON can be loaded by the bounded runtime loader when the optional JsonCpp
+target is available; the generated SDL2 sample renders supported scene/UI nodes.
+Console scene loading is compile/link verified, but target rendering remains
+unverified.
 
 Scenes use a Godot-inspired parent/child node tree, with Proteus-owned types
 and serialization. The Editor now creates/saves schema-v1 documents with
@@ -51,11 +53,15 @@ godot-cpp integration downstream of the two alpha gates.
 The Engine now has a Proteus-owned typed value subset (`Vector2/3/4`, packed
 arrays, `Array`, `Dictionary`, and `Variant`), component attachment, a parent-
 child Node hierarchy, and an SDL2 UI layer for `TextureRect` and `Button`.
+Optional Wii U GX2 and PS3 RSX UI adapters also submit native Button and
+TextureRect geometry. Text uses SDL2_ttf where available; it is unavailable in
+the current PS3 SDK profile.
 `AudioStreamPlayer` supports queued WAV and optional SDL2_mixer formats;
 `VideoStreamPlayer` remains an optional synchronous FFmpeg path and is
 unavailable on the current console profiles. The game testbed's `--menu` mode
-constructs a sample menu in C++; its `.scene.json` is still editor data, not a
-runtime-loaded scene. See [runtime scene/UI](docs/runtime-scene-ui.md).
+constructs a sample menu in C++; its `.scene.json` can be loaded by the bounded
+runtime loader when the optional JSON dependency is enabled. See
+[runtime scene/UI](docs/runtime-scene-ui.md).
 
 ## Engine and rendering direction
 
@@ -101,10 +107,10 @@ Follow [MILESTONES.md](MILESTONES.md) and [the Editor roadmap](docs/editor-roadm
 
 Use [verification.md](docs/verification.md) for recorded results and [platform status](docs/platforms/status.md) for current support. [AGENTS.md](AGENTS.md) defines engineering constraints and acceptance criteria.
 
-## Feature branch progress (2026-12-14)
+## Historical feature branch progress (2026-12-14)
 
-Current branch: `feature/engine-suite-roadmap`, pushed from `dev-beta` at
-`316f889`. The first incremental M1 follow-up emits a compiler/SDK fingerprint
+At that checkpoint, `feature/engine-suite-roadmap` was pushed from `dev-beta`
+at `316f889`. The first incremental M1 follow-up emits a compiler/SDK fingerprint
 after `project()`, preserves a preexisting CMake project hook, and has a passing
 regression fixture for paths containing spaces. The full configured CTest suite
 passes 15/15 after the native Engine smoke workflow was made offline-safe.
@@ -112,6 +118,14 @@ Remaining M1 items and all Runtime/Workbench alpha gates remain open; this is
 not a declaration that the whole toolchain or platform suite is complete.
 
 ## Physics and shader progress (2026-12-19)
+
+The Wii U GX2 scene UI adapter now draws Buttons, Labels, and TextureRects in
+application-owned TV/GamePad passes; its devkitPPC source/link probe and a
+separate installed-package consumer link pass. The PS3 RSX scene UI adapter
+draws Button backgrounds and TextureRects through the existing native RSX
+pipeline; the PS3DEV source/link probe and installed-package consumer link
+pass. Both results are compile/link evidence only. No console UI pixels have
+been validated, and the current PS3 SDK lacks SDL2_ttf.
 
 The optional Engine physics vertical slices now include Box2D-backed 2D and
 Bullet-backed 3D box and sphere bodies behind Proteus-owned C++ and stable C APIs. The

@@ -612,9 +612,10 @@ scene, add child nodes, select/rename/change node types, save, and reopen it.
 The GUI and shared host service compiled with `cmake --build
 build/proteus-gui --target proteus-gui --parallel 1`. No interactive GUI,
 scene-file round-trip, malformed-file, or schema-validator run was performed.
-The Engine does not yet instantiate these documents or show them in the
-viewport; transforms, stable IDs, reparent/reorder, resource lifecycle,
-undo/redo, and runtime scene loading remain open.
+The Editor scene document remains separate from live Engine objects and its
+viewport is not a runtime preview. Runtime scene JSON loading was added later;
+Editor transform manipulation, stable IDs, reparent/reorder, resource lifecycle,
+and undo/redo remain open.
 
 ## Node inspector anchors and TextureRect display controls
 
@@ -622,9 +623,10 @@ The Node Inspector now edits UI position, size, normalized anchors, pixel
 offsets, and custom minimum size with numeric fields. TextureRect offers a
 project-relative image chooser and four display modes. The SDL2 UI renderer
 resolves anchors against its parent/viewport and implements the aspect modes;
-other graphics backends do not yet draw this UI layer. AudioStreamPlayer can
-store an output route and controller ID; the SDL backend explicitly rejects
-non-main routes because native controller-speaker adapters are not implemented.
+native GX2 and RSX adapters were added later for the supported scene subset.
+AudioStreamPlayer can store an output route and controller ID; the SDL backend
+explicitly rejects non-main routes because native controller-speaker adapters
+are not implemented.
 
 - Host Editor rebuilt successfully after the inspector changes.
 - Linux Engine rebuilt successfully with the updated SDL2 UI renderer.
@@ -2744,3 +2746,49 @@ unverified.
 - Installed the Wii U Engine package and built the separate
   `engine/tests/consumer` project with `PROTEUS_CONSUMER_GX2_UI=ON`; the
   consumer object and final executable linked against the installed package.
+
+## Native PS3 RSX scene UI compile/link slice (2026-12-19)
+
+- Added `Proteus::proteus-ui-rsx`, which traverses the Proteus scene tree and
+  submits Button fills and TextureRect quads through the existing RSX pipeline.
+  It caches GPU meshes and decoded textures, handles Ignore/Keep/KeepCentered/
+  Cover sizing, and uses SDL2_ttf for Label/Button captions only if the target
+  package exists. The app owns the live RSX context, pipeline, surface, and
+  display lifecycle.
+- Reconfigured the existing PS3 Engine build with PS3DEV PPU GCC/G++ 7.2.0,
+  built `proteus_rsx_ui_link_probe`, and installed the Engine to a temporary
+  prefix. An independent `engine/tests/consumer` configure with
+  `PROTEUS_CONSUMER_RSX_UI=ON` then compiled and linked against that installed
+  package. The inspected SDK lacks SDL2_ttf, and PS3 image decoding here is
+  PNG-only. This is compile/link evidence only; no target execution, RSX
+  framebuffer output, text rendering, or controller behavior was tested.
+- Repeated the build from a fresh binary directory, built the complete Engine
+  before installing, and linked another fresh consumer. CMake reported the
+  PS3 SDK's existing minimum-version warning and SDL2's SHARED-to-STATIC
+  package warning; neither stopped the build. ZLIB 1.2.13 and PNG 1.4.4 were
+  found in the PS3 portlibs.
+
+  ```sh
+  cmake -S engine -B build/engine/ps3-rsx-ui-clean -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+    -DPROTEUS_PLATFORM=ps3 -DPROTEUS_SDK_ROOT=/home/topher/bin/ps3dev \
+    -DPROTEUS_WORKSPACE="$PWD/build/proteus-workspace-ps3-rsx-clean" \
+    -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+    -DPROTEUS_ENGINE_ENABLE_GLTF=OFF -DPROTEUS_ENGINE_BUILD_TESTS=OFF \
+    -DPROTEUS_ENGINE_BUILD_EXAMPLES=OFF -DPROTEUS_ENGINE_BUILD_SDL2_TESTS=ON \
+    -DPROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON -DPROTEUS_ENGINE_BUILD_RSX_RENDERER=ON
+  cmake --build build/engine/ps3-rsx-ui-clean --target proteus_rsx_ui_link_probe -j2
+  cmake --build build/engine/ps3-rsx-ui-clean -j2
+  cmake --install build/engine/ps3-rsx-ui-clean \
+    --prefix "$PWD/build/install/ps3-rsx-ui-clean"
+  cmake -S engine/tests/consumer -B build/consumer/ps3-rsx-ui-clean -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+    -DPROTEUS_PLATFORM=ps3 -DPROTEUS_SDK_ROOT=/home/topher/bin/ps3dev \
+    -DPROTEUS_WORKSPACE="$PWD/build/proteus-workspace-ps3-rsx-clean-consumer" \
+    -DProteusEngine_DIR="$PWD/build/install/ps3-rsx-ui-clean/lib/cmake/ProteusEngine" \
+    -DPROTEUS_CONSUMER_RSX_UI=ON
+  cmake --build build/consumer/ps3-rsx-ui-clean -j2
+  ```
+- Reconfigured the native Linux Engine after adding the target-gated CMake
+  rule, rebuilt affected host UI/test targets, and passed the full Engine suite
+  (38/38). The PS3-only source is not part of the Linux target graph.

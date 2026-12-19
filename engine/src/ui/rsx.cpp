@@ -1,0 +1,308 @@
+#include <proteus/ui_rsx.hpp>
+
+#include <proteus/image.h>
+#include <proteus/ttf.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <utility>
+
+namespace proteus {
+namespace {
+
+uint8_t channel(real_t value) {
+    return static_cast<uint8_t>(std::max(0.0f, std::min(1.0f, value)) * 255.0f + 0.5f);
+}
+
+const char* rsx_error(ProteusGfxRsxResult result) {
+    switch (result) {
+        case PROTEUS_GFX_RSX_OK: return "success";
+        case PROTEUS_GFX_RSX_INVALID_ARGUMENT: return "invalid RSX UI argument";
+        case PROTEUS_GFX_RSX_OUT_OF_MEMORY: return "RSX UI memory budget exhausted";
+        case PROTEUS_GFX_RSX_RESOURCE_ERROR: return "RSX UI resource allocation failed";
+        case PROTEUS_GFX_RSX_UNSUPPORTED: return "RSX UI operation unsupported";
+        case PROTEUS_GFX_RSX_INVALID_STATE: return "RSX UI called outside a valid render pass";
+    }
+    return "unknown RSX UI error";
+}
+
+void add_node_offset(const Node& node, Vector2& offset) {
+    if (const auto* ui = dynamic_cast<const NodeUI*>(&node)) offset = offset + ui->position;
+    else if (const auto* node2d = dynamic_cast<const Node2D*>(&node)) offset = offset + node2d->position;
+}
+
+} // namespace
+
+std::size_t RsxUiRenderer::KeyHash::operator()(const Key& key) const noexcept {
+    const auto address = reinterpret_cast<uintptr_t>(key.node);
+    return static_cast<std::size_t>((address >> 4u) ^ (address << 7u) ^ key.part);
+}
+
+RsxUiRenderer::RsxUiRenderer(void* context, ProteusGfxRsxPipeline* pipeline,
+                             uint32_t width, uint32_t height)
+    : context_(context), pipeline_(pipeline), width_(width), height_(height) {}
+
+RsxUiRenderer::~RsxUiRenderer() {
+    clear();
+#if PROTEUS_RSX_UI_HAS_TTF
+    if (font_size_ > 0) proteus_ttf_close();
+#endif
+}
+
+bool RsxUiRenderer::set_font(const std::string& path, int point_size, std::string& error) {
+#if PROTEUS_RSX_UI_HAS_TTF
+    if (path.empty() || point_size <= 0) {
+        error = "RSX UI font path and point size must be valid";
+        return false;
+    }
+    for (auto it = textures_.begin(); it != textures_.end();) {
+        if (it->second.text) {
+            proteus_gfx_rsx_texture_destroy(it->second.texture);
+            it = textures_.erase(it);
+        } else ++it;
+    }
+    if (font_size_ > 0) proteus_ttf_close();
+    font_size_ = 0;
+    if (proteus_ttf_open(path.c_str(), point_size) != 0) {
+        error = proteus_ttf_error();
+        return false;
+    }
+    font_path_ = path;
+    font_size_ = point_size;
+    error.clear();
+    return true;
+#else
+    (void)path;
+    (void)point_size;
+    error = "SDL2_ttf is unavailable for the RSX UI target";
+    return false;
+#endif
+}
+
+bool RsxUiRenderer::draw_quad(const Node* node, uint8_t part, const Rect2& rectangle,
+                              const Color& color, const TextureEntry* texture,
+                              const Rect2* clip, std::string& error) {
+    if (!node || rectangle.size.x <= 0 || rectangle.size.y <= 0 ||
+        !std::isfinite(rectangle.position.x) || !std::isfinite(rectangle.position.y) ||
+        !std::isfinite(rectangle.size.x) || !std::isfinite(rectangle.size.y)) return true;
+    const float left = rectangle.position.x;
+    const float top = rectangle.position.y;
+    const float right = left + rectangle.size.x;
+    const float bottom = top + rectangle.size.y;
+    float clip_left = 0, clip_top = 0;
+    float clip_right = static_cast<float>(std::min(width_, 4096u));
+    float clip_bottom = static_cast<float>(std::min(height_, 4096u));
+    if (clip) {
+        clip_left = std::max(clip_left, clip->position.x);
+        clip_top = std::max(clip_top, clip->position.y);
+        clip_right = std::min(clip_right, clip->position.x + clip->size.x);
+        clip_bottom = std::min(clip_bottom, clip->position.y + clip->size.y);
+    }
+    clip_left = std::max(0.0f, std::min(4095.0f, clip_left));
+    clip_top = std::max(0.0f, std::min(4095.0f, clip_top));
+    clip_right = std::max(clip_left + 1.0f, std::min(4096.0f, clip_right));
+    clip_bottom = std::max(clip_top + 1.0f, std::min(4096.0f, clip_bottom));
+    const uint16_t sx = static_cast<uint16_t>(clip_left);
+    const uint16_t sy = static_cast<uint16_t>(clip_top);
+    const uint16_t sw = static_cast<uint16_t>(clip_right - clip_left);
+    const uint16_t sh = static_cast<uint16_t>(clip_bottom - clip_top);
+    const auto state = proteus_gfx_rsx_set_render_state(context_, sx, sy, sw, sh, 0, 1);
+    if (state != PROTEUS_GFX_RSX_OK) { error = rsx_error(state); return false; }
+
+    const float x0 = 2.0f * left / static_cast<float>(width_) - 1.0f;
+    const float x1 = 2.0f * right / static_cast<float>(width_) - 1.0f;
+    const float y0 = 1.0f - 2.0f * top / static_cast<float>(height_);
+    const float y1 = 1.0f - 2.0f * bottom / static_cast<float>(height_);
+    ProteusGfxVertex3D vertices[4]{};
+    const float positions[4][2] = {{x0,y0},{x1,y0},{x1,y1},{x0,y1}};
+    const float uvs[4][2] = {{0,0},{1,0},{1,1},{0,1}};
+    for (unsigned i = 0; i < 4; ++i) {
+        vertices[i].x = positions[i][0]; vertices[i].y = positions[i][1];
+        vertices[i].z = 0.0f;
+        vertices[i].u = texture ? uvs[i][0] : 0.0f;
+        vertices[i].v = texture ? uvs[i][1] : 0.0f;
+        vertices[i].rgba[0] = channel(color.r); vertices[i].rgba[1] = channel(color.g);
+        vertices[i].rgba[2] = channel(color.b); vertices[i].rgba[3] = channel(color.a);
+    }
+    const Key key{node, part};
+    auto found = meshes_.find(key);
+    if (found == meshes_.end() || std::memcmp(found->second.vertices, vertices, sizeof(vertices)) != 0) {
+        if (found != meshes_.end()) {
+            proteus_gfx_rsx_mesh_destroy(found->second.mesh);
+            meshes_.erase(found);
+        }
+        static const uint32_t indices[] = {0,1,2,0,2,3};
+        MeshEntry entry;
+        const auto created = proteus_gfx_rsx_mesh_create(vertices, 4, indices, 6, &entry.mesh);
+        if (created != PROTEUS_GFX_RSX_OK) { error = rsx_error(created); return false; }
+        std::memcpy(entry.vertices, vertices, sizeof(vertices));
+        found = meshes_.emplace(key, std::move(entry)).first;
+    }
+    const auto result = texture
+        ? proteus_gfx_rsx_draw_mesh_textured(context_, pipeline_, found->second.mesh, texture->texture)
+        : proteus_gfx_rsx_draw_mesh(context_, pipeline_, found->second.mesh);
+    if (result != PROTEUS_GFX_RSX_OK) { error = rsx_error(result); return false; }
+    return true;
+}
+
+RsxUiRenderer::TextureEntry* RsxUiRenderer::load_texture(
+    const Node* node, const std::string& path, std::string& error) {
+#if PROTEUS_RSX_UI_HAS_IMAGE
+    const Key key{node, 2};
+    auto found = textures_.find(key);
+    if (found != textures_.end() && !found->second.text && found->second.key == path)
+        return &found->second;
+    if (found != textures_.end()) {
+        proteus_gfx_rsx_texture_destroy(found->second.texture);
+        textures_.erase(found);
+    }
+    ProteusImage image{};
+    if (proteus_image_load(path.c_str(), &image) != 0) { error = proteus_image_error(); return nullptr; }
+    TextureEntry entry;
+    entry.key = path; entry.width = image.width; entry.height = image.height;
+    const auto result = proteus_gfx_rsx_texture_create_rgba8(
+        image.rgba, static_cast<uint32_t>(image.width), static_cast<uint32_t>(image.height),
+        static_cast<uint32_t>(image.width) * 4u, &entry.texture);
+    proteus_image_free(&image);
+    if (result != PROTEUS_GFX_RSX_OK) { error = rsx_error(result); return nullptr; }
+    return &textures_.emplace(key, std::move(entry)).first->second;
+#else
+    (void)node; (void)path;
+    error = "PNG/JPEG image decoder is unavailable for the RSX UI target";
+    return nullptr;
+#endif
+}
+
+RsxUiRenderer::TextureEntry* RsxUiRenderer::load_text(
+    const Node* node, const std::string& text, std::string& error) {
+#if PROTEUS_RSX_UI_HAS_TTF
+    if (font_size_ <= 0) { error = "RSX UI text requires set_font()"; return nullptr; }
+    const std::string text_key = font_path_ + "#" + std::to_string(font_size_) + ":" + text;
+    const Key key{node, 2};
+    auto found = textures_.find(key);
+    if (found != textures_.end() && found->second.text && found->second.key == text_key)
+        return &found->second;
+    if (found != textures_.end()) {
+        proteus_gfx_rsx_texture_destroy(found->second.texture);
+        textures_.erase(found);
+    }
+    ProteusImage image{};
+    if (proteus_ttf_render(text.c_str(), &image) != 0) { error = proteus_ttf_error(); return nullptr; }
+    TextureEntry entry;
+    entry.key = text_key; entry.width = image.width; entry.height = image.height; entry.text = true;
+    const auto result = proteus_gfx_rsx_texture_create_rgba8(
+        image.rgba, static_cast<uint32_t>(image.width), static_cast<uint32_t>(image.height),
+        static_cast<uint32_t>(image.width) * 4u, &entry.texture);
+    proteus_image_free(&image);
+    if (result != PROTEUS_GFX_RSX_OK) { error = rsx_error(result); return nullptr; }
+    return &textures_.emplace(key, std::move(entry)).first->second;
+#else
+    (void)node; (void)text;
+    error = "SDL2_ttf is unavailable for the RSX UI target";
+    return nullptr;
+#endif
+}
+
+bool RsxUiRenderer::draw(const Node& root, std::string& error) {
+    if (!context_ || !pipeline_ || !width_ || !height_ || width_ > 4096 || height_ > 4096) {
+        error = "RSX UI requires a context, pipeline, and dimensions from 1 to 4096";
+        return false;
+    }
+    std::unordered_set<Key, KeyHash> seen_meshes, seen_textures;
+    bool ok = true;
+    auto visit = [&](auto&& self, const Node& node, Vector2 parent_position,
+                     Vector2 parent_size, bool is_root) -> void {
+        if (!ok || !node.visible) return;
+        Vector2 position = parent_position, child_size = parent_size;
+        if (const auto* ui = dynamic_cast<const NodeUI*>(&node)) {
+            const Rect2 rectangle = resolve_control_rect(*ui, parent_position, parent_size);
+            position = rectangle.position; child_size = rectangle.size;
+            const auto* label_node = dynamic_cast<const Label*>(&node);
+            if (ui->enabled && ((child_size.x > 0 && child_size.y > 0) || label_node)) {
+                if (const auto* image_node = dynamic_cast<const TextureRect*>(&node)) {
+                    if (!image_node->texture_path.empty()) {
+                        auto* texture = load_texture(&node, image_node->texture_path, error);
+                        if (!texture) { ok = false; return; }
+                        seen_textures.insert(Key{&node, 2});
+                        float dw = child_size.x, dh = child_size.y;
+                        const auto mode = image_node->aspect_mode;
+                        if (mode != TextureRect::AspectMode::Ignore && texture->width > 0 && texture->height > 0) {
+                            const float sx = dw / static_cast<float>(texture->width);
+                            const float sy = dh / static_cast<float>(texture->height);
+                            const float scale = mode == TextureRect::AspectMode::Cover ? std::max(sx, sy) : std::min(sx, sy);
+                            dw = texture->width * scale; dh = texture->height * scale;
+                        }
+                        float x = position.x, y = position.y;
+                        if (mode == TextureRect::AspectMode::KeepCentered || mode == TextureRect::AspectMode::Cover) {
+                            x += (child_size.x - dw) * .5f; y += (child_size.y - dh) * .5f;
+                        }
+                        const Rect2 image_rect{{x,y},{dw,dh}}, clip{position,child_size};
+                        const Rect2* clip_ptr = mode == TextureRect::AspectMode::Cover ? &clip : nullptr;
+                        seen_meshes.insert(Key{&node,0});
+                        if (!draw_quad(&node,0,image_rect,Color{1,1,1,1},texture,clip_ptr,error)) ok = false;
+                    }
+                } else if (const auto* button = dynamic_cast<const Button*>(&node)) {
+                    const Color fill = (button->hovered || button->focused) ? button->hover_color : button->normal_color;
+                    seen_meshes.insert(Key{&node,0});
+                    if (!draw_quad(&node,0,Rect2{position,child_size},fill,nullptr,nullptr,error)) { ok = false; return; }
+                    if (!button->text.empty()) {
+                        auto* texture = load_text(&node,button->text,error);
+                        if (!texture) { ok = false; return; }
+                        seen_textures.insert(Key{&node,2});
+                        const float scale = std::min(child_size.x / texture->width, child_size.y / texture->height);
+                        const Vector2 size{texture->width*scale,texture->height*scale};
+                        const Rect2 text_rect{{position.x+(child_size.x-size.x)*.5f,
+                                               position.y+(child_size.y-size.y)*.5f},size};
+                        seen_meshes.insert(Key{&node,1});
+                        if (!draw_quad(&node,1,text_rect,Color{1,1,1,1},texture,nullptr,error)) ok = false;
+                    }
+                } else if (label_node && !label_node->text.empty()) {
+                    auto* texture = load_text(&node,label_node->text,error);
+                    if (!texture) { ok = false; return; }
+                    seen_textures.insert(Key{&node,2});
+                    const float dw = child_size.x > 0 ? child_size.x : texture->width;
+                    const float dh = child_size.y > 0 ? child_size.y : texture->height;
+                    const float scale = std::min(dw / texture->width,dh / texture->height);
+                    seen_meshes.insert(Key{&node,1});
+                    if (!draw_quad(&node,1,Rect2{position,{texture->width*scale,texture->height*scale}},
+                                   Color{1,1,1,1},texture,nullptr,error)) ok = false;
+                }
+            }
+            if (is_root && child_size.x <= 0 && child_size.y <= 0) child_size = parent_size;
+        } else add_node_offset(node,position);
+        for (const auto& child : node.children()) self(self,*child,position,child_size,false);
+    };
+    visit(visit,root,{},Vector2{static_cast<real_t>(width_),static_cast<real_t>(height_)},true);
+    if (ok) {
+        const auto state = proteus_gfx_rsx_set_render_state(context_,0,0,
+            static_cast<uint16_t>(width_),static_cast<uint16_t>(height_),0,1);
+        if (state != PROTEUS_GFX_RSX_OK) { error = rsx_error(state); ok = false; }
+    }
+    if (ok) { prune(seen_meshes,seen_textures); error.clear(); }
+    return ok;
+}
+
+void RsxUiRenderer::prune(const std::unordered_set<Key,KeyHash>& seen_meshes,
+                          const std::unordered_set<Key,KeyHash>& seen_textures) {
+    for (auto it = meshes_.begin(); it != meshes_.end();) {
+        if (seen_meshes.find(it->first) == seen_meshes.end()) {
+            proteus_gfx_rsx_mesh_destroy(it->second.mesh); it = meshes_.erase(it);
+        } else ++it;
+    }
+    for (auto it = textures_.begin(); it != textures_.end();) {
+        if (seen_textures.find(it->first) == seen_textures.end()) {
+            proteus_gfx_rsx_texture_destroy(it->second.texture); it = textures_.erase(it);
+        } else ++it;
+    }
+}
+
+void RsxUiRenderer::clear() {
+    for (auto& item : meshes_) proteus_gfx_rsx_mesh_destroy(item.second.mesh);
+    meshes_.clear();
+    for (auto& item : textures_) proteus_gfx_rsx_texture_destroy(item.second.texture);
+    textures_.clear();
+}
+
+} // namespace proteus

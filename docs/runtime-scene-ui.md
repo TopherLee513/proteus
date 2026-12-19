@@ -243,22 +243,24 @@ and hardware validation. No fake player fallback is provided.
 
 `TextureRect` supports project-relative image selection in the Editor and four
 stretch modes: ignore aspect, keep aspect, keep aspect centered, and keep aspect
-covered (the last mode clips to the control bounds). The SDL2 renderer implements the sizing modes; the
-other graphics backends do not yet render these nodes. Image pixels use
+covered (the last mode clips to the control bounds). SDL2, Wii U GX2, and PS3
+RSX UI adapters draw textured controls. GX2 supports selecting the primary or
+Wii U GamePad scene subtree; RSX draws the primary tree. Image pixels use
 `PackedByteArray` storage in the portable image type, while scene files store a
 resource path rather than embedding image bytes.
 
 ## Platform boundary
 
-The node model compiles independently of graphics and media. The SDL2 UI
-renderer requires the target SDL2 port; textured controls require SDL2_image
-or libpng for PNG-only decoding, and text labels require SDL2_ttf. Audio/video methods report a
-specific unavailable reason when the required target module is absent. The
-renderer currently targets SDL_Renderer; there is not yet a native GX/GX2/RSX
-UI renderer or a verified accelerated renderer on every console. A compiled
-SDL2 target is not hardware validation.
+The node model compiles independently of graphics and media. SDL2 UI uses the
+target SDL2 renderer; GX2 and RSX adapters submit native backend geometry.
+Text requires SDL2_ttf; PS3's current SDK profile does not provide that target,
+so labels and button captions report an explicit unavailable error there.
+Textured controls require a target image decoder; PS3 currently uses the
+PNG-only libpng fallback, so JPEG/WebP are unavailable in that profile.
+Audio/video methods also report a specific unavailable reason when their target
+module is absent. These adapters are compile/link verified only; console
+framebuffer output and accelerated SDL2 renderer support remain unverified.
 
 Next: validate the linked menu sample and live controller input on Linux, Wii,
-Wii U, and PS3; implement event-driven scene processing; implement a
-bounded runtime scene loader and render tests; then evaluate dedicated GX,
-GX2, and RSX UI adapters and per-target video codecs.
+Wii U, and PS3; add pixel-level tests for native GX2/RSX draws; implement
+event-driven scene processing; and evaluate per-target video codecs.
