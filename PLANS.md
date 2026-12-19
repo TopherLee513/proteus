@@ -140,6 +140,13 @@ target ELFs remain compile/link evidence only; collision events, joints,
 rotational collision validation, APK/device validation, and scene-node
 ownership are still future work.
 
+Bullet bodies now also expose finite-checked angular velocity set/get through
+the Proteus C++ and stable C interfaces. Linux simulation tests verify that
+angular velocity updates body orientation, reject non-finite values, and reject
+stale handles. The full 39-test host suite and installed C-only consumer pass;
+updated consumers compile/link for Android arm64, GameCube, Wii, Wii U, and
+PS3. The console and Android artifacts were not executed on target devices.
+
 The Box2D 2.4.1 Engine adapter and C consumer now also compile/link on Android
 arm64, GameCube, and Wii using its pinned source. These additions broaden the
 source-built physics matrix; the Android profile still lacks SDL2/media

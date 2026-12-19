@@ -163,6 +163,24 @@ bool PhysicsWorld3D::get_linear_velocity(Body3DHandle handle, Vector3& velocity)
     return true;
 }
 
+bool PhysicsWorld3D::set_angular_velocity(Body3DHandle handle, Vector3 velocity) {
+    if (!impl_ || !finite(velocity)) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    found->second.rigid->setAngularVelocity(btVector3(velocity.x, velocity.y, velocity.z));
+    found->second.rigid->activate(true);
+    return true;
+}
+
+bool PhysicsWorld3D::get_angular_velocity(Body3DHandle handle, Vector3& velocity) const {
+    if (!impl_) return false;
+    const auto found = impl_->bodies.find(handle);
+    if (found == impl_->bodies.end()) return false;
+    const btVector3 value = found->second.rigid->getAngularVelocity();
+    velocity = {value.x(), value.y(), value.z()};
+    return true;
+}
+
 bool PhysicsWorld3D::step(real_t delta_seconds, uint32_t max_substeps,
                           real_t fixed_timestep) {
     if (!impl_ || !std::isfinite(delta_seconds) || delta_seconds <= 0 ||
@@ -264,6 +282,25 @@ extern "C" ProteusPhysics3DResult proteus_physics3d_get_linear_velocity(
     if (!world || !body || !vx || !vy || !vz) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
     proteus::Vector3 velocity{};
     if (!world->world.get_linear_velocity(body, velocity)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+    *vx = velocity.x; *vy = velocity.y; *vz = velocity.z;
+    return PROTEUS_PHYSICS3D_OK;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_set_angular_velocity(
+    ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float vx, float vy, float vz) try {
+    if (!world || !body || !std::isfinite(vx) || !std::isfinite(vy) || !std::isfinite(vz))
+        return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    return world->world.set_angular_velocity(body, {vx, vy, vz}) ? PROTEUS_PHYSICS3D_OK :
+        PROTEUS_PHYSICS3D_UNKNOWN_BODY;
+} catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }
+
+extern "C" ProteusPhysics3DResult proteus_physics3d_get_angular_velocity(
+    const ProteusPhysics3DWorld *world, ProteusPhysics3DBody body,
+    float *vx, float *vy, float *vz) try {
+    if (!world || !body || !vx || !vy || !vz) return PROTEUS_PHYSICS3D_INVALID_ARGUMENT;
+    proteus::Vector3 velocity{};
+    if (!world->world.get_angular_velocity(body, velocity)) return PROTEUS_PHYSICS3D_UNKNOWN_BODY;
     *vx = velocity.x; *vy = velocity.y; *vz = velocity.z;
     return PROTEUS_PHYSICS3D_OK;
 } catch (...) { return PROTEUS_PHYSICS3D_RESOURCE_ERROR; }

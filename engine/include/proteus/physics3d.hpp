@@ -37,6 +37,8 @@ public:
     bool set_rotation(Body3DHandle body, Quaternion rotation);
     bool get_rotation(Body3DHandle body, Quaternion& rotation) const;
     bool set_linear_velocity(Body3DHandle body, Vector3 velocity);
+    bool get_angular_velocity(Body3DHandle body, Vector3& velocity) const;
+    bool set_angular_velocity(Body3DHandle body, Vector3 velocity);
     bool get_position(Body3DHandle body, Vector3& position) const;
     bool get_linear_velocity(Body3DHandle body, Vector3& velocity) const;
     /** Advance the simulation by a positive finite timestep. */

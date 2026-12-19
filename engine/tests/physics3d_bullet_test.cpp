@@ -36,10 +36,25 @@ int main() {
     require(!world.set_rotation(body,
             {0.0f, 0.0f, std::numeric_limits<float>::infinity(), 1.0f}),
             "non-finite quaternion was accepted");
-    for (int i = 0; i < 120; ++i)
+    proteus::Vector3 velocity{};
+    require(world.set_angular_velocity(sphere, {0.0f, 2.0f, 0.0f}),
+            "finite angular velocity was rejected");
+    require(world.get_angular_velocity(sphere, velocity),
+            "angular velocity lookup failed");
+    require(std::fabs(velocity.y - 2.0f) < 0.0001f,
+            "angular velocity was not retained");
+    require(!world.set_angular_velocity(sphere,
+            {0.0f, std::numeric_limits<float>::infinity(), 0.0f}),
+            "non-finite angular velocity was accepted");
+    proteus::Quaternion sphere_rotation{};
+    require(world.get_rotation(sphere, sphere_rotation), "sphere rotation lookup failed");
+    require(world.step(1.0f / 60.0f), "angular simulation step was rejected");
+    require(world.get_rotation(sphere, sphere_rotation), "sphere rotation lookup failed after step");
+    require(std::fabs(sphere_rotation.y) > 0.001f,
+            "angular velocity did not update body orientation");
+    for (int i = 1; i < 120; ++i)
         require(world.step(1.0f / 60.0f), "fixed timestep was rejected");
     proteus::Vector3 position{};
-    proteus::Vector3 velocity{};
     require(world.get_position(body, position), "body position lookup failed");
     require(world.get_linear_velocity(body, velocity), "body velocity lookup failed");
     require(position.y > 0.2f && position.y < 1.3f,
@@ -53,6 +68,8 @@ int main() {
     require(world.destroy_body(body), "body destruction failed");
     require(!world.get_position(body, position), "destroyed handle still resolved");
     require(!world.get_rotation(body, rotation), "destroyed rotation handle still resolved");
+    require(!world.get_angular_velocity(body, velocity),
+            "destroyed angular velocity handle still resolved");
     require(world.body_count() == 2, "destroyed body remains counted");
     require(world.destroy_body(sphere), "sphere destruction failed");
     require(world.body_count() == 1, "destroyed sphere remains counted");

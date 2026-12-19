@@ -2003,6 +2003,20 @@ instead of silently routing GamePad audio to TV or assuming channel semantics.
   that passed; the Android consumer linked but was not run. No console OSG
   archive, independent link, renderer bridge, or hardware output passed.
 
+## Bullet angular-velocity API (2026-12-19)
+
+- Added finite-checked angular-velocity get/set to the optional Bullet-backed
+  C++ API and stable C ABI. A Linux simulation test verifies the stored value
+  and observes a quaternion orientation change after stepping; non-finite
+  input and stale handles are rejected.
+- `cmake --build build/engine/bullet-linux --parallel 2` and the full CTest
+  suite passed (39/39). The installed `ProteusEngine` C-only consumer configured,
+  compiled, linked and passed its CTest check from `/tmp`.
+- The refreshed C ABI consumer compiled and linked for Android arm64 (NDK r30),
+  GameCube, Wii, Wii U and PS3. `file` identified AArch64 Android PIE, static
+  big-endian PPC ELF32 for GameCube/Wii/Wii U, and big-endian PPU ELF64 for PS3.
+  These artifacts were not executed on target hardware or an Android device.
+
 ## ECS dependency portability probe (2026-12-18)
 
 - EnTT v3.14.0 was fetched at tag commit

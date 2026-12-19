@@ -34,14 +34,14 @@ archive, consumer link, or Proteus GX/GX2/RSX renderer. See
 | Target | Current evidence |
 | --- | --- |
 | Linux | Box2D 2.4.1 and Bullet 2.88 simulation and C ABI tests pass. Bullet box/sphere behavior and C ABI tests pass; its installed C-only Engine consumer builds and runs. |
-| Android arm64 | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; their C consumers link as AArch64 PIEs using NDK r30. Bullet consumer covers sphere and quaternion APIs. APK packaging/device execution remain unverified. |
-| GameCube / Wii | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; C consumers link as static big-endian ELF32 PowerPC. Bullet consumer covers sphere and quaternion APIs. No hardware execution. |
-| Wii U | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPC executables. The Bullet consumer covers sphere and quaternion APIs; no target execution. |
-| PS3 | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPU executables. Bullet requires the temporary `memory.h` compatibility include documented in `docs/verification.md`. Its consumer covers sphere and quaternion APIs; no target execution. |
+| Android arm64 | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; their C consumers link as AArch64 PIEs using NDK r30. Bullet consumer covers sphere, quaternion, and angular-velocity APIs. APK packaging/device execution remain unverified. |
+| GameCube / Wii | Box2D 2.4.1 and Bullet 2.88 source/Engine adapters build; C consumers link as static big-endian ELF32 PowerPC. Bullet consumer covers sphere, quaternion, and angular-velocity APIs. No hardware execution. |
+| Wii U | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPC executables. The Bullet consumer covers sphere, quaternion, and angular-velocity APIs; no target execution. |
+| PS3 | Box2D and Bullet source builds plus Engine C consumer links pass as big-endian PPU executables. Bullet requires the temporary `memory.h` compatibility include documented in `docs/verification.md`. Its consumer covers sphere, quaternion, and angular-velocity APIs; no target execution. |
 | Other profiles | Prior standalone probes cover installed devkitPro Box2D/ODE PowerPC archives and Switch Bullet. The optional Proteus Bullet adapter has not been built for other targets. |
 
 The Bullet adapter currently exposes axis-aligned boxes, sphere colliders,
-quaternion orientation, and simple body queries/stepping. Physics behavior, performance, and
+quaternion orientation, linear/angular velocity, and simple body queries/stepping. Physics behavior, performance, and
 memory usage on console hardware remain unverified; physics is not connected
 to scene serialization or the node/component lifecycle.
 
