@@ -54,6 +54,15 @@ int main() {
         require(output.find("Proteus Engine") == std::string::npos,
             "Build-only external consumer unexpectedly reported Proteus Engine linkage");
 
+        Project engineOptions;
+        engineOptions.name = "proteus-engine";
+        engineOptions.source = standalone.string();
+        engineOptions.options =
+            "-DPROTEUS_ENGINE_ENABLE_BOX2D=OFF\n"
+            "-DPROTEUS_ENGINE_ENABLE_BULLET=OFF";
+        require(workspace.execute("configure", profile, engineOptions, capture) == 0,
+            "Manager rejected the optional physics Engine switches:\n" + output);
+
         const auto broken = root / "broken source";
         fs::create_directories(broken);
         write(broken / "CMakeLists.txt",
