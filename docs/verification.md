@@ -3107,13 +3107,13 @@ unverified.
   avoiding the Win32 double-click API. Test-only file and joystick adaptations
   got past missing `sys/stat.h` and `tlhelp32.h`; after more than 50 further
   objects compiled, SDL's Windows mutex source stopped on missing
-  `GetModuleHandle` and `TEXT`. Forcing the critical-section fallback moved
-  compilation forward, but semaphore/thread files use those APIs too and
-  require unavailable Win32 Unicode helpers. No tracked patch, SDL archive,
-  Xbox consumer link, or runtime result exists. SDL 2.32 needs an NXDK thread
-  backend (or an adapted existing implementation), plus filesystem, timer,
-  input, audio, and video work; selecting SDL's Win32 backend is not
-  sufficient. Details are in `recipes/patches/README.md`.
+  `GetModuleHandle` and `TEXT`. Test-only reuse of the NXDK SDL 2.0.9 Windows
+  thread files, adjusted for SDL 2.32's thread signature, and an adapted old
+  timer backend produced a static archive. A separate Xbox SDL_Init/SDL_Quit
+  consumer did not link: SDL dynamic API `_REAL` symbols were unresolved. No
+  tracked 2.32 patch, successful consumer link, or runtime result exists.
+  Filesystem, input, audio, and video work remains. Details are in
+  `recipes/patches/README.md`.
 - SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
   official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
   describes several community ports but does not list Wii, Wii U, or PS3 as

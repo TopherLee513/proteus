@@ -85,14 +85,15 @@ missing `sys/stat.h` and `tlhelp32.h` assumptions; the build then stopped in
 SDL's Windows mutex implementation at missing `GetModuleHandle` and `TEXT`.
 Forcing its critical-section mutex fallback got past that file, but semaphore
 and thread sources use the same unavailable APIs and additionally call Win32
-Unicode helpers that NXDK does not provide. Disabling SDL's dynamic API and
-skipping the Win32 double-click query were also necessary to get past earlier
-missing APIs. The latest attempt compiled over 50 additional source objects
-but did not produce an archive. This is evidence that a real SDL 2.32 NXDK
-port needs an NXDK thread backend or a carefully adapted existing one, plus
-platform work for filesystem, timers, input, audio and video. No tracked 2.32
-patch, archive, consumer link, or Xbox runtime is claimed; the test source and
-build tree are ignored under `build/port-probes/`.
+Unicode helpers that NXDK does not provide. In the latest test-only attempt,
+SDL 2.0.9's NXDK Windows thread files were copied over and adapted for SDL
+2.32's thread entry signature; the old timer source was adapted to provide the
+new `SDL_GetTicks64` backend symbol. These changes produced a static SDL2
+archive. A separate `SDL_Init`/`SDL_Quit` Xbox consumer then failed at link
+with unresolved SDL dynamic API `_REAL` symbols. This is archive compilation,
+not a linked SDL port. Filesystem, input, audio and video platform work also
+remain. No tracked 2.32 patch, successful consumer link, or Xbox runtime is
+claimed; test source and build trees are ignored under `build/port-probes/`.
 
 ### NXDK SDL 2.0.9 geometry backport
 
