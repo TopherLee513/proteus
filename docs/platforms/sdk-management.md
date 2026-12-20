@@ -256,8 +256,12 @@ PSPDEV asset selection, release digest verification, or a side-by-side upgrade.
   not implement the current status command. A status check attempted to fetch
   over the unavailable network and failed, and the SDK was not updated.
   Proteus documents the signed upstream workflow and includes a reviewed-source
-  bootstrap recipe, but does not yet wrap `vdpm upgrade` or `vdpm refresh` in a
-  side-by-side manager transaction.
+  bootstrap recipe. The SDK Manager's explicit Update action now invokes the
+  selected SDK's `bin/vdpm upgrade` with `VITASDK` set to that SDK root. It does
+  not install VitaSDK, switch release channels, or provide a side-by-side
+  transaction; installations without `bin/vdpm` are rejected with an actionable
+  message. Compatibility failures from older `vdpm` versions are returned as
+  nonzero updater status.
 - **PSPDEV:** use `pspdev/pspdev` for the supported prebuilt release or complete
   source bootstrap; `pspdev/pspsdk` alone is only the SDK library component.
   Upstream lists each PSPDEV release and documents host-specific archives,

@@ -566,7 +566,21 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
  if(action=="export-desktop")return export_desktop_folder(*this,p,j,log);
  if(action=="sdk-install"||action=="sdk-update"||action=="source-download"){
   bool source=action=="source-download";if(source){id(j.name);dest=root/"sources"/j.name;}
-  if(action=="sdk-update"){for(auto& r:sdk_catalog())if(r.platform==p.platform&&!r.group.empty())return execute("dkp-update",p,j,log);if(p.kind!="git"||!fs::is_directory(dest/".git"))throw std::runtime_error("Only managed Git checkouts support in-place update; archives require a new installation");int rc=call({"git","-C",dest.string(),"pull","--ff-only"});return rc;}
+  if(action=="sdk-update"){
+   for(auto& r:sdk_catalog())if(r.platform==p.platform&&!r.group.empty())return execute("dkp-update",p,j,log);
+   if(p.platform=="vita"){
+    const auto sdk_root=fs::absolute(expand_path(p.sdk.empty()?dest.string():p.sdk));
+    const auto vdpm=sdk_root/"bin"/"vdpm";
+    if(!fs::is_regular_file(vdpm))throw std::runtime_error("VitaSDK update requires vdpm in the selected SDK's bin directory; install or select a current VitaSDK release first");
+    env["VITASDK"]=sdk_root.string();
+    const auto sdk_bin=(sdk_root/"bin").string();
+    const auto path=env.find("PATH");
+    env["PATH"]=sdk_bin+(path==env.end()||path->second.empty()?std::string{}:":"+path->second);
+    log("Updating packages in the selected VitaSDK with vdpm upgrade: "+sdk_root.string()+"\n");
+    return run({vdpm.string(),"upgrade"},log,env);
+   }
+   if(p.kind!="git"||!fs::is_directory(dest/".git"))throw std::runtime_error("Only SDK-specific package managers or managed Git checkouts support in-place update; archives require a new installation");int rc=call({"git","-C",dest.string(),"pull","--ff-only"});return rc;
+  }
   if(fs::exists(dest))throw std::runtime_error("Destination exists; refusing overwrite");if(p.url.empty()||p.url[0]=='-')throw std::runtime_error("Source URL required");auto stage=fs::path(dest.string()+".partial");if(fs::exists(stage))throw std::runtime_error("Partial download exists; inspect/remove it first");int rc;
   if(p.kind=="git"){rc=call({"git","clone","--",p.url,stage.string()});if(!rc&&!p.revision.empty())rc=call({"git","-C",stage.string(),"checkout","--detach",p.revision});}
   else if(p.kind=="archive"){if(p.url.rfind("https://",0)!=0||p.sha256.size()!=64||p.sha256.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)throw std::runtime_error("Archives require HTTPS and SHA256");auto archive=root/"cache"/(p.platform+"-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".download");rc=call({"curl","--fail","--location","--proto","=https","--output",archive.string(),p.url});if(!rc){std::string hash;rc=run({"sha256sum",archive.string()},[&](const std::string& s){hash+=s;log(s);},env);auto expected=p.sha256;std::transform(expected.begin(),expected.end(),expected.begin(),::tolower);if(rc||hash.find(expected+" ")==std::string::npos)throw std::runtime_error("Archive checksum mismatch");fs::create_directories(stage);rc=call({"bsdtar","-xf",archive.string(),"-C",stage.string(),"--no-same-owner","--no-same-permissions"});}}

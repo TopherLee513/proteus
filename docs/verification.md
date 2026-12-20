@@ -3030,6 +3030,11 @@ unverified.
   passed with separate XSDK source/compiler roots and isolated synthetic SDK
   variables. `portlib_repos` passed after its expectations were aligned with
   the current two-patch NXDK geometry recipe and the new Vita recipe.
+- VitaSDK update dispatch: a Debug host build compiled `proteus-core`,
+  `sdk_update_test`, and `sdk_discovery_test`. CTest passed both tests. The
+  fake `bin/vdpm` fixture verified that the selected SDK root is passed as
+  `VITASDK`, that the argument is `upgrade`, and that a missing updater is
+  rejected. The installed `/opt/vitasdk` was not updated.
 - NXDK SDL 2.0.9 geometry backport: applied
   `recipes/patches/nxdk-sdl2-geometry-backport.patch` after
   `nxdk-sdl2-workspace-output.patch` on commit

@@ -1,0 +1,54 @@
+#include "host.hpp"
+
+#include <cassert>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+
+using namespace proteus::host;
+
+int main() {
+    const auto base = fs::temp_directory_path() / "proteus-vita-update-fixture";
+    std::error_code ec;
+    fs::remove_all(base, ec);
+    const auto sdk = base / "vita-sdk";
+    const auto vdpm = sdk / "bin" / "vdpm";
+    fs::create_directories(vdpm.parent_path());
+
+    {
+        std::ofstream script(vdpm);
+        script << "#!/bin/sh\n"
+                  "printf 'VITASDK=%s\\n' \"$VITASDK\"\n"
+                  "printf 'ARG=%s\\n' \"$1\"\n";
+    }
+    fs::permissions(vdpm, fs::perms::owner_read | fs::perms::owner_write |
+                               fs::perms::owner_exec,
+                    fs::perm_options::replace);
+
+    Workspace workspace(base / "workspace");
+    Profile profile;
+    profile.platform = "vita";
+    profile.sdk = sdk.string();
+    Project project;
+    std::string output;
+    const auto result = workspace.execute(
+        "sdk-update", profile, project,
+        [&](const std::string& chunk) { output += chunk; });
+    assert(result == 0);
+    assert(output.find("VITASDK=" + sdk.string()) != std::string::npos);
+    assert(output.find("ARG=upgrade") != std::string::npos);
+
+    Profile missing;
+    missing.platform = "vita";
+    missing.sdk = (base / "missing-sdk").string();
+    bool rejected = false;
+    try {
+        workspace.execute("sdk-update", missing, project, [](const std::string&) {});
+    } catch (const std::runtime_error& error) {
+        rejected = std::string(error.what()).find("vdpm") != std::string::npos;
+    }
+    assert(rejected);
+
+    fs::remove_all(base, ec);
+    std::cout << "Vita SDK update fixture passed\n";
+}
