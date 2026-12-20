@@ -3701,3 +3701,14 @@ checks the API path without claiming physical vibration behavior.
 - No PS3 or Xbox executable was run. This is API compile/link evidence only;
   audio, controller enumeration, axis/button values, rumble, and display output
   remain unverified on target.
+
+## Xbox 360 SDK availability audit (2026-12-20)
+
+Checked the current process environment, common local prefixes, and executable
+search path for both Xbox 360 SDK families. `xenon-gcc`, `xenon-g++`,
+`powerpc-xsdk-elf-gcc`, and `powerpc-xsdk-elf-g++` are not installed or
+discoverable; `DEVKITXENON`, `XENON_ROOT`, `XSDK_ROOT`, and `XSDK_TOOLCHAIN` are
+unset. No local LibXenon/XSDK source or compiler prefix was found under the
+checked `/home/topher/bin` and `/opt` locations. Therefore this turn did not
+configure, compile, link, package, or run an Xbox 360 target. The recipe and
+toolchain fixtures remain discovery/install-planning evidence only.

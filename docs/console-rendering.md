@@ -312,7 +312,7 @@ to check native driver linkage on Wii U or PS3. This probe links the driver
 calls without creating display buffers.
 
 An application calls `find_package(ProteusEngine CONFIG REQUIRED)` and links
-only the layers it uses. On SDL2 ports with SDL 2.0.17 or newer, to render
+only the layers it uses. On SDL2 ports with SDL 2.0.18 or newer, to render
 ImGui through SDLRenderer2, initialize SDL and create an SDL window and
 renderer. Pass the window and renderer to
 `proteus_imgui_sdl2_create`, forward SDL events, call
