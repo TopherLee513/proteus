@@ -104,6 +104,14 @@ int main() {
     }
     if (!wiiu_json) return fail(__LINE__);
     if (!nlohmann || nlohmann->upstream.revision != "v3.11.3") return fail(__LINE__);
+    bool rejected_unported_target = false;
+    try {
+        (void)resolve_portlib_plan(repos, {"nlohmann-json"}, "wiiu", "ppc32",
+            "devkitPPC-16", "release");
+    } catch (const std::runtime_error& error) {
+        rejected_unported_target = std::string(error.what()).find("no target recipe") != std::string::npos;
+    }
+    if (!rejected_unported_target) return fail(__LINE__);
 
     if (!entt || entt->license != "MIT" ||
         entt->upstream.revision != "4a2d1a8541228a90e02a873dba6a980506c42c03" ||

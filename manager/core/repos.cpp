@@ -169,6 +169,8 @@ std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>
     }
     if (!selected_port && !repo.ports.empty())
       throw std::runtime_error("no " + scope + " recipe for " + id + " on " + (scope == "host" ? "host" : platform));
+    if (!selected_port && scope == "target")
+      throw std::runtime_error("no target recipe for " + id + " on " + platform);
 
     state[node] = 1;
     stack.push_back(node);
