@@ -30,6 +30,24 @@ fs::path proteus_data_dir(){
 }
 const std::vector<SDKRecipe>& sdk_catalog(){static const std::vector<SDKRecipe> entries=[](){std::vector<SDKRecipe> out;Json::Value root;std::ifstream in(proteus_data_dir()/"recipes/sdk_manifest.json");if(!in||!(in>>root)||!root["sdks"].isArray())throw std::runtime_error("Could not load recipes/sdk_manifest.json");for(const auto& e:root["sdks"]){SDKRecipe r;r.platform=e["id"].asString();r.name=e["name"].asString();r.url=e.get("install_url","").asString();r.group=e.get("package_group","").asString();r.install_method=e.get("install_method","").asString();r.update_method=e.get("update_method","").asString();r.community_url=e.get("community_url","").asString();out.push_back(std::move(r));}return out;}();return entries;}
 static void id(const std::string& s){if(s.empty()||s=="."||s==".."||s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-. ")!=std::string::npos) throw std::runtime_error("Invalid identifier: "+s);}
+static nlohmann::json portlib_plan_json(const std::vector<PortlibPlanItem>& plan){
+ nlohmann::json packages=nlohmann::json::array();
+ for(const auto& item:plan){
+  nlohmann::json source={{"url",item.source.url}};
+  if(!item.source.role.empty())source["role"]=item.source.role;
+  if(!item.source.kind.empty())source["kind"]=item.source.kind;
+  if(!item.source.provider.empty())source["provider"]=item.source.provider;
+  if(!item.source.revision.empty())source["revision"]=item.source.revision;
+  if(!item.source.path.empty())source["path"]=item.source.path;
+  if(!item.source.package.empty())source["package"]=item.source.package;
+  if(!item.source.sha256.empty())source["sha256"]=item.source.sha256;
+  if(!item.source.compatibility.empty())source["compatibility"]=item.source.compatibility;
+  if(!item.source.patches.empty())source["patches"]=item.source.patches;
+  packages.push_back({{"id",item.id},{"scope",item.scope},{"platform",item.platform},
+      {"mode",item.mode},{"cache_key",item.cache_key},{"source",std::move(source)}});
+ }
+ return packages;
+}
 static std::map<std::string,std::string> envs(const std::string& text){std::map<std::string,std::string> r;std::istringstream in(text);std::string l;while(std::getline(in,l)){if(l.empty())continue;auto n=l.find('=');if(n==0||n==std::string::npos)throw std::runtime_error("Expected NAME=value");r[l.substr(0,n)]=l.substr(n+1);}return r;}
 static std::string env_value(const std::map<std::string,std::string>& overrides,const char* key){auto it=overrides.find(key);if(it!=overrides.end())return it->second;auto value=std::getenv(key);return value?value:"";}
 static fs::path executable_in_path(const std::string& path,const char* name){
@@ -467,6 +485,25 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   log("SDK package presence: required files found under "+prefix.string()+". Compile/link status is separate.\n");
   return 0;
  }
+ if(action=="port-lock-check"){
+  if(j.lockfile.empty())throw std::runtime_error("Specify --lockfile PATH");
+  std::ifstream input(expand_path(j.lockfile));if(!input)throw std::runtime_error("Cannot read portlib lockfile: "+j.lockfile);
+  nlohmann::json lock;try{input>>lock;}catch(const nlohmann::json::exception& error){throw std::runtime_error("Invalid portlib lockfile: "+std::string(error.what()));}
+  if(!lock.is_object()||lock.value("schema_version",0)!=1||!lock.contains("requested")||!lock.at("requested").is_array())
+   throw std::runtime_error("Portlib lockfile is missing schema version or requested package ids");
+  std::vector<std::string> requested;for(const auto& item:lock.at("requested")){if(!item.is_string())throw std::runtime_error("Portlib lock requested ids must be strings");requested.push_back(item.get<std::string>());}
+  const std::string mode=lock.value("mode",std::string("preferred"));
+  const std::string abi=p.platform=="android"?j.android_abi:(p.platform=="linux"?"native":"default");
+  const std::string toolchain=!p.toolchain.empty()?p.toolchain:(!p.cxx_compiler.empty()?p.cxx_compiler:"native-system-cxx");
+  std::string normalized_profile=j.config;std::transform(normalized_profile.begin(),normalized_profile.end(),normalized_profile.begin(),[](unsigned char value){return static_cast<char>(std::tolower(value));});
+  if(lock.value("platform",std::string{})!=p.platform||lock.value("abi",std::string{})!=abi||
+     lock.value("toolchain",std::string{})!=toolchain||lock.value("profile",std::string{})!=normalized_profile)
+   throw std::runtime_error("Portlib lock target, ABI, toolchain, or profile differs from the selected build");
+  const auto plan=resolve_portlib_plan(load_portlib_repos(portlib_manifest_path()),requested,p.platform,abi,toolchain,j.config,mode);
+  if(!lock.contains("packages")||lock.at("packages")!=portlib_plan_json(plan))
+   throw std::runtime_error("Portlib lock inputs differ from the current catalog; regenerate the lock before building");
+  log("Portlib lock matches current catalog and selected target inputs. No source was fetched and no recipe command ran.\n");return 0;
+ }
  if(action=="port-plan"||action=="port-lock"){
   if(j.name.empty()||j.name=="sample")throw std::runtime_error("Select a portlib with --name <id>");
   const std::string abi=p.platform=="android"?j.android_abi:(p.platform=="linux"?"native":"default");
@@ -476,21 +513,8 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
    std::string normalized_profile=j.config;std::transform(normalized_profile.begin(),normalized_profile.end(),normalized_profile.begin(),
        [](unsigned char value){return static_cast<char>(std::tolower(value));});
    nlohmann::json lock={{"schema_version",1},{"platform",p.platform},{"abi",abi},{"toolchain",toolchain},
-       {"profile",normalized_profile},{"packages",nlohmann::json::array()}};
-   for(const auto& item:plan){
-    nlohmann::json source={{"url",item.source.url}};
-    if(!item.source.role.empty())source["role"]=item.source.role;
-    if(!item.source.kind.empty())source["kind"]=item.source.kind;
-    if(!item.source.provider.empty())source["provider"]=item.source.provider;
-    if(!item.source.revision.empty())source["revision"]=item.source.revision;
-    if(!item.source.path.empty())source["path"]=item.source.path;
-    if(!item.source.package.empty())source["package"]=item.source.package;
-    if(!item.source.sha256.empty())source["sha256"]=item.source.sha256;
-    if(!item.source.compatibility.empty())source["compatibility"]=item.source.compatibility;
-    if(!item.source.patches.empty())source["patches"]=item.source.patches;
-    lock["packages"].push_back({{"id",item.id},{"scope",item.scope},{"platform",item.platform},
-        {"mode",item.mode},{"cache_key",item.cache_key},{"source",std::move(source)}});
-   }
+       {"profile",normalized_profile},{"mode",j.port_mode},{"requested",nlohmann::json::array({j.name})},
+       {"packages",portlib_plan_json(plan)}};
    const std::string serialized=lock.dump(2)+"\n";
    if(j.lockfile.empty()){log(serialized);return 0;}
    const fs::path destination=fs::absolute(expand_path(j.lockfile));

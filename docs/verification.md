@@ -3830,6 +3830,8 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Added `proteus port-lock PLATFORM --name PACKAGE [--mode ...] [--lockfile PATH]`. Without a path, the versioned JSON lock is written to stdout. With a path, the command writes a sibling temporary file and publishes it with an atomic no-overwrite hard link; existing lockfiles are preserved and rejected.
 - The lock records schema version, platform, ABI, toolchain identity, normalized build profile, dependency-first package order, host/target scope, selected recipe mode, cache identity, and source/revision/patch metadata. It does not contain credentials. SDK package presence is not probed and no source or recipe command is run.
 - Added `portlib_lock_cli` to create and inspect a Wii U `libpng` lock, assert `zlib` precedes `libpng`, and verify a second write is rejected. Manager build passed; `portlib_repos`, `portlib_plan_cli`, and `portlib_lock_cli` passed (3/3). The lock schema was syntax-checked with Python's JSON parser.
+- Lockfiles record the requested root package and selected mode. `port-lock-check` resolves the current DAG again and compares the complete ordered package/source metadata plus cache identities, along with platform, ABI, toolchain, and profile. It fails on catalog or build-input drift and never fetches sources.
+- Extended `portlib_lock_cli` to verify an unchanged lock and reject a deliberately modified cache identity. The focused portlib suite passed 4/4 after this update.
 
 # SDK-native package presence check (2026-12-20)
 

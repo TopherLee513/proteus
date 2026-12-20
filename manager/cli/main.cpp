@@ -31,7 +31,8 @@ void usage(std::ostream& output) {
         "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n"
         "Portlib commands: port-check PLATFORM --name PACKAGE [--sdk SDK_ROOT];\n"
         "  port-plan PLATFORM --name PACKAGE [--mode preferred|source|sdk-package];\n"
-        "  port-lock PLATFORM --name PACKAGE [--mode preferred|source|sdk-package] [--lockfile PATH].\n";
+        "  port-lock PLATFORM --name PACKAGE [--mode preferred|source|sdk-package] [--lockfile PATH];\n"
+        "  port-lock-check PLATFORM --lockfile PATH.\n";
 }
 
 int initialize(int argc, char** argv) {

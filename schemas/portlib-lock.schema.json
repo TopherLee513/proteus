@@ -3,13 +3,15 @@
   "$id": "https://proteus.local/schemas/portlib-lock.schema.json",
   "title": "Proteus portlib build lock",
   "type": "object",
-  "required": ["schema_version", "platform", "abi", "toolchain", "profile", "packages"],
+  "required": ["schema_version", "platform", "abi", "toolchain", "profile", "mode", "requested", "packages"],
   "properties": {
     "schema_version": { "const": 1 },
     "platform": { "type": "string", "minLength": 1 },
     "abi": { "type": "string", "minLength": 1 },
     "toolchain": { "type": "string", "minLength": 1 },
     "profile": { "enum": ["debug", "release", "relwithdebinfo", "minsizerel"] },
+    "mode": { "enum": ["preferred", "source", "sdk-package"] },
+    "requested": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 },
     "packages": {
       "type": "array",
       "items": {
