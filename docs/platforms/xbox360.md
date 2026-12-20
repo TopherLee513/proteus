@@ -20,6 +20,14 @@ documented CMake path uses the SDK's `cmake/xsdk.cmake` and
 `xsdk_add_xex()`. These are upstream features and upstream console-test claims;
 Proteus has not built or run them.
 
+The XSDK project reports that its console validation has passed through
+milestone 58 as of 2026-10-21, with stated exceptions for milestones 40 and 42
+in its scope notes. This is a strong upstream candidate for Proteus's retail-
+kernel Xbox 360 profile, but it is not evidence for a Proteus build. Its
+repository also lists SDL-xenon, FAudio, ImGui, curl, Mono, and mbedTLS ports;
+each remains tied to XSDK's APIs and needs independent license, build, and
+integration review before becoming a Proteus dependency.
+
 The related upstream SDL-xenon project reports SDL **3.4.10**. Its current
 documented Xbox 360 support covers audio, up to four controllers, paths,
 threads, and timers. Its parity notes explicitly leave video/render/GPU work
@@ -118,5 +126,6 @@ remaining gates.
 - [SDL2x360 SDL version header](https://github.com/Wolf3s/SDL2x360/blob/main/SDL2x360/include/SDL_version.h)
 - [XSDK GPU and build overview](https://github.com/xenosworks/xsdk)
 - [XSDK SDL parity matrix](https://github.com/xenosworks/xsdk/blob/main/docs/PARITY.md)
+- [XSDK scope and milestone status](https://github.com/xenosworks/xsdk/blob/main/SCOPE.md)
 - [SDL-xenon Xbox 360 port](https://github.com/xenosworks/SDL-xenon)
 - [SDL2 SDL_RenderGeometry API](https://wiki.libsdl.org/SDL2/SDL_RenderGeometry)

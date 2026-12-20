@@ -3965,3 +3965,9 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - libogc documents that Z-buffer clearing during `GX_CopyDisp()` depends on the GX Z update-enable state. The GX 2D renderer disables Z updates, so relying on the prior state could leave stale depth values after a frame ending in 2D.
 - The GX clear path now enables Z writes before setting `GX_SetCopyClear(..., GX_MAX_Z24)` and calling `GX_CopyDisp()`. It also enables color and alpha updates, then leaves depth writes enabled for the next 3D pass; the 3D adapter sets its `GX_LEQUAL` depth mode before drawing.
 - Rebuilt the GameCube and Wii GX clear, 2D, and 3D consumers with devkitPPC GCC/G++ 16.2.0; all compile/link probes pass. No console or emulator depth output was run.
+
+# Vita preset and legacy vdpm follow-up (2026-12-20)
+
+- Reconfigured the `vita` Engine preset with the installed `/opt/vitasdk` toolchain and built `proteus_sdl2_portlib_test`; CMake reported no work remaining. This remains a static cross-build against the March 2023 VitaSDK tree, not runtime or package-update evidence.
+- Inspected `/opt/vitasdk/bin/vdpm` after discovering its CLI does not accept `--version`: the script takes a package name and invokes `curl`/`tar`. The accidental `vdpm --version` invocation failed DNS resolution before extraction; no `/tmp/vdpm_install_--version` marker or SDK files were created. Future identification uses SDK/compiler metadata, and a current VitaSDK install remains a separate, unperformed action.
+- Updated the Xbox 360 SDK review with XSDK's upstream-reported console milestones through 58 (2026-10-21). This is upstream evidence only; Proteus still has no XSDK compile, XEX, or runtime validation.

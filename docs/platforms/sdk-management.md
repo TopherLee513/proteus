@@ -447,7 +447,11 @@ PSPDEV release packages ([PSPDEV releases](https://github.com/pspdev/pspdev/rele
   a fresh side-by-side bootstrap to gain the new update workflow. This
   workstation has `/opt/vitasdk` built March 17, 2023; its legacy `vdpm` does
   not implement the current status command. A status check attempted to fetch
-  over the unavailable network and failed, and the SDK was not updated.
+  over the unavailable network and failed, and the SDK was not updated. This
+  legacy script accepts a package name as its sole positional argument;
+  `vdpm --version` is interpreted as a package install request, not a version
+  query. Identify old installs from their SDK build date and compiler version,
+  and do not use generic `--version` probing on this legacy script.
   Proteus's Vita install plan pins `vdpm` v0.1.6 at commit
   `74112e6d2c8d120f4e8fe3dc9e1df88d214537f7` and sets
   `VITASDK_CHANNEL=2026.08` for a side-by-side install into the workspace.
