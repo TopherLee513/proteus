@@ -3677,3 +3677,27 @@ that compiles against those declarations.
   archive and consumer link evidence remains in the preceding SDL port record.
 - SDL API version: [SDL_RenderGeometry](https://wiki.libsdl.org/SDL2/SDL_RenderGeometry)
   and [SDL_RenderGeometryRaw](https://wiki.libsdl.org/SDL2/SDL_RenderGeometryRaw).
+
+## SDL2 2.32 console input/audio consumer link (2026-12-20)
+
+Extended `engine/tests/sdl2_portlib_test.c` to reference joystick subsystem
+initialization, enumeration, open/update, axis/button reads, and the rumble API.
+At runtime, missing controllers are reported as a skip; the zero-amplitude,
+zero-duration rumble call is issued only after a controller has opened. This
+checks the API path without claiming physical vibration behavior.
+
+- PS3 profile used the workspace-built SDL 2.32.10 package from
+  `build/port-probes/sdl2-2.32.10/ps3-next-install` and rebuilt
+  `proteus_sdl2_portlib_test` as a statically linked big-endian PPU ELF.
+  The SDL archive was configured with video, audio, joystick, and threads on;
+  its archive contains the PSL1GHT audio and joystick implementation objects.
+- NXDK profile rebuilt the same consumer against workspace SDL 2.32.10 and
+  linked `proteus_sdl2_portlib_test.exe` as PE32 using NDK LLD 18.1.3 on PATH.
+  The SDL archive contains the Xbox video, XAudio, and XID joystick objects.
+- Rebuilt the native Linux consumer and ran it with SDL dummy video/audio
+  drivers: 11 checks passed, one joystick-device check skipped because no
+  controller is attached, and zero failed. Dummy-driver audio acceptance is
+  not audible-output evidence.
+- No PS3 or Xbox executable was run. This is API compile/link evidence only;
+  audio, controller enumeration, axis/button values, rumble, and display output
+  remain unverified on target.

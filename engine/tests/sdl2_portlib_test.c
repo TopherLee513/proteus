@@ -123,6 +123,42 @@ static void test_audio(TestResults *results, const TestOptions *options) {
     SDL_Quit();
 }
 
+static void test_joystick(TestResults *results) {
+    int count;
+    SDL_Joystick *joystick;
+    if (SDL_Init(0) != 0) {
+        report(results, "SDL base init for joystick", "FAIL", SDL_GetError());
+        return;
+    }
+    if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) != 0) {
+        report(results, "joystick subsystem", "SKIP", SDL_GetError());
+        SDL_Quit();
+        return;
+    }
+    report(results, "joystick subsystem", "PASS", NULL);
+    count = SDL_NumJoysticks();
+    if (count <= 0) {
+        report(results, "joystick enumerate and poll", "SKIP",
+               count < 0 ? SDL_GetError() : "no controller connected");
+    } else {
+        joystick = SDL_JoystickOpen(0);
+        if (!joystick) {
+            report(results, "joystick enumerate and poll", "FAIL", SDL_GetError());
+        } else {
+            SDL_JoystickUpdate();
+            (void)SDL_JoystickGetAxis(joystick, 0);
+            (void)SDL_JoystickGetButton(joystick, 0);
+            /* Zero-duration/zero-amplitude request is a no-op if supported;
+             * the call keeps rumble in the target link surface. */
+            (void)SDL_JoystickRumble(joystick, 0, 0, 0);
+            report(results, "joystick enumerate and poll", "PASS", NULL);
+            SDL_JoystickClose(joystick);
+        }
+    }
+    SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+    SDL_Quit();
+}
+
 static ProteusGfxResult load_embedded_bmp_texture(
     ProteusGfxDevice *device, void **texture_out) {
     static const Uint8 bmp[70] = {
@@ -290,6 +326,7 @@ int main(int argc, char **argv) {
     test_version(&results);
     test_timer_events(&results);
     test_audio(&results, &options);
+    test_joystick(&results);
     test_window(&results, &options);
     printf("SDL2 portlib checks: %d passed, %d skipped, %d failed\n",
            results.passed, results.skipped, results.failed);
