@@ -3303,3 +3303,19 @@ unverified.
   `proteus_ui_image_link_probe` and SDL2 portlib check were reconfigured and
   relinked successfully, confirming the shared change preserves the Vita
   consumer path.
+
+## Wii U SDL2 companion config regression (2026-12-20)
+
+- Configured a fresh Wii U Engine profile with devkitPPC GCC 16.2.0, SDL2
+  2.32.10, `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON`,
+  `PROTEUS_ENGINE_BUILD_GX2_RENDERER=ON`, and
+  `PROTEUS_ENGINE_BUILD_SDL2_TESTS=ON`.
+- `cmake --build build/engine/wiiu-sdl2-deps-20261220 --target
+  proteus_sdl2_portlib_test proteus_ui_image_link_probe
+  proteus_gx2_geometry_link_probe --parallel 2` completed. The SDL2 test,
+  combined UI/image consumer, and GX2 geometry consumer linked as Wii U ELFs.
+- The SDK's SDL2_image and SDL2_net CMake configs were used directly. Their
+  notices that SHARED targets are converted to STATIC are expected for this
+  target; the new pkg-config fallback did not replace those config targets.
+  No Wii U executable was run and no rendered pixels or media playback were
+  observed.
