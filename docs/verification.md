@@ -3808,3 +3808,8 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Command: `env -u DEVKITPRO -u DEVKITPPC -u DEVKITARM -u DEVKITA64 -u PS3DEV -u PSL1GHT -u PSPDEV -u VITASDK -u NXDK -u NXDK_DIR -u XSDK_ROOT -u XSDK_TOOLCHAIN -u ANDROID_NDK -u ANDROID_NDK_ROOT cmake -S . -B /tmp/proteus-manager-host-check -G Ninja -DCMAKE_BUILD_TYPE=Release -DPROTEUS_BUILD_CLI=ON -DPROTEUS_BUILD_GUI=OFF -DPROTEUS_BUILD_TESTS=ON`.
 - The no-SDK Manager CTest suite passed 20/20, including standalone Engine configure/build and its 39 tests. The first Engine suite run had one sandbox-only failure: `network_tcp_framing` could not create a loopback socket. The same test passed when rerun with reviewed elevated execution, and the full no-SDK suite then passed 20/20. All 39 Engine tests passed in that final run.
 - The Engine build is independent of the Manager and was configured as a native Linux profile; no console toolchain or SDK was selected. This does not verify the GUI build, Android packaging, console runtime, emulator, or hardware behavior.
+
+# Standalone installed toolchain consumer (2026-12-20)
+
+- Installed `proteus-toolchain/InstallToolchain.cmake` into `/tmp/proteus-direct-toolchain-probe/Proteus Toolchain`, a prefix containing spaces. A separate C++ CMake consumer at a spaced project path configured with the installed `<prefix>/Proteus.cmake`, `PROTEUS_PLATFORM=linux`, and a workspace under `/tmp`.
+- `cmake --build` produced an x86-64 Linux executable and the executable ran with exit code 0. This verifies installed dispatcher relocation, path quoting, and native standalone CMake use without the Workbench or Engine. It does not validate a console compiler or SDK.

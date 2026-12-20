@@ -25,7 +25,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Test with fake SDK fixtures, native compiler, actual cross compiler and linked executable where available.
 - [x] Resolve `ANDROID_NDK_ROOT` through the public dispatcher and compile/link a minimal arm64 Android executable with NDK r25b; the Android binary was inspected as AArch64 ELF and was not run on a device.
 - [x] Prove host-only sentinel library cannot satisfy cross target find_package/find_library; prove target library can.
-- [ ] Document direct CMake use without Workbench or Runtime; commit verified dispatcher.
+- [x] Document direct CMake use without Workbench or Runtime and validate the standalone installed dispatcher against an independent C++ project. A toolchain prefix and project path containing spaces configured, compiled, linked, and ran under the native Linux profile; console SDK builds remain separate. See `README.md` and `docs/verification.md`.
 
 ## M2 — Generic project and build services
 - [ ] Implement workspace registry, process runner, structured logs, cancellation and artifact tracking.
