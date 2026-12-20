@@ -2,9 +2,36 @@
   "id": "xbox360-xsdk",
   "name": "xsdk",
   "url": "https://github.com/xenosworks/xsdk.git",
+  "recommended_revision": "9e6de98f6b5d737bce0fecd2864edae94bdd2637",
   "package_group": "",
-  "method": "manual-toolchain-and-source",
-  "summary": "Active, separate Xbox 360 homebrew SDK. Builds XEX titles and provides a direct Xenos GPU layer; requires an RGH/JTAG console for retail-kernel hardware testing.",
+  "method": "reviewed-source",
+  "summary": "Active Xbox 360 homebrew SDK with a CMake toolchain, GCC 15.3, XEX packaging, Xenos rendering and XOST shader compilation. Builds use separate source and SDK-owned toolchain prefixes; hardware is required to validate retail-kernel behavior.",
+  "steps": [
+    {
+      "cwd": ".",
+      "argv": ["cmake", "-E", "make_directory", "${sdk}/toolchain"]
+    },
+    {
+      "cwd": ".",
+      "argv": ["tools/toolchain/build.sh"]
+    },
+    {
+      "cwd": ".",
+      "argv": ["make", "-j2", "TOOLCHAIN=${sdk}/toolchain/bin/powerpc-xsdk-elf-"]
+    },
+    {
+      "cwd": ".",
+      "argv": ["cmake", "-E", "copy_directory", "${source}", "${sdk}"]
+    }
+  ],
+  "environment": {
+    "PREFIX": "${sdk}/toolchain",
+    "WORK": "${sdk}/_toolchain-work",
+    "JOBS": "2",
+    "XSDK_ROOT": "${sdk}",
+    "XSDK_TOOLCHAIN": "${sdk}/toolchain",
+    "PATH": "${sdk}/toolchain/bin:${PATH}"
+  },
   "source_is_sdk": false,
-  "notes": "Upstream documents a separate compiler build at ~/xsdk-gcc and make in the SDK checkout. The toolchain build downloads components, so inspect and pin all inputs before automating. Proteus has not installed or built xsdk."
+  "notes": "Pinned to the upstream main commit reported by git ls-remote on 2026-12-20. Upstream tools/toolchain/build.sh verifies SHA256 digests for GCC, binutils, and newlib inputs. The reviewed source recipe builds into a Proteus-selected user prefix and then builds/copies the SDK tree. No SDK files are installed or executed merely by planning; the source scripts require explicit user approval before execution. The default Proteus install has not yet been run or validated."
 }

@@ -478,3 +478,21 @@ PSPDEV release packages ([PSPDEV releases](https://github.com/pspdev/pspdev/rele
 The URLs identify upstream documentation or source projects. They do not
 guarantee that a current revision builds on every host, that a package is
 redistributable, or that an SDK is legally available to every user.
+
+### Xbox 360 XSDK source recipe
+
+The XSDK catalog pins upstream commit
+`9e6de98f6b5d737bce0fecd2864edae94bdd2637` (checked 2026-12-20). Its reviewed
+source recipe builds the compiler into `<prefix>/toolchain`, then builds the
+SDK tree at `<prefix>`. The dispatcher accepts the explicit two-root layout
+(`XSDK_ROOT` plus `XSDK_TOOLCHAIN`) and the bundled layout where the compiler
+is at `<XSDK_ROOT>/toolchain`. Explicit compiler-prefix overrides still win.
+The recipe planner prints commands without executing them; executing the
+downloaded upstream build scripts remains an explicit user action.
+
+Do not update this SDK with `git pull`: that would leave compiler and SDK
+artifacts out of sync. Proteus rejects generic in-place update for both Xbox
+360 source-built profiles. Build a reviewed revision into a new prefix, then
+run compiler, link, XEX/ELF packaging, and runtime checks before selecting it.
+The source recipe and synthetic dispatch fixtures are not evidence that the
+XSDK compiler or an Xbox 360 title has been built by Proteus.

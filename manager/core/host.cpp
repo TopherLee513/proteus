@@ -128,6 +128,11 @@ Profile Workspace::discover(Profile p)const{
   auto root=env_path_any({"DEVKITXENON","DEVKITXENON_ROOT","XENON_ROOT"});if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/xenon-gcc",root/"usr/bin/xenon-gcc"});p.cxx_compiler=find_exec({root/"bin/xenon-g++",root/"usr/bin/xenon-g++"});
  } else if(p.platform=="xbox360-xsdk"){
   auto toolchain_root=env_path("XSDK_TOOLCHAIN");
+  if(toolchain_root.empty()){
+   const auto bundled=sdk/"toolchain";
+   if(fs::is_regular_file(bundled/"bin/powerpc-xsdk-elf-gcc")&&
+      fs::is_regular_file(bundled/"bin/powerpc-xsdk-elf-g++"))toolchain_root=bundled;
+  }
   if(toolchain_root.empty())toolchain_root=fs::path(std::getenv("HOME")?std::getenv("HOME"):"")/"xsdk-gcc";
   if(!fs::is_directory(toolchain_root))toolchain_root=env_path("XSDK_ROOT");
   if(toolchain_root.empty())toolchain_root=sdk;
@@ -599,6 +604,8 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   bool source=action=="source-download";if(source){id(j.name);dest=root/"sources"/j.name;}
   if(action=="sdk-update"){
    for(auto& r:sdk_catalog())if(r.platform==p.platform&&!r.group.empty())return execute("dkp-update",p,j,log);
+   if(p.platform=="xbox360-xsdk"||p.platform=="xbox360-libxenon")
+    throw std::runtime_error("Xbox 360 source-built SDKs cannot be updated with git pull: the compiler and target libraries must be rebuilt together. Install a reviewed revision into a new SDK/workspace prefix, validate it, then select it.");
    if(p.platform=="vita"){
     const auto sdk_root=fs::absolute(expand_path(p.sdk.empty()?dest.string():p.sdk));
     const auto vdpm=sdk_root/"bin"/"vdpm";

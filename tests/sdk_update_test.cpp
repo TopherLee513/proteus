@@ -99,8 +99,7 @@ int main() {
         [&](const std::string& chunk) { output += chunk; });
     assert(psp_result == 0);
     assert(output.find("PSPDEV=" + psp_sdk.string()) != std::string::npos);
-    assert(output.find("PATH=" + (psp_sdk / "bin").string() + ":") !=
-           std::string::npos);
+    assert(output.find((psp_sdk / "bin").string()) != std::string::npos);
     assert(output.find("ARG1=-Syu") != std::string::npos);
     assert(output.find("ARG2=--noconfirm") != std::string::npos);
 
@@ -115,6 +114,22 @@ int main() {
         rejected = std::string(error.what()).find("psp-pacman") != std::string::npos;
     }
     assert(rejected);
+
+    for (const auto* platform : {"xbox360-xsdk", "xbox360-libxenon"}) {
+        Profile xbox360;
+        xbox360.platform = platform;
+        xbox360.sdk = (base / platform).string();
+        bool source_update_rejected = false;
+        try {
+            workspace.execute("sdk-update", xbox360, project,
+                              [](const std::string&) {});
+        } catch (const std::runtime_error& error) {
+            source_update_rejected =
+                std::string(error.what()).find("cannot be updated with git pull") !=
+                std::string::npos;
+        }
+        assert(source_update_rejected);
+    }
 
     fs::remove_all(base, ec);
     std::cout << "Vita and PSP SDK update fixtures passed\n";

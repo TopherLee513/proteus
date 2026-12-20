@@ -3712,3 +3712,20 @@ unset. No local LibXenon/XSDK source or compiler prefix was found under the
 checked `/home/topher/bin` and `/opt` locations. Therefore this turn did not
 configure, compile, link, package, or run an Xbox 360 target. The recipe and
 toolchain fixtures remain discovery/install-planning evidence only.
+
+## Xbox 360 XSDK recipe and bundled-prefix dispatch (2026-12-20)
+
+- Updated the XSDK source recipe to the reviewed upstream commit
+  `9e6de98f6b5d737bce0fecd2864edae94bdd2637`. The plan-only command printed
+  the clone/checkout, toolchain build, SDK build, and staging commands; it did
+  not clone the repository or execute upstream scripts.
+- Added compiler discovery for a bundled `<XSDK_ROOT>/toolchain` prefix while
+  preserving explicit `XSDK_TOOLCHAIN`. The CMake fixture passed for both
+  separate-root and bundled-root forms. `sdk_discovery`, `sdk_update`, and
+  `xbox360_xsdk_environment_dispatch` passed (3/3).
+- SDK updates for Xbox 360 XSDK and LibXenon now reject generic in-place Git
+  pulls because compiler and target libraries must be rebuilt together. The
+  update fixture verifies the refusal.
+- These checks are host-side recipe and dispatch tests only. The SDK recipe
+  was not run; no XSDK compiler, Xbox 360 application, XEX package, emulator,
+  or hardware result is claimed. SDL2 2.32.x for Xbox 360 remains unbuilt.

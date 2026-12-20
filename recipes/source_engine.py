@@ -25,7 +25,10 @@ def main():
     if not re.fullmatch('[a-z0-9-]+',a.platform): raise ValueError('Invalid platform')
     recipe=json.loads((Path(__file__).parent/'sdks'/ (a.platform+'.json')).read_text())
     if recipe['id']!=a.platform: raise ValueError('Recipe mismatch')
-    dest=a.dest.absolute(); source=a.source.absolute(); commands,env=plan(recipe,a.revision,dest,source)
+    dest=a.dest.absolute(); source=a.source.absolute()
+    revision=a.revision or recipe.get('recommended_revision','')
+    commands,env=plan(recipe,revision,dest,source)
+    print('Reviewed source commit:',revision,flush=True)
     for cwd,argv in commands: print(str(cwd),json.dumps(argv),flush=True)
     if a.action=='plan': return
     if os.geteuid()==0: raise ValueError('Do not execute SDK source recipes as root')
