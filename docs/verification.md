@@ -3104,12 +3104,13 @@ unverified.
 - SDL2 2.32.10 NXDK feasibility probe: pristine source was configured against
   the installed NXDK toolchain using a test-only platform-selection branch.
   SDL core sources compiled after disabling its dynamic API for NXDK and
-  avoiding the Win32 double-click API. The first build stop was `sys/stat.h`
-  in `SDL_rwops.c`; after a test-only stdio adaptation, the next stop was
-  missing `tlhelp32.h` in the generic joystick source. No tracked patch, SDL
-  archive, Xbox consumer link, or runtime result exists. The full 2.32 port
-  still needs dedicated filesystem, threading, timer, input, audio, and video
-  adapters; selecting the SDL Win32 backend is not sufficient. Details are in
+  avoiding the Win32 double-click API. Test-only file and joystick adaptations
+  got past missing `sys/stat.h` and `tlhelp32.h`; after more than 50 further
+  objects compiled, SDL's Windows mutex source stopped on missing
+  `GetModuleHandle` and `TEXT`. No tracked patch, SDL archive, Xbox consumer
+  link, or runtime result exists. The full 2.32 port still needs dedicated
+  filesystem, threading, timer, input, audio, and video adapters; selecting
+  the SDL Win32 backend is not sufficient. Details are in
   `recipes/patches/README.md`.
 - SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
   official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
