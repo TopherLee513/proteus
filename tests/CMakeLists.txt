@@ -13,6 +13,12 @@ add_test(NAME portlib_lock_cli
     "-DWORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/portlib-lock-workspace"
     "-DLOCKFILE=${CMAKE_CURRENT_BINARY_DIR}/portlib-lock-workspace/libpng-wiiu.lock.json"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/portlib_lock_cli_test.cmake")
+add_test(NAME portlib_sdk_package_probe
+  COMMAND ${CMAKE_COMMAND}
+    "-DPROTEUS_EXE=$<TARGET_FILE:proteus>"
+    "-DPORTLIB_MANIFEST=${PROJECT_SOURCE_DIR}/recipes/portlibs.json"
+    "-DSDK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/portlib-sdk-package-fixture"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/portlib_sdk_package_probe_test.cmake")
 set_tests_properties(portlib_repos PROPERTIES
   ENVIRONMENT "PROTEUS_PORTLIB_MANIFEST=${CMAKE_SOURCE_DIR}/recipes/portlibs.json")
 add_executable(tool_catalog_test tool_catalog_test.cpp)

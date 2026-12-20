@@ -3831,6 +3831,12 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - The lock records schema version, platform, ABI, toolchain identity, normalized build profile, dependency-first package order, host/target scope, selected recipe mode, cache identity, and source/revision/patch metadata. It does not contain credentials. SDK package presence is not probed and no source or recipe command is run.
 - Added `portlib_lock_cli` to create and inspect a Wii U `libpng` lock, assert `zlib` precedes `libpng`, and verify a second write is rejected. Manager build passed; `portlib_repos`, `portlib_plan_cli`, and `portlib_lock_cli` passed (3/3). The lock schema was syntax-checked with Python's JSON parser.
 
+# SDK-native package presence check (2026-12-20)
+
+- Added read-only `proteus port-check PLATFORM --name PACKAGE [--sdk SDK_ROOT]`. It selects an `sdk-package` manifest entry and checks only the relative `probe_root` and `required_files` declared there; paths that escape the selected SDK root are rejected while loading the catalog. It never changes SDK contents and does not claim a compile/link result.
+- Vita SDL2 declares `arm-vita-eabi` plus its SDL2 header, archive, and CMake config. `port-check vita --name sdl2` found all three under `/opt/vitasdk/arm-vita-eabi`; the separate static ARM EABI5 SDL2 consumer link remains the compile/link evidence.
+- `portlib_sdk_package_probe` creates a synthetic Vita package layout, confirms a present package, removes the archive, and confirms the missing file is reported. A fresh Debug Manager build completed; `portlib_repos`, `portlib_plan_cli`, `portlib_lock_cli`, and `portlib_sdk_package_probe` passed (4/4). PSP package-file probing is not configured because PSPDEV is absent and its installed prefix layout has not been verified locally.
+
 # Standalone installed toolchain consumer (2026-12-20)
 
 - Installed `proteus-toolchain/InstallToolchain.cmake` into `/tmp/proteus-direct-toolchain-probe/Proteus Toolchain`, a prefix containing spaces. A separate C++ CMake consumer at a spaced project path configured with the installed `<prefix>/Proteus.cmake`, `PROTEUS_PLATFORM=linux`, and a workspace under `/tmp`.

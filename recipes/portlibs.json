@@ -406,6 +406,8 @@
         {
           "platform": "vita",
           "mode": "sdk-package",
+          "probe_root": "arm-vita-eabi",
+          "required_files": ["include/SDL2/SDL.h", "lib/libSDL2.a", "lib/cmake/SDL2/SDL2Config.cmake"],
           "role": "recipe",
           "kind": "git",
           "provider": "vitasdk",

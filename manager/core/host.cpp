@@ -439,6 +439,34 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   log("Manifest lookup does not clone or run recipe scripts.\n");
   return 0;
  }
+ if(action=="port-check"){
+  if(j.name.empty()||j.name=="sample")throw std::runtime_error("Select a portlib with --name <id>");
+  if(j.port_mode!="preferred"&&j.port_mode!="sdk-package")throw std::runtime_error("port-check only checks sdk-package entries");
+  const Profile selected=discover(p);
+  const auto repos=load_portlib_repos(portlib_manifest_path());
+  const auto repo=std::find_if(repos.begin(),repos.end(),[&](const PortlibRepo& item){return item.id==j.name;});
+  if(repo==repos.end())throw std::runtime_error("Unknown portlib: "+j.name);
+  const PortlibPort* package=nullptr;
+  for(const auto& port:repo->ports)if(port.platform==selected.platform&&port.mode=="sdk-package"){
+   if(package)throw std::runtime_error("Ambiguous SDK package entries for "+j.name+" on "+selected.platform);
+   package=&port;
+  }
+  if(!package)throw std::runtime_error("No SDK package entry for "+j.name+" on "+selected.platform);
+  if(package->probe_root.empty()||package->required_files.empty()){
+   log("SDK package presence: unknown (catalog has no local file probe); no SDK files were changed.\n");
+   return 2;
+  }
+  if(selected.sdk.empty())throw std::runtime_error("No SDK root selected for package check");
+  const fs::path prefix=expand_path(selected.sdk)/package->probe_root;
+  std::vector<std::string> missing;
+  for(const auto& relative:package->required_files)if(!fs::is_regular_file(prefix/relative))missing.push_back(relative);
+  if(!missing.empty()){
+   std::string details;for(const auto& file:missing)details+="\n  missing "+(prefix/file).string();
+   throw std::runtime_error("SDK package presence: missing required files for "+j.name+details);
+  }
+  log("SDK package presence: required files found under "+prefix.string()+". Compile/link status is separate.\n");
+  return 0;
+ }
  if(action=="port-plan"||action=="port-lock"){
   if(j.name.empty()||j.name=="sample")throw std::runtime_error("Select a portlib with --name <id>");
   const std::string abi=p.platform=="android"?j.android_abi:(p.platform=="linux"?"native":"default");

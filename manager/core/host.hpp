@@ -22,7 +22,7 @@ fs::path tool_manifest_path();
 std::vector<ToolRecipe> load_tool_catalog(const fs::path& manifest);
 struct RepoLocation { std::string role, kind, provider, url, revision, path, package, sha256, compatibility; std::vector<std::string> patches; };
 struct PortlibDependency { std::string id, scope; };
-struct PortlibPort { std::string platform, mode="source"; RepoLocation source; std::vector<PortlibDependency> dependencies; };
+struct PortlibPort { std::string platform, mode="source", probe_root; std::vector<std::string> required_files; RepoLocation source; std::vector<PortlibDependency> dependencies; };
 struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstream; std::vector<PortlibDependency> dependencies; std::vector<PortlibPort> ports; };
 struct PortlibPlanItem { std::string id, platform, scope, mode, package; RepoLocation source; std::string cache_key; };
 fs::path portlib_manifest_path();

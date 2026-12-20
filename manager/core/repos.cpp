@@ -111,6 +111,23 @@ std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest) {
         if (entry.mode.empty()) entry.mode = "source";
         if (entry.mode != "source" && entry.mode != "sdk-package" && entry.mode != "investigation")
           throw std::runtime_error(repo.id + " port mode must be source, sdk-package, or investigation");
+        entry.probe_root = text_field(port, "probe_root");
+        const fs::path probe_root(entry.probe_root);
+        if (!entry.probe_root.empty() && (probe_root.is_absolute() || probe_root.has_root_name() ||
+            std::any_of(probe_root.begin(), probe_root.end(), [](const fs::path& part) { return part == ".."; })))
+          throw std::runtime_error(repo.id + " probe_root must remain inside the SDK root");
+        if (port.contains("required_files")) {
+          if (!port.at("required_files").is_array()) throw std::runtime_error(repo.id + " required_files must be an array");
+          for (const auto& file : port.at("required_files")) {
+            if (!file.is_string() || file.get<std::string>().empty())
+              throw std::runtime_error(repo.id + " required_files entries must be nonempty strings");
+            const fs::path relative(file.get<std::string>());
+            if (relative.is_absolute() || relative.has_root_name() ||
+                std::any_of(relative.begin(), relative.end(), [](const fs::path& part) { return part == ".."; }))
+              throw std::runtime_error(repo.id + " required_files entries must remain inside the SDK root");
+            entry.required_files.push_back(file.get<std::string>());
+          }
+        }
         if (entry.platform.empty()) throw std::runtime_error(repo.id + " port is missing platform");
         entry.source = location_from(port);
         if (port.contains("dependencies"))

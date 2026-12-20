@@ -33,6 +33,12 @@
                   "properties": {
                     "platform": { "type": "string" },
                     "mode": { "enum": ["source", "sdk-package", "investigation"] },
+                    "probe_root": { "type": "string" },
+                    "required_files": {
+                      "type": "array",
+                      "items": { "type": "string", "minLength": 1 },
+                      "uniqueItems": true
+                    },
                     "dependencies": {
                       "type": "array",
                       "items": { "$ref": "#/$defs/dependency" },

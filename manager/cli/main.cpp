@@ -29,7 +29,8 @@ void usage(std::ostream& output) {
         "Exports: export-homebrew, export-ps3-pkg, export-desktop, and export-android-apk.\n"
         "Android APK export currently builds the bundled sample template.\n"
         "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n"
-        "Portlib commands: port-plan PLATFORM --name PACKAGE [--mode preferred|source|sdk-package];\n"
+        "Portlib commands: port-check PLATFORM --name PACKAGE [--sdk SDK_ROOT];\n"
+        "  port-plan PLATFORM --name PACKAGE [--mode preferred|source|sdk-package];\n"
         "  port-lock PLATFORM --name PACKAGE [--mode preferred|source|sdk-package] [--lockfile PATH].\n";
 }
 
