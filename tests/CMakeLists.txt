@@ -4,6 +4,11 @@ add_test(NAME portlib_repos COMMAND portlib_repos_test)
 add_executable(content_hash_test content_hash_test.cpp)
 target_link_libraries(content_hash_test PRIVATE proteus-core)
 add_test(NAME content_hash COMMAND content_hash_test)
+if(UNIX)
+  add_executable(sdk_archive_install_test sdk_archive_install_test.cpp)
+  target_link_libraries(sdk_archive_install_test PRIVATE proteus-core)
+  add_test(NAME sdk_archive_install COMMAND sdk_archive_install_test)
+endif()
 add_test(NAME portlib_plan_cli
   COMMAND ${CMAKE_COMMAND} -E env
     "PROTEUS_WORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/portlib-plan-workspace"

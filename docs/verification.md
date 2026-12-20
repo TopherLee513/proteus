@@ -3875,6 +3875,12 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - `sdk-plan psp` previously failed because PSPDEV is a release-based aggregate with no single source commit. It now emits the host-specific official release workflow and exact `--url`/`--sha256` requirements; `sdk-catalog-install psp` refuses source mode with guidance and accepts only the reviewed archive path. No release was downloaded or installed.
 - Pinned VitaSDK's `vdpm` bootstrap to signed release v0.1.6 commit `74112e6d2c8d120f4e8fe3dc9e1df88d214537f7`, with `VITASDK_CHANNEL=2026.08`. `sdk-plan vita` now prints the full commit, environment, clone, and bootstrap commands without creating source or SDK files. The `sdk_acquisition_plans` fixture passed; no Vita install or package update was run.
 
+# PSP archive installation guard fixture (2026-12-20)
+
+- Added `sdk_archive_install`, an offline host fixture that places a fake `curl` first on a private test `PATH`, creates a local tar archive, and invokes the real `Workspace::execute("sdk-install")` flow.
+- A deliberately incorrect digest is rejected before the managed SDK destination is created. The correct digest extracts the fixture into the managed destination, and a subsequent install is refused because the destination already exists. `cmake --build /tmp/proteus-manager-debug-check --target sdk_archive_install_test --parallel 2` succeeded; `ctest --test-dir /tmp/proteus-manager-debug-check -R '^sdk_archive_install$' --output-on-failure` passed 1/1.
+- This validates the local HTTPS/archive installer control flow with a substituted downloader; it does not contact GitHub, verify a PSPDEV release digest, validate PSPDEV contents, or compile PSP software.
+
 # Standalone installed toolchain consumer (2026-12-20)
 
 - Installed `proteus-toolchain/InstallToolchain.cmake` into `/tmp/proteus-direct-toolchain-probe/Proteus Toolchain`, a prefix containing spaces. A separate C++ CMake consumer at a spaced project path configured with the installed `<prefix>/Proteus.cmake`, `PROTEUS_PLATFORM=linux`, and a workspace under `/tmp`.

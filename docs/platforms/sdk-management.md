@@ -378,8 +378,14 @@ before compiling a Proteus consumer. Update by selecting a reviewed PSPDEV
 release or pinned source revision into a second prefix; keep the old prefix
 until the compiler and sample link are validated. The inspected workstation has
 no `PSPDEV`, `psp-gcc`, or `psp-config`, so PSP compilation has not been tested.
-The SDK catalog has release/source guidance, but Proteus does not yet automate
-PSPDEV asset selection, release digest verification, or a side-by-side upgrade.
+Proteus can install a manually selected PSPDEV release archive after the user
+supplies its HTTPS URL and SHA-256. The installer downloads with HTTPS-only
+curl settings, checks the digest before extraction, extracts into a temporary
+prefix, and refuses to overwrite an existing SDK. It does not yet resolve
+host-specific GitHub release assets or their digests automatically; select a
+release asset from upstream and verify its published digest before supplying
+the values. PSP package updates through `psp-pacman -Syu` are a separate
+in-place operation within the selected SDK.
 Upstream's [v20261202 release notes](https://github.com/pspdev/pspdev/releases) report a fix for textured
 `SDL_RenderGeometry()` in the PSP renderer; the inspected `v20261203` release
 is a small PSPSDK fix release. This is upstream package evidence only: Proteus
