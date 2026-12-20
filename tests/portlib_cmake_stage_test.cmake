@@ -54,4 +54,32 @@ execute_process(
 if(_duplicate_result EQUAL 0 OR NOT "${_duplicate_out}${_duplicate_err}" MATCHES "already registered")
   message(FATAL_ERROR "port-promote did not reject duplicate ownership: ${_duplicate_out}${_duplicate_err}")
 endif()
+file(WRITE "${_prefix}/manifests/fixture-other-release.port"
+  "\"fixture-other\" \"Release\"\n\"include/portlib_fixture.h\"\n")
+execute_process(
+  COMMAND "${CMAKE_COMMAND}" -E env
+    "PROTEUS_WORKSPACE=${_workspace}"
+    "${PROTEUS_EXE}" port-uninstall linux --name fixture-zlib --config Release
+  RESULT_VARIABLE _shared_result OUTPUT_VARIABLE _shared_out ERROR_VARIABLE _shared_err)
+if(_shared_result EQUAL 0 OR NOT "${_shared_out}${_shared_err}" MATCHES "also recorded as owned")
+  message(FATAL_ERROR "port-uninstall did not reject a shared owned file: ${_shared_out}${_shared_err}")
+endif()
+if(NOT EXISTS "${_prefix}/include/portlib_fixture.h" OR
+   NOT EXISTS "${_prefix}/manifests/fixture-zlib-release.port")
+  message(FATAL_ERROR "failed shared-file uninstall modified the package")
+endif()
+file(REMOVE "${_prefix}/manifests/fixture-other-release.port")
+execute_process(
+  COMMAND "${CMAKE_COMMAND}" -E env
+    "PROTEUS_WORKSPACE=${_workspace}"
+    "${PROTEUS_EXE}" port-uninstall linux --name fixture-zlib --config Release
+  RESULT_VARIABLE _uninstall_result OUTPUT_VARIABLE _uninstall_out ERROR_VARIABLE _uninstall_err)
+if(NOT _uninstall_result EQUAL 0)
+  message(FATAL_ERROR "port-uninstall failed (${_uninstall_result}): ${_uninstall_out}${_uninstall_err}")
+endif()
+if(EXISTS "${_prefix}/lib/libportlib_fixture.a" OR
+   EXISTS "${_prefix}/include/portlib_fixture.h" OR
+   EXISTS "${_prefix}/manifests/fixture-zlib-release.port")
+  message(FATAL_ERROR "port-uninstall left package-owned files or ownership record")
+endif()
 file(REMOVE_RECURSE "${_workspace}")

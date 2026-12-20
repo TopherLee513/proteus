@@ -463,6 +463,9 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
  if(action=="port-promote"){
   return promote_staged_cmake_port(*this,p,j,log);
  }
+ if(action=="port-uninstall"){
+  return uninstall_managed_port(*this,p,j,log);
+ }
  if(action=="port-check"){
   if(j.name.empty()||j.name=="sample")throw std::runtime_error("Select a portlib with --name <id>");
   if(j.port_mode!="preferred"&&j.port_mode!="sdk-package")throw std::runtime_error("port-check only checks sdk-package entries");
