@@ -3109,11 +3109,13 @@ unverified.
   objects compiled, SDL's Windows mutex source stopped on missing
   `GetModuleHandle` and `TEXT`. Test-only reuse of the NXDK SDL 2.0.9 Windows
   thread files, adjusted for SDL 2.32's thread signature, and an adapted old
-  timer backend produced a static archive. A separate Xbox SDL_Init/SDL_Quit
-  consumer did not link: SDL dynamic API `_REAL` symbols were unresolved. No
-  tracked 2.32 patch, successful consumer link, or runtime result exists.
-  Filesystem, input, audio, and video work remains. Details are in
-  `recipes/patches/README.md`.
+  timer backend and passing the actual `-DNXDK` compiler definition
+  consistently produced a static archive and linked an independent
+  SDL_Init/SDL_Quit consumer as PE32. A CMake cache variable alone did not
+  define the preprocessor macro and caused unresolved dynamic API symbols.
+  This probe disables SDL video/audio and selects dummy drivers; no screen,
+  audio, input, geometry, or runtime behavior is verified. No tracked 2.32
+  patch exists. Details are in `recipes/patches/README.md`.
 - SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
   official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
   describes several community ports but does not list Wii, Wii U, or PS3 as

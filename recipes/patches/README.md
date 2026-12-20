@@ -85,15 +85,16 @@ missing `sys/stat.h` and `tlhelp32.h` assumptions; the build then stopped in
 SDL's Windows mutex implementation at missing `GetModuleHandle` and `TEXT`.
 Forcing its critical-section mutex fallback got past that file, but semaphore
 and thread sources use the same unavailable APIs and additionally call Win32
-Unicode helpers that NXDK does not provide. In the latest test-only attempt,
-SDL 2.0.9's NXDK Windows thread files were copied over and adapted for SDL
-2.32's thread entry signature; the old timer source was adapted to provide the
-new `SDL_GetTicks64` backend symbol. These changes produced a static SDL2
-archive. A separate `SDL_Init`/`SDL_Quit` Xbox consumer then failed at link
-with unresolved SDL dynamic API `_REAL` symbols. This is archive compilation,
-not a linked SDL port. Filesystem, input, audio and video platform work also
-remain. No tracked 2.32 patch, successful consumer link, or Xbox runtime is
-claimed; test source and build trees are ignored under `build/port-probes/`.
+Unicode helpers that NXDK does not provide. Test-only reuse of the NXDK SDL
+2.0.9 Windows thread files, an adapted timer source, and the actual compiler
+definition `-DNXDK` produced a static SDL2 archive and linked an independent
+SDL_Init/SDL_Quit consumer as a PE32 executable. The compiler definition is
+needed consistently in the library and consumer to select SDL's static
+dynamic-API mode; a CMake variable alone does not set a preprocessor macro.
+The probe has SDL video/audio disabled and selects dummy drivers, so it proves
+only core compilation and linking. It does not verify Xbox display, audio,
+input, or geometry output. No tracked 2.32 patch or runtime test is claimed;
+test source and build trees are ignored under `build/port-probes/`.
 
 ### NXDK SDL 2.0.9 geometry backport
 
