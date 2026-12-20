@@ -38,6 +38,71 @@
  }
  
  AudioBootStrap PSL1GHTAUDIO_bootstrap = {
+--- a/src/stdlib/SDL_string.c
++++ b/src/stdlib/SDL_string.c
+@@ -63,7 +63,7 @@
+  * and might need to be handled differently depending on whether a
+  * signed or unsigned integer is being parsed.
+  */
+-static size_t SDL_ScanUnsignedLongLongInternal(const char *text, int count, int radix, unsigned long long *valuep, SDL_bool *negativep)
++static size_t SDL_ScanUnsignedLongLongInternal(const char *text, int count, int radix, Uint64 *valuep, SDL_bool *negativep)
+ {
+     const unsigned long long ullong_max = ~0ULL;
+ 
+@@ -145,7 +145,7 @@
+ static size_t SDL_ScanLong(const char *text, int count, int radix, long *valuep)
+ {
+     const unsigned long long_max = (~0UL) >> 1;
+-    unsigned long long value;
++    Uint64 value;
+     SDL_bool negative;
+     size_t len = SDL_ScanUnsignedLongLongInternal(text, count, radix, &value, &negative);
+     if (negative) {
+@@ -167,7 +167,7 @@
+ static size_t SDL_ScanUnsignedLong(const char *text, int count, int radix, unsigned long *valuep)
+ {
+     const unsigned long ulong_max = ~0UL;
+-    unsigned long long value;
++    Uint64 value;
+     SDL_bool negative;
+     size_t len = SDL_ScanUnsignedLongLongInternal(text, count, radix, &value, &negative);
+     if (negative) {
+@@ -190,7 +190,7 @@
+ static size_t SDL_ScanUintPtrT(const char *text, int radix, uintptr_t *valuep)
+ {
+     const uintptr_t uintptr_max = ~(uintptr_t)0;
+-    unsigned long long value;
++    Uint64 value;
+     SDL_bool negative;
+     size_t len = SDL_ScanUnsignedLongLongInternal(text, 0, 16, &value, &negative);
+     if (negative) {
+@@ -213,7 +213,7 @@
+ static size_t SDL_ScanLongLong(const char *text, int count, int radix, Sint64 *valuep)
+ {
+     const unsigned long long llong_max = (~0ULL) >> 1;
+-    unsigned long long value;
++    Uint64 value;
+     SDL_bool negative;
+     size_t len = SDL_ScanUnsignedLongLongInternal(text, count, radix, &value, &negative);
+     if (negative) {
+@@ -927,7 +927,7 @@
+ #if defined(HAVE_STRTOLL)
+     return strtoll(string, endp, base);
+ #else
+-    long long value = 0;
++    Sint64 value = 0;
+     size_t len = SDL_ScanLongLong(string, 0, base, &value);
+     if (endp) {
+         *endp = (char *)string + len;
+@@ -941,7 +941,7 @@
+ #if defined(HAVE_STRTOULL)
+     return strtoull(string, endp, base);
+ #else
+-    unsigned long long value = 0;
++    Uint64 value = 0;
+     size_t len = SDL_ScanUnsignedLongLong(string, 0, base, &value);
+     if (endp) {
+         *endp = (char *)string + len;
 --- a/src/video/psl1ght/SDL_PSL1GHTvideo.c
 +++ b/src/video/psl1ght/SDL_PSL1GHTvideo.c
 @@ -213,10 +213,10 @@

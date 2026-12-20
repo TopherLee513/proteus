@@ -3708,8 +3708,11 @@ checks the API path without claiming physical vibration behavior.
   installed PS3DEV PPU GCC 7.2.0 using
   `cmake --build build/port-probes/sdl2-2.32.10/ps3-next-build --clean-first
   --target SDL2-static --parallel 1`. All 100% of the static archive built.
-  The build emits existing warnings in SDL's signed joystick loop, PPU
-  integer typedef conversions, PSL1GHT C90 declaration ordering and vendor
+  The initial clean build exposed integer pointer-type warnings in SDL's
+  string scanner; a tracked patch follow-up now makes those helper pointer
+  types use SDL's `Sint64`/`Uint64` aliases consistently, and the affected
+  object rebuilt without those warnings. The build still emits warnings in
+  SDL's signed joystick loop, PSL1GHT C90 declaration ordering, and vendor
   pthread macros; it is not warning-clean.
 - Rebuilt `SDL2main`, installed the refreshed archives into the workspace
   `ps3-next-install` prefix, and clean-rebuilt the independent Proteus
@@ -3732,7 +3735,8 @@ checks the API path without claiming physical vibration behavior.
   warnings. Neither Xbox executable was run.
 - Added `recipes/patches/sdl2-2.32.10-psl1ght-abi.patch` after the main PS3
   port patch. It aligns the PSL1GHT `OpenDevice`, audio bootstrap return type,
-  and video `create` callback with SDL 2.32's internal ABI. The ordered patch
+  and video `create` callback with SDL 2.32's internal ABI, and corrects
+  integer parser pointer types for the PPU's `long`-based 64-bit typedefs. The ordered patch
   sequence applied cleanly to pristine SDL 2.32.10; refreshed driver objects
   compiled, and the prior incompatible callback-pointer warnings disappeared.
   The PS3 SDK's runtime audio and framebuffer behavior remain unverified.
