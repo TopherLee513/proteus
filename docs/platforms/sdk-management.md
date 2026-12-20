@@ -354,6 +354,19 @@ Upstream's `v20261202` notes report a fix for textured
 is a small PSPSDK fix release. This is upstream package evidence only: Proteus
 has not built or run PSP SDL2.
 
+PSPDEV's package repository is also a practical first dependency source for a
+PSP vertical slice. Its current catalog includes SDL2 and companion SDL2
+image, mixer, net, and ttf packages; the package index checked on 2026-12-20
+lists SDL2 2.32.10-3. Prefer those SDK-managed packages before maintaining a
+Proteus SDL fork. The package build files live in `pspdev/psp-packages` and
+are installed with `psp-pacman`; they use PSPDEV's package build format, so
+they are currently catalogued as SDK-native packages rather than recipes that
+Proteus can rebuild/stage itself. First validation should be an independent
+consumer link for SDL2 geometry, followed by image/audio/font consumers and a
+PPSSPP or hardware run. Availability in the upstream catalog is not Proteus
+build evidence. The upstream package index and update procedure are documented
+in the [PSP packages repository](https://github.com/pspdev/psp-packages).
+
 The SDK Manager's **Update selected SDK** action now invokes the selected
 `bin/psp-pacman -Syu --noconfirm` with `PSPDEV` set to that SDK root. This
 updates PSPDEV packages in the existing install; it does not replace the

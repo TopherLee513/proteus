@@ -48,6 +48,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Reject project/export requirements unsupported by the selected target with named missing format, codec, renderer, or shader features; never silently strip content.
 - [ ] Build zlib on Linux and Wii U; link separate consumer; repeat on PS3 when SDK available.
 - [ ] Add SDL2 (2.x), raylib and Dear ImGui recipes; inspect existing community ports before patching.
+- [ ] Add a PSPDEV package adapter or explicit SDK-native package adoption path for `psp-makepkg`; validate upstream SDL2 2.32.10-3 and image/mixer/net/ttf packages with independent consumers before marking PSP capabilities available.
 - [x] Extend the portlib catalog/parser/UI with SHA256 and safe repository-relative patch-series metadata; record the experimental SDL2 2.32.10 OGC recipe for Wii/GameCube. The linked C consumers and parser traversal-rejection check pass; recipe execution/staging remains open.
 - [x] Add a pinned Android SDL2 2.32.0 source profile and compile/install the static arm64 library into a workspace overlay; the Engine and an independent C consumer link. APK packaging and device execution remain open.
 - [x] Build pinned SDL2_image 2.8.4 with the stb PNG/JPEG backend for Android arm64 and link an independent installed Engine image consumer; decoding on device remains unverified.
@@ -239,6 +240,8 @@ runtime support.
 - [x] Provide LLD 18.1.3 from an isolated host package extraction; build NXDK's missing C++ runtime in a workspace SDK overlay; link Proteus-dispatched C and C++ Xbox executable probes. No global SDK/tool install was changed and no binary was run.
 - [x] Let the Workbench discover host LLD on PATH or under Android NDK environment roots and pass it to nested CMake configure/build processes. A fixture verifies the process environment, and `sdk-verify` passes C/C++ compile/link with the workspace NXDK overlay.
 - [ ] Complete the NXDK C++ runtime overlay workflow in SDK Manager and link an SDL-backed Engine application before listing Xbox as a supported Editor target.
+- [ ] Build and link a native Xbox 360 sample with the maintained `xenosworks/xsdk` profile, record XEX packaging evidence, and decide whether to adapt its SDL3 port or port Proteus's SDL2 API; do not count ReXGlue as native Xbox 360 support.
+- [ ] Reconcile LibXenon and XSDK capabilities separately, including rendering, storage, network, audio, controller input, deployment, and required console boot state.
 
 ## M16 — Sample assets and default SDL2 project
 - [x] Add original Proteus mascot/logo assets, an embedded GUI pixel icon, PCM WAV music, licensed font data, JSON and glTF fixtures, and a descriptive sample scene.
