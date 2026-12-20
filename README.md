@@ -17,12 +17,12 @@ cmake --preset host-cli
 cmake --build --preset host-cli
 ctest --test-dir build/proteus-cli --output-on-failure
 ./build/proteus-cli/manager/cli/proteus sdk-list linux
-./build/proteus-cli/manager/cli/proteus tool-list wiiu
+./build/proteus-cli/manager/cli/proteus tool-list wiiu --json
 ```
 
 `tool-list` reads the host/auxiliary tool catalog without downloading or
 running any entry. It keeps host tools such as CafeGLSL and ReXGlue separate
-from target SDK profiles.
+from target SDK profiles; use `--json` for structured output.
 
 Build the desktop UI with `cmake --preset host-gui` and `cmake --build --preset host-gui`, then launch `./build/proteus-gui/manager/gui/proteus-gui`. The default renderer is SDLRenderer2, with a software fallback. Use the `host-gui-opengl` configure and build presets for OpenGL3.
 

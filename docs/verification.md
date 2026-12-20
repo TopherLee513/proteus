@@ -1008,8 +1008,10 @@ though it lacked the new tool manifest; the resource-directory check now
 requires both SDK and host-tool manifests before preferring an installed copy.
 The native CLI rebuilt, `tool-list wiiu` showed the pinned CafeGLSL release,
 and `tool_catalog` plus `portlib_repos` passed. The complete host CLI CTest run
-then passed 19/19 top-level tests, including the nested Engine test suite. No
-tool was downloaded or executed.
+then passed 19/19 top-level tests, including the nested Engine test suite. A
+follow-up CLI JSON mode was parsed with Python's JSON parser, and the
+`tool_catalog_cli_json` CTest smoke check passed. No tool was downloaded or
+executed.
 
 ## Wii U GX2 indexed triangle adapter (2026-12-14)
 

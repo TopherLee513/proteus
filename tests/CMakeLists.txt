@@ -8,6 +8,12 @@ target_link_libraries(tool_catalog_test PRIVATE proteus-core)
 add_test(NAME tool_catalog COMMAND tool_catalog_test)
 set_tests_properties(tool_catalog PROPERTIES
   ENVIRONMENT "PROTEUS_TOOL_MANIFEST=${CMAKE_SOURCE_DIR}/recipes/tool_manifest.json")
+if(TARGET proteus)
+  add_test(NAME tool_catalog_cli_json
+    COMMAND $<TARGET_FILE:proteus> tool-list wiiu --json)
+  set_tests_properties(tool_catalog_cli_json PROPERTIES
+    ENVIRONMENT "PROTEUS_TOOL_MANIFEST=${CMAKE_SOURCE_DIR}/recipes/tool_manifest.json")
+endif()
 add_executable(sysroot_test sysroot_test.cpp)
 target_link_libraries(sysroot_test PRIVATE proteus-core)
 add_test(NAME sysroot COMMAND sysroot_test)

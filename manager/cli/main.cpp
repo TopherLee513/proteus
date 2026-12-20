@@ -1,8 +1,11 @@
 #include "host.hpp"
 #include "project.hpp"
 
+#include <json/json.h>
+
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 
 using namespace proteus::host;
 
@@ -24,7 +27,7 @@ void usage(std::ostream& output) {
         "Native development dependencies: engine-deps-plan linux, then engine-deps-install linux.\n"
         "Exports: export-homebrew, export-ps3-pkg, export-desktop, and export-android-apk.\n"
         "Android APK export currently builds the bundled sample template.\n"
-        "Read-only catalogs: proteus tool-list [PLATFORM].\n";
+        "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n";
 }
 
 int initialize(int argc, char** argv) {
@@ -59,17 +62,47 @@ int main(int argc, char** argv) {
         }
         if (std::string(argv[1]) == "--init") return initialize(argc, argv);
         if (std::string(argv[1]) == "tool-list") {
-            if (argc > 3) throw std::runtime_error("Usage: proteus tool-list [PLATFORM]");
-            const std::string platform = argc == 3 ? argv[2] : std::string{};
+            bool json_output = false;
+            std::string platform;
+            for (int index = 2; index < argc; ++index) {
+                const std::string argument = argv[index];
+                if (argument == "--json") json_output = true;
+                else if (!argument.empty() && argument.front() == '-') {
+                    throw std::runtime_error("Usage: proteus tool-list [PLATFORM] [--json]");
+                } else if (platform.empty()) platform = argument;
+                else throw std::runtime_error("Usage: proteus tool-list [PLATFORM] [--json]");
+            }
+            Json::Value result(Json::objectValue);
+            result["schema_version"] = 1;
+            result["tools"] = Json::Value(Json::arrayValue);
             for (const auto& tool : load_tool_catalog(tool_manifest_path())) {
                 if (!platform.empty() && tool.platform != platform) continue;
-                std::cout << tool.id << " | " << tool.name << " | " << tool.role << " | "
-                          << tool.platform << " | " << (tool.version.empty() ? "unversioned" : tool.version)
-                          << " | " << tool.status;
-                if (tool.pre_release) std::cout << " | pre-release";
-                if (!tool.sha256.empty()) std::cout << " | sha256:" << tool.sha256;
-                std::cout << "\n  " << tool.url << "\n";
+                if (json_output) {
+                    Json::Value entry(Json::objectValue);
+                    entry["id"] = tool.id;
+                    entry["name"] = tool.name;
+                    entry["role"] = tool.role;
+                    entry["platform"] = tool.platform;
+                    entry["version"] = tool.version;
+                    entry["host"] = tool.host;
+                    entry["url"] = tool.url;
+                    entry["sha256"] = tool.sha256;
+                    entry["status"] = tool.status;
+                    entry["install_method"] = tool.install_method;
+                    entry["pre_release"] = tool.pre_release;
+                    entry["not_a_target_sdk"] = tool.not_a_target_sdk;
+                    entry["notes"] = tool.notes;
+                    result["tools"].append(std::move(entry));
+                } else {
+                    std::cout << tool.id << " | " << tool.name << " | " << tool.role << " | "
+                              << tool.platform << " | " << (tool.version.empty() ? "unversioned" : tool.version)
+                              << " | " << tool.status;
+                    if (tool.pre_release) std::cout << " | pre-release";
+                    if (!tool.sha256.empty()) std::cout << " | sha256:" << tool.sha256;
+                    std::cout << "\n  " << tool.url << "\n";
+                }
             }
+            if (json_output) std::cout << result.toStyledString();
             return 0;
         }
         if (argc < 3) {
