@@ -14,10 +14,10 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 ## M1 — Unified toolchain and platform sysroots
 - [x] Define `proteus-toolchain/platform-registry.json` schema version 1 for platform IDs, wrapper mappings, and aliases. The dispatcher and both standalone/Workbench toolchain installers consume the registry.
 - [x] Implement the Proteus.cmake dispatcher before `project()`; require explicit `PROTEUS_PLATFORM`, canonicalize `psvita` through the registry, and reject unknown IDs. Negative configure checks cover missing and unknown targets.
-- [ ] Implement override precedence, SDK discovery and diagnostics; support custom SDK toolchain paths.
-- [ ] Add GameCube.cmake, Wii.cmake, WiiU.cmake, PS3.cmake, PS4.cmake, PSP.cmake, Vita.cmake, Android.cmake, Linux.cmake, Windows.cmake wrappers; unavailable adapters fail clearly.
-- [ ] Discover SDK-supplied files (including powerpc*.cmake) and include exactly one verified toolchain; preserve SDK compiler, ABI and linker settings.
-- [ ] Implement Linux native reference, then Wii U and PS3 SDK adapters and smoke builds as SDKs become available.
+- [x] Implement explicit SDK root/toolchain overrides ahead of environment discovery, environment aliases and candidate-file discovery, with actionable unavailable-toolchain diagnostics. Synthetic dispatch fixtures and the PS3 C++ compiler override test pass; standalone Vita selection and alias link as ARM EABI5 ELF.
+- [x] Add platform wrapper entry points for GameCube, Wii, Wii U, PS3, PS4, PSP, Vita, Android, Linux, Windows, original Xbox, Xbox 360 LibXenon/XSDK, Switch, 3DS, PS2, and Dreamcast. Missing SDKs fail during configuration; profiles without local SDKs remain unverified.
+- [x] Discover SDK-supplied toolchain candidates, including PS3 PPU/PowerPC compiler paths, and include one selected vendor toolchain by absolute path. Tests cover explicit paths with spaces, compiler override, nested inclusion, and failure when the vendor file is missing; actual Wii U, PS3, and Vita profiles preserve vendor compiler selection. No target executable is run by these checks.
+- [x] Implement the native Linux reference and Wii U/PS3 SDK adapters. Independent consumers and Engine targets compile/link for Linux, Wii U, and PS3 as recorded in `docs/platforms/status.md` and `docs/verification.md`; target hardware behavior remains separate.
 - [ ] Create workspace/sysroots/<platform>/<abi>/<toolchain-id>/<profile>/usr/{include,lib,share}; separate host tools prefix.
 - [ ] Preserve SDK compiler sysroot; add managed overlay to target package search roots; isolate pkg-config and host tools.
 - [x] Propagate dispatcher variables through try_compile; test repeated inclusion, paths with spaces and missing SDKs.
