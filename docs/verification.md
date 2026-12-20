@@ -3143,16 +3143,20 @@ unverified.
   Xbox 360 `xsdk` with SDL 3.4.10; this is upstream information, not a Proteus
   build result, and does not replace the SDL2 API. Keep the SDL2 platform
   profiles separately versioned and verified.
+- Xbox 360 XSDK dispatcher: added `tests/xbox360_xsdk_toolchain_test.cmake`.
+  `cmake --preset host-cli` followed by
+  `ctest --test-dir build/proteus-cli -R '^xbox360_xsdk_environment_dispatch$' --output-on-failure`
+  passes. A fixture checks that `XSDK_ROOT` selects the source checkout,
+  `XSDK_TOOLCHAIN` selects the separate compiler prefix, and the vendor
+  `cmake/xsdk.cmake` receives both environment variables. This only verifies
+  Proteus dispatcher wiring; no XSDK compiler or Xbox 360 artifact was built.
 - SFML is not a suitable common console layer for Proteus: its official
   [support FAQ](https://www.sfml-dev.org/faq/general/) lists desktop and
   Android/iOS targets, and its [build requirements](https://www.sfml-dev.org/faq/build-use/)
   bring a separate C++ multimedia stack. No console build was attempted.
 - Next checks: add safe staged recipe execution for the OGC patch; validate
-  runtime on real Wii/GameCube hardware; forward-port the PSL1GHT
-  renderer before claiming PS3 2.0.18+; add joystick/controller sources to the
-  runtime on real Wii/GameCube hardware; forward-port the PSL1GHT
-  renderer before claiming PS3 2.0.18+; run the NXDK input consumer on an Xbox
-  with controllers to validate XID polling and rumble; and independently assess
-  the SDL2x360 WIP sources against XSDK and LibXenon. SDL3 is an optional
-  upstream Xbox 360 candidate, not a Proteus dependency. SFML remains
-  exploratory.
+  runtime on real Wii/GameCube hardware; forward-port the PSL1GHT renderer
+  before claiming PS3 SDL 2.32; run the NXDK input consumer on an Xbox with
+  controllers to validate XID polling and rumble; and assess the SDL2x360 WIP
+  sources against XSDK and LibXenon. SDL3 is an optional upstream Xbox 360
+  candidate, not a Proteus dependency. SFML remains exploratory.

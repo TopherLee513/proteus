@@ -38,6 +38,11 @@ add_test(NAME xbox_nxdk_compiler_override
     "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/xbox-nxdk-fixture"
     "-DPROTEUS_TOOLCHAIN=${PROJECT_SOURCE_DIR}/cmake/toolchains/Proteus.cmake"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/xbox_toolchain_test.cmake")
+add_test(NAME xbox360_xsdk_environment_dispatch
+  COMMAND ${CMAKE_COMMAND}
+    "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/xbox360-xsdk-fixture"
+    "-DPROTEUS_TOOLCHAIN=${PROJECT_SOURCE_DIR}/cmake/toolchains/Proteus.cmake"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/xbox360_xsdk_toolchain_test.cmake")
 add_test(NAME toolchain_paths_and_idempotence
   COMMAND ${CMAKE_COMMAND}
     "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/toolchain-paths-fixture"
