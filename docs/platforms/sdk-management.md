@@ -188,6 +188,12 @@ Manager currently catalogs but does not bootstrap the compiler, pin its
 downloaded source components, or validate XEX output. Microsoft XDK binaries
 and leaked SDK sources are not part of Proteus acquisition or support.
 
+The `xbox360-xsdk` Engine hello example now calls upstream
+`xsdk_add_xex()` after linking and assigns a Proteus title ID/name. This uses
+XSDK's own ELF-to-XEX packaging path; it does not add the function to the
+LibXenon profile. Since this workstation has no XSDK checkout or compiler,
+Proteus has not configured, linked, or packaged this example with XSDK yet.
+
 For LibXenon, the documented build sequence is `build-xenon-toolchain toolchain`,
 then `libxenon`, and optionally `libs`. Pass the same user-owned `PREFIX` each
 time and point `DEVKITXENON` at it. Commit `6be28d945d6a26919ec451db62c2b23bda0cd6a4`

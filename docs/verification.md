@@ -3338,3 +3338,15 @@ unverified.
   Engine application. The build has no SDL2_image, SDL2_mixer, SDL2_ttf,
   SDL2_net, or JSON target package; Xbox execution, display output, controller
   input, audio, and packaging are not verified.
+
+## Xbox 360 XSDK packaging hook and native example regression (2026-12-20)
+
+- Added an XSDK-profile-only call to upstream `xsdk_add_xex()` in the Engine
+  hello example, with title metadata. LibXenon builds do not enter this branch.
+- Configured and built the same example natively on Linux; the normal sample
+  still links. This checks the unchanged host path only. The XSDK branch,
+  vendor link rule, XEX packaging, and console launch await an XSDK checkout,
+  compiler, and RGH/JTAG runtime.
+- The existing `build/engine/linux` directory could not regenerate during a
+  separate renderer check because its cached Box2D source directory is absent;
+  a fresh isolated native example build succeeded.

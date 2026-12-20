@@ -245,6 +245,7 @@ runtime support.
 - [ ] Complete the NXDK C++ runtime overlay workflow in SDK Manager and link an SDL-backed Engine application before listing Xbox as a supported Editor target.
 - [x] Integrate the experimental SDL2 2.32.10 NXDK port into a Proteus Engine cross build: the SDL2 portlib consumer links as PE32 and `proteus-gfx-sdl2` plus `proteus-ui-sdl2` compile as NXDK static libraries. The imported target supplies SDL's no-SAL compatibility define, and the SDL geometry renderer now compiles with NXDK's exceptions-disabled C++ mode. This is not a linked Engine application or console execution; companion media libraries and target display/input/audio validation remain open.
 - [ ] Build and link a native Xbox 360 sample with the maintained `xenosworks/xsdk` profile, record XEX packaging evidence, and decide whether to adapt its SDL3 port or port Proteus's SDL2 API; do not count ReXGlue as native Xbox 360 support.
+- [x] Wire the Engine hello example to XSDK's upstream `xsdk_add_xex()` helper with a Proteus title ID/name. This is unbuilt integration because no XSDK compiler is installed; keep the sample compile/link/XEX validation gate open.
 - [ ] Reconcile LibXenon and XSDK capabilities separately, including rendering, storage, network, audio, controller input, deployment, and required console boot state.
 
 ## M16 — Sample assets and default SDL2 project
