@@ -6,15 +6,12 @@
   "method": "reviewed-source",
   "steps": [
     {
-      "argv": [
-        "./bootstrap-vitasdk.sh",
-        "--install-dir",
-        "${sdk}"
-      ]
+      "argv": ["./bootstrap-vitasdk.sh"]
     }
   ],
   "environment": {
     "VITASDK": "${sdk}",
+    "VITASDK_CHANNEL": "2026.08",
     "PATH": "${sdk}/bin:${PATH}"
   },
   "source_is_sdk": false

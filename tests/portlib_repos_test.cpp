@@ -4,6 +4,7 @@
 #include <iostream>
 #include <string>
 #include <system_error>
+static int fail(int line) { std::cerr << "portlib manifest assertion failed at line " << line << "\n"; return 1; }
 int main() {
     using namespace proteus::host;
     auto repos = load_portlib_repos(portlib_manifest_path());
@@ -17,13 +18,15 @@ int main() {
     }
     if (!sdl || !zlib) {
         std::cerr << "missing manifest entries\n";
-        return 1;
+        return fail(__LINE__);
     }
-    if (sdl->upstream.revision != "release-2.32.0") return 1;
+    if (sdl->upstream.revision != "release-2.32.0") return fail(__LINE__);
     bool ogc_gamecube = false;
     bool ogc_wii = false;
     bool ps3_patch = false;
+    bool ps3_geometry = false;
     bool xbox_patch = false;
+    bool vita_patch = false;
     bool wiiu = false;
     for (const auto& port : sdl->ports) {
         if (port.platform == "wiiu" && port.source.url.find("devkitPro/SDL.git") != std::string::npos && port.source.revision == "wiiu-sdl2-2.32") wiiu = true;
@@ -33,7 +36,7 @@ int main() {
                 port.source.sha256 != "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165" ||
                 port.source.patches.size() != 1 ||
                 port.source.patches.front() != "recipes/patches/sdl2-2.32.10-ogc.patch" ||
-                port.source.compatibility.empty()) return 1;
+                port.source.compatibility.empty()) return fail(__LINE__);
             if (port.platform == "gamecube") ogc_gamecube = true;
             else ogc_wii = true;
         }
@@ -41,55 +44,71 @@ int main() {
             if (port.source.revision != "efbc3a495099647939c1f939331d528c6687d918" ||
                 port.source.patches.size() != 1 ||
                 port.source.patches.front() != "recipes/patches/sdl2-2.0.13-psl1ght-rsxinit.patch" ||
-                port.source.compatibility.find("SDL_RenderGeometry") == std::string::npos) return 1;
+                port.source.compatibility.find("2.0.13") == std::string::npos) return fail(__LINE__);
             ps3_patch = true;
+        }
+        if (port.platform == "ps3" && port.source.package == "proteus-sdl2-2.0.18-psl1ght-experimental") {
+            if (port.source.revision != "2.0.18" ||
+                port.source.patches.size() != 1 ||
+                port.source.patches.front() != "recipes/patches/sdl2-2.0.18-psl1ght.patch" ||
+                port.source.compatibility.find("SDL_RenderGeometry") == std::string::npos) return fail(__LINE__);
+            ps3_geometry = true;
         }
         if (port.platform == "xbox" && port.source.package == "proteus-sdl2-nxdk-2.0.9") {
             if (port.source.revision != "ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8" ||
-                port.source.patches.size() != 1 ||
+                port.source.patches.size() != 2 ||
                 port.source.patches.front() != "recipes/patches/nxdk-sdl2-workspace-output.patch" ||
-                port.source.compatibility.find("SDL_RenderGeometry") == std::string::npos) return 1;
+                port.source.patches.back() != "recipes/patches/nxdk-sdl2-geometry-backport.patch" ||
+                port.source.compatibility.find("geometry") == std::string::npos) return fail(__LINE__);
             xbox_patch = true;
         }
+        if (port.platform == "vita" && port.source.package == "proteus-sdl2-2.32.10-vita") {
+            if (port.source.revision != "2.32.10" ||
+                port.source.sha256 != "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165" ||
+                port.source.patches.size() != 1 ||
+                port.source.patches.front() != "recipes/patches/sdl2-2.32.10-vita-hid-report.patch" ||
+                port.source.compatibility.find("SceHidMouseReport") == std::string::npos) return fail(__LINE__);
+            vita_patch = true;
+        }
     }
-    if (!wiiu || !ogc_gamecube || !ogc_wii || !ps3_patch || !xbox_patch) {
+    if (!wiiu || !ogc_gamecube || !ogc_wii || !ps3_patch || !ps3_geometry || !xbox_patch || !vita_patch) {
         std::cerr << "SDL2 platform recipe missing\n";
-        return 1;
+        return fail(__LINE__);
     }
     bool ppc = false;
     for (const auto& port : zlib->ports) {
         if (port.platform == "wiiu" && port.source.package == "ppc-zlib" && port.source.path == "ppc/zlib") ppc = true;
     }
-    if (!ppc) return 1;
+    if (!ppc) return fail(__LINE__);
     const PortlibRepo* jsoncpp = nullptr;
     const PortlibRepo* nlohmann = nullptr;
     for (const auto& repo : repos) {
         if (repo.id == "jsoncpp") jsoncpp = &repo;
         if (repo.id == "nlohmann-json") nlohmann = &repo;
     }
-    if (!jsoncpp || jsoncpp->upstream.revision != "1.9.6") return 1;
+    if (!jsoncpp || jsoncpp->upstream.revision != "1.9.6") return fail(__LINE__);
     bool wiiu_json = false;
     for (const auto& port : jsoncpp->ports) {
         if (port.platform == "wiiu" && port.source.package == "ppc-jsoncpp" && port.source.path == "ppc/json-cpp") wiiu_json = true;
     }
-    if (!wiiu_json) return 1;
-    if (!nlohmann || nlohmann->upstream.revision != "v3.11.3") return 1;
+    if (!wiiu_json) return fail(__LINE__);
+    if (!nlohmann || nlohmann->upstream.revision != "v3.11.3") return fail(__LINE__);
 
     if (!entt || entt->license != "MIT" ||
         entt->upstream.revision != "4a2d1a8541228a90e02a873dba6a980506c42c03" ||
-        entt->ports.size() != 3) return 1;
+        entt->ports.size() != 3) return fail(__LINE__);
     bool entt_linux = false;
     bool entt_wiiu = false;
     bool entt_ps3 = false;
     for (const auto& port : entt->ports) {
         if (port.source.revision != entt->upstream.revision ||
-            port.source.package != "proteus-entt-3.14.0") return 1;
+            port.source.package != "proteus-entt-3.14.0") return fail(__LINE__);
         if (port.platform == "linux") entt_linux = true;
         else if (port.platform == "wiiu") entt_wiiu = true;
         else if (port.platform == "ps3") entt_ps3 = true;
-        else return 1;
+        else return fail(__LINE__);
     }
-    if (!entt_linux || !entt_wiiu || !entt_ps3) return 1;
+    if (!entt_linux || !entt_wiiu || !entt_ps3) return fail(__LINE__);
 
     const auto invalid_manifest = fs::temp_directory_path() /
         ("proteus-invalid-portlib-" + std::to_string(
@@ -97,7 +116,7 @@ int main() {
     {
         std::ofstream output(invalid_manifest);
         output << R"({"version":1,"libraries":[{"id":"bad","name":"bad","upstream":{"url":"https://example.invalid/source.git"},"ports":[{"platform":"linux","url":"https://example.invalid/port.git","patches":["../outside.patch"]}]}]})";
-        if (!output) return 1;
+        if (!output) return fail(__LINE__);
     }
     bool rejected_path_escape = false;
     try {
@@ -109,7 +128,7 @@ int main() {
     fs::remove(invalid_manifest, remove_error);
     if (!rejected_path_escape || remove_error) {
         std::cerr << "unsafe repository patch path was not rejected or test file cleanup failed\n";
-        return 1;
+        return fail(__LINE__);
     }
     return 0;
 }

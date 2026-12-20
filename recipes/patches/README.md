@@ -155,3 +155,18 @@ Sources:
 - [SDL2 2.32.10 release](https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10)
 - [devkitPro Wii SDL2 package recipe](https://github.com/devkitPro/pacman-packages/blob/master/wii/SDL2/PKGBUILD)
 - [devkitPro pacman package repository](https://github.com/devkitPro/pacman-packages)
+
+## SDL2 2.32.10: Vita HID report compatibility
+
+`sdl2-2.32.10-vita-hid-report.patch` removes the Vita mouse-wheel read from
+`SDL_vitamouse.c`. The current inspected VitaSDK `SceHidMouseReport` declares
+buttons, relative X/Y, and reserved bytes; it has no `tilt` or `wheel` members.
+Patch SHA256: `0f909cfedadc4317d73fa8a76a434f377b0a9ad5d5baf2ff839d70e5cbb95dc8`.
+Mouse button and relative motion handling stay enabled. The Vita 2.32.10
+cross-build, static archive build, staged install, and independent C++ geometry
+consumer link passed. The consumer was not packaged or executed. Do not infer
+hardware mouse-wheel support from this patch.
+
+The recipe pins the same official SDL2 2.32.10 source archive and checksum as
+the Wii/GameCube port. This compatibility change is a patch on upstream SDL,
+not a separate maintained fork.

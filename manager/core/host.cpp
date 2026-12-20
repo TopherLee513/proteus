@@ -65,7 +65,7 @@ Profile Workspace::discover(Profile p)const{
  else if(p.platform=="android"){for(const char* key:{"ANDROID_NDK_ROOT","ANDROID_NDK_HOME","ANDROID_NDK","NDK_ROOT","NDK_HOME"})envroot(key);candidates={"build/cmake/android.toolchain.cmake"};}
  else if(p.platform=="xbox"){envroot("NXDK_DIR");envroot("NXDK");envroot("NXDK_ROOT");candidates={"share/toolchain-nxdk.cmake","cmake/toolchain-nxdk.cmake"};}
  else if(p.platform=="xbox360-libxenon"){envroot("DEVKITXENON");envroot("DEVKITXENON_ROOT");envroot("XENON_ROOT");add("/opt/xenon");for(auto r:roots)if(fs::is_regular_file(r/"bin/xenon-gcc")||fs::is_regular_file(r/"usr/bin/xenon-gcc")){if(p.sdk.empty())p.sdk=r.string();break;}}
- else if(p.platform=="xbox360-xsdk"){envroot("XSDK_ROOT");add("/opt/xsdk");candidates={"cmake/xsdk.cmake"};}
+ else if(p.platform=="xbox360-xsdk"){envroot("XSDK_ROOT");envroot("XSDK_TOOLCHAIN");add("/opt/xsdk");add("/opt/xsdk-gcc");candidates={"cmake/xsdk.cmake"};c_compiler_candidates={"bin/powerpc-xsdk-elf-gcc"};cxx_compiler_candidates={"bin/powerpc-xsdk-elf-g++"};}
  else if(p.platform=="ps2"){envroot("PS2DEV");envroot("PS2SDK");candidates={"ps2sdk/ps2dev.cmake","share/ps2dev.cmake"};}
  else if(p.platform=="dreamcast"){envroot("KOS_BASE");candidates={"utils/cmake/dreamcast.toolchain.cmake"};}
  else if(p.platform=="windows"){envroot("PROTEUS_WINDOWS_SDK");candidates={"toolchain.cmake"};}
@@ -97,7 +97,12 @@ Profile Workspace::discover(Profile p)const{
  } else if(p.platform=="xbox360-libxenon"){
   auto root=env_path_any({"DEVKITXENON","DEVKITXENON_ROOT","XENON_ROOT"});if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/xenon-gcc",root/"usr/bin/xenon-gcc"});p.cxx_compiler=find_exec({root/"bin/xenon-g++",root/"usr/bin/xenon-g++"});
  } else if(p.platform=="xbox360-xsdk"){
-  auto root=env_path("XSDK_ROOT");if(root.empty())root=sdk;p.c_compiler=find_exec({root/"bin/xenon-gcc"});p.cxx_compiler=find_exec({root/"bin/xenon-g++"});
+  auto toolchain_root=env_path("XSDK_TOOLCHAIN");
+  if(toolchain_root.empty())toolchain_root=fs::path(std::getenv("HOME")?std::getenv("HOME"):"")/"xsdk-gcc";
+  if(!fs::is_directory(toolchain_root))toolchain_root=env_path("XSDK_ROOT");
+  if(toolchain_root.empty())toolchain_root=sdk;
+  p.c_compiler=find_exec({toolchain_root/"bin/powerpc-xsdk-elf-gcc"});
+  p.cxx_compiler=find_exec({toolchain_root/"bin/powerpc-xsdk-elf-g++"});
  } else if(p.platform=="android"){
   auto root=expand_path(p.sdk);if(root.empty())root=env_path_any({"ANDROID_NDK_ROOT","ANDROID_NDK_HOME","ANDROID_NDK","NDK_ROOT","NDK_HOME"});
   p.c_compiler=(p.toolchain_valid?"NDK CMake toolchain selects compiler":"");p.cxx_compiler=p.c_compiler;

@@ -1,2 +1,5 @@
+if(NOT XSDK_TOOLCHAIN AND DEFINED ENV{XSDK_TOOLCHAIN} AND IS_DIRECTORY "$ENV{XSDK_TOOLCHAIN}")
+  set(XSDK_TOOLCHAIN "$ENV{XSDK_TOOLCHAIN}" CACHE PATH "XSDK compiler toolchain prefix")
+endif()
 proteus_sdk("XSDK_ROOT" "cmake/xsdk.cmake")
-set(_default_abi powerpc64-xsdk)
+set(_default_abi powerpc-xsdk)

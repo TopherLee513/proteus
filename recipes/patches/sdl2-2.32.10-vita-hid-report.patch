@@ -1,0 +1,13 @@
+--- a/src/video/vita/SDL_vitamouse.c
++++ b/src/video/vita/SDL_vitamouse.c
+@@ -91,10 +91,6 @@ void VITA_PollMouse(void)
+                 if (m_reports[i].rel_x || m_reports[i].rel_y) {
+                     SDL_SendMouseMotion(Vita_Window, 0, 1, m_reports[i].rel_x, m_reports[i].rel_y);
+                 }
+-
+-                if (m_reports[i].tilt != 0 || m_reports[i].wheel != 0) {
+-                    SDL_SendMouseWheel(Vita_Window, 0, m_reports[i].tilt, m_reports[i].wheel, SDL_MOUSEWHEEL_NORMAL);
+-                }
+             }
+         }
+     }

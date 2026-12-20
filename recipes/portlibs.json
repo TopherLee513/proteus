@@ -228,7 +228,7 @@
       "id": "sdl2",
       "name": "SDL2",
       "license": "Zlib",
-      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. Experimental OGC patches update Wii/GameCube to SDL2 2.32.10 with compile/link evidence. A PS3 SDL 2.0.18 PSL1GHT patch implements a software-triangle geometry queue and compiles/links flat and textured consumers; target output remains untested. NXDK SDL 2.0.9 now has a workspace geometry backport with PE32 consumer link evidence; target output remains untested. The upstream NXDK SDL 2.0.18 trial did not build. The Portlibs Manager cannot yet execute staged source recipes, and SDK packages remain unchanged.",
+      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. Experimental OGC patches update Wii/GameCube to SDL2 2.32.10 with compile/link evidence; a VitaSDK HID compatibility patch builds SDL2 2.32.10 and links an independent C++ geometry consumer as ARM EABI5 ELF. A PS3 SDL 2.0.18 PSL1GHT patch implements a software-triangle geometry queue and compiles/links flat and textured consumers; target output remains untested. NXDK SDL 2.0.9 now has a workspace geometry backport with PE32 consumer link evidence; target output remains untested. The upstream NXDK SDL 2.0.18 trial did not build, and SDL2 2.32.10 NXDK configuration currently stops at a missing LLD executable. The Portlibs Manager cannot yet execute staged source recipes, and SDK packages remain unchanged.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -280,6 +280,18 @@
           "package": "proteus-sdl2-2.32.10-ogc",
           "patches": ["recipes/patches/sdl2-2.32.10-ogc.patch"],
           "compatibility": "Experimental source patch compiles and an independent SDL_RenderGeometry consumer links for Wii. Portlibs Manager staged builds and hardware execution remain unverified."
+        },
+        {
+          "platform": "vita",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "Proteus VitaSDK compatibility patch",
+          "url": "https://www.libsdl.org/release/SDL2-2.32.10.tar.gz",
+          "revision": "2.32.10",
+          "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+          "package": "proteus-sdl2-2.32.10-vita",
+          "patches": ["recipes/patches/sdl2-2.32.10-vita-hid-report.patch"],
+          "compatibility": "Vita SDK build needs a targeted patch removing mouse-wheel fields absent from SceHidMouseReport. Static compile/link and runtime remain under verification."
         },
         {
           "platform": "ps3",

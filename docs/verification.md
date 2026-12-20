@@ -2995,6 +2995,36 @@ unverified.
   generic Win32/NXDK threading and semaphore integration after other Win32
   assumptions were reached. No Xbox 2.0.18 consumer link is claimed. NXDK SDL
   2.0.9 remains the available baseline for the geometry backport below.
+- SDL2 2.32.10 PS3 probe: the existing `sdl2-2.0.18-psl1ght.patch` fails
+  against the clean 2.32.10 release tree (394 of 885 hunks fail), so it cannot
+  serve as a forward-port. A pristine CMake configure with PPU GCC 7.2.0 and
+  static-only options stops with `Threads are needed by many SDL subsystems and
+  may not be disabled`: upstream SDL has no selected PSL1GHT threading backend.
+  No library or consumer link was produced. The 2.0.18 PS3 result remains a
+  separate patch baseline; porting 2.32 requires updating/replacing the target
+  drivers and threading integration.
+- SDL2 2.32.10 Vita probe: CMake configure passed with `/opt/vitasdk` and
+  `-DVITA=ON -DVIDEO_VITA_PIB=ON`, selecting SDL's native Vita source paths and
+  Piglet libraries. The first configure without `-DVITA=ON` selected generic
+  dummy drivers and was discarded. The initial static build found that
+  `SDL_vitamouse.c` reads `tilt` and `wheel`, fields absent from this SDK's
+  `SceHidMouseReport`; `recipes/patches/sdl2-2.32.10-vita-hid-report.patch`
+  removes only the unsupported wheel path. The patch applies cleanly to the
+  pristine archive. SDL2 then compiled and installed into the ignored probe
+  prefix. An independent C++ consumer using `SDL_Init`, window/renderer setup,
+  and `SDL_RenderGeometry` linked with `SDL2::SDL2-static` as a statically
+  linked ARM EABI5 ELF. No VPK was built and the ELF was not run. The active
+  VitaSDK prefix is still the March 2023 version; the current 2026.08 channel
+  was not installed because network access is unavailable.
+- SDL2 2.32.10 NXDK configure: Proteus found `/home/topher/bin/nxdk` and
+  selected `nxdk-cc`, but CMake's compiler try-link failed because the local
+  `nxdk-link` wrapper could not find its `lld` executable (`lld: not found`).
+  SDL CMake configuration was never reached. No latest SDL build is claimed;
+  the SDK needs a host LLD executable available on PATH before retrying.
+- Manager regression checks: native CMake configure passed; `sdk_discovery`
+  passed with separate XSDK source/compiler roots and isolated synthetic SDK
+  variables. `portlib_repos` passed after its expectations were aligned with
+  the current two-patch NXDK geometry recipe and the new Vita recipe.
 - NXDK SDL 2.0.9 geometry backport: applied
   `recipes/patches/nxdk-sdl2-geometry-backport.patch` after
   `nxdk-sdl2-workspace-output.patch` on commit

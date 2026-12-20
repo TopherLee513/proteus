@@ -160,8 +160,23 @@ confirm. The upstream script also downloads compiler and auxiliary sources
 without a complete digest lock, and has a privilege fallback for unwritable
 prefixes. Keep the prefix writable by the current user and review the script
 and URLs first. The recipe pins only the main checkout, so dependency downloads
-are not fully reproducible yet. XSDK is a separate project whose provenance
-and licensing need review.
+are not fully reproducible yet. XSDK is a separate actively developed Xbox 360
+SDK at `xenosworks/xsdk`, in addition to LibXenon. Its source tree and compiler
+prefix are distinct: set `XSDK_ROOT` to the SDK checkout containing
+`cmake/xsdk.cmake`, and `XSDK_TOOLCHAIN` to the compiler prefix (upstream
+default `~/xsdk-gcc`) containing `bin/powerpc-xsdk-elf-gcc` and
+`powerpc-xsdk-elf-g++`. Proteus discovery checks both roots and forwards
+`XSDK_TOOLCHAIN` to the vendor CMake toolchain. The project documents a
+GCC/binutils/newlib build and CMake/XEX workflow. Treat this as an independent
+target, not interchangeable with LibXenon; compile, link, package, and hardware
+evidence are still required before marking its profile usable. Pin revisions
+and build into a new prefix when updating. The newer
+[`openpak/x360-sdk`](https://github.com/openpak/x360-sdk) repository is a small
+MIT-licensed fork of XSDK with its own C/C++ runtime, GPU layer, test title and
+`cmake/xsdk.cmake`; it appears compatible with the same compiler-prefix model.
+Treat it as an alternate XSDK source revision/fork until its diverging toolchain
+and package requirements are separately checked. Microsoft XDK binaries and
+leaked SDK sources are not part of Proteus acquisition or support.
 
 For LibXenon, the documented build sequence is `build-xenon-toolchain toolchain`,
 then `libxenon`, and optionally `libs`. Pass the same user-owned `PREFIX` each
@@ -206,15 +221,48 @@ cd nxdk
 ./bin/activate
 ```
 
+## PSP / PSPDEV
+
+PSPDEV is actively maintained; its latest inspected release is `v20261203`.
+Use the aggregate `pspdev/pspdev` project rather
+than installing only the `pspdev/pspsdk` library repository. Upstream publishes
+host-specific SDK archives on its releases page and documents building the
+complete toolchain from its component repositories. For a source build, review
+the PSPDEV bootstrap and pin the toolchain, PSPSDK, and package repository
+revisions before running it. Install or extract into a fresh user-owned prefix,
+set `PSPDEV` to that root, and add `$PSPDEV/bin` to `PATH`. Verify
+`psp-config --pspdev-path`, `psp-gcc --version`, and the vendor CMake toolchain
+before compiling a Proteus consumer. Update by selecting a reviewed PSPDEV
+release or pinned source revision into a second prefix; keep the old prefix
+until the compiler and sample link are validated. The inspected workstation has
+no `PSPDEV`, `psp-gcc`, or `psp-config`, so PSP compilation has not been tested.
+The SDK catalog has release/source guidance, but Proteus does not yet automate
+PSPDEV asset selection, release digest verification, or a side-by-side upgrade.
+
 ## Other SDKs
 
-- **VitaSDK:** the current `vitasdk/vdpm` bootstrap installs into a new
-  directory, selects the newest supported package series by default, and checks
-  archive digests. Select `VITASDK_CHANNEL` or an exact archive plus SHA256 for
-  reproducibility. Set `VITASDK` and add `$VITASDK/bin` to `PATH`; install
-  packages with `vdpm install ...`. For updates, inspect `vdpm channels`, run
-  `vdpm refresh <series>`, then `vdpm upgrade`. Legacy pre-pacman installs need
-  a fresh separate directory.
+- **VitaSDK:** current upstream has moved from the old `vitasdk-update` flow to
+  signed, versioned `vdpm` channels. As of this documentation check, `2026.08`
+  is the supported series and `nightly` is development. Install into a new
+  directory with the official `vitasdk/vdpm` bootstrap, setting `VITASDK` or
+  `--install-dir` and optionally `VITASDK_CHANNEL=2026.08`; the bootstrap
+  verifies its package/channel metadata. Set `VITASDK` and add
+  `$VITASDK/bin` to `PATH`, then check `vdpm status`. Use `vdpm install <package>`
+  for portlibs. `vdpm upgrade` updates packages within the installed release;
+  `vdpm refresh <series>` explicitly selects or resynchronizes a release.
+  `vitasdk-update` is obsolete in 2026.08. Older pre-pacman installations need
+  a fresh side-by-side bootstrap to gain the new update workflow. This
+  workstation has `/opt/vitasdk` built March 17, 2023; its legacy `vdpm` does
+  not implement the current status command. A status check attempted to fetch
+  over the unavailable network and failed, and the SDK was not updated.
+  Proteus documents the signed upstream workflow and includes a reviewed-source
+  bootstrap recipe, but does not yet wrap `vdpm upgrade` or `vdpm refresh` in a
+  side-by-side manager transaction.
+- **PSPDEV:** use `pspdev/pspdev` for the supported prebuilt release or complete
+  source bootstrap; `pspdev/pspsdk` alone is only the SDK library component.
+  Upstream lists each PSPDEV release and documents host-specific archives,
+  environment setup, and `psp-config --pspdev-path`. Update by choosing a
+  reviewed release or pinned source rebuild in a new `PSPDEV` prefix.
 - **PSPSDK, PS2DEV, KallistiOS, OpenOrbis:** use their upstream install/build
   documentation and package/release managers, keep each SDK in a separate
   prefix, and pin source refs for source builds. OpenOrbis requires Clang/LLD
@@ -235,8 +283,11 @@ cd nxdk
   [current PPU GCC build stage](https://github.com/ps3dev/ps3toolchain/blob/master/scripts/002-gcc-newlib-PPU.sh)
 - [nxdk prerequisites](https://github.com/XboxDev/nxdk/wiki/Install-the-Prerequisites)
 - [LibXenon install guide](https://github.com/Free60Project/libxenon) and
-  [XSDK](https://github.com/xenosworks/xsdk)
+  [XSDK](https://github.com/xenosworks/xsdk) and its
+  [OpenPak fork](https://github.com/openpak/x360-sdk)
 - [VitaSDK package manager/bootstrap](https://github.com/vitasdk/vdpm)
+- [PSPDEV installation](https://pspdev.github.io/installation.html) and
+  [release archives](https://github.com/pspdev/pspdev/releases)
 - [devkitPro pacman releases](https://github.com/devkitPro/pacman/releases/latest)
 - [OpenOrbis PS4 toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain)
 
