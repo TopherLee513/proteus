@@ -120,7 +120,11 @@ void *native_texture_for_device(ProteusGfxDevice *device, void *texture_handle) 
 } // namespace
 
 extern "C" ProteusGfxResult proteus_gfx_create_sdl2(
-    void *renderer_handle, ProteusGfxDevice **device_out) try {
+    void *renderer_handle, ProteusGfxDevice **device_out)
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (device_out) *device_out = nullptr;
     if (!renderer_handle || !device_out) return PROTEUS_GFX_INVALID_ARGUMENT;
     int width = 0, height = 0;
@@ -146,11 +150,19 @@ extern "C" ProteusGfxResult proteus_gfx_create_sdl2(
     device->render_targets_supported = SDL_RenderTargetSupported(renderer) == SDL_TRUE;
     *device_out = device;
     return PROTEUS_GFX_OK;
+#if defined(__cpp_exceptions)
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+#else
+}
+#endif
 
 #if defined(PROTEUS_GFX_FACADE_OPENGL)
 extern "C" ProteusGfxResult proteus_gfx_create_opengl(
-    void *window_handle, ProteusGfxDevice **device_out) try {
+    void *window_handle, ProteusGfxDevice **device_out)
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (device_out) *device_out = nullptr;
     if (!window_handle || !device_out) return PROTEUS_GFX_INVALID_ARGUMENT;
     ProteusGfxOpenGL *renderer = nullptr;
@@ -178,7 +190,11 @@ extern "C" ProteusGfxResult proteus_gfx_create_opengl(
     device->render_targets_supported = true;
     *device_out = device;
     return PROTEUS_GFX_OK;
+#if defined(__cpp_exceptions)
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+#else
+}
+#endif
 #else
 extern "C" ProteusGfxResult proteus_gfx_create_opengl(
     void *window_handle, ProteusGfxDevice **device_out) {
@@ -264,7 +280,11 @@ extern "C" ProteusGfxResult proteus_gfx_get_capabilities_v1(
 
 extern "C" ProteusGfxResult proteus_gfx_texture_create_rgba8(
     ProteusGfxDevice *device, const uint8_t *pixels, uint32_t width,
-    uint32_t height, uint32_t pitch_bytes, void **texture_out) try {
+    uint32_t height, uint32_t pitch_bytes, void **texture_out)
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (texture_out) *texture_out = nullptr;
     if (!device || !texture_out) return PROTEUS_GFX_INVALID_ARGUMENT;
     auto *texture = new (std::nothrow) ProteusGfxTexture;
@@ -309,7 +329,11 @@ extern "C" ProteusGfxResult proteus_gfx_texture_create_rgba8(
     device->textures = texture;
     *texture_out = texture;
     return PROTEUS_GFX_OK;
+#if defined(__cpp_exceptions)
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+#else
+}
+#endif
 
 extern "C" ProteusGfxResult proteus_gfx_texture_update_rgba8(
     ProteusGfxDevice *device, void *texture_handle, const uint8_t *pixels,
@@ -355,7 +379,11 @@ extern "C" void proteus_gfx_texture_destroy(
 }
 
 extern "C" ProteusGfxResult proteus_gfx_render_target_create_rgba8(
-    ProteusGfxDevice *device, uint32_t width, uint32_t height, void **target_out) try {
+    ProteusGfxDevice *device, uint32_t width, uint32_t height, void **target_out)
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (target_out) *target_out = nullptr;
     if (!device || !target_out || !width || !height) return PROTEUS_GFX_INVALID_ARGUMENT;
 #if defined(PROTEUS_GFX_FACADE_OPENGL)
@@ -399,7 +427,11 @@ extern "C" ProteusGfxResult proteus_gfx_render_target_create_rgba8(
         return PROTEUS_GFX_OK;
     }
     return PROTEUS_GFX_UNSUPPORTED;
+#if defined(__cpp_exceptions)
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+#else
+}
+#endif
 
 extern "C" ProteusGfxResult proteus_gfx_render_target_begin(
     ProteusGfxDevice *device, void *target_handle) {
@@ -550,7 +582,11 @@ extern "C" ProteusGfxResult proteus_gfx_draw_triangles_3d(
 extern "C" ProteusGfxResult proteus_gfx_mesh_create_2d(
     ProteusGfxDevice *device, const ProteusGfxVertex2D *vertices,
     uint32_t vertex_count, const uint32_t *indices, uint32_t index_count,
-    ProteusGfxMesh **mesh_out) try {
+    ProteusGfxMesh **mesh_out)
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (mesh_out) *mesh_out = nullptr;
     if (!device || !mesh_out || !valid_mesh_data(vertices, vertex_count, indices, index_count) ||
         !valid_mesh_vertices(vertices, vertex_count)) return PROTEUS_GFX_INVALID_ARGUMENT;
@@ -563,12 +599,20 @@ extern "C" ProteusGfxResult proteus_gfx_mesh_create_2d(
     device->meshes = mesh.get();
     *mesh_out = mesh.release();
     return PROTEUS_GFX_OK;
+#if defined(__cpp_exceptions)
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+#else
+}
+#endif
 
 extern "C" ProteusGfxResult proteus_gfx_mesh_create_3d(
     ProteusGfxDevice *device, const ProteusGfxVertex3D *vertices,
     uint32_t vertex_count, const uint32_t *indices, uint32_t index_count,
-    ProteusGfxMesh **mesh_out) try {
+    ProteusGfxMesh **mesh_out)
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (mesh_out) *mesh_out = nullptr;
     if (!device || !mesh_out || !valid_mesh_data(vertices, vertex_count, indices, index_count) ||
         !valid_mesh_vertices(vertices, vertex_count)) return PROTEUS_GFX_INVALID_ARGUMENT;
@@ -582,12 +626,20 @@ extern "C" ProteusGfxResult proteus_gfx_mesh_create_3d(
     device->meshes = mesh.get();
     *mesh_out = mesh.release();
     return PROTEUS_GFX_OK;
+#if defined(__cpp_exceptions)
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+#else
+}
+#endif
 
 extern "C" ProteusGfxResult proteus_gfx_mesh_update_2d(
     ProteusGfxDevice *device, ProteusGfxMesh *mesh,
     const ProteusGfxVertex2D *vertices, uint32_t vertex_count,
-    const uint32_t *indices, uint32_t index_count) try {
+    const uint32_t *indices, uint32_t index_count)
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (!device || !mesh || mesh->owner != device || mesh->is_3d ||
         !valid_mesh_data(vertices, vertex_count, indices, index_count) ||
         !valid_mesh_vertices(vertices, vertex_count)) return PROTEUS_GFX_INVALID_ARGUMENT;
@@ -596,12 +648,20 @@ extern "C" ProteusGfxResult proteus_gfx_mesh_update_2d(
     mesh->vertices_2d.swap(new_vertices);
     mesh->indices.swap(new_indices);
     return PROTEUS_GFX_OK;
+#if defined(__cpp_exceptions)
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+#else
+}
+#endif
 
 extern "C" ProteusGfxResult proteus_gfx_mesh_update_3d(
     ProteusGfxDevice *device, ProteusGfxMesh *mesh,
     const ProteusGfxVertex3D *vertices, uint32_t vertex_count,
-    const uint32_t *indices, uint32_t index_count) try {
+    const uint32_t *indices, uint32_t index_count)
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (!device || !mesh || mesh->owner != device || !mesh->is_3d ||
         !valid_mesh_data(vertices, vertex_count, indices, index_count) ||
         !valid_mesh_vertices(vertices, vertex_count)) return PROTEUS_GFX_INVALID_ARGUMENT;
@@ -610,7 +670,11 @@ extern "C" ProteusGfxResult proteus_gfx_mesh_update_3d(
     mesh->vertices_3d.swap(new_vertices);
     mesh->indices.swap(new_indices);
     return PROTEUS_GFX_OK;
+#if defined(__cpp_exceptions)
 } catch (...) { return PROTEUS_GFX_RESOURCE_ERROR; }
+#else
+}
+#endif
 
 extern "C" void proteus_gfx_mesh_destroy(
     ProteusGfxDevice *device, ProteusGfxMesh *mesh) {

@@ -3330,14 +3330,17 @@ unverified.
   SDL headers to include unavailable `<sal.h>`. `FindSDL2.cmake` now propagates
   `SDL_DISABLE_ANALYZE_MACROS` to SDL imported targets for original Xbox.
 - `proteus_sdl2_portlib_test` linked as PE32 `.exe`; `proteus-gfx-sdl2` and
-  `proteus-ui-sdl2` compiled as NXDK static libraries. The renderer's
-  allocation-failure catches are conditional on C++ exception support because
-  NXDK compiles with exceptions disabled. The final build emitted NXDK/SDL
-  `alloca` and compiler-macro warnings, but no errors.
-- This verifies compile and link of those selected targets, not a complete
-  Engine application. The build has no SDL2_image, SDL2_mixer, SDL2_ttf,
-  SDL2_net, or JSON target package; Xbox execution, display output, controller
-  input, audio, and packaging are not verified.
+  `proteus-ui-sdl2` compiled as NXDK static libraries. A full default Engine
+  build then compiled the SDL runtime, filesystem/threading bridges, geometry
+  renderer, graphics C ABI facade, UI, and raylib SDL bridge. The facade and
+  renderer's allocation-failure catches are conditional on C++ exception
+  support because NXDK compiles with exceptions disabled. The core `proteus_hello`
+  sample linked as PE32 `.exe`; it is a core smoke sample, not an SDL-rendering
+  demo. `file` identified both the sample and SDL2 portlib consumer as PE32.
+- The build has no SDL2_image, SDL2_mixer, SDL2_ttf, SDL2_net, or JSON target
+  package. Xbox execution, display output, controller input, audio, and
+  packaging are not verified. Compilation emitted NXDK/SDL `alloca` and
+  compiler-macro warnings, but the full default build exited successfully.
 
 ## Xbox 360 XSDK packaging hook and native example regression (2026-12-20)
 
