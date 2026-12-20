@@ -395,11 +395,12 @@ PSPDEV release packages ([PSPDEV releases](https://github.com/pspdev/pspdev/rele
   over the unavailable network and failed, and the SDK was not updated.
   Proteus documents the signed upstream workflow and includes a reviewed-source
   bootstrap recipe. The SDK Manager's explicit Update action now invokes the
-  selected SDK's `bin/vdpm upgrade` with `VITASDK` set to that SDK root. It does
-  not install VitaSDK, switch release channels, or provide a side-by-side
-  transaction; installations without `bin/vdpm` are rejected with an actionable
-  message. Compatibility failures from older `vdpm` versions are returned as
-  nonzero updater status.
+  selected SDK's `bin/vdpm upgrade` with `VITASDK` set to that SDK root, but
+  first checks for the modern private package client at
+  `libexec/vdpm/pacman` (or the Windows `share/vdpm/msys/usr/bin/pacman.exe`).
+  Legacy archive-only `vdpm` installs are rejected before execution with a
+  side-by-side bootstrap instruction. The manager does not install VitaSDK or
+  switch release channels itself.
 - **PSPDEV:** use `pspdev/pspdev` for the supported prebuilt release or complete
   source bootstrap; `pspdev/pspsdk` alone is only the SDK library component.
   Upstream lists each PSPDEV release and documents host-specific archives,

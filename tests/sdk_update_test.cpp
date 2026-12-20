@@ -14,6 +14,9 @@ int main() {
     const auto sdk = base / "vita-sdk";
     const auto vdpm = sdk / "bin" / "vdpm";
     fs::create_directories(vdpm.parent_path());
+    const auto vita_pacman = sdk / "libexec" / "vdpm" / "pacman";
+    fs::create_directories(vita_pacman.parent_path());
+    std::ofstream(vita_pacman) << "fixture";
 
     {
         std::ofstream script(vdpm);
@@ -37,6 +40,29 @@ int main() {
     assert(result == 0);
     assert(output.find("VITASDK=" + sdk.string()) != std::string::npos);
     assert(output.find("ARG=upgrade") != std::string::npos);
+
+    const auto legacy_sdk = base / "legacy-vita-sdk";
+    const auto legacy_vdpm = legacy_sdk / "bin" / "vdpm";
+    fs::create_directories(legacy_vdpm.parent_path());
+    {
+        std::ofstream script(legacy_vdpm);
+        script << "#!/bin/sh\nexit 1\n";
+    }
+    fs::permissions(legacy_vdpm, fs::perms::owner_read | fs::perms::owner_write |
+                                    fs::perms::owner_exec,
+                    fs::perm_options::replace);
+    Profile legacy;
+    legacy.platform = "vita";
+    legacy.sdk = legacy_sdk.string();
+    bool legacy_rejected = false;
+    try {
+        workspace.execute("sdk-update", legacy, project,
+                          [](const std::string&) {});
+    } catch (const std::runtime_error& error) {
+        legacy_rejected = std::string(error.what()).find("legacy archive-only vdpm") !=
+                          std::string::npos;
+    }
+    assert(legacy_rejected);
 
     Profile missing;
     missing.platform = "vita";

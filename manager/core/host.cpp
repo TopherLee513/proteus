@@ -603,6 +603,10 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
     const auto sdk_root=fs::absolute(expand_path(p.sdk.empty()?dest.string():p.sdk));
     const auto vdpm=sdk_root/"bin"/"vdpm";
     if(!fs::is_regular_file(vdpm))throw std::runtime_error("VitaSDK update requires vdpm in the selected SDK's bin directory; install or select a current VitaSDK release first");
+    const auto pacman=sdk_root/"libexec"/"vdpm"/"pacman";
+    const auto windows_pacman=sdk_root/"share"/"vdpm"/"msys"/"usr"/"bin"/"pacman.exe";
+    if(!fs::is_regular_file(pacman)&&!fs::is_regular_file(windows_pacman))
+     throw std::runtime_error("The selected VitaSDK uses the legacy archive-only vdpm and cannot be updated safely in place. Install the current signed-channel VitaSDK into a new directory, validate it, then select that SDK.");
     env["VITASDK"]=sdk_root.string();
     const auto sdk_bin=(sdk_root/"bin").string();
     const auto path=env.find("PATH");

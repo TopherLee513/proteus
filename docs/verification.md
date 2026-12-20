@@ -3246,3 +3246,18 @@ unverified.
   passed. `cmake --build build/proteus-gui --target proteus-gui -j2` also
   completed, validating the shared Manager core in the GUI target. No real
   PSPDEV or VitaSDK package database was changed.
+
+## VitaSDK legacy updater preflight (2026-12-20)
+
+- The local `/opt/vitasdk/bin/vdpm` is the March 2023 archive downloader, not
+  the current signed-channel client. A direct status probe was interpreted as
+  a package name and failed when network resolution was unavailable; no SDK
+  files were changed.
+- `sdk-update` now requires the modern private package-client marker at
+  `libexec/vdpm/pacman` (or the Windows bundled Pacman path) before it invokes
+  `vdpm upgrade`. A legacy SDK is rejected with a side-by-side bootstrap
+  instruction before its updater script runs.
+- `ninja -C build/proteus-cli sdk_update_test` completed and
+  `ctest --test-dir build/proteus-cli -R '^sdk_update$' --output-on-failure`
+  passed (1/1), covering modern Vita dispatch, legacy Vita rejection, and PSP
+  package update dispatch. No real SDK package database was modified.
