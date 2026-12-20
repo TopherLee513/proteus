@@ -3219,7 +3219,12 @@ unverified.
 - `cmake --build build/engine/wiiu --target
   proteus_gx2_geometry_link_probe -j2` passed. This confirms the existing GX2
   probe still links; it does not test GX2 output.
-- The attempted Linux CMake build-tree reconfigure failed before the test target
-  because cached `PROTEUS_BOX2D_SOURCE_DIR` no longer points to Box2D 2.4.1.
-  The focused helper test was compiled and run directly; the stale build-tree
-  dependency path remains a separate cleanup item.
+- A fresh test-enabled Linux Engine configure/build in
+  `build/engine/linux-rsx-feedback-verify` succeeded with optional Box2D,
+  Bullet, Lua, glTF, OpenGL, and Vulkan disabled. The old
+  `build/engine/linux` cache still has a stale Box2D source override, so the new
+  verification uses a separate workspace and binary directory.
+- The complete fresh build compiled all 91 targets. CTest passed 35/36; the
+  only failure was `network_tcp_framing`, which could not create a loopback
+  socket in this sandbox. Re-running the suite excluding that network test
+  passed 35/35. This is not evidence that loopback networking passed here.
