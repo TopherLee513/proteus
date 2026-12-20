@@ -3201,3 +3201,25 @@ unverified.
   controllers to validate XID polling and rumble; and assess the SDL2x360 WIP
   sources against XSDK and LibXenon. SDL3 is an optional upstream Xbox 360
   candidate, not a Proteus dependency. SFML remains exploratory.
+## RSX render-target feedback protection (2026-12-20)
+
+- The RSX textured draw path now rejects sampling the currently active
+  offscreen render target with `PROTEUS_GFX_RSX_INVALID_STATE`, matching the
+  GX2 backend's existing feedback-loop guard. Sampling is allowed after ending
+  the render pass, where the RSX texture cache is invalidated.
+- Added host coverage for the pointer-identity predicate: same view, different
+  views, no active view, and no sampled view.
+- `c++ -std=c++17 -Wall -Wextra -Werror engine/tests/rsx_matrix_test.cpp -o
+  /tmp/proteus-rsx-matrix-test && /tmp/proteus-rsx-matrix-test` passed.
+- `cmake --build build/engine/ps3-rsx-ui-clean --target
+  proteus_rsx_geometry_link_probe -j2` passed after reconfiguration; RSX source
+  and the independent PS3 PPU geometry consumer compiled/linked. Existing SDK
+  CMake deprecation and static SDL target warnings remain. No PS3 executable or
+  pixels were tested.
+- `cmake --build build/engine/wiiu --target
+  proteus_gx2_geometry_link_probe -j2` passed. This confirms the existing GX2
+  probe still links; it does not test GX2 output.
+- The attempted Linux CMake build-tree reconfigure failed before the test target
+  because cached `PROTEUS_BOX2D_SOURCE_DIR` no longer points to Box2D 2.4.1.
+  The focused helper test was compiled and run directly; the stale build-tree
+  dependency path remains a separate cleanup item.

@@ -1,6 +1,7 @@
 #include <proteus/gfx_rsx.h>
 #include "rsx_matrix.hpp"
 #include "rsx_color.hpp"
+#include "rsx_state.hpp"
 #include "memory_budget.hpp"
 
 #include <rsx/rsx.h>
@@ -170,6 +171,10 @@ ProteusGfxRsxResult draw_mesh(gcmContextData *context,
                       !pipeline->textured_fragment)) ||
         (!textured && (!pipeline->vertex || !pipeline->fragment)))
         return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    if (textured && proteus::gfx::rsx::is_render_target_feedback(
+                        active_render_target ? &active_render_target->texture : nullptr,
+                        texture))
+        return PROTEUS_GFX_RSX_INVALID_STATE;
     if (pipeline->context != context ||
         (mesh->last_context && mesh->last_context != context) ||
         (textured && texture->last_context && texture->last_context != context))

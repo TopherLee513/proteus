@@ -136,8 +136,10 @@ ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh(
 
 /** Draw a mesh with the pipeline's embedded texture shader and texture unit 0.
  * Mesh UVs are normalized texture coordinates; the sampler clamps to edge
- * with linear filtering. The caller retains ownership of the mesh, texture,
- * pipeline, and RSX context until queued GPU work completes.
+ * with linear filtering. Sampling the currently active render target returns
+ * INVALID_STATE to reject a GPU read/write feedback loop. The caller retains
+ * ownership of the mesh, texture, pipeline, and RSX context until queued GPU
+ * work completes.
  */
 ProteusGfxRsxResult proteus_gfx_rsx_draw_mesh_textured(
     void *rsx_context, const ProteusGfxRsxPipeline *pipeline,
