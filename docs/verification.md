@@ -3440,3 +3440,32 @@ unverified.
   filesystem, and GX2 shader contract tests.
 - This is a native Linux regression result. Cross-console pixel output and
   console execution remain unverified.
+
+## Cross-target runtime scene JSON consumer links (2026-12-20)
+
+- Added `proteus_scene_json_link_probe` to Engine cross-test builds when
+  `PROTEUS_ENGINE_BUILD_TESTS=ON` and `proteus-scene-json` is available. It
+  compiles a schema-v1 `Node` document through the public
+  `proteus::load_scene_json` API and links the target JSON implementation. CTest
+  does not run this executable during a cross build.
+- GameCube, Wii, and Wii U profiles resolved JsonCpp from devkitPro target
+  portlibs and linked the probe as 32-bit big-endian PowerPC ELFs. These
+  profiles do not execute the parser on hardware.
+- PS3 has no JsonCpp package in its selected PPU prefix. With
+  `PROTEUS_JSONCPP_SOURCE_DIR` set to the pinned JsonCpp 1.9.6 source already
+  cached under `build/_deps`, the Engine compiled the reader/value/writer
+  sources and `json_loader.cpp`, using the existing PS3 compatibility header,
+  and linked the independent probe plus RSX geometry probe as 64-bit big-endian
+  PPU ELFs. No target binary was run and no vendor SDK files were modified.
+- Reproduction from this checkout (after the corresponding SDK profile is
+  configured and `PROTEUS_ENGINE_BUILD_TESTS=ON`):
+
+  ```sh
+  cmake -S engine -B build/engine/ps3 \
+    -DPROTEUS_JSONCPP_SOURCE_DIR="$PWD/build/_deps/host-deps-build/jsoncpp-prefix/src/jsoncpp" \
+    -DPROTEUS_ENGINE_BUILD_TESTS=ON
+  cmake --build build/engine/ps3 --target proteus-scene-json proteus_scene_json_link_probe --parallel 2
+  cmake --build build/engine/gamecube --target proteus_scene_json_link_probe --parallel 2
+  cmake --build build/engine/wii --target proteus_scene_json_link_probe --parallel 2
+  cmake --build build/engine/wiiu --target proteus_scene_json_link_probe --parallel 2
+  ```

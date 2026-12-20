@@ -1,15 +1,18 @@
 # File format dependencies and Godot reuse plan
 
-**Status: dependency research plus an optional GX2 shader packaging hook.**
-The Engine does not bundle CafeGLSL. A Wii U cross build can opt in to calling
-an explicitly selected host `glslcompiler` to generate clip-space and MVP
-color/textured `.gsh` pairs plus a fingerprint manifest. CafeGLSL v1.0.0-rc1
+**Status: schema-v1 runtime scene JSON and a static glTF importer are implemented;
+this document tracks remaining format/dependency gaps plus an optional GX2
+shader packaging hook.** The Engine does not bundle CafeGLSL. A Wii U cross
+build can opt in to calling an explicitly selected host `glslcompiler` to
+generate clip-space and MVP color/textured `.gsh` pairs plus a fingerprint
+manifest. CafeGLSL v1.0.0-rc1
 publishes a Linux x86_64 host bundle with a SHA-256; Proteus records it as a
 catalog-only tool, but it has not been downloaded or executed here. The local
 WUT installation still lacks the compiler, so Proteus's command wiring has
-only been fixture-tested. The existing Proteus cgltf importer remains the only
-Engine parser slice in this plan. Godot-specific
-work remains behind the Runtime and Workbench alpha gates in
+only been fixture-tested. The JsonCpp-backed scene loader and cgltf importer
+are Proteus format slices; they do not provide Godot Variant/resource
+serialization or full Godot scene compatibility. Godot-specific work remains
+behind the Runtime and Workbench alpha gates in
 [AGENTS.md](../AGENTS.md).
 
 ## Dependency availability found in this checkout
@@ -20,9 +23,10 @@ current observations from the local SDK trees and verification notes:
 
 | Target or SDK family | JSON | XML | INI | glTF |
 | --- | --- | --- | --- | --- |
-| Linux host | Host dependency pins include JsonCpp and nlohmann/json. The Proteus cgltf importer and testbed compile/link. | No Proteus TinyXML2 target is wired. | No selected dependency or target is wired. | cgltf 1.15 importer compile/link recorded. |
-| GameCube / Wii / Wii U | Local `/opt/devkitpro/portlibs/ppc` contains JsonCpp headers/archive. The catalog has a shared `ppc-jsoncpp` recipe; Wii, Wii U, and PS3 JSON testbed compile/link evidence is recorded, but the Engine does not expose a common JSON target yet. | Local shared PPC portlibs contain TinyXML2 10 and Mini-XML. TinyXML2 is not yet a Proteus recipe or Engine target. | No package found in the inspected prefixes. | cgltf importer and testbed compile/link recorded for Wii and Wii U. No target runtime parse/render check. |
-| PS3 / PSL1GHT | Local PPU portlibs contain json-c (`libjson-c.a`). JSON testbed also compiles reviewed JsonCpp source with a local compatibility header; no installed JsonCpp port is recorded. | No TinyXML2 or Mini-XML package found in the inspected PPU prefix. | No package found in the inspected prefix. | cgltf importer and testbed compile/link recorded; no target runtime parse/render check. |
+| Linux host | The Engine's bounded `proteus-scene-json` target uses pinned host JsonCpp; native scene JSON tests pass. The Proteus cgltf importer and testbed compile/link. | No Proteus TinyXML2 target is wired. | No selected dependency or target is wired. | cgltf 1.15 importer compile/link recorded. |
+| GameCube / Wii / Wii U | The Engine's bounded `proteus-scene-json` target uses the devkitPro JsonCpp package. A public API consumer now compiles and links as GameCube, Wii, and Wii U
+PowerPC ELFs. No console parser execution is claimed. The catalog also has a shared `ppc-jsoncpp` recipe. | Local shared PPC portlibs contain TinyXML2 10 and Mini-XML. TinyXML2 is not yet a Proteus recipe or Engine target. | No package found in the inspected prefixes. | cgltf importer and testbed compile/link recorded for Wii and Wii U. No target runtime parse/render check. |
+| PS3 / PSL1GHT | The PPU portlibs provide json-c, not JsonCpp. Proteus builds pinned JsonCpp 1.9.6 sources with the PS3 `std::snprintf` compatibility header into `proteus-scene-json`; an independent scene JSON consumer links as a big-endian PPU ELF. The binary was not run on PS3. | No TinyXML2 or Mini-XML package found in the inspected PPU prefix. | No package found in the inspected prefix. | cgltf importer and testbed compile/link recorded; no target runtime parse/render check. |
 | PSP / Vita | JsonCpp source recipes are present in the catalog, but no Proteus consumer-link evidence is recorded. | Not audited. | Not audited. | Not audited. |
 | Android / Windows / WebAssembly / original Xbox / Xbox 360 | No cross-target common format-provider status is recorded. Host availability does not prove target availability. | Not audited. | Not audited. | Not audited beyond the host and console results above. |
 | Switch / 3DS / PS2 / PS4 / Dreamcast and other experimental profiles | Not audited per SDK. | Local devkitPro 3DS/Switch portlib trees include TinyXML2 files, but this is only local prefix evidence. | Not audited. | Not audited. |

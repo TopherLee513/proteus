@@ -1181,6 +1181,13 @@ if(PROTEUS_ENGINE_BUILD_TESTS)
     target_compile_features(proteus_network_loopback_test PRIVATE cxx_std_17)
   endif()
 endif()
+if(PROTEUS_ENGINE_BUILD_TESTS AND CMAKE_CROSSCOMPILING AND TARGET proteus-scene-json)
+  # Cross builds do not execute CTest binaries, but still link the public scene
+  # JSON API against the selected target JsonCpp package or source build.
+  add_executable(proteus_scene_json_link_probe tests/scene_json_link_probe.cpp)
+  target_link_libraries(proteus_scene_json_link_probe PRIVATE proteus-scene-json)
+  target_compile_features(proteus_scene_json_link_probe PRIVATE cxx_std_17)
+endif()
 if(PROTEUS_ENGINE_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
   enable_testing()
   if(PROTEUS_ENGINE_HAS_LIBPNG_IMAGE)
