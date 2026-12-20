@@ -3342,18 +3342,20 @@ unverified.
   packaging are not verified. Compilation emitted NXDK/SDL `alloca` and
   compiler-macro warnings, but the full default build exited successfully.
 
-## Proteus SDL2 indexed geometry bridge smoke consumer (2026-12-20)
+## Proteus graphics C facade SDL2 smoke consumer (2026-12-20)
 
-- Extended `proteus_sdl2_portlib_test` to call the public Proteus SDL2 2D
-  geometry bridge after creating its SDL software renderer, and linked the
-  consumer through `proteus-gfx-sdl2`.
+- Extended `proteus_sdl2_portlib_test` to create a `ProteusGfxDevice` around
+  its SDL software renderer, query capabilities, submit indexed 2D triangles,
+  create/draw/destroy a mesh, and present through the stable C facade. The
+  consumer now links through `proteus-gfx` rather than the SDL-specific leaf.
 - On Linux, built the test against pinned host SDL2 2.32.0 and ran with SDL's
   dummy video/audio drivers plus all three `--require-*` flags. Version,
-  timer/events, audio init, video/window, renderer clear, and indexed geometry
-  bridge all passed: 9 passed, 0 skipped, 0 failed.
+  timer/events, audio init, video/window, renderer clear, C facade geometry,
+  mesh and present all passed: 9 passed, 0 skipped, 0 failed.
 - Reconfigured and linked the same consumer for NXDK against SDL2 2.32.10; it
-  produced PE32 `proteus_sdl2_portlib_test.exe`. This Xbox artifact was not
-  executed, so actual triangle pixels remain unobserved on NXDK.
+  produced PE32 `proteus_sdl2_portlib_test.exe` with the `proteus-gfx` facade
+  and `proteus-gfx-sdl2` renderer in its link graph. This Xbox artifact was
+  not executed, so actual triangle pixels remain unobserved on NXDK.
 
 ## Xbox 360 XSDK packaging hook and native example regression (2026-12-20)
 

@@ -827,7 +827,7 @@ if(TARGET SDL2::SDL2 AND
   if(TARGET SDL2::SDL2main)
     target_link_libraries(proteus_sdl2_portlib_test PRIVATE SDL2::SDL2main)
   endif()
-  target_link_libraries(proteus_sdl2_portlib_test PRIVATE proteus-gfx-sdl2 ${SDL2_TARGET})
+  target_link_libraries(proteus_sdl2_portlib_test PRIVATE proteus-gfx ${SDL2_TARGET})
 elseif(PROTEUS_ENGINE_BUILD_SDL2_TESTS)
   message(FATAL_ERROR "PROTEUS_ENGINE_BUILD_SDL2_TESTS is ON, but no SDL2 target was found")
 endif()

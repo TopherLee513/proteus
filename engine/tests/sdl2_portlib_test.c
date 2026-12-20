@@ -1,5 +1,5 @@
 #include <SDL.h>
-#include <proteus/gfx_sdl2.h>
+#include <proteus/gfx.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -140,17 +140,36 @@ static int test_window(TestResults *results, const TestOptions *options) {
                 {160.0f, 176.0f, 0.5f, 1.0f, {64, 64, 255, 255}}
             };
             const uint32_t indices[3] = {0, 1, 2};
-            const ProteusGfxSdl2Result geometry_result =
-                proteus_gfx_sdl2_draw_triangles_2d(renderer, NULL, vertices, 3, indices, 3);
-            if (geometry_result == PROTEUS_GFX_SDL2_OK) {
-                SDL_RenderPresent(renderer);
-                report(results, "Proteus indexed 2D geometry bridge", "PASS", NULL);
-            } else {
-                report(results, "Proteus indexed 2D geometry bridge", "FAIL", SDL_GetError());
+            ProteusGfxDevice *device = NULL;
+            ProteusGfxMesh *mesh = NULL;
+            ProteusGfxCapabilitiesV1 capabilities = {0};
+            ProteusGfxResult result = proteus_gfx_create_sdl2(renderer, &device);
+            if (result == PROTEUS_GFX_OK) {
+                capabilities.struct_size = sizeof(capabilities);
+                result = proteus_gfx_get_capabilities_v1(device, &capabilities);
             }
+            if (result == PROTEUS_GFX_OK &&
+                (capabilities.supported & PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D) != 0) {
+                result = proteus_gfx_draw_triangles_2d(device, NULL, vertices, 3, indices, 3);
+                if (result == PROTEUS_GFX_OK)
+                    result = proteus_gfx_mesh_create_2d(device, vertices, 3, indices, 3, &mesh);
+                if (result == PROTEUS_GFX_OK)
+                    result = proteus_gfx_draw_mesh_2d(device, mesh, NULL);
+                if (result == PROTEUS_GFX_OK)
+                    result = proteus_gfx_present(device);
+                if (result == PROTEUS_GFX_OK)
+                    report(results, "Proteus C graphics facade geometry and mesh", "PASS", NULL);
+                else
+                    report(results, "Proteus C graphics facade geometry and mesh", "FAIL", SDL_GetError());
+            } else {
+                report(results, "Proteus C graphics facade geometry and mesh", "FAIL",
+                       result == PROTEUS_GFX_OK ? "2D geometry capability missing" : SDL_GetError());
+            }
+            proteus_gfx_mesh_destroy(device, mesh);
+            proteus_gfx_destroy(device);
         }
 #else
-        report(results, "Proteus indexed 2D geometry bridge", "SKIP",
+        report(results, "Proteus C graphics facade geometry and mesh", "SKIP",
                "SDL_RenderGeometry requires SDL 2.0.18 or newer");
 #endif
         SDL_DestroyRenderer(renderer);
