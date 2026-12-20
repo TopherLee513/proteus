@@ -13,7 +13,7 @@ Unknown or untested cells are intentionally not described as supported.
 | Wii | SDL2 2.32.10 OGC port and geometry consumer compile/link; GX geometry adapter compile/link; no device pixels | SDK SDL2_image package is discoverable; Proteus image decode/render not target-tested | SDL2 audio bridge compiles; no confirmed mixer/device playback test | No Proteus video playback; host-conversion/THP strategy only | cgltf importer and sample compile/link; target asset load/render unverified | PAD/WPAD adapters compile/link; device buttons/motion unverified |
 | GameCube | SDL2 2.32.10 OGC port and geometry consumer compile/link; GX geometry adapter compile/link; no device pixels | SDK SDL2_image package is discoverable; Proteus image decode/render not target-tested | SDL2 audio bridge compiles; no confirmed mixer/device playback test | No Proteus video playback; host-conversion/THP strategy only | cgltf importer and sample compile/link; target asset load/render unverified | PAD adapter compiles/link; controller behavior unverified |
 | Wii U | SDL2 2.32.10, Proteus SDL2 portlib check, SDL UI/image consumer, and GX2 geometry probe compile/link; no device pixels | SDK SDL2_image config and Proteus UI/image consumer link; decode and texture upload unverified | SDL2_mixer package and UI consumer link; device decode/playback unverified | Wii U FFmpeg/H.264 projects are research leads; Proteus decoder and playback are unavailable | cgltf importer and sample compile/link; target asset load/render unverified | VPAD adapter compiles/link; GamePad, touch, motion, and audio behavior unverified |
-| PS3 | SDK SDL2 2.0.13 consumer, Proteus SDL2 renderer, and RSX renderer compile/link; no target pixels. Patched upstream SDL 2.0.18 builds/installs in an isolated prefix; its PSL1GHT renderer queues flat/textured geometry through SDL's software triangle rasterizer. Viewport state persists across separately flushed commands; an independent clip-set/geometry/reset consumer links as PPU ELF. PS3 pixels and execution remain unverified | Proteus libpng fallback and image/UI consumer compile/link; runtime decode/render unverified; JPEG/WebP unavailable | Proteus SDL2_mixer/UI consumer links with the SDK's MikMod/Vorbis dependencies; device playback unverified | No Proteus video playback; FFmpeg and `cellVdec` routes are unverified | cgltf importer and sample compile/link; target asset load/render unverified | `io/pad.h` adapter compiles/link; controller delivery and SIXAXIS behavior unverified |
+| PS3 | SDK SDL2 2.0.13 consumer, Proteus SDL2 renderer, and RSX renderer compile/link; no target pixels. Patched upstream SDL 2.0.18 and 2.32.10 builds/install in isolated prefixes and link geometry consumers. The 2.32.10 port uses a tracked PSL1GHT patch series; target output/runtime remain unverified | Proteus libpng fallback and image/UI consumer compile/link; runtime decode/render unverified; JPEG/WebP unavailable | Proteus SDL2_mixer/UI consumer links with the SDK's MikMod/Vorbis dependencies; device playback unverified | No Proteus video playback; FFmpeg and `cellVdec` routes are unverified | cgltf importer and sample compile/link; target asset load/render unverified | `io/pad.h` adapter compiles/link; controller delivery and SIXAXIS behavior unverified |
 | Original Xbox (nxdk) | Patched SDL2 2.0.9 and official SDL2 2.32.10 static archives compile; software `SDL_RenderGeometry` consumers link as PE32. SDL 2.32.10 includes the framebuffer backend, but target pixels/execution remain unverified. Upstream 2.0.18 trial did not produce an archive because of Win32/NXDK thread/semaphore incompatibilities | NXDK SDL2_image sources exist in the SDK, but Proteus integration/decode test is not recorded | SDL 2.32.10 XAudio source compiles and an audio-device consumer links; playback and mixer integration are untested | No Proteus video playback | cgltf importer is not established for this target; no model load/render test | SDL 2.32.10 includes the XID joystick backend and controller API consumer links; device enumeration, input, and rumble are unverified |
 | Xbox 360 (LibXenon / XSDK / OXDK / RXDK-360) | No Proteus display build. XSDK's SDL-xenon is SDL3. The pinned `Wolf3s/SDL2x360` Visual Studio project includes SDL 2.32.10 headers but its root license is absent and its RXDK-360 migration is listed as TODO; Proteus has not built it. OXDK and RXDK-360 need user-supplied Microsoft XDK content | Not established | Not established | Not established | Not established | Not established |
 | Vita | Proteus Engine and SDL2 portlib consumer build/link as static ARM EABI5 ELFs. SDL2 2.32.10 with native Vita/Piglet sources and a narrow HID report compatibility patch also builds; no VPK or device output | Proteus image/UI consumer links with SDL2_image plus PNG/JPEG/WebP static dependencies; decoding and target pixels unverified | Engine UI consumer links SDL2_mixer, including Vita's omitted libmodplug and C++ runtime dependencies; playback unverified | Not established | Not established | SDL2 runtime and Engine input libraries compile/link; no Vita controls tested |
@@ -36,6 +36,23 @@ and XID joystick sources; its archive and an independent geometry/audio/input
 consumer link as PE32. The NXDK display, audio, and controller paths have not
 run on the console. See the [SDL patch notes](../../recipes/patches/README.md)
 and [platform build status](../platforms/status.md).
+
+Current Proteus evidence shows SDL 2.32.10 compiled and geometry consumers
+linked for GameCube, Wii, and PS3. This does not establish Proteus as the first
+project to compile that version on those targets; that claim needs a dated
+historical search of community ports and published artifacts. Wii/GameCube use
+the OGC patch series, while PS3 uses the tracked PSL1GHT series. No target
+pixels have been checked.
+
+## Network API status
+
+Proteus has a bounded TCP framing/client/listener C API. Native Linux loopback
+exchange is exercised by CTest. The Wii U SDL2_net and PS3 PSL1GHT `libnet`
+profiles have compile/link probes, but no target network operation is
+verified. There is no equivalent compile/link evidence for GameCube, Wii,
+PSP, Vita, Xbox, or Xbox 360 in this matrix; Android network delivery and
+console-to-console exchange are also unverified. These results prove a shared
+API shape, not cross-platform network interoperability.
 
 ## Interpretation and next validation
 
