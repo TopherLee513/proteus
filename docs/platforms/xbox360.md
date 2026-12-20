@@ -11,6 +11,22 @@ interchange. A compiler probe for one path cannot validate the others.
 | OXDK + supplied Microsoft XDK | Linux/macOS Clang/LLD with Xenon ABI patches; Microsoft XDK files supplied by the user | XEX2 | Community reports show SDL2 video/input samples; this depends on user-provided XDK content | No Proteus adapter, local XDK, or compile/link evidence |
 | RXDK-360 + supplied Microsoft XDK | Windows and Visual Studio 2022/2026 integration; Microsoft XDK files supplied by the user | XEX2 | `Wolf3s/SDL2x360` currently has Xbox 360 Visual Studio project files and a 2.32.10 version header; its README says migration to RXDK-360 is TODO | No Proteus adapter or local Windows/XDK build evidence |
 
+The MIT-licensed [`xbox-360-port-enablers`](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers)
+repository at `c541aae8ec1f475d8b38c5c73bd4961d679b2ae8` is a reference
+implementation built with RXDK-360 and a user-owned
+XDK, not a separate SDK and not SDL2. Its `sdl360` API is a small SDL-like
+subset: D3D9 video, CPU framebuffer upload through a tiled texture, XAudio2
+PCM push, XInput polling, timers, and threads. Separate modules cover TCP and
+basic Lua tests. The upstream README reports real-hardware checks, but
+Proteus has not independently verified them. Its own hardware notes document
+important constraints: runtime shader compilation hangs, framebuffer locking
+is unsafe, textures need `XGTileTextureLevel`, `fopen()` can hang, and target
+titles must not return from `main()`. The build script is Windows-specific and
+contains developer-local paths, so this is not currently a Proteus portlib.
+Its code may be a useful MIT-licensed reference for an eventual native
+Proteus Xbox 360 display/audio/input backend, after a source review and a
+separate toolchain adapter.
+
 ## SDL2 2.32.x investigation
 
 The `Wolf3s/SDL2x360` repository's current head at the audit is
@@ -58,6 +74,7 @@ evidence and remaining gates.
 - [OXDK](https://github.com/Horrible-Dev/OXDK) and its
   [Xbox 360 setup](https://github.com/Horrible-Dev/OXDK/blob/main/docs/xbox360.md)
 - [RXDK-360](https://github.com/Team-Resurgent/RXDK360)
+- [Xbox 360 port enablers](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers)
 - [SDL2x360 work in progress](https://github.com/Wolf3s/SDL2x360)
 - [SDL2x360 SDL version header](https://github.com/Wolf3s/SDL2x360/blob/main/SDL2x360/include/SDL_version.h)
 - [SDL2 SDL_RenderGeometry API](https://wiki.libsdl.org/SDL2/SDL_RenderGeometry)

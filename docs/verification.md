@@ -3772,3 +3772,26 @@ toolchain fixtures remain discovery/install-planning evidence only.
   [SDL version header](https://github.com/Wolf3s/SDL2x360/blob/c559fbe96ab5a986471fac8eca9fdc51b677bd83/SDL2x360/include/SDL_version.h),
   [RXDK-360](https://github.com/Team-Resurgent/RXDK360), and
   [RXDK SDL2x](https://github.com/Team-Resurgent/RXDK-SDL2x).
+
+### RXDK-360 port-enabler source review
+
+- Read upstream repository metadata, README, license, headers, and implementation
+  files from `Stu1dd3m0n9/xbox-360-port-enablers` at
+  `c541aae8ec1f475d8b38c5c73bd4961d679b2ae8` (2026-09-22). GitHub reports
+  MIT; the repository contains a matching MIT license.
+- The `sdl360` module is not SDL2. It provides a narrow C API implemented with
+  RXDK-360/XDK D3D9, XAudio2, XInput, Windows/XDK threads and timing. Separate
+  modules provide TCP and Lua proof-of-concept support. The build script is
+  Python/Windows-specific and contains developer-local paths, so it is not a
+  Proteus CMake portlib recipe.
+- Its README claims real-hardware tests. Its hardware notes warn that runtime
+  shader compilation and `fopen()` can hang, returning from `main()` powers the
+  console off, backbuffer locking is unsafe, and texture upload requires XDK
+  XG tiling. These are upstream reports, not Proteus results.
+- No source was cloned or executed. No XDK or RXDK-360 is installed locally;
+  this review does not establish Proteus Xbox 360 compiler, link, package, or
+  runtime support.
+- References: [repository and MIT license](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers),
+  [sdl360 video source](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers/blob/c541aae8ec1f475d8b38c5c73bd4961d679b2ae8/sdl360/sdl360_video.cpp),
+  [hardware notes](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers/blob/c541aae8ec1f475d8b38c5c73bd4961d679b2ae8/docs/HW-NOTES.md), and
+  [RXDK-360](https://github.com/Team-Resurgent/RXDK360).
