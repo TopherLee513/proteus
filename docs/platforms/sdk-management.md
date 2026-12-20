@@ -312,13 +312,21 @@ and retain reproducible source builds. Do not import proprietary binaries,
 leaked SDK code, or assets. SDK Manager catalog entries must never imply that
 Proteus owns or maintains an upstream project.
 
-Xbox 360 also has the OXDK Unix-host glue project, which consumes a separately
-supplied Microsoft XDK; it is not an open replacement SDK and Proteus must not
-download or redistribute that payload. Keep it as a future user-supplied SDK
-adapter investigation, distinct from LibXenon and XSDK. The open XSDK path is
-the preferred new Proteus integration candidate because its toolchain, runtime,
-GPU layer, and XEX packaging are developed as an open project. Proteus still
-needs an actual local XSDK compile/link/package probe before marking it usable.
+Xbox 360 also has [OXDK](https://github.com/MrMilenko/OXDK), Unix-host glue for
+building against a separately supplied Microsoft XDK. Its upstream README
+reports Xbox 360 XEX2 builds, real-hardware samples, and an SDL2 video/input
+sample; these are upstream claims, not Proteus verification. OXDK builds a
+patched Clang/LLD toolchain for the Xenon ABI and exposes a Make include, not a
+standalone redistributable SDK or CMake toolchain. Proteus must not acquire or
+redistribute Microsoft XDK contents. Keep OXDK as a future user-supplied build
+adapter investigation, distinct from LibXenon and XSDK; the generic Make
+adapter is a prerequisite before it can fit the Workbench build flow.
+
+The open XSDK path is the preferred new Proteus integration candidate because
+its toolchain, runtime, GPU layer, and XEX packaging are developed as an open
+project. Proteus still needs an actual local XSDK compile/link/package probe
+before marking it usable. LibXenon remains a separate bare-metal workflow and
+also needs a real Proteus link and packaging check.
 
 ## PSP / PSPDEV
 
