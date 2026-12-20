@@ -474,6 +474,8 @@ Host GUI uses SDL2 for windowing/input and official Dear ImGui backends. SDLRend
 - [ ] Unify common input/audio/display/network calls while exposing touch, motion/IR, GamePad display/audio, camera, phone sensors, and controller speakers as capability-queried extensions. Report unsupported operations explicitly; do not emulate physical device capabilities with silent no-ops.
 - [ ] Verify geometry, input, audio and optional device features on emulators or hardware independently of source compile/link checks.
 
+- [x] Verify local PS3DEV SPU compiler/linker and PPU `embedspu` pipeline with an isolated probe: SPU ELF built, embedded into a PPU object, and PPU relocatable link passed. This is compile/link evidence only; SPU launch, DMA, synchronization, performance and hardware execution remain open. See `docs/platforms/ps3.md` and `docs/verification.md`.
+
 - [x] Add a platform media/rendering compatibility chart that separates compile/link evidence from runtime testing.
 
 Reference: [SDL2 geometry API compatibility](docs/compatibility/graphics.md) and [patch series policy](recipes/patches/README.md).

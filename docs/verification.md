@@ -3795,3 +3795,8 @@ toolchain fixtures remain discovery/install-planning evidence only.
   [sdl360 video source](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers/blob/c541aae8ec1f475d8b38c5c73bd4961d679b2ae8/sdl360/sdl360_video.cpp),
   [hardware notes](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers/blob/c541aae8ec1f475d8b38c5c73bd4961d679b2ae8/docs/HW-NOTES.md), and
   [RXDK-360](https://github.com/Team-Resurgent/RXDK360).
+# PS3 SPU toolchain probe (2026-12-20)
+
+- Using the existing local `$PS3DEV` installation, `tests/ps3_spu_toolchain_probe.cmake` compiled and linked a small SPU ELF with `spu-gcc`, embedded it with `powerpc64-ps3-elf-embedspu`, and linked the embedded object as a PPU relocatable object.
+- Command: `cmake -DPS3DEV=/home/topher/bin/ps3dev -DTEST_ROOT=/tmp/proteus-ps3-spu-cmake -P tests/ps3_spu_toolchain_probe.cmake`.
+- This does not prove a runnable PPU title, SPU launch, DMA behavior, synchronization, performance, emulator support, or hardware behavior. No SDK files were modified. See [`platforms/ps3.md`](platforms/ps3.md).
