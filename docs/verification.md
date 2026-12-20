@@ -3284,3 +3284,22 @@ unverified.
   run on Vita, and no VPK was packaged. The installed SDK remains the legacy
   March 2023 tree; its old `vdpm` cannot use the current signed-channel update
   workflow.
+
+## PS3 SDL2 static consumer link regression (2026-12-20)
+
+- Configured a fresh PS3 Engine profile through the public Proteus dispatcher
+  with PS3DEV PPU GCC 7.2.0. The SDL2 portlib check, Proteus libpng image
+  consumer, and SDL UI/media consumer compiled and linked as big-endian PPU
+  executables.
+- The shared target pkg-config fallback exposed an embedded
+  `/home/runner/work/ps3dev/...` path in the SDK's SDL2_mixer metadata and
+  duplicate `-lSDL2_mixer`/`-lSDL2` flags. The resolver now rewrites that
+  prefix to the discovered PS3 portlib root and filters the two duplicate
+  archive flags because the imported targets already link those archives.
+- The final PS3 mixer consumer link contains only local PS3 portlib paths for
+  SDL2 and MikMod/Vorbis dependencies. This is link evidence only; no PPU ELF
+  was run and no media playback or RSX output was observed.
+- After adding the PS3 path rewrite and duplicate archive filtering, the Vita
+  `proteus_ui_image_link_probe` and SDL2 portlib check were reconfigured and
+  relinked successfully, confirming the shared change preserves the Vita
+  consumer path.

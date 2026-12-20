@@ -125,19 +125,36 @@ function(proteus_find_sdl2_component package target header library)
           ERROR_VARIABLE _proteus_pkgconfig_error
           OUTPUT_STRIP_TRAILING_WHITESPACE)
         if(_proteus_pkgconfig_result EQUAL 0 AND _proteus_pkgconfig_libs)
+          if(_roots)
+            list(GET _roots 0 _proteus_sdk_portlib_root)
+          endif()
           if(_platform STREQUAL "vita")
             # VitaSDK's older .pc files embed their default /usr/local prefix
             # even when the SDK was installed elsewhere. Rewrite that vendor
             # prefix to the discovered SDK portlib root before emitting links.
-            foreach(_root IN LISTS _roots)
-              string(REPLACE "/usr/local/vitasdk/arm-vita-eabi" "${_root}"
-                _proteus_pkgconfig_libs "${_proteus_pkgconfig_libs}")
-            endforeach()
+            string(REPLACE "/usr/local/vitasdk/arm-vita-eabi"
+              "${_proteus_sdk_portlib_root}" _proteus_pkgconfig_libs
+              "${_proteus_pkgconfig_libs}")
+          elseif(_platform STREQUAL "ps3")
+            # PS3DEV-generated metadata can retain its CI checkout prefix.
+            string(REPLACE
+              "/home/runner/work/ps3dev/ps3dev/ps3dev/portlibs/ppu"
+              "${_proteus_sdk_portlib_root}" _proteus_pkgconfig_libs
+              "${_proteus_pkgconfig_libs}")
           endif()
           separate_arguments(_proteus_pkgconfig_link_items UNIX_COMMAND
             "${_proteus_pkgconfig_libs}")
+          set(_proteus_filtered_link_items)
+          foreach(_item IN LISTS _proteus_pkgconfig_link_items)
+            # The imported target already links these archives by resolved
+            # absolute path; discard pkg-config's potentially stale -L form.
+            if(_item STREQUAL "-lSDL2" OR _item STREQUAL "-l${library}")
+              continue()
+            endif()
+            list(APPEND _proteus_filtered_link_items "${_item}")
+          endforeach()
           set_property(TARGET ${target} APPEND PROPERTY
-            INTERFACE_LINK_LIBRARIES "${_proteus_pkgconfig_link_items}")
+            INTERFACE_LINK_LIBRARIES "${_proteus_filtered_link_items}")
           set(_proteus_pkgconfig_static_found TRUE)
         endif()
       endif()
