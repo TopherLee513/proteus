@@ -167,8 +167,13 @@ static int test_window(TestResults *results, const TestOptions *options) {
                 {160.0f, 176.0f, 0.5f, 1.0f, {64, 64, 255, 255}}
             };
             const uint32_t indices[3] = {0, 1, 2};
+            const uint8_t pixels[16] = {
+                255, 32, 32, 255, 32, 255, 32, 255,
+                32, 32, 255, 255, 255, 255, 255, 255
+            };
             ProteusGfxDevice *device = NULL;
             ProteusGfxMesh *mesh = NULL;
+            void *texture = NULL;
             ProteusGfxCapabilitiesV1 capabilities = {0};
             ProteusGfxResult result = proteus_gfx_create_sdl2(renderer, &device);
             if (result == PROTEUS_GFX_OK) {
@@ -176,27 +181,35 @@ static int test_window(TestResults *results, const TestOptions *options) {
                 result = proteus_gfx_get_capabilities_v1(device, &capabilities);
             }
             if (result == PROTEUS_GFX_OK &&
-                (capabilities.supported & PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D) != 0) {
+                (capabilities.supported & (PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D |
+                                           PROTEUS_GFX_CAP_TEXTURED_TRIANGLES_2D)) ==
+                    (PROTEUS_GFX_CAP_COLORED_TRIANGLES_2D |
+                     PROTEUS_GFX_CAP_TEXTURED_TRIANGLES_2D)) {
                 result = proteus_gfx_draw_triangles_2d(device, NULL, vertices, 3, indices, 3);
+                if (result == PROTEUS_GFX_OK)
+                    result = proteus_gfx_texture_create_rgba8(device, pixels, 2, 2, 8, &texture);
+                if (result == PROTEUS_GFX_OK)
+                    result = proteus_gfx_draw_triangles_2d(device, texture, vertices, 3, indices, 3);
                 if (result == PROTEUS_GFX_OK)
                     result = proteus_gfx_mesh_create_2d(device, vertices, 3, indices, 3, &mesh);
                 if (result == PROTEUS_GFX_OK)
-                    result = proteus_gfx_draw_mesh_2d(device, mesh, NULL);
+                    result = proteus_gfx_draw_mesh_2d(device, mesh, texture);
                 if (result == PROTEUS_GFX_OK)
                     result = proteus_gfx_present(device);
                 if (result == PROTEUS_GFX_OK)
-                    report(results, "Proteus C graphics facade geometry and mesh", "PASS", NULL);
+                    report(results, "Proteus C graphics facade RGBA8 texture and geometry", "PASS", NULL);
                 else
-                    report(results, "Proteus C graphics facade geometry and mesh", "FAIL", SDL_GetError());
+                    report(results, "Proteus C graphics facade RGBA8 texture and geometry", "FAIL", SDL_GetError());
             } else {
-                report(results, "Proteus C graphics facade geometry and mesh", "FAIL",
-                       result == PROTEUS_GFX_OK ? "2D geometry capability missing" : SDL_GetError());
+                report(results, "Proteus C graphics facade RGBA8 texture and geometry", "FAIL",
+                       result == PROTEUS_GFX_OK ? "colored or textured 2D capability missing" : SDL_GetError());
             }
             proteus_gfx_mesh_destroy(device, mesh);
+            proteus_gfx_texture_destroy(device, texture);
             proteus_gfx_destroy(device);
         }
 #else
-        report(results, "Proteus C graphics facade geometry and mesh", "SKIP",
+        report(results, "Proteus C graphics facade RGBA8 texture and geometry", "SKIP",
                "SDL_RenderGeometry requires SDL 2.0.18 or newer");
 #endif
         SDL_DestroyRenderer(renderer);

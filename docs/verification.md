@@ -3345,20 +3345,23 @@ unverified.
 ## Proteus graphics C facade SDL2 smoke consumer (2026-12-20)
 
 - Extended `proteus_sdl2_portlib_test` to create a `ProteusGfxDevice` around
-  its SDL software renderer, query capabilities, submit indexed 2D triangles,
-  create/draw/destroy a mesh, and present through the stable C facade. The
-  consumer now links through `proteus-gfx` rather than the SDL-specific leaf.
+  its SDL software renderer, query capabilities, upload a known RGBA8 texture,
+  submit colored and textured indexed 2D triangles, create/draw/destroy a
+  textured mesh, and present through the stable C facade. The consumer links
+  through `proteus-gfx` rather than the SDL-specific leaf.
 - On Linux, built the test against pinned host SDL2 2.32.0 and ran with SDL's
   dummy video/audio drivers plus all three `--require-*` flags. Version,
   timer/events, audio-device open and PCM queue, video/window, renderer clear,
-  C facade geometry, mesh and present all passed: 10 passed, 0 skipped,
-  0 failed. The dummy backend accepts the PCM buffer; it does not establish
-  that a physical device produces audible sound.
+  C facade texture upload, colored/textured geometry, mesh and present all
+  passed: 10 passed, 0 skipped, 0 failed. This checks upload/draw APIs with
+  generated pixels; it does not test an image file decoder. The dummy backend
+  accepts the PCM buffer but does not establish audible hardware output.
 - Reconfigured and linked the same consumer for NXDK against SDL2 2.32.10; it
   produced PE32 `proteus_sdl2_portlib_test.exe` with the `proteus-gfx` facade
-  and `proteus-gfx-sdl2` renderer in its link graph, including the SDL audio
-  queue calls. This Xbox artifact was not executed, so actual triangle pixels
-  and audible output remain unobserved on NXDK.
+  and `proteus-gfx-sdl2` renderer in its link graph, including texture upload,
+  textured geometry and SDL audio queue calls. This Xbox artifact was not
+  executed, so actual triangle pixels and audible output remain unobserved on
+  NXDK.
 
 ## Xbox 360 XSDK packaging hook and native example regression (2026-12-20)
 
