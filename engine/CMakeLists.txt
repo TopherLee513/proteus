@@ -583,7 +583,7 @@ if(PROTEUS_ENGINE_IMGUI_SOURCE)
   set(_proteus_saved_required_libraries "${CMAKE_REQUIRED_LIBRARIES}")
   set(CMAKE_REQUIRED_LIBRARIES "${SDL2_TARGET}")
   check_cxx_source_compiles(
-    "#include <SDL.h>\n#if !SDL_VERSION_ATLEAST(2, 0, 17)\n#error SDLRenderer2 requires SDL 2.0.17 or newer\n#endif\nint main() { return 0; }"
+    "#include <SDL.h>\n#if !SDL_VERSION_ATLEAST(2, 0, 18)\n#error SDL_RenderGeometry requires SDL 2.0.18 or newer\n#endif\nint main() { return 0; }"
     PROTEUS_ENGINE_SDL2_HAS_RENDER_GEOMETRY)
   set(CMAKE_REQUIRED_LIBRARIES "${_proteus_saved_required_libraries}")
   if(PROTEUS_ENGINE_SDL2_HAS_RENDER_GEOMETRY)
@@ -598,7 +598,7 @@ if(PROTEUS_ENGINE_IMGUI_SOURCE)
       PRIVATE "${imgui_src}/backends")
     target_link_libraries(proteus-imgui-sdl2 PRIVATE ${SDL2_TARGET})
   else()
-    message(STATUS "Proteus Engine: target SDL2 lacks SDLRenderer2 geometry APIs; skipping proteus-imgui-sdl2")
+    message(STATUS "Proteus Engine: target SDL2 lacks SDL_RenderGeometry (2.0.18+); skipping proteus-imgui-sdl2")
   endif()
   install(FILES "${imgui_src}/imgui.h" "${imgui_src}/imconfig.h" "${imgui_src}/LICENSE.txt"
     DESTINATION "${imgui_headers}")

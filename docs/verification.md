@@ -3647,3 +3647,33 @@ updates, and can stall while waiting for GPU work.
   proteus_rsx_geometry_link_probe --parallel 2` rebuilt the RSX archive and
   linked the PPU probe using the local PS3DEV/PSL1GHT toolchain. This does not
   establish correct PS3 cache or RSX texture behavior at runtime.
+
+## SDL_RenderGeometry minimum-version gate (2026-12-20)
+
+Corrected the target ImGui SDLRenderer2 configure check from SDL 2.0.17 to
+2.0.18. Both `SDL_RenderGeometry` and `SDL_RenderGeometryRaw` are documented as
+available starting in SDL 2.0.18, so a 2.0.17 package must not enable a backend
+that compiles against those declarations.
+
+- Reconfigured the PS3 ImGui profile against its SDK SDL 2.0.13 package after
+  clearing the cached check. The probe failed and CMake skipped
+  `proteus-imgui-sdl2`, while retaining the independent RSX ImGui renderer.
+- Reproduction uses the existing PS3 ImGui build directory and local source
+  prefixes:
+
+  ```sh
+  cmake -S engine -B build/engine/ps3-imgui-rsx \
+    -U PROTEUS_ENGINE_SDL2_HAS_RENDER_GEOMETRY \
+    -DPROTEUS_ENGINE_BUILD_TESTS=OFF
+  cmake -S engine -B build/engine/ps3-imgui-rsx \
+    -U PROTEUS_ENGINE_SDL2_HAS_RENDER_GEOMETRY \
+    -DSDL2_DIR="$PWD/build/port-probes/sdl2-2.32.10/ps3-next-install/lib/cmake/SDL2" \
+    -DPROTEUS_ENGINE_BUILD_TESTS=OFF
+  ```
+- Reconfigured the same PS3 profile against the separately staged SDL 2.32.10
+  package. The geometry version probe passed. A follow-up
+  `proteus-imgui-sdl2` target build was interrupted after starting compilation,
+  so this turn records configure validation only; the existing SDL 2.32.10
+  archive and consumer link evidence remains in the preceding SDL port record.
+- SDL API version: [SDL_RenderGeometry](https://wiki.libsdl.org/SDL2/SDL_RenderGeometry)
+  and [SDL_RenderGeometryRaw](https://wiki.libsdl.org/SDL2/SDL_RenderGeometryRaw).
