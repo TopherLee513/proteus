@@ -343,8 +343,9 @@ Proteus verification. OXDK builds a patched Clang/LLD toolchain for the Xenon
 ABI and exposes its own Make integration, not a standalone redistributable SDK
 or CMake toolchain. Proteus must not acquire or redistribute Microsoft XDK
 contents. Keep OXDK as a future user-supplied build adapter investigation,
-distinct from LibXenon and XSDK. See the
-[Xbox 360 path comparison](xbox360.md).
+distinct from LibXenon and XSDK. [RXDK-360](https://github.com/Team-Resurgent/RXDK360)
+is another user-XDK route, currently Windows-only with Visual Studio 2022/2026.
+See the [Xbox 360 path comparison](xbox360.md).
 
 The open XSDK path is the preferred new Proteus integration candidate because
 its toolchain, runtime, GPU layer, and XEX packaging are developed as an open

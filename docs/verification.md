@@ -3753,3 +3753,22 @@ toolchain fixtures remain discovery/install-planning evidence only.
   [XSDK](https://github.com/xenosworks/xsdk), and the
   [SDL_RenderGeometry API](https://wiki.libsdl.org/SDL2/SDL_RenderGeometry).
   These upstream documents do not establish Proteus build or runtime support.
+
+### SDL2x360 source metadata follow-up
+
+- Read the public GitHub tree and source metadata without cloning or executing
+  it. At upstream `main` commit
+  `c559fbe96ab5a986471fac8eca9fdc51b677bd83` (2026-12-18),
+  `SDL2x360/include/SDL_version.h` identifies SDL 2.32.10. The Visual Studio
+  project targets the Xbox 360 platform. Its README says the current work is
+  based on Team Resurgent RXDK-SDL2x and lists migration to RXDK-360 as TODO.
+- The repository root contains no license file. Do not consume the project as
+  a dependency or adapt its platform code until its license/provenance is
+  confirmed. Version metadata is not compile evidence.
+- RXDK-360 is a distinct, currently Windows/Visual Studio workflow requiring
+  the user's own XDK; OXDK is the Unix-host alternative with user-supplied XDK
+  content. Neither is an open, redistributable SDK. No local XDK was present.
+- References: [pinned SDL2x360 commit](https://github.com/Wolf3s/SDL2x360/commit/c559fbe96ab5a986471fac8eca9fdc51b677bd83),
+  [SDL version header](https://github.com/Wolf3s/SDL2x360/blob/c559fbe96ab5a986471fac8eca9fdc51b677bd83/SDL2x360/include/SDL_version.h),
+  [RXDK-360](https://github.com/Team-Resurgent/RXDK360), and
+  [RXDK SDL2x](https://github.com/Team-Resurgent/RXDK-SDL2x).

@@ -8,24 +8,29 @@ interchange. A compiler probe for one path cannot validate the others.
 | --- | --- | --- | --- | --- |
 | LibXenon | Open bare-metal PowerPC toolchain and libraries | ELF/XELL workflow | Historical SDL/Xenon ports exist; current SDL2 2.32.x integration is not established | Recipe metadata exists; no local compiler or Proteus link evidence |
 | XSDK (`xenosworks/xsdk`) | Open PowerPC toolchain and SDK | XEX for RGH/JTAG retail-kernel titles | Upstream SDL-xenon is SDL3; SDL2 through `sdl2-compat` is an experiment, not a native SDL2 port | Pinned source recipe and synthetic dispatch fixtures; no real SDK build |
-| OXDK + supplied Microsoft XDK | Unix-host Clang/LLD with Xenon ABI patches; Microsoft XDK files supplied by the user | XEX2 | Community reports show SDL2 video/input samples; this depends on user-provided XDK content | No Proteus adapter, local XDK, or compile/link evidence |
+| OXDK + supplied Microsoft XDK | Linux/macOS Clang/LLD with Xenon ABI patches; Microsoft XDK files supplied by the user | XEX2 | Community reports show SDL2 video/input samples; this depends on user-provided XDK content | No Proteus adapter, local XDK, or compile/link evidence |
+| RXDK-360 + supplied Microsoft XDK | Windows and Visual Studio 2022/2026 integration; Microsoft XDK files supplied by the user | XEX2 | `Wolf3s/SDL2x360` currently has Xbox 360 Visual Studio project files and a 2.32.10 version header; its README says migration to RXDK-360 is TODO | No Proteus adapter or local Windows/XDK build evidence |
 
 ## SDL2 2.32.x investigation
 
-The `Wolf3s/SDL2x360` repository describes an Xbox 360 SDL2 work in progress
-based on RXDK SDL2 sources and lists SDL2, image, mixer, net, and ttf
-subprojects. Its own TODO list calls out mixer improvements and crashes on
-real hardware. The public repository page has no visible root license file,
-and does not establish an SDL version or reproducible build revision. Treat it
-as a research lead only: do not vendor, patch, or redistribute its changes
-until provenance and license terms are confirmed with the maintainers.
+The `Wolf3s/SDL2x360` repository's current head at the audit is
+`c559fbe96ab5a986471fac8eca9fdc51b677bd83` (2026-12-18). Its checked-in
+`SDL_version.h` reports SDL 2.32.10. The repository has SDL2, image, mixer,
+net, ttf, sample, and Windows solution/project trees. The project targets the
+Xbox 360 Visual Studio platform, while its README says migration to RXDK-360
+is still TODO. Its mixer notes and earlier repository status flag work in
+progress and real-hardware crashes. The root tree has no license file. The
+SDL version header confirms version, not backend completeness or a successful
+reproducible build. Treat the source as a research lead: do not vendor, patch,
+or redistribute platform changes until provenance and license terms are
+confirmed with the maintainers.
 
-OXDK is another useful route for people who have a lawful XDK installation.
-Its current upstream documentation describes Xbox 360 XEX2 builds using
-Xenon-ABI-patched Clang/LLD, while explicitly requiring the user to supply the
-Microsoft XDK. It is not a redistributable SDK and Proteus must never download,
-bundle, or install those files. OXDK's Make integration would need an explicit
-Workbench adapter; it is separate from both LibXenon and XSDK.
+OXDK and RXDK-360 are additional routes for people who have a lawful XDK
+installation. OXDK targets Linux/macOS with a Xenon-ABI Clang/LLD and a Make
+integration. RXDK-360 currently targets Windows with Visual Studio 2022/2026.
+Both require Microsoft XDK content supplied by the user; they are not
+redistributable SDKs and Proteus must never download, bundle, or install those
+files. They are separate from both LibXenon and XSDK.
 
 Proteus's existing experimental SDL2 2.32.10 archive patch is for the original
 Xbox NXDK profile, not Xbox 360. Its framebuffer/XAudio/XID backends cannot be
@@ -39,9 +44,9 @@ package launch. Static library success alone is not the support gate.
 
 ## Local evidence
 
-At the last local audit, `DEVKITXENON`, `XENON_ROOT`, `XSDK_ROOT`,
-`XSDK_TOOLCHAIN`, `XDK_DIR`, and `OXDK_DIR` were unset, and the usual XSDK,
-LibXenon, and XDK directories were absent. No Xbox 360 SDK source recipe was
+At the local environment recheck, `DEVKITXENON`, `XENON_ROOT`, `XSDK_ROOT`,
+`XSDK_TOOLCHAIN`, `XDK_DIR`, and `OXDK_DIR` were unset, and the checked XSDK,
+LibXenon, and XDK candidate directories were absent. No Xbox 360 SDK source recipe was
 executed. See [platform status](status.md), [SDL compatibility](../compatibility/graphics.md),
 and the [verification record](../verification.md) for dated compile/link
 evidence and remaining gates.
@@ -52,5 +57,7 @@ evidence and remaining gates.
 - [XSDK](https://github.com/xenosworks/xsdk)
 - [OXDK](https://github.com/Horrible-Dev/OXDK) and its
   [Xbox 360 setup](https://github.com/Horrible-Dev/OXDK/blob/main/docs/xbox360.md)
+- [RXDK-360](https://github.com/Team-Resurgent/RXDK360)
 - [SDL2x360 work in progress](https://github.com/Wolf3s/SDL2x360)
+- [SDL2x360 SDL version header](https://github.com/Wolf3s/SDL2x360/blob/main/SDL2x360/include/SDL_version.h)
 - [SDL2 SDL_RenderGeometry API](https://wiki.libsdl.org/SDL2/SDL_RenderGeometry)
