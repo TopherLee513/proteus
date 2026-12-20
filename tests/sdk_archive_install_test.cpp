@@ -78,6 +78,25 @@ int main() {
         overwrite_rejected = std::string(error.what()).find("refusing overwrite") != std::string::npos;
     }
     assert(overwrite_rejected);
+
+    Workspace cached_workspace(base / "cached-workspace");
+    const auto cached_archive = cached_workspace.root / "cache/sdk-releases/psp-fixture.tar";
+    fs::create_directories(cached_archive.parent_path());
+    fs::copy_file(archive, cached_archive);
+    const auto cached_digest = file_sha256(cached_archive);
+    {
+        std::ofstream metadata(cached_archive.parent_path() / "psp-latest.json");
+        metadata << "{\"url\":\"https://fixture.invalid/pspdev.tar\",\"sha256\":\""
+                 << cached_digest << "\",\"archive\":\"" << cached_archive.string() << "\"}\n";
+    }
+    Profile cached_profile;
+    cached_profile.platform = "psp";
+    cached_profile.kind = "archive";
+    const auto cached_result = cached_workspace.execute(
+        "sdk-install", cached_profile, project, [](const std::string&) {});
+    assert(cached_result == 0);
+    assert(fs::is_regular_file(cached_workspace.sdk_dir(cached_profile) / "bin/psp-gcc"));
+
     setenv("PATH", original_path.c_str(), 1);
     unsetenv("PROTEUS_TEST_ARCHIVE");
     fs::remove_all(base, ignored);
