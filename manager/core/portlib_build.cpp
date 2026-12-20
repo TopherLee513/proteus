@@ -125,8 +125,32 @@ int build_local_cmake_port(const Workspace& workspace, const Profile& profile,
         "-DCMAKE_INSTALL_PREFIX=" + stage.string(), "-DBUILD_SHARED_LIBS=OFF"};
     if (!profile.sdk.empty()) configure.push_back("-DPROTEUS_SDK_ROOT=" + profile.sdk);
     if (!profile.toolchain.empty()) configure.push_back("-DPROTEUS_SDK_TOOLCHAIN=" + profile.toolchain);
-    log("Local CMake portlib build (no source fetch)\nSource: " + source.string() +
+    std::string source_kind = "local-cmake";
+    const PortlibPlanItem* selected_recipe = nullptr;
+    std::vector<PortlibPlanItem> plan;
+    if (!project.port_revision.empty()) {
+        const std::string abi = profile.platform == "android" ? project.android_abi :
+            (profile.platform == "linux" ? "native" : "default");
+        const std::string compiler = !profile.toolchain.empty() ? profile.toolchain :
+            (!profile.cxx_compiler.empty() ? profile.cxx_compiler : "native-system-cxx");
+        plan = resolve_portlib_plan(load_portlib_repos(portlib_manifest_path()),
+            {project.name}, profile.platform, abi, compiler, project.config, "source", project.port_revision);
+        if (plan.size() != 1)
+            throw std::runtime_error("Manifest port build expects exactly one source recipe: " + project.name);
+        selected_recipe = &plan.front();
+        for (const auto& option : selected_recipe->source.cmake_options)
+            configure.push_back(option);
+        source_kind = "manifest-source-cmake";
+    }
+    log(std::string(selected_recipe ? "Manifest-recipe" : "Local") + " CMake portlib build (no source fetch)\nSource: " + source.string() +
         "\nBuild: " + build_dir.string() + "\nStage: " + stage.string() + "\n");
+    if (selected_recipe) {
+        log("Recipe: " + selected_recipe->id + " @ " + selected_recipe->source.revision + "\n");
+        for (const auto& option : selected_recipe->source.cmake_options)
+            log("Manifest option: " + option + "\n");
+        if (!selected_recipe->source.patches.empty())
+            log("Note: this command does not apply recipe patches; pass a source tree prepared with port-prepare.\n");
+    }
     int result = run(configure, log);
     if (result != 0) return result;
     result = run({"cmake", "--build", build_dir.string(), "--parallel", std::to_string(project.jobs)}, log);
@@ -158,7 +182,10 @@ int build_local_cmake_port(const Workspace& workspace, const Profile& profile,
     }
     const nlohmann::json receipt = {{"schema_version", 1}, {"id", project.name},
         {"platform", profile.platform}, {"configuration", configuration},
-        {"source_kind", "local-cmake"}, {"source", source.string()},
+        {"source_kind", source_kind}, {"source", source.string()},
+        {"recipe_revision", selected_recipe ? selected_recipe->source.revision : std::string{}},
+        {"recipe_cache_key", selected_recipe ? selected_recipe->cache_key : std::string{}},
+        {"cmake_options", selected_recipe ? selected_recipe->source.cmake_options : std::vector<std::string>{}},
         {"toolchain_fingerprint", fingerprint}, {"files", files}};
     std::ofstream output(stage / ".proteus-portlib.json", std::ios::binary | std::ios::out | std::ios::trunc);
     output << receipt.dump(2) << "\n";

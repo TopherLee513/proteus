@@ -20,7 +20,7 @@ struct ToolRecipe {
 fs::path tool_manifest_path();
 /** Parse and validate tool provenance without downloading or executing recipes. */
 std::vector<ToolRecipe> load_tool_catalog(const fs::path& manifest);
-struct RepoLocation { std::string role, kind, provider, url, revision, path, package, sha256, compatibility; std::vector<std::string> patches; };
+struct RepoLocation { std::string role, kind, provider, url, revision, path, package, sha256, compatibility; std::vector<std::string> patches, cmake_options; };
 struct PortlibDependency { std::string id, scope; };
 struct PortlibPort { std::string platform, mode="source", probe_root; std::vector<std::string> required_files; RepoLocation source; std::vector<PortlibDependency> dependencies; };
 struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstream; std::vector<PortlibDependency> dependencies; std::vector<PortlibPort> ports; };

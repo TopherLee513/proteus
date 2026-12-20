@@ -32,7 +32,7 @@ void usage(std::ostream& output) {
         "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n"
         "Portlib commands: port-check PLATFORM --name PACKAGE [--sdk SDK_ROOT];\n"
         "  port-prepare PLATFORM --name PACKAGE --port-source UNPACKED_SOURCE [--port-revision REVISION];\n"
-        "  port-build-cmake PLATFORM --name PACKAGE --port-source CMAKE_SOURCE_DIR;\n"
+        "  port-build-cmake PLATFORM --name PACKAGE --port-source CMAKE_SOURCE_DIR [--port-revision REVISION];\n"
         "  port-promote PLATFORM --name PACKAGE [--config Release];\n"
         "  port-uninstall PLATFORM --name PACKAGE [--config Release];\n"
         "  port-plan PLATFORM --name PACKAGE [--mode preferred|source|sdk-package];\n"

@@ -65,6 +65,21 @@ RepoLocation location_from(const nlohmann::json& value) {
       location.patches.push_back(patch_name);
     }
   }
+  if (value.contains("cmake_options")) {
+    if (!value.at("cmake_options").is_array())
+      throw std::runtime_error("repository location cmake_options must be an array");
+    for (const auto& option : value.at("cmake_options")) {
+      if (!option.is_string())
+        throw std::runtime_error("repository CMake options must be strings");
+      const std::string argument = option.get<std::string>();
+      const auto equals = argument.find('=');
+      if (argument.rfind("-D", 0) != 0 || equals == std::string::npos || equals < 3 ||
+          argument.find_first_of("\r\n") != std::string::npos || argument.find('\0') != std::string::npos ||
+          argument.rfind("-DCMAKE_", 0) == 0 || argument.rfind("-DPROTEUS_", 0) == 0)
+        throw std::runtime_error("repository CMake option must be a non-reserved -DNAME=value argument");
+      location.cmake_options.push_back(argument);
+    }
+  }
   if (location.url.empty()) throw std::runtime_error("repository location is missing url");
   if (location.kind.empty()) location.kind = "git";
   return location;
@@ -233,6 +248,8 @@ std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>
     append_key_field(cache_key, "path", source.path);
     append_key_field(cache_key, "sha256", source.sha256);
     append_key_field(cache_key, "package", source.package);
+    for (const auto& option : source.cmake_options)
+      append_key_field(cache_key, "cmake_option", option);
     for (const auto& patch : source.patches) {
       append_key_field(cache_key, "patch", patch);
       const fs::path patch_file = fs::canonical(proteus_data_dir() / patch);

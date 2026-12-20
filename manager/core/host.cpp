@@ -449,6 +449,7 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
     if(!source.package.empty())log(" package "+source.package);
    if(!source.sha256.empty())log(" sha256 "+source.sha256);
    for(const auto& patch:source.patches)log(" patch "+patch);
+   for(const auto& option:source.cmake_options)log(" cmake-option "+option);
    if(!source.compatibility.empty())log("\n    "+source.compatibility);
     log("\n");
    }

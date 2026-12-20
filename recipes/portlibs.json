@@ -267,6 +267,7 @@
           "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
           "package": "proteus-sdl2-2.32.10-ogc",
           "patches": ["recipes/patches/sdl2-2.32.10-ogc.patch"],
+          "cmake_options": ["-DSDL_SHARED=OFF", "-DSDL_STATIC=ON", "-DSDL_VIDEO=ON", "-DSDL_RENDER=ON"],
           "compatibility": "Experimental source patch compiles and an independent SDL_RenderGeometry consumer links for GameCube. Portlibs Manager staged builds and hardware execution remain unverified."
         },
         {
@@ -279,6 +280,7 @@
           "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
           "package": "proteus-sdl2-2.32.10-ogc",
           "patches": ["recipes/patches/sdl2-2.32.10-ogc.patch"],
+          "cmake_options": ["-DSDL_SHARED=OFF", "-DSDL_STATIC=ON", "-DSDL_VIDEO=ON", "-DSDL_RENDER=ON"],
           "compatibility": "Experimental source patch compiles and an independent SDL_RenderGeometry consumer links for Wii. Portlibs Manager staged builds and hardware execution remain unverified."
         },
         {
@@ -327,6 +329,7 @@
           "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
           "package": "proteus-sdl2-2.32.10-psl1ght",
           "patches": ["recipes/patches/sdl2-2.32.10-psl1ght.patch", "recipes/patches/sdl2-2.32.10-psl1ght-abi.patch"],
+          "cmake_options": ["-DSDL_SHARED=OFF", "-DSDL_STATIC=ON", "-DSDL_VIDEO=ON", "-DSDL_RENDER=ON"],
           "compatibility": "Experimental patch series applies cleanly to the official SDL 2.32.10 archive. The follow-up aligns PSL1GHT audio OpenDevice/bootstrap and video-device create callbacks with SDL 2.32 internal signatures, and uses SDL's Sint64/Uint64 types consistently in integer parsing helpers on the PPU ABI. A clean static archive build and independent SDL_RenderGeometry consumer compile/link as big-endian PPU ELF with PS3DEV PPU GCC 7.2.0. Target execution, framebuffer pixels, audio/input behavior, and staged Portlibs Manager builds remain unverified."
         },
         {

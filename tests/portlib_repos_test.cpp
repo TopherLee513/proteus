@@ -49,6 +49,7 @@ int main() {
             port.source.package == "proteus-sdl2-2.32.10-ogc") {
             if (port.source.kind != "archive" || port.source.revision != "2.32.10" ||
                 port.source.sha256 != "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165" ||
+                port.source.cmake_options != std::vector<std::string>{"-DSDL_SHARED=OFF", "-DSDL_STATIC=ON", "-DSDL_VIDEO=ON", "-DSDL_RENDER=ON"} ||
                 port.source.patches.size() != 1 ||
                 port.source.patches.front() != "recipes/patches/sdl2-2.32.10-ogc.patch" ||
                 port.source.compatibility.empty()) return fail(__LINE__);
@@ -151,7 +152,7 @@ int main() {
         std::ofstream output(plan_manifest);
         output << R"({"version":1,"libraries":[
           {"id":"host-tool","name":"Host tool","upstream":{"url":"https://example.invalid/host.git","revision":"host-1"}},
-          {"id":"zlib","name":"zlib","upstream":{"url":"https://example.invalid/zlib.git","revision":"zlib-1"},"ports":[{"platform":"wiiu","url":"https://example.invalid/zlib-wiiu.git","revision":"zlib-wiiu-1","package":"wiiu-zlib"}]},
+          {"id":"zlib","name":"zlib","upstream":{"url":"https://example.invalid/zlib.git","revision":"zlib-1"},"ports":[{"platform":"wiiu","url":"https://example.invalid/zlib-wiiu.git","revision":"zlib-wiiu-1","package":"wiiu-zlib","cmake_options":["-DZLIB_BUILD_TESTING=OFF"]}]},
           {"id":"libpng","name":"libpng","upstream":{"url":"https://example.invalid/libpng.git","revision":"libpng-1"},"dependencies":[{"id":"zlib","scope":"target"}],"ports":[{"platform":"wiiu","url":"https://example.invalid/libpng-wiiu.git","revision":"libpng-wiiu-1","package":"wiiu-libpng"}]},
           {"id":"sample","name":"sample","upstream":{"url":"https://example.invalid/sample.git","revision":"sample-1"},"ports":[{"platform":"wiiu","url":"https://example.invalid/sample-wiiu.git","revision":"sample-wiiu-1","dependencies":[{"id":"host-tool","scope":"host"},{"id":"libpng","scope":"target"}]}]}
         ]})";
@@ -164,6 +165,8 @@ int main() {
     fs::remove(plan_manifest, plan_remove_error);
     if (plan_remove_error || plan.size() != 4 || plan[0].id != "host-tool" ||
         plan[0].scope != "host" || plan[0].platform != "host" || plan[1].id != "zlib" ||
+        plan[1].source.cmake_options != std::vector<std::string>{"-DZLIB_BUILD_TESTING=OFF"} ||
+        plan[1].cache_key.find("-DZLIB_BUILD_TESTING=OFF") == std::string::npos ||
         plan[2].id != "libpng" || plan[3].id != "sample" || plan[3].scope != "target" ||
         plan[3].platform != "wiiu" || plan[3].cache_key.find("ppc32") == std::string::npos) return fail(__LINE__);
     const auto debug_plan = resolve_portlib_plan(plan_repos, {"sample"}, "wiiu", "ppc32", "devkitPPC-16",
@@ -213,5 +216,18 @@ int main() {
         std::cerr << "unsafe repository patch path was not rejected or test file cleanup failed\n";
         return fail(__LINE__);
     }
+    {
+        std::ofstream output(invalid_manifest);
+        output << R"({"version":1,"libraries":[{"id":"bad","name":"bad","upstream":{"url":"https://example.invalid/source.git"},"ports":[{"platform":"linux","url":"https://example.invalid/port.git","cmake_options":["-DCMAKE_TOOLCHAIN_FILE=/tmp/untrusted.cmake"]}]}]})";
+        if (!output) return fail(__LINE__);
+    }
+    bool rejected_reserved_option = false;
+    try {
+        (void)load_portlib_repos(invalid_manifest);
+    } catch (const std::runtime_error&) {
+        rejected_reserved_option = true;
+    }
+    fs::remove(invalid_manifest, remove_error);
+    if (!rejected_reserved_option || remove_error) return fail(__LINE__);
     return 0;
 }
