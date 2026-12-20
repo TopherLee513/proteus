@@ -269,11 +269,12 @@ compatibility baseline; neither result proves complete SDL2 support.
 
 ### SDK update channels
 
-- **PS3DEV:** upstream publishes dated GitHub Actions nightly releases. Select
-  and record a specific tag and asset digest, install it side by side, then
-  verify the compiler and link a consumer. The releases page shows frequent
-  nightlies, so Proteus should model stable/release and nightly channels instead
-  of assuming monthly cadence. Never replace a working PS3DEV prefix in place.
+- **PS3DEV:** upstream publishes dated, signed GitHub Actions pre-releases;
+  releases are frequent but not reliably monthly (latest checked 2026-12-20:
+  `nightly-2026-12-18`). Select and record a specific tag and asset digest,
+  install it side by side, then verify the compiler and link a consumer.
+  Proteus should model stable/release and nightly channels instead of assuming
+  a monthly cadence. Never replace a working PS3DEV prefix in place.
 - **PSPDEV:** use the aggregate `pspdev/pspdev` release/build instructions,
   not the PSPSDK component repository alone. The official site provides
   host-specific Linux, macOS, and Windows guides plus a Docker route. Set
@@ -290,6 +291,34 @@ compatibility baseline; neither result proves complete SDL2 support.
 These provider-specific flows should appear through one Proteus SDK inventory,
 but each provider owns its updater, signing, and package database. Do not
 flatten them into a fake universal pacman interface.
+
+### SDK maintenance and adoption policy
+
+Track each provider as `active`, `maintenance`, `inactive`, or `unknown`, with
+the check date, upstream URL, release/update mechanism, license, supported host
+architectures, and the latest Proteus evidence. “Active” means recent upstream
+releases or commits, not that Proteus has validated the SDK. PS3DEV and PSPDEV
+publish frequent dated releases; VitaSDK has signed supported and development
+channels; XSDK is a new and actively evolving Xbox 360 project. LibXenon remains
+a distinct Xbox 360 bare-metal option whose current build and package status
+must be rechecked before calling it active or adopting it. Do not infer that an
+SDK is abandoned from a stale local install.
+
+For an inactive, redistributable open-source SDK, Proteus may maintain pinned
+build recipes, patches, mirrored documentation, and eventually a community
+fork after checking license obligations, provenance, and upstream ownership.
+Keep the upstream identity and revision visible, publish patches separately,
+and retain reproducible source builds. Do not import proprietary binaries,
+leaked SDK code, or assets. SDK Manager catalog entries must never imply that
+Proteus owns or maintains an upstream project.
+
+Xbox 360 also has the OXDK Unix-host glue project, which consumes a separately
+supplied Microsoft XDK; it is not an open replacement SDK and Proteus must not
+download or redistribute that payload. Keep it as a future user-supplied SDK
+adapter investigation, distinct from LibXenon and XSDK. The open XSDK path is
+the preferred new Proteus integration candidate because its toolchain, runtime,
+GPU layer, and XEX packaging are developed as an open project. Proteus still
+needs an actual local XSDK compile/link/package probe before marking it usable.
 
 ## PSP / PSPDEV
 
