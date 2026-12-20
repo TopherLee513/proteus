@@ -54,6 +54,16 @@ execute_process(
 if(_duplicate_result EQUAL 0 OR NOT "${_duplicate_out}${_duplicate_err}" MATCHES "already registered")
   message(FATAL_ERROR "port-promote did not reject duplicate ownership: ${_duplicate_out}${_duplicate_err}")
 endif()
+file(APPEND "${_prefix}/include/portlib_fixture.h" "\n/* modified after promotion */\n")
+execute_process(
+  COMMAND "${CMAKE_COMMAND}" -E env
+    "PROTEUS_WORKSPACE=${_workspace}"
+    "${PROTEUS_EXE}" port-uninstall linux --name fixture-zlib --config Release
+  RESULT_VARIABLE _modified_result OUTPUT_VARIABLE _modified_out ERROR_VARIABLE _modified_err)
+if(_modified_result EQUAL 0 OR NOT "${_modified_out}${_modified_err}" MATCHES "modified package file")
+  message(FATAL_ERROR "port-uninstall did not protect a modified file: ${_modified_out}${_modified_err}")
+endif()
+configure_file("${_stage}/include/portlib_fixture.h" "${_prefix}/include/portlib_fixture.h" COPYONLY)
 file(WRITE "${_prefix}/manifests/fixture-other-release.port"
   "\"fixture-other\" \"Release\"\n\"include/portlib_fixture.h\"\n")
 execute_process(

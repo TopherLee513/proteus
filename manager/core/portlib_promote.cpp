@@ -1,4 +1,5 @@
 #include "host.hpp"
+#include "content_hash.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -38,6 +39,7 @@ int promote_staged_cmake_port(const Workspace& workspace, const Profile& profile
     const fs::path prefix = workspace.prefix(profile, project.android_abi);
     const fs::path manifests = prefix / "manifests";
     const fs::path owner = manifests / (project.name + "-" + configuration + ".port");
+    const fs::path digest_owner = owner.string() + ".json";
     const fs::path lock = manifests / ".proteus-port-promotion.lock";
     fs::create_directories(manifests);
     std::error_code error;
@@ -48,7 +50,8 @@ int promote_staged_cmake_port(const Workspace& workspace, const Profile& profile
         ~LockGuard() { std::error_code ignored; fs::remove(path, ignored); }
     } lock_guard{lock};
 
-    if (fs::exists(owner)) throw std::runtime_error("Package is already registered in the Proteus prefix: " + owner.string());
+    if (fs::exists(owner) || fs::exists(digest_owner))
+        throw std::runtime_error("Package is already registered in the Proteus prefix: " + owner.string());
     const fs::path canonical_stage = fs::canonical(stage);
     const fs::path canonical_prefix = fs::weakly_canonical(prefix);
     std::vector<std::pair<fs::path, fs::path>> files;
@@ -79,7 +82,11 @@ int promote_staged_cmake_port(const Workspace& workspace, const Profile& profile
 
     std::vector<fs::path> published;
     std::vector<fs::path> temporaries;
+    bool owner_published = false;
+    bool digest_owner_published = false;
     const auto rollback = [&] {
+        if (digest_owner_published) { std::error_code ignored; fs::remove(digest_owner, ignored); }
+        if (owner_published) { std::error_code ignored; fs::remove(owner, ignored); }
         for (const auto& path : published) { std::error_code ignored; fs::remove(path, ignored); }
         for (const auto& path : temporaries) { std::error_code ignored; fs::remove(path, ignored); }
     };
@@ -106,7 +113,29 @@ int promote_staged_cmake_port(const Workspace& workspace, const Profile& profile
         }
         temporaries.push_back(owner_temp);
         fs::create_hard_link(owner_temp, owner);
+        owner_published = true;
         fs::remove(owner_temp);
+        temporaries.pop_back();
+
+        nlohmann::json digest_files = nlohmann::json::array();
+        for (const auto& [source, destination] : files) {
+            const auto relative = destination.lexically_relative(canonical_prefix);
+            digest_files.push_back({{"path", relative.generic_string()}, {"sha256", file_sha256(destination)}});
+        }
+        const nlohmann::json digest_receipt = {{"schema_version", 1}, {"id", project.name},
+            {"platform", profile.platform}, {"configuration", configuration}, {"files", digest_files}};
+        const fs::path digest_temp = digest_owner.string() + ".tmp";
+        if (fs::exists(digest_temp)) throw std::runtime_error("Temporary package digest record already exists: " + digest_temp.string());
+        {
+            std::ofstream output(digest_temp, std::ios::binary | std::ios::out | std::ios::trunc);
+            output << digest_receipt.dump(2) << '\n';
+            output.close();
+            if (!output) throw std::runtime_error("Could not write package digest record: " + digest_temp.string());
+        }
+        temporaries.push_back(digest_temp);
+        fs::create_hard_link(digest_temp, digest_owner);
+        digest_owner_published = true;
+        fs::remove(digest_temp);
         temporaries.pop_back();
     } catch (...) {
         rollback();

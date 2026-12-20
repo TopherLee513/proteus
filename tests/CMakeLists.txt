@@ -1,6 +1,9 @@
 add_executable(portlib_repos_test portlib_repos_test.cpp)
 target_link_libraries(portlib_repos_test PRIVATE proteus-core)
 add_test(NAME portlib_repos COMMAND portlib_repos_test)
+add_executable(content_hash_test content_hash_test.cpp)
+target_link_libraries(content_hash_test PRIVATE proteus-core)
+add_test(NAME content_hash COMMAND content_hash_test)
 add_test(NAME portlib_plan_cli
   COMMAND ${CMAKE_COMMAND} -E env
     "PROTEUS_WORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/portlib-plan-workspace"

@@ -1,4 +1,7 @@
 #include "host.hpp"
+#include "content_hash.hpp"
+
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -52,6 +55,7 @@ int uninstall_managed_port(const Workspace& workspace, const Profile& profile,
     const fs::path prefix = fs::weakly_canonical(workspace.prefix(profile, project.android_abi));
     const fs::path manifests = prefix / "manifests";
     const fs::path owner = manifests / (project.name + "-" + configuration + ".port");
+    const fs::path digest_owner = owner.string() + ".json";
     if (!fs::is_regular_file(owner)) throw std::runtime_error("Package ownership record is missing: " + owner.string());
     const fs::path lock = manifests / ".proteus-port-promotion.lock";
     std::error_code error;
@@ -73,6 +77,36 @@ int uninstall_managed_port(const Workspace& workspace, const Profile& profile,
         if (fs::exists(path) && !fs::is_regular_file(path))
             throw std::runtime_error("Owned path is not a regular file: " + path.string());
         absolute_paths.push_back(path);
+    }
+
+    if (fs::exists(digest_owner)) {
+        std::ifstream digest_input(digest_owner);
+        nlohmann::json digest_receipt;
+        try { digest_input >> digest_receipt; }
+        catch (const nlohmann::json::exception& exception) {
+            throw std::runtime_error("Invalid package digest record: " + std::string(exception.what()));
+        }
+        if (digest_receipt.value("schema_version", 0) != 1 || digest_receipt.value("id", "") != project.name ||
+            digest_receipt.value("platform", "") != profile.platform ||
+            digest_receipt.value("configuration", "") != configuration ||
+            !digest_receipt.contains("files") || !digest_receipt.at("files").is_array() ||
+            digest_receipt.at("files").size() != paths.size())
+            throw std::runtime_error("Package digest record does not match ownership manifest: " + digest_owner.string());
+        std::map<std::string, std::string> digests;
+        for (const auto& record : digest_receipt.at("files")) {
+            if (!record.is_object() || !record.contains("path") || !record.at("path").is_string() ||
+                !record.contains("sha256") || !record.at("sha256").is_string())
+                throw std::runtime_error("Malformed file entry in package digest record: " + digest_owner.string());
+            const auto path = record.at("path").get<std::string>();
+            if (!digests.emplace(path, record.at("sha256").get<std::string>()).second)
+                throw std::runtime_error("Duplicate file in package digest record: " + path);
+        }
+        for (std::size_t i = 0; i < paths.size(); ++i) {
+            const auto found = digests.find(paths[i].generic_string());
+            if (found == digests.end()) throw std::runtime_error("Digest record is missing owned file: " + paths[i].string());
+            if (fs::exists(absolute_paths[i]) && file_sha256(absolute_paths[i]) != found->second)
+                throw std::runtime_error("Refusing to uninstall modified package file: " + absolute_paths[i].string());
+        }
     }
 
     for (const auto& entry : fs::directory_iterator(manifests)) {
@@ -104,6 +138,11 @@ int uninstall_managed_port(const Workspace& workspace, const Profile& profile,
     error.clear();
     if (!fs::remove(owner, error) || error)
         throw std::runtime_error("Package files were removed but ownership record could not be removed: " + owner.string());
+    if (fs::exists(digest_owner)) {
+        error.clear();
+        if (!fs::remove(digest_owner, error) || error)
+            throw std::runtime_error("Package was removed but digest record could not be removed: " + digest_owner.string());
+    }
     log("Uninstalled " + project.name + " from Proteus-managed prefix " + prefix.string() +
         ": removed " + std::to_string(removed) + " files, found " +
         std::to_string(already_missing) + " already missing. Vendor SDK files were not touched.\n");
