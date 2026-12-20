@@ -3103,13 +3103,39 @@ unverified.
   configure selected Generic dummy drivers; it is not the Xbox backend path.
 - SDL2 2.32.10 NXDK experimental patch: `recipes/patches/sdl2-2.32.10-nxdk-experimental.patch`
   applies to a fresh copy of pristine source. It enables the existing NXDK
-  Xbox framebuffer video backend and uses adapted SDL 2.0.9 NXDK thread/timer
-  sources. With `-DNXDK` passed to compiler and consumer, the static archive
-  built with Xbox video and XAudio backends enabled. An independent consumer
-  selected both Xbox drivers, opened an audio device, created a software
-  renderer, and called `SDL_RenderGeometry`; it linked as PE32. No executable
-  was run. Pixel output, audio playback, joystick input, blending/clipping,
-  and companion SDL libraries remain unverified. See patch notes for scope.
+  framebuffer video backend and uses adapted SDL 2.0.9 NXDK thread/timer and
+  XID/USB joystick sources. The joystick driver compiles against SDL 2.32 after
+  adapting the driver registration and rumble ABI and selecting NXDK's external
+  USB configuration. The full static archive built with video, XAudio, and
+  joystick enabled. An independent consumer initialized all three subsystems,
+  conditionally opened joystick 0 and referenced poll/button/axis/rumble APIs,
+  opened an audio device, created a software renderer, and called
+  `SDL_RenderGeometry`; it linked as PE32 with the NXDK USB archive. No
+  executable was run. Pixel output, audio playback, actual controller
+  discovery/input/rumble, blending/clipping, and companion SDL libraries remain
+  unverified. See patch notes for scope.
+
+  The source-tree configure and archive build used:
+
+  ```sh
+  PATH="/home/topher/bin/android-ndk-r30/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH" \
+    cmake -S build/port-probes/sdl2-2.32.10/nxdk-source-clean \
+      -B build/port-probes/sdl2-2.32.10/nxdk-core-probe -G Ninja \
+      -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+      -DPROTEUS_PLATFORM=xbox -DSDL_JOYSTICK=ON -DSDL_SHARED=OFF \
+      -DSDL_STATIC=ON -DSDL_VIDEO=ON -DSDL_AUDIO=ON -DSDL_RENDER=ON \
+      -DCMAKE_C_FLAGS='-DSDL_DISABLE_ANALYZE_MACROS -D__XBOX__ -DNXDK'
+  PATH="/home/topher/bin/android-ndk-r30/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH" \
+    cmake --build build/port-probes/sdl2-2.32.10/nxdk-core-probe --parallel 8
+  PATH="/home/topher/bin/android-ndk-r30/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH" \
+    cmake -S build/port-probes/sdl2-2.32.10/nxdk-consumer \
+      -B build/port-probes/sdl2-2.32.10/nxdk-consumer-build -G Ninja \
+      -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/Proteus.cmake" \
+      -DPROTEUS_PLATFORM=xbox \
+      -DCMAKE_C_FLAGS='-DSDL_DISABLE_ANALYZE_MACROS -D__XBOX__ -DNXDK'
+  PATH="/home/topher/bin/android-ndk-r30/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH" \
+    cmake --build build/port-probes/sdl2-2.32.10/nxdk-consumer-build --parallel 2
+  ```
 - SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
   official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
   describes community ports. The independently maintained
@@ -3124,6 +3150,9 @@ unverified.
 - Next checks: add safe staged recipe execution for the OGC patch; validate
   runtime on real Wii/GameCube hardware; forward-port the PSL1GHT
   renderer before claiming PS3 2.0.18+; add joystick/controller sources to the
-  SDL2 2.32.10 NXDK probe; and independently assess the SDL2x360 WIP sources
-  against XSDK and LibXenon. SDL3 is an optional upstream Xbox 360 candidate,
-  not a Proteus dependency. SFML remains exploratory.
+  runtime on real Wii/GameCube hardware; forward-port the PSL1GHT
+  renderer before claiming PS3 2.0.18+; run the NXDK input consumer on an Xbox
+  with controllers to validate XID polling and rumble; and independently assess
+  the SDL2x360 WIP sources against XSDK and LibXenon. SDL3 is an optional
+  upstream Xbox 360 candidate, not a Proteus dependency. SFML remains
+  exploratory.

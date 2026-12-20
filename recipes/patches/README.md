@@ -81,21 +81,26 @@ documented SDL 2.0.9 geometry backport, not this release graft.
 `sdl2-2.32.10-nxdk-experimental.patch` applies to pristine SDL 2.32.10 source.
 It adds CMake selection for the existing NXDK/Xbox framebuffer video backend,
 ports that backend's bootstrap signatures, and reuses/adapts SDL 2.0.9 NXDK
-Windows thread and timer sources. It also carries the core compatibility
-adjustments needed by NXDK's limited Win32/POSIX surface. The build must pass
+Windows thread, timer, and XID/USB joystick sources. The joystick driver was
+adapted to SDL 2.32's driver table and rumble callback ABI, and uses NXDK's
+external `usbh_config_xbox.h` configuration. The patch also carries core
+compatibility adjustments for NXDK's limited Win32/POSIX surface. The build must pass
 `-DNXDK` as a compiler definition for both SDL and consumers; setting a CMake
 variable named `NXDK` alone does not activate SDL's static dynamic-API mode.
 
 The patch was dry-run and applied to a fresh copy of pristine SDL 2.32.10. Its
 SDL2 static archive compiled with the Xbox framebuffer and XAudio backends
-enabled. An independent consumer selecting `SDL_VIDEODRIVER=xbox` and
-`SDL_AUDIODRIVER=xbox`, opening an audio device, creating a software renderer,
-and calling `SDL_RenderGeometry` linked as PE32 with NXDK LLD. This is
-compile/link evidence only. No Xbox executable was run; screen pixels, audio
-playback, joystick input, texture/blend/clipping output, and SDL companion
-libraries are unverified. Treat this as an experimental port patch, not a
-verified Xbox SDL release. Test source and build trees remain ignored under
-`build/port-probes/`.
+enabled, with the NXDK USB/XID joystick backend selected. An independent
+consumer initializes video, audio, and joystick subsystems, conditionally opens
+joystick 0, and references poll, button, axis, and rumble APIs. It selects
+`SDL_VIDEODRIVER=xbox` and `SDL_AUDIODRIVER=xbox`, opens an audio device,
+creates a software renderer, and calls `SDL_RenderGeometry`. It linked as PE32
+with NXDK LLD and the NXDK USB archive. This is compile/link evidence only. No
+Xbox executable was run; screen pixels, audio
+playback, actual joystick discovery/input/rumble, texture/blend/clipping output,
+and SDL companion libraries are unverified. Treat this as an experimental port
+patch, not a verified Xbox SDL release. Test source and build trees remain
+ignored under `build/port-probes/`.
 
 ### NXDK SDL 2.0.9 geometry backport
 

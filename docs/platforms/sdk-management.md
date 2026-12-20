@@ -261,9 +261,11 @@ SDL 2.32.10 and compiles the NXDK framebuffer video and XAudio source sets. An
 independent software-renderer consumer using `SDL_RenderGeometry` and opening
 an audio device links as PE32 when LLD is available on the host PATH. That is
 compile/link evidence only: the executable has not run, sound/pixels are
-unverified, and joystick input is not included in this 2.32.10 probe. Keep the
-SDL 2.0.9 geometry-backport path as a separate compatibility baseline; neither
-result proves complete SDL2 support.
+unverified. The SDL archive and consumer now include the XID joystick backend,
+including API calls to initialize, open, poll, read button/axis state, and
+request rumble; actual controller discovery, input, and rumble still need
+hardware verification. Keep the SDL 2.0.9 geometry-backport path as a separate
+compatibility baseline; neither result proves complete SDL2 support.
 
 ### SDK update channels
 
