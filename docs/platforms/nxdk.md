@@ -25,10 +25,16 @@ include the vendor toolchain by absolute path. Calling `nxdk-cmake` is not
 needed for that flow and risks overriding the dispatcher unless the explicit
 Proteus toolchain argument is passed after the wrapper's injected option.
 
-The local `nxdk-link` fails because no `lld` executable is on the host PATH or
-inside the inspected NXDK tree. `llvm-lib` is present at `/usr/bin/llvm-lib`.
-This explains the observed configure/link failure; it does not establish that
-the rest of the local SDK or its samples are current. Upstream NXDK currently
+The local NXDK tree has no `lld` executable. `nxdk-link` invokes the host
+command by name, while `llvm-lib` is present at `/usr/bin/llvm-lib`. Proteus
+Workbench now checks LLD on `PATH` and can locate it under Android NDK host
+tool directories selected through common NDK environment variables. The
+discovered directory is passed to configure/build subprocesses; standalone
+CMake users still need LLD on their shell `PATH`. An independent NXDK C/C++
+compile/link probe passed using a workspace SDK overlay containing the built
+`libc++.lib`; the raw installed SDK root lacks that archive and its C++ link
+fails. This does not establish that all parts of the local SDK or its samples
+are current. Upstream NXDK currently
 documents GNU Make, Clang, Bison, Flex, LLD, Git, and CMake as prerequisites,
 and its documented checkout flow uses recursive submodules and `bin/activate`.
 See the [NXDK README](https://github.com/XboxDev/nxdk#readme) and
@@ -77,8 +83,8 @@ rollback services before building a parallel pacman-compatible ecosystem.
 
 | Check | Result |
 | --- | --- |
-| Local NXDK C/C++ compiler wrappers | C source compiles to an object; prior C++ object probe was not reached after the link failure |
-| `nxdk-link` executable link | Blocked: host `lld` command is missing |
+| Local NXDK C/C++ compiler wrappers | C/C++ CMake `sdk-verify` compile/link passed using the local NXDK wrapper overlay and an NDK-discovered LLD |
+| `nxdk-link` executable link | Minimal PE32 link passed with NDK LLD; raw SDK C++ link remains blocked by missing `libc++.lib` |
 | `nxdk-lib` archive tool | Wrapper delegates to host `llvm-lib`; no independent archive probe recorded here |
 | `nxdk-cmake` | Inspected; wrapper around host CMake plus NXDK toolchain argument |
 | NXDK version freshness | Local checkout commit recorded above; newer isolated install not attempted |

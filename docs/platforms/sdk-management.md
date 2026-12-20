@@ -222,14 +222,17 @@ cd nxdk
 ```
 
 `nxdk-link` invokes an `lld` executable from `PATH`. Keep this host tool
-separate from NXDK: the inspected installation does not contain LLD. The
-workspace has an extracted LLVM 18 LLD package at
-`build/host-tools/llvm-lld-18/root/usr/lib/llvm-18/bin`, and Android NDK r30
-also supplies LLD under
-`$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin` when that NDK
-layout is used. Prepending either directory to `PATH` for a build was verified
-to link a minimal NXDK object as PE32; it does not provide SDL's missing NXDK
-thread backend or establish SDL 2.32 compatibility.
+separate from NXDK: the inspected installation does not contain LLD. Proteus
+Workbench checks `PATH`, then scans `ANDROID_NDK_ROOT`, `ANDROID_NDK_HOME`,
+`ANDROID_NDK`, `NDK_ROOT`, and `NDK_HOME` for the NDK host LLD and passes the
+resolved directory to configure/build subprocesses. This works for nested
+CMake compiler probes; the toolchain file alone cannot change the parent
+process environment for a standalone CMake invocation. Android NDK r30's LLD
+linked a minimal NXDK object as PE32. C/C++ `sdk-verify` passed with the
+workspace NXDK overlay that contains the separately built `libc++.lib`; using
+the raw SDK root still fails its C++ link because that library is absent. The
+LLD discovery does not provide SDL's missing NXDK thread backend or establish
+SDL 2.32 compatibility.
 
 ## PSP / PSPDEV
 

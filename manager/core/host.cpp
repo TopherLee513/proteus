@@ -30,6 +30,36 @@ fs::path proteus_data_dir(){
 const std::vector<SDKRecipe>& sdk_catalog(){static const std::vector<SDKRecipe> entries=[](){std::vector<SDKRecipe> out;Json::Value root;std::ifstream in(proteus_data_dir()/"recipes/sdk_manifest.json");if(!in||!(in>>root)||!root["sdks"].isArray())throw std::runtime_error("Could not load recipes/sdk_manifest.json");for(const auto& e:root["sdks"]){SDKRecipe r;r.platform=e["id"].asString();r.name=e["name"].asString();r.url=e.get("install_url","").asString();r.group=e.get("package_group","").asString();r.install_method=e.get("install_method","").asString();r.update_method=e.get("update_method","").asString();r.community_url=e.get("community_url","").asString();out.push_back(std::move(r));}return out;}();return entries;}
 static void id(const std::string& s){if(s.empty()||s=="."||s==".."||s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-. ")!=std::string::npos) throw std::runtime_error("Invalid identifier: "+s);}
 static std::map<std::string,std::string> envs(const std::string& text){std::map<std::string,std::string> r;std::istringstream in(text);std::string l;while(std::getline(in,l)){if(l.empty())continue;auto n=l.find('=');if(n==0||n==std::string::npos)throw std::runtime_error("Expected NAME=value");r[l.substr(0,n)]=l.substr(n+1);}return r;}
+static std::string env_value(const std::map<std::string,std::string>& overrides,const char* key){auto it=overrides.find(key);if(it!=overrides.end())return it->second;auto value=std::getenv(key);return value?value:"";}
+static fs::path executable_in_path(const std::string& path,const char* name){
+ std::size_t begin=0;
+ while(begin<=path.size()){
+  const auto end=path.find(':',begin);const auto entry=path.substr(begin,end==std::string::npos?std::string::npos:end-begin);
+  const auto candidate=(entry.empty()?fs::path("."):fs::path(entry))/name;
+  if(fs::is_regular_file(candidate)&&access(candidate.c_str(),X_OK)==0)return fs::absolute(candidate);
+  if(end==std::string::npos)break;begin=end+1;
+ }
+ return {};
+}
+static void prepare_nxdk_linker_env(const Profile& profile,std::map<std::string,std::string>& env,const Log& log){
+ if(profile.platform!="xbox")return;
+ const auto path=env_value(env,"PATH");
+ if(const auto linker=executable_in_path(path,"lld");!linker.empty()){log("NXDK host LLD on PATH: "+linker.string()+"\n");return;}
+ for(const char* name:{"ANDROID_NDK_ROOT","ANDROID_NDK_HOME","ANDROID_NDK","NDK_ROOT","NDK_HOME"}){
+  const auto value=env_value(env,name);if(value.empty())continue;
+  const auto prebuilt=expand_path(value)/"toolchains/llvm/prebuilt";
+  if(!fs::is_directory(prebuilt))continue;
+  for(const auto& entry:fs::directory_iterator(prebuilt)){
+   if(!entry.is_directory())continue;
+   const auto bin=entry.path()/"bin";const auto linker=bin/"lld";
+   if(!fs::is_regular_file(linker)||access(linker.c_str(),X_OK)!=0)continue;
+   env["PATH"]=bin.string()+(path.empty()?std::string{}:":"+path);
+   log(std::string("NXDK host LLD discovered from ")+name+": "+linker.string()+"\n");
+   return;
+  }
+ }
+ log("NXDK host LLD was not found on PATH or under Android NDK environment roots; NXDK linking may fail.\n");
+}
 fs::path expand_path(const std::string& text){
  if(text.empty())return {};
  if(text=="~"||text.rfind("~/",0)==0){auto h=std::getenv("HOME");if(!h)throw std::runtime_error("HOME missing");return fs::path(h)/(text.size()>1?text.substr(2):"");}
@@ -298,6 +328,7 @@ std::vector<InstalledPort> Workspace::installed(const Profile& p) const {
 }
 int Workspace::execute(const std::string& action,const Profile& input,const Project& j,Log log)const{
  auto p=discover(input);
+ auto process_env=envs(p.environment);prepare_nxdk_linker_env(p,process_env,log);
 
  if(action=="sdk-auto-plan"||action=="sdk-auto-install"){
   auto script=proteus_data_dir()/"recipes"/"sdk_engine.py";
@@ -462,8 +493,8 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
    if(!p.sdk.empty())args.push_back("-DPROTEUS_SDK_ROOT="+p.sdk);
    if(!p.toolchain.empty())args.push_back("-DPROTEUS_SDK_TOOLCHAIN="+p.toolchain);
   }
-  int rc=run(args,log,envs(p.environment));
-  if(!rc)rc=run({"cmake","--build",build_dir.string(),"--parallel",std::to_string(std::max(1,j.jobs))},log,envs(p.environment));
+  int rc=run(args,log,process_env);
+  if(!rc)rc=run({"cmake","--build",build_dir.string(),"--parallel",std::to_string(std::max(1,j.jobs))},log,process_env);
   if(rc)return rc;
   if(!fs::is_regular_file(sys/"include"/"nlohmann"/"json.hpp")||!fs::is_regular_file(sys/"lib"/"libjsoncpp.a")){
    log("JSON release finished without both installed artifacts.\n");
@@ -492,7 +523,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
 )cmake";
   std::ofstream(probe/"main.cpp")<<"extern \"C\" int helper(void);\nint main(){return helper();}\n";
   std::ofstream(probe/"helper.c")<<"int helper(void){return 0;}\n";
-  auto env=envs(p.environment);
+  auto env=process_env;
   Args args={"cmake","-S",probe.string(),"-B",(probe/"build").string(),"-DCMAKE_TOOLCHAIN_FILE="+tc.string(),"-DPROTEUS_PLATFORM="+p.platform,"-DPROTEUS_WORKSPACE="+(probe/"overlay").string(),"-DCMAKE_BUILD_TYPE=Release"};
   if(!p.sdk.empty())args.push_back("-DPROTEUS_SDK_ROOT="+p.sdk);
   if(!p.toolchain.empty())args.push_back("-DPROTEUS_SDK_TOOLCHAIN="+p.toolchain);
@@ -553,7 +584,7 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   if(privileged){a.insert(a.begin(),"pkexec");a.insert(a.begin()+2,"--noconfirm");}
   return run(a,log);
  }
- auto env=envs(p.environment);auto call=[&](Args a){return run(a,log,env);};auto dest=sdk_dir(p);auto b=build(p,j);
+ auto env=process_env;auto call=[&](Args a){return run(a,log,env);};auto dest=sdk_dir(p);auto b=build(p,j);
  if(action=="clear-cache"){
   if(!fs::exists(b)){log("No CMake build directory exists for "+j.name+" on "+p.platform+".\n");return 0;}
   const auto removed=fs::remove_all(b);

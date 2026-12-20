@@ -3040,6 +3040,17 @@ unverified.
   CMake checks, which then failed because SDL upstream has no NXDK thread
   backend. No SDL 2.32 Xbox archive or consumer link is claimed. See the
   [NXDK prerequisite guide](https://github.com/XboxDev/nxdk/wiki/Install-the-Prerequisites).
+- Proteus Workbench now checks LLD on `PATH` and searches NDK roots supplied
+  through the profile/process variables `ANDROID_NDK_ROOT`, `ANDROID_NDK_HOME`,
+  `ANDROID_NDK`, `NDK_ROOT`, and `NDK_HOME`. Its subprocess environment passes
+  that LLD directory through to nested CMake try-links. A new fixture creates
+  fake NXDK/NDK roots and verifies the path received by a real CMake configure.
+  The real command
+  `PROTEUS_WORKSPACE=$PWD/build/proteus-workspace-xbox-verify-overlay proteus sdk-verify xbox --sdk $PWD/build/host-tools/nxdk-overlay --env ANDROID_NDK_ROOT=/home/topher/bin/android-ndk-r30`
+  compiled and linked the Workbench C/C++ probe as PE32. The selected NXDK
+  overlay contains `libc++.lib`; running the same check against the raw SDK
+  root fails because that C++ runtime archive is missing there. No binary was
+  run on Xbox.
 - Manager regression checks: native CMake configure passed; `sdk_discovery`
   passed with separate XSDK source/compiler roots and isolated synthetic SDK
   variables. `portlib_repos` passed after its expectations were aligned with
