@@ -3003,6 +3003,11 @@ unverified.
   No library or consumer link was produced. The 2.0.18 PS3 result remains a
   separate patch baseline; porting 2.32 requires updating/replacing the target
   drivers and threading integration.
+  A follow-up ignored-source experiment grafted the old PSL1GHT drivers and
+  added missing config plumbing for standard headers, the platform thread
+  selector, and dynamic API loading. Common sources compiled, but the build was
+  stopped before a library or consumer link. These manual probe edits were not
+  promoted to a recipe because this did not establish a reproducible port.
 - SDL2 2.32.10 Vita probe: CMake configure passed with `/opt/vitasdk` and
   `-DVITA=ON -DVIDEO_VITA_PIB=ON`, selecting SDL's native Vita source paths and
   Piglet libraries. The first configure without `-DVITA=ON` selected generic
