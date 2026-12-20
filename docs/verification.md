@@ -3469,3 +3469,15 @@ unverified.
   cmake --build build/engine/wii --target proteus_scene_json_link_probe --parallel 2
   cmake --build build/engine/wiiu --target proteus_scene_json_link_probe --parallel 2
   ```
+
+
+## Android arm64 scene JSON consumer link (2026-12-20)
+
+- Rebuilt the Engine's cross-build `proteus_scene_json_link_probe` with the
+  local Android NDK r30, `ANDROID_ABI=arm64-v8a`, and the pinned JsonCpp 1.9.6
+  source checkout. JsonCpp and `json_loader.cpp` compiled into the target
+  Engine archive, and the consumer linked as an AArch64 PIE ELF using
+  `/system/bin/linker64`.
+- `file build/engine/android-arm64/proteus_scene_json_link_probe` confirmed the
+  target architecture and dynamic ELF format. This is a native executable
+  link only; no APK was assembled and no device/emulator parsed the scene.
