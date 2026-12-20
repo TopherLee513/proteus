@@ -460,6 +460,9 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
  if(action=="port-build-cmake"){
   return build_local_cmake_port(*this,p,j,log);
  }
+ if(action=="port-prepare"){
+  return prepare_manifest_port_source(*this,p,j,log);
+ }
  if(action=="port-promote"){
   return promote_staged_cmake_port(*this,p,j,log);
  }

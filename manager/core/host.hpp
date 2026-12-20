@@ -31,9 +31,9 @@ std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest);
 std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>& repos,
  const std::vector<std::string>& requested, const std::string& platform,
  const std::string& abi, const std::string& toolchain, const std::string& profile,
- const std::string& mode="preferred");
+ const std::string& mode="preferred", const std::string& revision={});
 struct InstalledPort { std::string name, config; std::size_t files=0, missing=0; };
-struct Project { std::string name="sample", source, port_source, config="Release", options, engine_options, android_abi="arm64-v8a", export_format, port_mode="preferred", lockfile; int android_api=24, jobs=2; };
+struct Project { std::string name="sample", source, port_source, port_revision, config="Release", options, engine_options, android_abi="arm64-v8a", export_format, port_mode="preferred", lockfile; int android_api=24, jobs=2; };
 class Workspace {
 public:
  fs::path root;
@@ -54,6 +54,8 @@ public:
 };
 /** Build a caller-supplied CMake source tree into a workspace-owned staged prefix. */
 int build_local_cmake_port(const Workspace&, const Profile&, const Project&, Log);
+/** Copy an immutable local source tree and apply the selected manifest patch series. */
+int prepare_manifest_port_source(const Workspace&, const Profile&, const Project&, Log);
 /** Promote an isolated staged package into the Proteus-owned target prefix. */
 int promote_staged_cmake_port(const Workspace&, const Profile&, const Project&, Log);
 /** Remove files owned by one package from the Proteus-managed target prefix. */

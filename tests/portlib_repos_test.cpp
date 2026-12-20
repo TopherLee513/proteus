@@ -30,6 +30,10 @@ int main() {
         vita_preferred.front().package != "sdl2" || vita_source.size() != 1 ||
         vita_source.front().mode != "source" || vita_source.front().package != "proteus-sdl2-2.32.10-vita")
         return fail(__LINE__);
+    const auto ps3_sdl_232 = resolve_portlib_plan(repos, {"sdl2"}, "ps3", "ppu64", "ppu-gcc-7.2",
+        "release", "source", "2.32.10");
+    if (ps3_sdl_232.size() != 1 || ps3_sdl_232.front().source.revision != "2.32.10" ||
+        ps3_sdl_232.front().package != "proteus-sdl2-2.32.10-psl1ght") return fail(__LINE__);
     if (sdl->upstream.revision != "release-2.32.0") return fail(__LINE__);
     bool ogc_gamecube = false;
     bool ogc_wii = false;

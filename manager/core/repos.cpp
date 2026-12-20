@@ -1,4 +1,5 @@
 #include "host.hpp"
+#include "content_hash.hpp"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <cstdlib>
@@ -143,8 +144,10 @@ std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest) {
 std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>& repos,
     const std::vector<std::string>& requested, const std::string& platform,
     const std::string& abi, const std::string& toolchain, const std::string& profile,
-    const std::string& mode) {
+    const std::string& mode, const std::string& revision) {
   if (requested.empty()) throw std::runtime_error("portlib plan needs at least one requested package");
+  if (!revision.empty() && requested.size() != 1)
+    throw std::runtime_error("a recipe revision selector requires exactly one requested package");
   if (platform.empty() || abi.empty() || toolchain.empty() || profile.empty())
     throw std::runtime_error("portlib plan needs platform, ABI, toolchain identity, and profile");
   if (mode != "preferred" && mode != "source" && mode != "sdk-package")
@@ -187,6 +190,7 @@ std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>
     for (const auto& port : repo.ports) {
       if ((scope == "host" && port.platform == "host") ||
           (scope == "target" && port.platform == platform)) {
+        if (stack.empty() && !revision.empty() && port.source.revision != revision) continue;
         if (port.mode != "investigation" && (mode == "preferred" || port.mode == mode))
           candidates.push_back(&port);
       }
@@ -229,7 +233,14 @@ std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>
     append_key_field(cache_key, "path", source.path);
     append_key_field(cache_key, "sha256", source.sha256);
     append_key_field(cache_key, "package", source.package);
-    for (const auto& patch : source.patches) append_key_field(cache_key, "patch", patch);
+    for (const auto& patch : source.patches) {
+      append_key_field(cache_key, "patch", patch);
+      const fs::path patch_file = fs::canonical(proteus_data_dir() / patch);
+      const fs::path relative_patch = fs::relative(patch_file, fs::canonical(proteus_data_dir()));
+      if (relative_patch.empty() || relative_patch.is_absolute() || *relative_patch.begin() == "..")
+        throw std::runtime_error("portlib patch escapes Proteus data directory: " + patch);
+      append_key_field(cache_key, "patch_sha256", file_sha256(patch_file));
+    }
     for (const auto& dependency : repo.dependencies)
       append_key_field(cache_key, "dependency:" + dependency.scope + ":" + dependency.id,
           cache_keys.at(dependency.scope + ":" + dependency.id));

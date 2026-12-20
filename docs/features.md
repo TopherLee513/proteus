@@ -48,7 +48,10 @@ Proteus configurations have recorded compile/link evidence in this workspace
 and that their limits are documented. The SDL2 2.32.10 OGC patch is now
 preserved in [the experimental patch set](../recipes/patches/README.md), but
 the Portlibs Manager cannot yet run staged source recipes and the installed
-SDK packages remain unchanged.
+SDK packages remain unchanged. The new `proteus port-prepare` action resolves
+and applies a recipe's patch series to a disposable workspace copy; compiling,
+staging, and promoting manifest-selected source recipes is still a separate
+workflow step.
 
 | Platform | Current examples of Proteus evidence | Still unverified |
 | --- | --- | --- |

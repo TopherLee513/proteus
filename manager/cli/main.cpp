@@ -18,7 +18,7 @@ void usage(std::ostream& output) {
         "  proteus ACTION PLATFORM [--sdk PATH --toolchain FILE --url URL --revision REF\n"
         "      --kind git|archive --sha256 HASH --env NAME=value --name NAME\n"
         "      --source PATH --config Release --option -DKEY=VALUE\n"
-        "      --port-source CMAKE_SOURCE_DIR\n"
+        "      --port-source CMAKE_SOURCE_DIR --port-revision REVISION\n"
         "      --engine-option -DKEY=VALUE --jobs N\n"
         "      --mode preferred|source|sdk-package (port-plan only)\n"
         "      --export-format homebrew --android-abi ABI --android-api API]\n\n"
@@ -31,6 +31,7 @@ void usage(std::ostream& output) {
         "Android APK export currently builds the bundled sample template.\n"
         "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n"
         "Portlib commands: port-check PLATFORM --name PACKAGE [--sdk SDK_ROOT];\n"
+        "  port-prepare PLATFORM --name PACKAGE --port-source UNPACKED_SOURCE [--port-revision REVISION];\n"
         "  port-build-cmake PLATFORM --name PACKAGE --port-source CMAKE_SOURCE_DIR;\n"
         "  port-promote PLATFORM --name PACKAGE [--config Release];\n"
         "  port-uninstall PLATFORM --name PACKAGE [--config Release];\n"
@@ -136,6 +137,7 @@ int main(int argc, char** argv) {
             else if (key == "--name") project.name = value;
             else if (key == "--source") project.source = value;
             else if (key == "--port-source") project.port_source = value;
+            else if (key == "--port-revision") project.port_revision = value;
             else if (key == "--config") project.config = value;
             else if (key == "--option") project.options += value + "\n";
             else if (key == "--engine-option") project.engine_options += value + "\n";

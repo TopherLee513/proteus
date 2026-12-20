@@ -1,0 +1,7 @@
+diff --git a/marker.txt b/marker.txt
+index 7d2baf0..b2939a2 100644
+--- a/marker.txt
++++ b/marker.txt
+@@ -1 +1 @@
+-before patch
++after patch

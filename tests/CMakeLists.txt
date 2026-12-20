@@ -33,6 +33,13 @@ add_test(NAME portlib_cmake_staging
     "-DTEST_WORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/portlib-cmake-stage-workspace"
     "-DFIXTURE_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/portlib-cmake-project"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/portlib_cmake_stage_test.cmake")
+add_test(NAME portlib_manifest_patch_prepare
+  COMMAND ${CMAKE_COMMAND}
+    "-DPROTEUS_EXE=$<TARGET_FILE:proteus>"
+    "-DTEST_WORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/portlib-patch-workspace"
+    "-DTEST_MANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/portlib-patch-manifest.json"
+    "-DFIXTURE_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/portlib-patch-project"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/portlib_prepare_test.cmake")
 set_tests_properties(portlib_repos PROPERTIES
   ENVIRONMENT "PROTEUS_PORTLIB_MANIFEST=${CMAKE_SOURCE_DIR}/recipes/portlibs.json")
 add_executable(tool_catalog_test tool_catalog_test.cpp)

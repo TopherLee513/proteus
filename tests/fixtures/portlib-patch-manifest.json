@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "libraries": [
+    {
+      "id": "patch-fixture",
+      "name": "Patch Fixture",
+      "license": "MIT",
+      "summary": "Test ordered manifest patch preparation.",
+      "upstream": { "kind": "git", "url": "https://example.invalid/patch-fixture.git" },
+      "ports": [
+        {
+          "platform": "wiiu",
+          "mode": "source",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "test fixture",
+          "url": "https://example.invalid/patch-fixture.tar.gz",
+          "revision": "fixture-1",
+          "package": "patch-fixture",
+          "patches": ["tests/fixtures/portlib-sample.patch"]
+        }
+      ]
+    }
+  ]
+}

@@ -4,10 +4,86 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <fstream>
+#include <iomanip>
+#include <sstream>
 #include <stdexcept>
 
 namespace proteus::host {
+
+int prepare_manifest_port_source(const Workspace& workspace, const Profile& profile,
+                                 const Project& project, Log log) {
+    if (project.name.empty() || project.name == "sample")
+        throw std::runtime_error("Select a package name with --name");
+    if (project.name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") != std::string::npos ||
+        project.name == "." || project.name == "..")
+        throw std::runtime_error("Invalid portlib package name: " + project.name);
+    if (project.port_source.empty())
+        throw std::runtime_error("Provide an unpacked source directory with --port-source");
+
+    const fs::path source = fs::canonical(expand_path(project.port_source));
+    if (!fs::is_directory(source) || !fs::is_regular_file(source / "CMakeLists.txt"))
+        throw std::runtime_error("Port source must contain CMakeLists.txt: " + source.string());
+    for (fs::recursive_directory_iterator it(source), end; it != end; ++it) {
+        if (it->is_symlink()) {
+            const fs::path target = fs::canonical(it->path());
+            const fs::path relative_target = fs::relative(target, source);
+            if (relative_target.empty() || relative_target.is_absolute() || *relative_target.begin() == "..")
+                throw std::runtime_error("Refusing to patch a source tree with an escaping symlink: " + it->path().string());
+        }
+    }
+
+    const std::string abi = profile.platform == "android" ? project.android_abi :
+        (profile.platform == "linux" ? "native" : "default");
+    const std::string toolchain = !profile.toolchain.empty() ? profile.toolchain :
+        (!profile.cxx_compiler.empty() ? profile.cxx_compiler : "native-system-cxx");
+    const auto plan = resolve_portlib_plan(load_portlib_repos(portlib_manifest_path()),
+        {project.name}, profile.platform, abi, toolchain, project.config, "source", project.port_revision);
+    if (plan.empty()) throw std::runtime_error("Source recipe plan is empty for " + project.name);
+    const RepoLocation& recipe = plan.back().source;
+    if (recipe.patches.empty())
+        throw std::runtime_error("Selected source recipe has no patch series: " + project.name + " on " + profile.platform);
+
+    const fs::path data_root = fs::canonical(proteus_data_dir());
+    std::uint64_t hash = UINT64_C(14695981039346656037);
+    for (unsigned char byte : plan.back().cache_key) {
+        hash ^= byte;
+        hash *= UINT64_C(1099511628211);
+    }
+    std::ostringstream key;
+    key << std::hex << std::setfill('0') << std::setw(16) << hash;
+    const fs::path parent = workspace.root / "cache" / "prepared-portlibs" /
+        profile.platform / project.name;
+    const fs::path destination = parent / key.str();
+    const fs::path partial = destination.string() + ".partial";
+    if (fs::exists(destination) || fs::exists(partial))
+        throw std::runtime_error("Prepared source destination already exists; refusing to overwrite: " +
+            (fs::exists(destination) ? destination : partial).string());
+
+    fs::create_directories(parent);
+    fs::copy(source, partial, fs::copy_options::recursive | fs::copy_options::copy_symlinks);
+    log("Preparing a workspace-owned copy of " + source.string() + "\n");
+    for (const std::string& relative_patch : recipe.patches) {
+        const fs::path patch_path = fs::canonical(data_root / relative_patch);
+        const fs::path relative_to_root = fs::relative(patch_path, data_root);
+        if (relative_to_root.empty() || relative_to_root.is_absolute() || *relative_to_root.begin() == "..")
+            throw std::runtime_error("Manifest patch escapes Proteus data directory: " + relative_patch);
+        log("Applying patch " + relative_patch + "\n");
+        const int result = run({"patch", "--batch", "--forward", "-p1", "-d", partial.string(),
+            "-i", patch_path.string()}, log);
+        if (result != 0)
+            throw std::runtime_error("Patch sequence failed; partial source was preserved at " + partial.string());
+    }
+    std::error_code publish_error;
+    fs::rename(partial, destination, publish_error);
+    if (publish_error)
+        throw std::runtime_error("Could not publish prepared source tree: " + publish_error.message());
+    log("Prepared source: " + destination.string() + "\n"
+        "Source was copied before patching; no upstream or SDK files were modified.\n"
+        "No source build commands were run.\n");
+    return 0;
+}
 
 int build_local_cmake_port(const Workspace& workspace, const Profile& profile,
                            const Project& project, Log log) {
