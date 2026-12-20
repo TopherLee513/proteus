@@ -61,11 +61,19 @@ package launch. Static library success alone is not the support gate.
 ## Local evidence
 
 At the local environment recheck, `DEVKITXENON`, `XENON_ROOT`, `XSDK_ROOT`,
-`XSDK_TOOLCHAIN`, `XDK_DIR`, and `OXDK_DIR` were unset, and the checked XSDK,
-LibXenon, and XDK candidate directories were absent. No Xbox 360 SDK source recipe was
-executed. See [platform status](status.md), [SDL compatibility](../compatibility/graphics.md),
-and the [verification record](../verification.md) for dated compile/link
-evidence and remaining gates.
+`XSDK_TOOLCHAIN`, `XDK_DIR`, and `OXDK_DIR` were unset. A LibXenon source
+checkout is present at `/home/topher/.local/proteus/src/libxenon`, commit
+`6be28d945d6a26919ec451db62c2b23bda0cd6a4`; this is source availability only.
+No Xenon compiler was found under the inspected `/home/topher/bin`, `/opt`, or
+Proteus workspace paths. The managed `platforms/xbox360/libxenon` prefix
+contains only its Proteus marker and dependency metadata, not an SDK sysroot.
+The checkout's `toolchain/build-xenon-toolchain` downloads dependencies without
+hash checks, can escalate through `sudo`, removes its local `build` directory,
+and contains hard-coded `/opt/local` dependency paths. It was not executed.
+There is no XSDK checkout or XSDK toolchain installed. See [platform
+status](status.md), [SDL compatibility](../compatibility/graphics.md), and the
+[verification record](../verification.md) for dated compile/link evidence and
+remaining gates.
 
 ## Upstream references
 

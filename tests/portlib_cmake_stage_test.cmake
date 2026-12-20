@@ -32,4 +32,26 @@ execute_process(
 if(_overwrite_result EQUAL 0 OR NOT "${_overwrite_out}${_overwrite_err}" MATCHES "refusing to overwrite")
   message(FATAL_ERROR "port-build-cmake did not protect an existing stage: ${_overwrite_out}${_overwrite_err}")
 endif()
+execute_process(
+  COMMAND "${CMAKE_COMMAND}" -E env
+    "PROTEUS_WORKSPACE=${_workspace}"
+    "${PROTEUS_EXE}" port-promote linux --name fixture-zlib --config Release
+  RESULT_VARIABLE _promote_result OUTPUT_VARIABLE _promote_out ERROR_VARIABLE _promote_err)
+if(NOT _promote_result EQUAL 0)
+  message(FATAL_ERROR "port-promote failed (${_promote_result}): ${_promote_out}${_promote_err}")
+endif()
+set(_prefix "${_workspace}/platforms/linux")
+if(NOT EXISTS "${_prefix}/lib/libportlib_fixture.a" OR
+   NOT EXISTS "${_prefix}/include/portlib_fixture.h" OR
+   NOT EXISTS "${_prefix}/manifests/fixture-zlib-release.port")
+  message(FATAL_ERROR "promoted package or ownership record is incomplete")
+endif()
+execute_process(
+  COMMAND "${CMAKE_COMMAND}" -E env
+    "PROTEUS_WORKSPACE=${_workspace}"
+    "${PROTEUS_EXE}" port-promote linux --name fixture-zlib --config Release
+  RESULT_VARIABLE _duplicate_result OUTPUT_VARIABLE _duplicate_out ERROR_VARIABLE _duplicate_err)
+if(_duplicate_result EQUAL 0 OR NOT "${_duplicate_out}${_duplicate_err}" MATCHES "already registered")
+  message(FATAL_ERROR "port-promote did not reject duplicate ownership: ${_duplicate_out}${_duplicate_err}")
+endif()
 file(REMOVE_RECURSE "${_workspace}")

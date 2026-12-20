@@ -54,6 +54,8 @@ public:
 };
 /** Build a caller-supplied CMake source tree into a workspace-owned staged prefix. */
 int build_local_cmake_port(const Workspace&, const Profile&, const Project&, Log);
+/** Promote an isolated staged package into the Proteus-owned target prefix. */
+int promote_staged_cmake_port(const Workspace&, const Profile&, const Project&, Log);
 fs::path expand_path(const std::string&);
 /** Locate installed Proteus resources, honoring PROTEUS_DATA_DIR and source builds. */
 fs::path proteus_data_dir();

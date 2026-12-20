@@ -349,9 +349,15 @@ See the [Xbox 360 path comparison](xbox360.md).
 
 The open XSDK path is the preferred new Proteus integration candidate because
 its toolchain, runtime, GPU layer, and XEX packaging are developed as an open
-project. Proteus still needs an actual local XSDK compile/link/package probe
-before marking it usable. LibXenon remains a separate bare-metal workflow and
-also needs a real Proteus link and packaging check.
+project. Its upstream status page reports console-tested milestones through
+58 as of 2026-10-21 and describes title services, audio, networking,
+controller support, and a direct Xenos GPU layer. This is upstream evidence,
+not Proteus validation. The upstream SDL port is SDL3; using `sdl2-compat`
+would be a distinct compatibility experiment and cannot be described as a
+native SDL2 2.32 port. Proteus still needs an actual local XSDK
+compile/link/package probe before marking it usable. LibXenon remains a
+separate bare-metal workflow and also needs a real Proteus link and packaging
+check.
 
 ## PSP / PSPDEV
 
