@@ -1,4 +1,5 @@
 #include <SDL.h>
+#include <proteus/gfx_sdl2.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -131,6 +132,27 @@ static int test_window(TestResults *results, const TestOptions *options) {
             SDL_RenderPresent(renderer);
             report(results, "renderer clear", "PASS", NULL);
         }
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+        {
+            const ProteusGfxVertex2D vertices[3] = {
+                {48.0f, 48.0f, 0.0f, 0.0f, {255, 64, 64, 255}},
+                {272.0f, 48.0f, 1.0f, 0.0f, {64, 255, 64, 255}},
+                {160.0f, 176.0f, 0.5f, 1.0f, {64, 64, 255, 255}}
+            };
+            const uint32_t indices[3] = {0, 1, 2};
+            const ProteusGfxSdl2Result geometry_result =
+                proteus_gfx_sdl2_draw_triangles_2d(renderer, NULL, vertices, 3, indices, 3);
+            if (geometry_result == PROTEUS_GFX_SDL2_OK) {
+                SDL_RenderPresent(renderer);
+                report(results, "Proteus indexed 2D geometry bridge", "PASS", NULL);
+            } else {
+                report(results, "Proteus indexed 2D geometry bridge", "FAIL", SDL_GetError());
+            }
+        }
+#else
+        report(results, "Proteus indexed 2D geometry bridge", "SKIP",
+               "SDL_RenderGeometry requires SDL 2.0.18 or newer");
+#endif
         SDL_DestroyRenderer(renderer);
     }
     SDL_DestroyWindow(window);
