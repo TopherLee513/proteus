@@ -3952,3 +3952,10 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - `gx_scissor_clipping` passed on the native host helper. Cases cover in-bounds, negative origins, right/bottom clipping, fully outside and empty rectangles, invalid framebuffer dimensions, and large unsigned extents.
 - Configured with the `gamecube` and `wii` Engine presets using devkitPPC GCC/G++ 16.2.0; `proteus_gx_geometry_link_probe` and `proteus_gx_3d_link_probe` compiled and linked for both targets. All four outputs were inspected as statically linked, big-endian PowerPC ELF32 executables. None was run on console hardware.
 - GX scissor state is caller-owned; state save/restore, pixel output, and physical console validation remain open.
+
+# GX full-texture update on GameCube and Wii (2026-12-20)
+
+- Added `proteus_gfx_gx_texture_update_rgba8()` for owned GX RGBA8 textures. It validates a full image with optional row pitch, waits with `GX_DrawDone()` before touching storage, retile-copies into the existing aligned allocation, flushes its CPU cache range, and invalidates the GX texture cache. The update API is synchronous and does not change dimensions or support subrectangles/mip chains.
+- Extended `gx_rgba8_texture_tiling` to update the same destination allocation repeatedly and verify that invalid row pitch leaves its prior contents unchanged. The focused host CTest passed.
+- Rebuilt the `gamecube` and `wii` Engine presets with devkitPPC GCC/G++ 16.2.0. `proteus_gx_geometry_link_probe` (C++) and `proteus_gx_3d_link_probe` (C) both compiled and linked for each target. The four outputs are static, big-endian PowerPC ELF32 files; none was run on hardware.
+- Texture update output, GX cache behavior, and the `GX_DrawDone()` stall cost remain unverified on target.

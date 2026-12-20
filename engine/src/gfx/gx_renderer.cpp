@@ -78,6 +78,25 @@ extern "C" ProteusGfxGxResult proteus_gfx_gx_texture_create_rgba8(
     return PROTEUS_GFX_GX_OK;
 }
 
+extern "C" ProteusGfxGxResult proteus_gfx_gx_texture_update_rgba8(
+    ProteusGfxGxTexture *texture, const uint8_t *pixels, uint32_t pitch_bytes) {
+    if (!texture || !pixels) return PROTEUS_GFX_GX_INVALID_ARGUMENT;
+    const uint32_t row_bytes = texture->width * 4u;
+    const uint32_t row_pitch = pitch_bytes ? pitch_bytes : row_bytes;
+    if (row_pitch < row_bytes) return PROTEUS_GFX_GX_INVALID_ARGUMENT;
+
+    GX_DrawDone();
+    size_t written = 0;
+    if (!proteus::gfx::gx::tile_rgba8(
+            pixels, texture->width, texture->height, row_pitch,
+            texture->storage, static_cast<size_t>(texture->storage_bytes), written) ||
+        written != texture->storage_bytes)
+        return PROTEUS_GFX_GX_INVALID_ARGUMENT;
+    DCFlushRange(texture->storage, static_cast<u32>(texture->storage_bytes));
+    GX_InvalidateTexAll();
+    return PROTEUS_GFX_GX_OK;
+}
+
 extern "C" void proteus_gfx_gx_texture_destroy(ProteusGfxGxTexture *texture) {
     if (!texture) return;
     GX_DrawDone();

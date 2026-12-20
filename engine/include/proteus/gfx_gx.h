@@ -45,6 +45,16 @@ ProteusGfxGxResult proteus_gfx_gx_texture_create_rgba8(
     const uint8_t *pixels, uint32_t width, uint32_t height,
     uint32_t pitch_bytes, ProteusGfxGxFilter filter,
     ProteusGfxGxTexture **texture_out);
+/** Synchronously replace every texel in an owned texture on the GX owning
+ * thread. The call drains queued GX work, uploads through the RGBA8 tile layout,
+ * and flushes CPU cache lines before the next GPU read. Texture dimensions do
+ * not change. This is a full-texture operation and can stall until prior GX
+ * draws finish; it does not provide subrectangle or mip updates.
+ */
+ProteusGfxGxResult proteus_gfx_gx_texture_update_rgba8(
+    ProteusGfxGxTexture *texture,
+    const uint8_t *pixels,
+    uint32_t pitch_bytes);
 /** Wait for GX to finish queued draws before releasing texture storage. */
 void proteus_gfx_gx_texture_destroy(ProteusGfxGxTexture *texture);
 ProteusGfxGxResult proteus_gfx_gx_texture_memory_bytes(

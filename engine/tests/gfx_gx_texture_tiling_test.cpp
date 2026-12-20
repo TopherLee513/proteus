@@ -65,5 +65,29 @@ int main() {
                    two_tiles.data(), two_tiles.size(), written))
         return 7;
     if (rgba8_tiled_size(1025, 1, required)) return 8;
+
+    auto updated_rows = rows;
+    for (uint32_t y = 0; y < height; ++y)
+        for (uint32_t x = 0; x < width; ++x) {
+            const size_t offset = y * pitch + x * 4;
+            updated_rows[offset] = 90;
+            updated_rows[offset + 1] = 80;
+            updated_rows[offset + 2] = 70;
+            updated_rows[offset + 3] = 60;
+        }
+    if (!tile_rgba8(updated_rows.data(), width, height, pitch,
+                    two_tiles.data(), two_tiles.size(), written) ||
+        written != two_tiles.size())
+        return 9;
+    for (size_t i = 0; i < two_tiles.size(); ++i) {
+        const uint8_t expected = i % 2 == 0 ? ((i % 64) < 32 ? 60 : 80)
+                                            : ((i % 64) < 32 ? 90 : 70);
+        if (two_tiles[i] != expected) return 10;
+    }
+    const auto saved_tiles = two_tiles;
+    if (tile_rgba8(rows.data(), width, height, width * 4 - 1,
+                   two_tiles.data(), two_tiles.size(), written) ||
+        two_tiles != saved_tiles)
+        return 11;
     return 0;
 }
