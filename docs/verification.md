@@ -3225,6 +3225,8 @@ unverified.
   `build/engine/linux` cache still has a stale Box2D source override, so the new
   verification uses a separate workspace and binary directory.
 - The complete fresh build compiled all 91 targets. CTest passed 35/36; the
-  only failure was `network_tcp_framing`, which could not create a loopback
-  socket in this sandbox. Re-running the suite excluding that network test
-  passed 35/35. This is not evidence that loopback networking passed here.
+  initial sandbox run failed only `network_tcp_framing`, which could not create
+  a loopback socket. With local socket access enabled for verification, the
+  isolated TCP test passed and the full suite passed 36/36:
+  `ctest --test-dir build/engine/linux-rsx-feedback-verify --output-on-failure`.
+  No external network service was contacted.
