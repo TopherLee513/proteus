@@ -171,6 +171,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Add GameCube/Wii GX, PSP GU, Vita GXM, PS4 supported SDK graphics, Android GLES/Vulkan and later Windows.
 - [ ] For each platform record SDK discovery, configure, compile, link, package, emulator and hardware status separately.
 - [x] Rebuild the configured Engine target sets for GameCube, Wii, Wii U, PS3, and Android arm64; record compile/link evidence and missing Android runtime dependencies in `docs/verification.md`. This does not validate packaging, target execution, or hardware output.
+- [x] Build the Proteus Engine and SDL2 sample/consumer targets for the locally installed VitaSDK; resolve Vita's static SDL2_image codec dependencies from target pkg-config, relocate its embedded `/usr/local/vitasdk` search prefix, and add the SDL2_mixer `libmodplug`/C++ dependencies omitted from `SDL2_mixer.pc`. Engine and media/UI consumers link as ARM EABI5 ELFs; no VPK or device run is claimed.
 - [ ] Validate portable sample and portlibs; document unsupported features and memory limits.
 - [ ] Allow incomplete additional platforms to remain experimental without blocking unrelated builds.
 

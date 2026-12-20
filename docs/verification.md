@@ -3261,3 +3261,26 @@ unverified.
   `ctest --test-dir build/proteus-cli -R '^sdk_update$' --output-on-failure`
   passed (1/1), covering modern Vita dispatch, legacy Vita rejection, and PSP
   package update dispatch. No real SDK package database was modified.
+
+## Vita Engine and SDL2 static consumer link (2026-12-20)
+
+- Configured `engine/` with the Proteus dispatcher, `PROTEUS_PLATFORM=vita`,
+  the local `/opt/vitasdk` vendor toolchain, and a fresh build workspace.
+  `cmake --build build/engine/vita-audit-20261220b --parallel 2` built all 34
+  Engine library steps. A separate sample profile linked the core `proteus_hello`
+  executable, `proteus_sdl2_portlib_test`, the image consumer, and the UI
+  consumer as static ARM EABI5 ELFs.
+- The first image-consumer link exposed missing static JPEG, PNG and WebP
+  dependencies because the SDK provides raw archives and `.pc` metadata rather
+  than an SDL2_image CMake target. The shared resolver now reads `--static`
+  dependencies from target-only pkg-config roots and rewrites VitaSDK's stale
+  `/usr/local/vitasdk/arm-vita-eabi` prefix to the detected SDK portlib root.
+- The subsequent UI-consumer link exposed `SDL2_mixer.pc` omitting
+  `libmodplug`, although `libSDL2_mixer.la` records it. The resolver now adds
+  Vita's `libmodplug.a` and `stdc++` to SDL2_mixer's imported target. The UI
+  consumer then linked successfully with SDL2_image, SDL2_mixer, SDL2_ttf,
+  FreeType and their static dependencies.
+- This proves configure, compile, and static consumer link only. No code was
+  run on Vita, and no VPK was packaged. The installed SDK remains the legacy
+  March 2023 tree; its old `vdpm` cannot use the current signed-channel update
+  workflow.

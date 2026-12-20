@@ -110,6 +110,38 @@ function(proteus_find_sdl2_component package target header library)
       IMPORTED_LOCATION "${${package}_LIBRARY}"
       INTERFACE_INCLUDE_DIRECTORIES "${${package}_INCLUDE_DIR}"
       INTERFACE_LINK_LIBRARIES "${SDL2_TARGET}")
+    set(_proteus_pkgconfig_static_found FALSE)
+    if(CMAKE_CROSSCOMPILING)
+      # SDKs often install static companion archives without CMake configs.
+      # Their .pc files carry essential codec dependencies in Requires.private,
+      # so query with --static using the target-only PKG_CONFIG_LIBDIR set by
+      # the Proteus toolchain. Do not fall through to host pkg-config search.
+      find_package(PkgConfig QUIET)
+      if(PkgConfig_FOUND AND PKG_CONFIG_EXECUTABLE)
+        execute_process(
+          COMMAND "${PKG_CONFIG_EXECUTABLE}" --static --libs "${package}"
+          RESULT_VARIABLE _proteus_pkgconfig_result
+          OUTPUT_VARIABLE _proteus_pkgconfig_libs
+          ERROR_VARIABLE _proteus_pkgconfig_error
+          OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if(_proteus_pkgconfig_result EQUAL 0 AND _proteus_pkgconfig_libs)
+          if(_platform STREQUAL "vita")
+            # VitaSDK's older .pc files embed their default /usr/local prefix
+            # even when the SDK was installed elsewhere. Rewrite that vendor
+            # prefix to the discovered SDK portlib root before emitting links.
+            foreach(_root IN LISTS _roots)
+              string(REPLACE "/usr/local/vitasdk/arm-vita-eabi" "${_root}"
+                _proteus_pkgconfig_libs "${_proteus_pkgconfig_libs}")
+            endforeach()
+          endif()
+          separate_arguments(_proteus_pkgconfig_link_items UNIX_COMMAND
+            "${_proteus_pkgconfig_libs}")
+          set_property(TARGET ${target} APPEND PROPERTY
+            INTERFACE_LINK_LIBRARIES "${_proteus_pkgconfig_link_items}")
+          set(_proteus_pkgconfig_static_found TRUE)
+        endif()
+      endif()
+    endif()
     if(_platform STREQUAL "ps3" AND package STREQUAL "SDL2_mixer")
       # The PS3DEV SDL2_mixer 2.0.4 archive references these bundled codec
       # libraries, but its pkg-config file omits them from Libs.private.
@@ -132,9 +164,22 @@ function(proteus_find_sdl2_component package target header library)
           INTERFACE_LINK_LIBRARIES "${_mixer_codec_libraries}")
       endif()
     endif()
+    if(_platform STREQUAL "vita" AND package STREQUAL "SDL2_mixer")
+      # VitaSDK's SDL2_mixer.pc omits libmodplug even though its archive's
+      # libtool metadata records it. The archive also pulls in C++ symbols, so
+      # keep both dependencies on the imported target for C and C++ consumers.
+      find_library(_proteus_sdl2_mixer_modplug NAMES modplug
+        PATHS ${_library_paths} NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+      if(_proteus_sdl2_mixer_modplug)
+        set_property(TARGET ${target} APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+          "${_proteus_sdl2_mixer_modplug};stdc++")
+      endif()
+    endif()
     set(${package}_TARGET ${target} PARENT_SCOPE)
     if(CMAKE_CROSSCOMPILING)
-      if(_platform STREQUAL "ps3" AND package STREQUAL "SDL2_mixer" AND
+      if(_proteus_pkgconfig_static_found)
+        message(STATUS "${package} raw archive linked with target pkg-config static dependencies")
+      elseif(_platform STREQUAL "ps3" AND package STREQUAL "SDL2_mixer" AND
          NOT _mixer_codec_missing)
         message(STATUS "PS3 SDL2_mixer raw archive linked with MikMod/Vorbis portlib dependencies")
       else()
