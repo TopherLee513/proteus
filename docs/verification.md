@@ -3959,3 +3959,9 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Extended `gx_rgba8_texture_tiling` to update the same destination allocation repeatedly and verify that invalid row pitch leaves its prior contents unchanged. The focused host CTest passed.
 - Rebuilt the `gamecube` and `wii` Engine presets with devkitPPC GCC/G++ 16.2.0. `proteus_gx_geometry_link_probe` (C++) and `proteus_gx_3d_link_probe` (C) both compiled and linked for each target. The four outputs are static, big-endian PowerPC ELF32 files; none was run on hardware.
 - Texture update output, GX cache behavior, and the `GX_DrawDone()` stall cost remain unverified on target.
+
+# GX depth clear in the native color-clear path (2026-12-20)
+
+- libogc documents that Z-buffer clearing during `GX_CopyDisp()` depends on the GX Z update-enable state. The GX 2D renderer disables Z updates, so relying on the prior state could leave stale depth values after a frame ending in 2D.
+- The GX clear path now enables Z writes before setting `GX_SetCopyClear(..., GX_MAX_Z24)` and calling `GX_CopyDisp()`. It also enables color and alpha updates, then leaves depth writes enabled for the next 3D pass; the 3D adapter sets its `GX_LEQUAL` depth mode before drawing.
+- Rebuilt the GameCube and Wii GX clear, 2D, and 3D consumers with devkitPPC GCC/G++ 16.2.0; all compile/link probes pass. No console or emulator depth output was run.

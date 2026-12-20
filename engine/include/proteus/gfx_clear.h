@@ -57,7 +57,9 @@ ProteusGfxClearResult proteus_gfx_clear_color(ProteusGfxClear *state, float r, f
 /** Record a clear on the graphics thread. A zero mask is a no-op.
  * The caller owns GX/GX2/RSX initialization, target setup, synchronization,
  * and presentation. GX copies the current EFB to the supplied XFB while
- * applying the clear color. On RSX bind an A8R8G8B8 surface first.
+ * applying the clear color and resetting EFB depth to GX_MAX_Z24; the GX path
+ * leaves depth writes enabled afterward so the next 3D pass starts with a
+ * clean depth buffer. On RSX bind an A8R8G8B8 surface first.
  */
 ProteusGfxClearResult proteus_gfx_clear(ProteusGfxClear *state, uint32_t mask);
 

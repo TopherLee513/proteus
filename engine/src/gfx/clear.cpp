@@ -69,6 +69,12 @@ ProteusGfxClearResult proteus_gfx_clear(ProteusGfxClear *state, uint32_t mask) {
 #if defined(PROTEUS_GFX_GX)
     const GXColor color = {static_cast<u8>(color_byte(rgba[0])), static_cast<u8>(color_byte(rgba[1])),
                            static_cast<u8>(color_byte(rgba[2])), static_cast<u8>(color_byte(rgba[3]))};
+    // GX_CopyDisp clears the EFB Z buffer only while Z writes are enabled.
+    // Reset it on every frame clear so a preceding 2D draw cannot leave stale
+    // depth values for the next 3D frame.
+    GX_SetZMode(GX_TRUE, GX_ALWAYS, GX_TRUE);
+    GX_SetColorUpdate(GX_TRUE);
+    GX_SetAlphaUpdate(GX_TRUE);
     GX_SetCopyClear(color, GX_MAX_Z24);
     GX_CopyDisp(state->native_target, GX_TRUE);
 #elif defined(PROTEUS_GFX_GX2)
