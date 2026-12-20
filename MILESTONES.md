@@ -6,7 +6,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Initialize Git, README, MIT license (confirm owner approval), AGENTS.md and this checklist.
 - [ ] Create cmake/toolchains, cmake/platforms, cmake/modules, cmake/package, include, src, backends, host, recipes, schemas, examples, tests and docs.
 - [ ] Establish root CMakeLists.txt, version, C++17 runtime baseline, independently selectable host/runtime/CLI/GUI/tests/examples.
-- [ ] Create CMakePresets.json for native debug/release and separate target builds; ignore machine-specific CMakeUserPresets.json.
+- [x] Create CMakePresets.json with separate native Manager Release (`host-cli`) and Debug (`host-cli-debug`) build directories; Engine target presets remain isolated in `engine/CMakePresets.json`, and `.gitignore` excludes machine-specific `CMakeUserPresets.json`. Both Manager profiles configure without SDK variables, and the Debug preset builds the Manager and tests.
 - [ ] Create minimal real core library, exported Proteus::core target and standalone consumer test.
 - [ ] Add install/export, relocatable package config, CTest, native CI and configurable parallel jobs.
 - [x] Verify the native Manager (CLI/core/tests) and standalone native Engine without console SDK environment variables. Manager build passed; full CTest passed 20/20, including the nested Engine build and 39/39 Engine tests. The Engine TCP test requires loopback permission: it failed in the restricted sandbox and passed when rerun with the reviewed elevated test command. See `docs/verification.md`.

@@ -23,6 +23,15 @@
       "cacheVariables": { "PROTEUS_BUILD_GUI": false }
     },
     {
+      "name": "host-cli-debug",
+      "inherits": "host-base",
+      "binaryDir": "${sourceDir}/build/proteus-cli-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "PROTEUS_BUILD_GUI": false
+      }
+    },
+    {
       "name": "host-gui",
       "inherits": "host-base",
       "binaryDir": "${sourceDir}/build/proteus-gui",
@@ -43,6 +52,7 @@
   ],
   "buildPresets": [
     { "name": "host-cli", "configurePreset": "host-cli", "jobs": 2 },
+    { "name": "host-cli-debug", "configurePreset": "host-cli-debug", "jobs": 2 },
     { "name": "host-gui", "configurePreset": "host-gui", "jobs": 2 },
     { "name": "host-gui-sdl", "configurePreset": "host-gui-sdl", "jobs": 2 },
     { "name": "host-gui-opengl", "configurePreset": "host-gui-opengl", "jobs": 2 }

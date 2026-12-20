@@ -20,6 +20,10 @@ ctest --test-dir build/proteus-cli --output-on-failure
 ./build/proteus-cli/manager/cli/proteus tool-list wiiu --json
 ```
 
+`host-cli` is the native Release profile. Use `cmake --preset host-cli-debug`
+and `cmake --build --preset host-cli-debug` for a separate native Debug build.
+Machine-specific overrides belong in ignored `CMakeUserPresets.json`.
+
 `tool-list` reads the host/auxiliary tool catalog without downloading or
 running any entry. It keeps host tools such as CafeGLSL and ReXGlue separate
 from target SDK profiles; use `--json` for structured output.
