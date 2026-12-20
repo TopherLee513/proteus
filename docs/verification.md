@@ -3481,3 +3481,14 @@ unverified.
 - `file build/engine/android-arm64/proteus_scene_json_link_probe` confirmed the
   target architecture and dynamic ELF format. This is a native executable
   link only; no APK was assembled and no device/emulator parsed the scene.
+
+
+## Vita scene JSON consumer link (2026-12-20)
+
+- Rebuilt `proteus_scene_json_link_probe` in the existing VitaSDK profile.
+  CMake discovered `/opt/vitasdk/arm-vita-eabi/lib/cmake/jsoncpp` and enabled
+  the bounded Engine JSON target from the SDK package; the independent public
+  API consumer linked as a static ARM EABI5 ELF.
+- This did not modify the legacy VitaSDK installation or run the executable on
+  a Vita. Package discovery and static link do not prove runtime parsing or
+  VPK packaging.
