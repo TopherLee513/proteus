@@ -385,7 +385,9 @@
           "provider": "pspdev",
           "url": "https://github.com/pspdev/psp-packages.git",
           "path": "sdl2",
-          "package": "sdl2"
+          "package": "sdl2",
+          "revision": "2.32.10-3",
+          "compatibility": "PSPDEV's package index lists SDL2 2.32.10-3 (updated 2026-12-01); PSPDEV's v20261202 release notes include a fix for textured SDL_RenderGeometry on PSP. This is an SDK-native package candidate, not a Proteus build. No PSPDEV SDK is installed locally, so compile/link and runtime remain unverified."
         },
         {
           "platform": "vita",

@@ -285,14 +285,20 @@ compatibility baseline; neither result proves complete SDL2 support.
   not the PSPSDK component repository alone. The official site provides
   host-specific Linux, macOS, and Windows guides plus a Docker route. Set
   `PSPDEV`, put its `bin` first on `PATH`, and verify
-  `psp-config --pspdev-path` and `psp-gcc --version`. Update into a new prefix;
-  this machine has no detected PSP compiler, so no compile/link claim is made.
-- **VitaSDK:** use the signed, versioned `vdpm` channels. Install/bootstrap into
-  a new prefix, then use `vdpm status`; `vdpm upgrade` updates packages within
-  the selected release, while `vdpm refresh <series>` explicitly selects or
-  resynchronizes a release. `nightly` is a moving development channel. The old
-  March 2023 local SDK has not been replaced. SDK acquisition and bootstrap
-  execution remain explicit actions.
+  `psp-config --pspdev-path` and `psp-gcc --version`. The PSP package index
+  checked on 2026-12-20 lists SDL2 2.32.10-3; the v20261202 release notes call
+  out a textured `SDL_RenderGeometry()` fix. Treat it as an SDK-native
+  candidate until Proteus links an independent consumer. Update into a new
+  prefix; this machine has no detected PSP compiler, so no compile/link claim
+  is made.
+- **VitaSDK:** use signed, versioned `vdpm` channels. The current `vdpm`
+  release checked is v0.1.6 (2026-08-28), which is the package-manager version,
+  not a compiler SDK version. Install/bootstrap into a new prefix, then use
+  `vdpm status`; `vdpm upgrade` updates packages within the selected release,
+  while `vdpm refresh <series>` explicitly selects or resynchronizes a release.
+  `nightly` is a moving development channel. The old March 2023 local SDK has
+  not been replaced. SDK acquisition and bootstrap execution remain explicit
+  actions.
 
 These provider-specific flows should appear through one Proteus SDK inventory,
 but each provider owns its updater, signing, and package database. Do not
@@ -355,7 +361,7 @@ until the compiler and sample link are validated. The inspected workstation has
 no `PSPDEV`, `psp-gcc`, or `psp-config`, so PSP compilation has not been tested.
 The SDK catalog has release/source guidance, but Proteus does not yet automate
 PSPDEV asset selection, release digest verification, or a side-by-side upgrade.
-Upstream's `v20261202` notes report a fix for textured
+Upstream's [v20261202 release notes](https://github.com/pspdev/pspdev/releases) report a fix for textured
 `SDL_RenderGeometry()` in the PSP renderer; the inspected `v20261203` release
 is a small PSPSDK fix release. This is upstream package evidence only: Proteus
 has not built or run PSP SDL2.
