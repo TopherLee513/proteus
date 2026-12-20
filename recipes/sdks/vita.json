@@ -2,6 +2,7 @@
   "id": "vita",
   "name": "VitaSDK",
   "url": "https://github.com/vitasdk/vdpm.git",
+  "recommended_revision": "74112e6d2c8d120f4e8fe3dc9e1df88d214537f7",
   "package_group": "",
   "method": "reviewed-source",
   "steps": [

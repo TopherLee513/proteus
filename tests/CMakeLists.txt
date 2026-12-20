@@ -60,6 +60,11 @@ if(UNIX)
   target_link_libraries(sdk_update_test PRIVATE proteus-core)
   add_test(NAME sdk_update COMMAND sdk_update_test)
 endif()
+add_test(NAME sdk_acquisition_plans
+  COMMAND ${CMAKE_COMMAND}
+    "-DPROTEUS_EXE=$<TARGET_FILE:proteus>"
+    "-DTEST_WORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/sdk-acquisition-plan-workspace"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/sdk_acquisition_plan_test.cmake")
 add_executable(project_pipeline_test project_pipeline_test.cpp)
 target_link_libraries(project_pipeline_test PRIVATE proteus-core)
 add_test(NAME external_cmake_pipeline COMMAND project_pipeline_test)

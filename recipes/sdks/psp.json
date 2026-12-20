@@ -3,5 +3,10 @@
   "name": "pspdev",
   "url": "https://github.com/pspdev/pspdev.git",
   "package_group": "",
-  "method": "manual-release-or-source"
+  "method": "manual-release-or-source",
+  "manual_plan": [
+    "PSPDEV is an aggregate SDK with host-specific prebuilt releases; PSPSDK alone is not a complete toolchain.",
+    "Select the matching official release asset and its published SHA-256, then use `proteus sdk-catalog-install psp --kind archive --url URL --sha256 HASH`.",
+    "For package-only updates in an installed SDK, use the SDK Manager Update action (`psp-pacman -Syu`); replace compiler releases side by side."
+  ]
 }

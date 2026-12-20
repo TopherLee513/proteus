@@ -4,9 +4,10 @@ import argparse, json, os, re, subprocess, sys
 from pathlib import Path
 
 def plan(recipe, revision, dest, source):
+    if not recipe.get('steps'):
+        raise ValueError('This provider has no automated source recipe')
     if not re.fullmatch(r'[0-9a-fA-F]{40}', revision):
         raise ValueError('A reviewed full Git commit SHA is required')
-    if not recipe.get('steps'): raise ValueError('No source recipe for this provider')
     if not recipe['url'].startswith('https://github.com/'): raise ValueError('Unsupported repository')
     env = dict(os.environ)
     for key, value in recipe.get('environment', {}).items():
@@ -25,10 +26,19 @@ def main():
     if not re.fullmatch('[a-z0-9-]+',a.platform): raise ValueError('Invalid platform')
     recipe=json.loads((Path(__file__).parent/'sdks'/ (a.platform+'.json')).read_text())
     if recipe['id']!=a.platform: raise ValueError('Recipe mismatch')
+    if a.action == 'plan' and recipe.get('manual_plan'):
+        print('Manual acquisition plan for', recipe.get('name', a.platform) + ':')
+        for item in recipe['manual_plan']: print('-', item)
+        print('No repository clone or install command will run.')
+        return
     dest=a.dest.absolute(); source=a.source.absolute()
     revision=a.revision or recipe.get('recommended_revision','')
     commands,env=plan(recipe,revision,dest,source)
     print('Reviewed source commit:',revision,flush=True)
+    if recipe.get('environment'):
+        print('Recipe environment:')
+        for key in recipe['environment']:
+            if key != 'PATH': print(' ', key + '=' + env[key])
     for cwd,argv in commands: print(str(cwd),json.dumps(argv),flush=True)
     if a.action=='plan': return
     if os.geteuid()==0: raise ValueError('Do not execute SDK source recipes as root')

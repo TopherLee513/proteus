@@ -439,19 +439,27 @@ PSPDEV release packages ([PSPDEV releases](https://github.com/pspdev/pspdev/rele
   workstation has `/opt/vitasdk` built March 17, 2023; its legacy `vdpm` does
   not implement the current status command. A status check attempted to fetch
   over the unavailable network and failed, and the SDK was not updated.
-  Proteus documents the signed upstream workflow and includes a reviewed-source
-  bootstrap recipe. The SDK Manager's explicit Update action now invokes the
+  Proteus's Vita install plan pins `vdpm` v0.1.6 at commit
+  `74112e6d2c8d120f4e8fe3dc9e1df88d214537f7` and sets
+  `VITASDK_CHANNEL=2026.08` for a side-by-side install into the workspace.
+  The current `sdk-plan vita` prints this exact commit, environment, source
+  path, destination, and bootstrap command. The install action has not yet
+  been run against this workstation. The SDK Manager's explicit Update action now invokes the
   selected SDK's `bin/vdpm upgrade` with `VITASDK` set to that SDK root, but
   first checks for the modern private package client at
   `libexec/vdpm/pacman` (or the Windows `share/vdpm/msys/usr/bin/pacman.exe`).
   Legacy archive-only `vdpm` installs are rejected before execution with a
-  side-by-side bootstrap instruction. The manager does not install VitaSDK or
-  switch release channels itself.
+  side-by-side bootstrap instruction. The manager does not switch the channel
+  of an existing SDK in place; selecting a different channel requires a new
+  side-by-side install.
 - **PSPDEV:** use `pspdev/pspdev` for the supported prebuilt release or complete
   source bootstrap; `pspdev/pspsdk` alone is only the SDK library component.
   Upstream lists each PSPDEV release and documents host-specific archives,
   environment setup, and `psp-config --pspdev-path`. Update by choosing a
   reviewed release or pinned source rebuild in a new `PSPDEV` prefix.
+  `sdk-plan psp` now describes the aggregate host-specific release path and
+  its exact URL/SHA-256 inputs. Source installation is rejected because the
+  aggregate contains multiple repositories and no single pinned source recipe.
 - **PSPSDK, PS2DEV, KallistiOS, OpenOrbis:** use their upstream install/build
   documentation and package/release managers, keep each SDK in a separate
   prefix, and pin source refs for source builds. OpenOrbis requires Clang/LLD

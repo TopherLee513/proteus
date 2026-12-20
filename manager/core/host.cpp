@@ -554,6 +554,8 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
     if(action=="sdk-catalog-install")throw std::runtime_error("Select archive acquisition and provide the reviewed PS3DEV release URL and SHA256");
     return 0;
    }
+   if(p.platform=="psp"&&action=="sdk-catalog-install"&&p.kind!="archive")
+    throw std::runtime_error("PSPDEV is an aggregate release; select a reviewed host-specific release archive with --kind archive --url URL --sha256 HASH. Its source bootstrap is not a single-repository recipe.");
    if(!r.group.empty()){log("Install official package group: "+r.group+"\n");if(action=="sdk-plan")return 0;int available=run({"dkp-pacman","--version"},log);if(available)throw std::runtime_error("Install official devkitPro pacman first: https://github.com/devkitPro/pacman/releases");Project request=j;request.name=r.group;int rc=execute("dkp-install",p,request,log);if(rc)return rc;Profile fresh=p;fresh.sdk.clear();fresh.toolchain.clear();fresh=discover(fresh);rc=execute("sdk-verify",fresh,j,log);if(!rc)save(fresh);return rc;}
    if(p.kind=="archive") {log("Install checksum-verified archive to "+sdk_dir(p).string()+"\n");if(action=="sdk-plan")return 0;int rc=execute("sdk-install",p,j,log);if(rc)return rc;}
    else {

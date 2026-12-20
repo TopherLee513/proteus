@@ -3870,6 +3870,11 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Reviewed, but did not run, LibXenon's `toolchain/build-xenon-toolchain`. It downloads several dependencies without integrity checks, may invoke `sudo`, runs `rm -rf build` in its own source directory, and hardcodes `/opt/local` for GCC prerequisites. These are reasons to build from a reviewed, staged recipe rather than execute the upstream script as-is.
 - Ran `PROTEUS_WORKSPACE=/tmp/proteus-xsdk-reviewed-plan proteus sdk-plan xbox360-xsdk --revision 9e6de98f6b5d737bce0fecd2864edae94bdd2637`. Planning created the usual empty workspace directory skeleton and printed clone, compiler build, SDK make, and copy steps; it created no SDK destination or source checkout. Inspected `tools/toolchain/build.sh` at the pinned XSDK commit: it verifies SHA-256 for all three downloaded GNU archives and uses explicit `PREFIX`, `WORK`, and bounded `JOBS`. Execution remains unapproved and untested.
 
+# PSPDEV and VitaSDK install-plan validation (2026-12-20)
+
+- `sdk-plan psp` previously failed because PSPDEV is a release-based aggregate with no single source commit. It now emits the host-specific official release workflow and exact `--url`/`--sha256` requirements; `sdk-catalog-install psp` refuses source mode with guidance and accepts only the reviewed archive path. No release was downloaded or installed.
+- Pinned VitaSDK's `vdpm` bootstrap to signed release v0.1.6 commit `74112e6d2c8d120f4e8fe3dc9e1df88d214537f7`, with `VITASDK_CHANNEL=2026.08`. `sdk-plan vita` now prints the full commit, environment, clone, and bootstrap commands without creating source or SDK files. The `sdk_acquisition_plans` fixture passed; no Vita install or package update was run.
+
 # Standalone installed toolchain consumer (2026-12-20)
 
 - Installed `proteus-toolchain/InstallToolchain.cmake` into `/tmp/proteus-direct-toolchain-probe/Proteus Toolchain`, a prefix containing spaces. A separate C++ CMake consumer at a spaced project path configured with the installed `<prefix>/Proteus.cmake`, `PROTEUS_PLATFORM=linux`, and a workspace under `/tmp`.
