@@ -3945,3 +3945,10 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Reviewed the current public XSDK overview and parity documentation. Upstream describes a direct Xenos GPU API, an `xsdk_add_xex()` CMake helper, offline shader tooling, and console-test evidence. Those statements describe upstream XSDK only; no XSDK checkout, compiler, XEX, or Proteus Xbox 360 runtime was validated here.
 - Reviewed the upstream SDL-xenon project and XSDK parity matrix. SDL-xenon is SDL 3.4.10 and reports audio, controller, path, thread, and timer support; video/rendering is left to XSDK's GPU layer or vulkan4xenon. This does not establish an SDL2 port or `SDL_RenderGeometry` support.
 - The resulting Proteus direction is to map the portable geometry facade to an XSDK-backed Xenos renderer and treat SDL2 compatibility as a distinct layer. The adapter and target proof remain open in M15.
+
+# GX scissor clipping on GameCube and Wii (2026-12-20)
+
+- Added `proteus_gfx_gx_set_scissor()` and a checked pixel-space rectangle helper. Signed origins are clipped at the left/top edges, extents are clipped to the selected framebuffer, and a fully outside or empty rectangle becomes a zero-area GX scissor. Framebuffer coordinates beyond libogc's documented 2047 range are rejected. Existing GX 2D/3D draws now preserve the current caller scissor instead of replacing it with the full framebuffer.
+- `gx_scissor_clipping` passed on the native host helper. Cases cover in-bounds, negative origins, right/bottom clipping, fully outside and empty rectangles, invalid framebuffer dimensions, and large unsigned extents.
+- Configured with the `gamecube` and `wii` Engine presets using devkitPPC GCC/G++ 16.2.0; `proteus_gx_geometry_link_probe` and `proteus_gx_3d_link_probe` compiled and linked for both targets. All four outputs were inspected as statically linked, big-endian PowerPC ELF32 executables. None was run on console hardware.
+- GX scissor state is caller-owned; state save/restore, pixel output, and physical console validation remain open.

@@ -22,6 +22,20 @@ typedef enum ProteusGfxGxFilter {
     PROTEUS_GFX_GX_FILTER_LINEAR = 1
 } ProteusGfxGxFilter;
 
+/** Clip a pixel-space rectangle to the current GX framebuffer and install it
+ * as the GX scissor rectangle. Negative origins and rectangles extending past
+ * the framebuffer are clipped. An empty result installs a zero-area scissor.
+ * GX supports scissor coordinates up to 2047.
+ * This changes caller-owned GX state and does not save or restore it.
+ */
+ProteusGfxGxResult proteus_gfx_gx_set_scissor(
+    uint32_t framebuffer_width,
+    uint32_t framebuffer_height,
+    int32_t x,
+    int32_t y,
+    uint32_t width,
+    uint32_t height);
+
 /** Create an owned GX RGBA8 texture from tightly packed or row-pitched RGBA8
  * pixels. GX's 4x4 tiled texture layout is generated and data cache is flushed.
  * Set pitch_bytes to zero for tightly packed rows. Texture storage is 32-byte
@@ -40,8 +54,9 @@ ProteusGfxGxResult proteus_gfx_gx_texture_memory_bytes(
  * frame. This adapter requires initialized libogc GX state and an open EFB
  * frame. It sets an orthographic pixel projection and clobbers GX projection,
  * position matrix, vertex descriptors, channel/TEV, depth, blend, cull and viewport
- * state. Callers must restore any state they need afterwards. No texture,
- * depth buffering, blending, clipping, or presentation is provided.
+ * state. Callers must restore any state they need afterwards. The current GX
+ * scissor is respected; set it with `proteus_gfx_gx_set_scissor`. No texture,
+ * depth buffering, blending, or presentation is provided.
  *
  * `vertices` and `indices` are borrowed for this call. Each vertex must have
  * finite x/y and RGBA8 color; index_count must be a multiple of three and fit
@@ -57,7 +72,8 @@ ProteusGfxGxResult proteus_gfx_gx_draw_triangles_2d(
 
 /** Textured 2D variant. UVs must be finite and use normalized 0..1 coordinates.
  * The texture is modulated by vertex RGBA and source-alpha blended over the
- * existing EFB color. GX state clobber matches the colored 2D draw call.
+ * existing EFB color. GX state clobber matches the colored 2D draw call; the
+ * current GX scissor is respected.
  */
 ProteusGfxGxResult proteus_gfx_gx_draw_triangles_2d_textured(
     uint32_t framebuffer_width,

@@ -1,5 +1,6 @@
 #include <proteus/gfx_gx.h>
 #include "gx_rgba8_tiler.hpp"
+#include "gx_scissor.hpp"
 
 #include <ogc/gu.h>
 #include <ogc/gx.h>
@@ -19,6 +20,17 @@ struct ProteusGfxGxTexture {
     uint32_t width = 0;
     uint32_t height = 0;
 };
+
+extern "C" ProteusGfxGxResult proteus_gfx_gx_set_scissor(
+    uint32_t framebuffer_width, uint32_t framebuffer_height,
+    int32_t x, int32_t y, uint32_t width, uint32_t height) {
+    proteus::gfx::gx::ScissorBox box{};
+    if (!proteus::gfx::gx::clip_scissor(framebuffer_width, framebuffer_height,
+                                        x, y, width, height, box))
+        return PROTEUS_GFX_GX_INVALID_ARGUMENT;
+    GX_SetScissor(box.x, box.y, box.width, box.height);
+    return PROTEUS_GFX_GX_OK;
+}
 
 extern "C" ProteusGfxGxResult proteus_gfx_gx_texture_create_rgba8(
     const uint8_t *pixels, uint32_t width, uint32_t height,
@@ -108,7 +120,6 @@ extern "C" ProteusGfxGxResult proteus_gfx_gx_draw_triangles_2d(
     GX_SetCurrentMtx(GX_PNMTX0);
     GX_SetViewport(0.0f, 0.0f, static_cast<f32>(framebuffer_width),
                    static_cast<f32>(framebuffer_height), 0.0f, 1.0f);
-    GX_SetScissor(0, 0, framebuffer_width, framebuffer_height);
     GX_SetCullMode(GX_CULL_NONE);
     GX_SetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
     GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
@@ -168,7 +179,6 @@ extern "C" ProteusGfxGxResult proteus_gfx_gx_draw_triangles_2d_textured(
     GX_SetCurrentMtx(GX_PNMTX0);
     GX_SetViewport(0.0f, 0.0f, static_cast<f32>(framebuffer_width),
                    static_cast<f32>(framebuffer_height), 0.0f, 1.0f);
-    GX_SetScissor(0, 0, framebuffer_width, framebuffer_height);
     GX_SetCullMode(GX_CULL_NONE);
     GX_SetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
     GX_SetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
@@ -243,7 +253,6 @@ extern "C" ProteusGfxGxResult proteus_gfx_gx_draw_triangles_3d(
     GX_SetCurrentMtx(GX_PNMTX0);
     GX_SetViewport(0.0f, 0.0f, static_cast<f32>(framebuffer_width),
                    static_cast<f32>(framebuffer_height), 0.0f, 1.0f);
-    GX_SetScissor(0, 0, framebuffer_width, framebuffer_height);
     GX_SetCullMode(GX_CULL_NONE);
     GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
     GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);
@@ -314,7 +323,6 @@ extern "C" ProteusGfxGxResult proteus_gfx_gx_draw_triangles_3d_textured(
     GX_SetCurrentMtx(GX_PNMTX0);
     GX_SetViewport(0.0f, 0.0f, static_cast<f32>(framebuffer_width),
                    static_cast<f32>(framebuffer_height), 0.0f, 1.0f);
-    GX_SetScissor(0, 0, framebuffer_width, framebuffer_height);
     GX_SetCullMode(GX_CULL_NONE);
     GX_SetZMode(GX_TRUE, GX_LEQUAL, GX_TRUE);
     GX_SetBlendMode(GX_BM_NONE, GX_BL_ONE, GX_BL_ZERO, GX_LO_CLEAR);

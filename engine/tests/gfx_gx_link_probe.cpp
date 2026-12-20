@@ -1,6 +1,7 @@
 #include <proteus/gfx_gx.h>
 
 int main() {
+    const auto set_scissor = &proteus_gfx_gx_set_scissor;
     const ProteusGfxVertex2D vertices[] = {
         {0.0f, 0.0f, 0.0f, 0.0f, {255, 0, 0, 255}},
         {64.0f, 0.0f, 0.0f, 0.0f, {0, 255, 0, 255}},
@@ -14,5 +15,8 @@ int main() {
     (void)proteus_gfx_gx_draw_triangles_2d_textured(
         640, 480, vertices, 3, indices, 3, texture);
     proteus_gfx_gx_texture_destroy(texture);
-    return proteus_gfx_gx_draw_triangles_2d(640, 480, vertices, 3, indices, 3);
+    const auto clip_result = set_scissor(640, 480, 0, 0, 640, 480);
+    return clip_result == PROTEUS_GFX_GX_OK
+        ? proteus_gfx_gx_draw_triangles_2d(640, 480, vertices, 3, indices, 3)
+        : clip_result;
 }

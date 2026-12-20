@@ -27,6 +27,8 @@ int main(void) {
     (void)proteus_gfx_gx_draw_triangles_3d_textured(
         640, 480, vertices, 3, indices, 3, position, projection, texture);
     (void)proteus_gfx_gx_texture_destroy(texture);
+    const ProteusGfxGxResult clip = proteus_gfx_gx_set_scissor(640, 480, -8, 0, 640, 480);
+    if (clip != PROTEUS_GFX_GX_OK) return clip;
     return proteus_gfx_gx_draw_triangles_3d(
         640, 480, vertices, 3, indices, 3, position, projection);
 }
