@@ -3438,6 +3438,29 @@ unverified.
   separate renderer check because its cached Box2D source directory is absent;
   a fresh isolated native example build succeeded.
 
+## Xbox 360 SDL compatibility route research (2026-12-20)
+
+- Rechecked PSPDEV and VitaSDK install/update sources. PSPDEV's latest
+  published release is `v20261203`; its preceding `v20261202` release notes
+  include an SDL2 PSP renderer fix for textured `SDL_RenderGeometry`. The
+  SDK's package repository documents `psp-pacman -Syu`; PSPDEV remains absent
+  locally, so this is upstream information only.
+- VitaSDK's current documented release channel is `2026.08`; the official
+  release manager uses signed package channels, `vdpm status`, `vdpm upgrade`
+  for in-release package updates, and explicit `vdpm refresh <series>` for a
+  release change. The local 2023 install remains a legacy archive-based tree;
+  no SDK installation was changed.
+- XSDK's SDL-xenon is SDL3, and upstream `libsdl-org/sdl2-compat` provides the
+  SDL2 API on SDL3. An external XSDK game port reports a static compatibility
+  link using a patched SDL3 symbol table and a link-only XEX probe. This gives
+  Proteus a concrete XSDK adapter experiment distinct from native SDL2 2.32.x
+  and LibXenon, but Proteus has not fetched, built, or validated it.
+- References: [PSPDEV v20261203 release](https://github.com/pspdev/pspdev/releases),
+  [PSP package update instructions](https://github.com/pspdev/psp-packages),
+  [VitaSDK migration guide](https://vitasdk.org/migration/),
+  [SDL2 compatibility layer](https://github.com/libsdl-org/sdl2-compat), and
+  [external XSDK SDL2-compat link report](https://github.com/Matherzinho/Zelda-Ocarina-of-Time-HD---Xbox-360/blob/main/docs/STATUS.md).
+
 ## PS3 RSX-enabled Engine rebuild (2026-12-20)
 
 - Rebuilt `build/engine/ps3` through its existing Proteus PS3DEV/PSL1GHT

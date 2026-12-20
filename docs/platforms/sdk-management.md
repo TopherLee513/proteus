@@ -188,6 +188,18 @@ Manager currently catalogs but does not bootstrap the compiler, pin its
 downloaded source components, or validate XEX output. Microsoft XDK binaries
 and leaked SDK sources are not part of Proteus acquisition or support.
 
+For SDL on XSDK, a second route is now worth a separate probe: XSDK's
+[`SDL-xenon`](https://github.com/xenosworks/SDL-xenon) is SDL 3, while
+upstream [`libsdl-org/sdl2-compat`](https://github.com/libsdl-org/sdl2-compat)
+implements the SDL2 API on top of SDL3. The
+[`Ship of Harkinian Xbox 360 port`](https://github.com/Matherzinho/Zelda-Ocarina-of-Time-HD---Xbox-360/blob/main/docs/STATUS.md)
+reports a static `sdl2-compat` + SDL-xenon link by patching symbol lookup and
+renaming the lower-layer SDL symbols, with a probe XEX linking. This is upstream
+integration evidence only; Proteus has not fetched or built this stack, and it
+does not establish a native SDL2 2.32 port. The adapter is XSDK-specific and
+does not establish a LibXenon path. Keep the native 2.32 patch, compatibility
+adapter, SDL3 platform library, and LibXenon experiments as distinct recipes.
+
 The `xbox360-xsdk` Engine hello example now calls upstream
 `xsdk_add_xex()` after linking and assigns a Proteus title ID/name. This uses
 XSDK's own ELF-to-XEX packaging path; it does not add the function to the

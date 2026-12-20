@@ -368,7 +368,7 @@
           "url": "https://github.com/Wolf3s/SDL2x360.git",
           "revision": "main",
           "package": "sdl2x360-community-probe",
-          "compatibility": "Community work-in-progress Xbox 360 SDL2 port with SDL2_image, mixer, net, and ttf directories. The README reports known real-hardware crashes and does not establish a reproducible 2.32.x build. Discovery only; no source was fetched or build script run. The maintained xenosworks SDL-xenon project targets SDL 3, not SDL2."
+          "compatibility": "Community work-in-progress Xbox 360 SDL2 port with SDL2_image, mixer, net, and ttf directories. The README reports known real-hardware crashes and does not establish a reproducible 2.32.x build. Discovery only; no source was fetched or build script run. Separately, an external XSDK title reports static SDL2 API compatibility through sdl2-compat over xenosworks SDL-xenon (SDL3); this is an XSDK-specific alternative, not a Proteus build or LibXenon result."
         },
         {
           "platform": "android",
