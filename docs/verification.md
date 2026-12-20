@@ -3847,6 +3847,13 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - PS3 configured with PS3DEV PPU GCC 7.2.0, selected `/home/topher/bin/ps3dev/portlibs/ppu/lib/libz.a` version 1.2.13, and compiled/linked a static big-endian PowerPC64 PPU ELF.
 - Console executables were inspected with `file` and the SDK `readelf`; neither was executed. These are linked-consumer checks of existing SDK packages, not Proteus source rebuilds or staged installs.
 
+# Independent libpng consumers (2026-12-20)
+
+- Added `tests/portlib-probes/libpng-cmake-consumer`, which uses CMake `FindPNG`/`PNG::PNG` plus `ZLIB::ZLIB` and the classic libpng read API (also available in PS3's older libpng 1.4). The native Linux build found libpng 1.6.43 and decoded the sample mascot PNG; `libpng_decode` passed (1/1).
+- Wii U used CMake `FindPNG` to locate `/opt/devkitpro/portlibs/ppc/lib/libpng.a` 1.6.55 and zlib 1.3.1, then linked a static big-endian PowerPC ELF32.
+- PS3 used CMake `FindPNG` with explicit `PNG_PNG_INCLUDE_DIR` and `PNG_LIBRARY_RELEASE` pointing into the existing PS3DEV portlib prefix. It linked libpng14 1.4.4, zlib 1.2.13, and `m` into a static big-endian PowerPC64 PPU ELF. The first pkg-config imported-target attempt failed because the vendor `.pc` file embeds `/home/runner/work/ps3dev/...`; the first CMake FindPNG link also showed the SDK archive's unresolved `pow` calls until `m` was linked. No SDK files were modified.
+- Wii U and PS3 ELFs were inspected but not run. These tests prove linked consumer compatibility for existing SDK packages, not Proteus source rebuilds, package staging, or target image output.
+
 # Standalone installed toolchain consumer (2026-12-20)
 
 - Installed `proteus-toolchain/InstallToolchain.cmake` into `/tmp/proteus-direct-toolchain-probe/Proteus Toolchain`, a prefix containing spaces. A separate C++ CMake consumer at a spaced project path configured with the installed `<prefix>/Proteus.cmake`, `PROTEUS_PLATFORM=linux`, and a workspace under `/tmp`.
