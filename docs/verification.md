@@ -3101,21 +3101,15 @@ unverified.
   consumer linked as PE32 using `nxdk-cc` and `nxdk-link`. The source does not
   include `SDL_RenderGeometry`, and no Xbox binary was run. A separate CMake
   configure selected Generic dummy drivers; it is not the Xbox backend path.
-- SDL2 2.32.10 NXDK feasibility probe: pristine source was configured against
-  the installed NXDK toolchain using a test-only platform-selection branch.
-  SDL core sources compiled after disabling its dynamic API for NXDK and
-  avoiding the Win32 double-click API. Test-only file and joystick adaptations
-  got past missing `sys/stat.h` and `tlhelp32.h`; after more than 50 further
-  objects compiled, SDL's Windows mutex source stopped on missing
-  `GetModuleHandle` and `TEXT`. Test-only reuse of the NXDK SDL 2.0.9 Windows
-  thread files, adjusted for SDL 2.32's thread signature, and an adapted old
-  timer backend and passing the actual `-DNXDK` compiler definition
-  consistently produced a static archive and linked an independent
-  SDL_Init/SDL_Quit consumer as PE32. A CMake cache variable alone did not
-  define the preprocessor macro and caused unresolved dynamic API symbols.
-  This probe disables SDL video/audio and selects dummy drivers; no screen,
-  audio, input, geometry, or runtime behavior is verified. No tracked 2.32
-  patch exists. Details are in `recipes/patches/README.md`.
+- SDL2 2.32.10 NXDK experimental patch: `recipes/patches/sdl2-2.32.10-nxdk-experimental.patch`
+  applies to a fresh copy of pristine source. It enables the existing NXDK
+  Xbox framebuffer video backend and uses adapted SDL 2.0.9 NXDK thread/timer
+  sources. With `-DNXDK` passed to compiler and consumer, the static archive
+  built with Xbox video enabled and an independent app selecting
+  `SDL_VIDEODRIVER=xbox`, creating a software renderer, and calling
+  `SDL_RenderGeometry` linked as PE32. No executable was run. Pixel output,
+  audio, joystick input, blending/clipping, and companion SDL libraries remain
+  unverified; SDL audio was disabled. See the patch notes for probe scope.
 - SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
   official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
   describes several community ports but does not list Wii, Wii U, or PS3 as

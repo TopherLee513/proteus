@@ -76,25 +76,25 @@ at the Win32 semaphore/thread ABI. This is not an SDL 2.0.18 Xbox port and no
 2.0.18 consumer link is claimed. The workable Xbox path is the separately
 documented SDL 2.0.9 geometry backport, not this release graft.
 
-An additional isolated probe used pristine SDL 2.32.10 source with NXDK's
-vendor CMake toolchain. SDL's ordinary platform detection misses thread support
-under NXDK's `Generic` system name; selecting Win32 wholesale instead enables
-unavailable desktop APIs. A test-only NXDK branch enabled SDL core/thread
-sources and compiled several core files. Test-only adaptations got past the
-missing `sys/stat.h` and `tlhelp32.h` assumptions; the build then stopped in
-SDL's Windows mutex implementation at missing `GetModuleHandle` and `TEXT`.
-Forcing its critical-section mutex fallback got past that file, but semaphore
-and thread sources use the same unavailable APIs and additionally call Win32
-Unicode helpers that NXDK does not provide. Test-only reuse of the NXDK SDL
-2.0.9 Windows thread files, an adapted timer source, and the actual compiler
-definition `-DNXDK` produced a static SDL2 archive and linked an independent
-SDL_Init/SDL_Quit consumer as a PE32 executable. The compiler definition is
-needed consistently in the library and consumer to select SDL's static
-dynamic-API mode; a CMake variable alone does not set a preprocessor macro.
-The probe has SDL video/audio disabled and selects dummy drivers, so it proves
-only core compilation and linking. It does not verify Xbox display, audio,
-input, or geometry output. No tracked 2.32 patch or runtime test is claimed;
-test source and build trees are ignored under `build/port-probes/`.
+### Xbox SDL 2.32.10 experimental patch
+
+`sdl2-2.32.10-nxdk-experimental.patch` applies to pristine SDL 2.32.10 source.
+It adds CMake selection for the existing NXDK/Xbox framebuffer video backend,
+ports that backend's bootstrap signatures, and reuses/adapts SDL 2.0.9 NXDK
+Windows thread and timer sources. It also carries the core compatibility
+adjustments needed by NXDK's limited Win32/POSIX surface. The build must pass
+`-DNXDK` as a compiler definition for both SDL and consumers; setting a CMake
+variable named `NXDK` alone does not activate SDL's static dynamic-API mode.
+
+The patch was dry-run and applied to a fresh copy of pristine SDL 2.32.10. Its
+SDL2 static archive compiled with the Xbox video driver enabled, and an
+independent consumer selecting `SDL_VIDEODRIVER=xbox`, creating a software
+renderer, and calling `SDL_RenderGeometry` linked as PE32 with NXDK LLD. This
+is compile/link evidence only. No Xbox executable was run; screen output,
+audio, joystick input, texture/blend/clipping pixels, and SDL companion
+libraries are unverified. SDL audio was disabled in this probe. Treat this as
+an experimental port patch, not a verified Xbox SDL release. Test source and
+build trees remain ignored under `build/port-probes/`.
 
 ### NXDK SDL 2.0.9 geometry backport
 

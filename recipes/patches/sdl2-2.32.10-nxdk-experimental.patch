@@ -1,0 +1,2068 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1782,6 +1782,36 @@
+     set(HAVE_VSNPRINTF 0)
+     set(USE_POSIX_SPAWN 1)
+   endif()
++elseif(NXDK)
++  if(SDL_THREADS)
++    set(SDL_THREAD_WINDOWS 1)
++    set(SDL_THREAD_GENERIC_COND_SUFFIX 1)
++    list(APPEND SOURCE_FILES
++      ${SDL2_SOURCE_DIR}/src/thread/generic/SDL_syscond.c
++      ${SDL2_SOURCE_DIR}/src/thread/windows/SDL_sysmutex.c
++      ${SDL2_SOURCE_DIR}/src/thread/windows/SDL_syssem.c
++      ${SDL2_SOURCE_DIR}/src/thread/windows/SDL_systhread.c
++      ${SDL2_SOURCE_DIR}/src/thread/windows/SDL_systls.c)
++    set(HAVE_SDL_THREADS TRUE)
++  endif()
++  if(SDL_TIMERS)
++    set(SDL_TIMER_WINDOWS 1)
++    file(GLOB NXDK_TIMER_SOURCES ${SDL2_SOURCE_DIR}/src/timer/windows/*.c)
++    list(APPEND SOURCE_FILES ${NXDK_TIMER_SOURCES})
++    set(HAVE_SDL_TIMERS TRUE)
++  endif()
++  if(SDL_AUDIO)
++    file(GLOB NXDK_AUDIO_SOURCES ${SDL2_SOURCE_DIR}/src/audio/dummy/*.c)
++    list(APPEND SOURCE_FILES ${NXDK_AUDIO_SOURCES})
++    set(SDL_AUDIO_DRIVER_DUMMY 1)
++    set(HAVE_SDL_AUDIO TRUE)
++  endif()
++  if(SDL_VIDEO)
++    file(GLOB NXDK_VIDEO_SOURCES ${SDL2_SOURCE_DIR}/src/video/xbox/*.c)
++    list(APPEND SOURCE_FILES ${NXDK_VIDEO_SOURCES})
++    set(SDL_VIDEO_DRIVER_XBOX 1)
++    set(HAVE_SDL_VIDEO TRUE)
++  endif()
+ elseif(WINDOWS)
+   find_program(WINDRES windres)
+ 
+--- a/cmake/sdlplatform.cmake
++++ b/cmake/sdlplatform.cmake
+@@ -3,6 +3,8 @@
+   # Get the platform
+   if(WIN32)
+     set(SDL_CMAKE_PLATFORM WINDOWS)
++  elseif(NXDK)
++    set(SDL_CMAKE_PLATFORM NXDK)
+   elseif(UNIX AND NOT APPLE)
+     if(CMAKE_SYSTEM_NAME MATCHES ".*Linux")
+       set(SDL_CMAKE_PLATFORM LINUX)
+--- a/include/SDL_config.h.cmake
++++ b/include/SDL_config.h.cmake
+@@ -412,6 +412,7 @@
+ #cmakedefine SDL_VIDEO_DRIVER_DIRECTFB @SDL_VIDEO_DRIVER_DIRECTFB@
+ #cmakedefine SDL_VIDEO_DRIVER_DIRECTFB_DYNAMIC @SDL_VIDEO_DRIVER_DIRECTFB_DYNAMIC@
+ #cmakedefine SDL_VIDEO_DRIVER_DUMMY @SDL_VIDEO_DRIVER_DUMMY@
++#cmakedefine SDL_VIDEO_DRIVER_XBOX @SDL_VIDEO_DRIVER_XBOX@
+ #cmakedefine SDL_VIDEO_DRIVER_OFFSCREEN @SDL_VIDEO_DRIVER_OFFSCREEN@
+ #cmakedefine SDL_VIDEO_DRIVER_WINDOWS @SDL_VIDEO_DRIVER_WINDOWS@
+ #cmakedefine SDL_VIDEO_DRIVER_WINRT @SDL_VIDEO_DRIVER_WINRT@
+--- a/include/SDL_config.h.in
++++ b/include/SDL_config.h.in
+@@ -377,6 +377,7 @@
+ #undef SDL_VIDEO_DRIVER_DIRECTFB
+ #undef SDL_VIDEO_DRIVER_DIRECTFB_DYNAMIC
+ #undef SDL_VIDEO_DRIVER_DUMMY
++#undef SDL_VIDEO_DRIVER_XBOX
+ #undef SDL_VIDEO_DRIVER_WINDOWS
+ #undef SDL_VIDEO_DRIVER_WAYLAND
+ #undef SDL_VIDEO_DRIVER_WAYLAND_QT_TOUCH
+--- a/src/SDL.c
++++ b/src/SDL.c
+@@ -20,7 +20,7 @@
+ */
+ #include "./SDL_internal.h"
+ 
+-#if defined(__WIN32__) || defined(__GDK__)
++#if (defined(__WIN32__) && !defined(NXDK)) || defined(__GDK__)
+ #include "core/windows/SDL_windows.h"
+ #elif defined(__OS2__)
+ #include <stdlib.h> /* _exit() */
+@@ -87,7 +87,7 @@
+ extern SDL_NORETURN void SDL_ExitProcess(int exitcode);
+ SDL_NORETURN void SDL_ExitProcess(int exitcode)
+ {
+-#if defined(__WIN32__) || defined(__GDK__)
++#if (defined(__WIN32__) && !defined(NXDK)) || defined(__GDK__)
+     /* "if you do not know the state of all threads in your process, it is
+        better to call TerminateProcess than ExitProcess"
+        https://msdn.microsoft.com/en-us/library/windows/desktop/ms682658(v=vs.85).aspx */
+--- a/src/SDL_log.c
++++ b/src/SDL_log.c
+@@ -20,7 +20,7 @@
+ */
+ #include "./SDL_internal.h"
+ 
+-#if defined(__WIN32__) || defined(__WINRT__) || defined(__GDK__)
++#if (defined(__WIN32__) && !defined(NXDK)) || defined(__WINRT__) || defined(__GDK__)
+ #include "core/windows/SDL_windows.h"
+ #endif
+ 
+@@ -462,7 +462,7 @@
+ static void SDLCALL SDL_LogOutput(void *userdata, int category, SDL_LogPriority priority,
+                                   const char *message)
+ {
+-#if defined(__WIN32__) || defined(__WINRT__) || defined(__GDK__)
++#if (defined(__WIN32__) && !defined(NXDK)) || defined(__WINRT__) || defined(__GDK__)
+     /* Way too many allocations here, urgh */
+     /* Note: One can't call SDL_SetError here, since that function itself logs. */
+     {
+--- a/src/core/windows/SDL_windows.h
++++ b/src/core/windows/SDL_windows.h
+@@ -24,7 +24,7 @@
+ #ifndef _INCLUDED_WINDOWS_H
+ #define _INCLUDED_WINDOWS_H
+ 
+-#if defined(__WIN32__)
++#if defined(__WIN32__) && !defined(NXDK)
+ #ifndef WIN32_LEAN_AND_MEAN
+ #define WIN32_LEAN_AND_MEAN 1
+ #endif
+@@ -90,6 +90,7 @@
+ #endif
+ 
+ #include <windows.h>
++#ifndef NXDK
+ #include <basetyps.h> /* for REFIID with broken mingw.org headers */
+ 
+ #include "SDL_rect.h"
+@@ -164,6 +165,8 @@
+ }
+ #endif
+ 
++#endif /* !NXDK */
++
+ #endif /* _INCLUDED_WINDOWS_H */
+ 
+ /* vi: set ts=4 sw=4 expandtab: */
+--- a/src/dynapi/SDL_dynapi.h
++++ b/src/dynapi/SDL_dynapi.h
+@@ -53,6 +53,8 @@
+ #define SDL_DYNAMIC_API 0
+ #elif defined(SDL_BUILDING_WINRT) && SDL_BUILDING_WINRT /* probably not useful on WinRT, given current .dll loading restrictions */
+ #define SDL_DYNAMIC_API 0
++#elif defined(NXDK)
++#define SDL_DYNAMIC_API 0
+ #elif defined(__PS2__)
+ #define SDL_DYNAMIC_API 0
+ #elif defined(__PSP__) && __PSP__
+--- a/src/events/SDL_mouse.c
++++ b/src/events/SDL_mouse.c
+@@ -28,7 +28,7 @@
+ #include "SDL_events_c.h"
+ #include "../SDL_hints_c.h"
+ #include "../video/SDL_sysvideo.h"
+-#if defined(__WIN32__) || defined(__GDK__)
++#if (defined(__WIN32__) || defined(__GDK__)) && !defined(NXDK)
+ #include "../core/windows/SDL_windows.h" // For GetDoubleClickTime()
+ #endif
+ #if defined(__OS2__)
+@@ -53,7 +53,7 @@
+     if (hint && *hint) {
+         mouse->double_click_time = SDL_atoi(hint);
+     } else {
+-#if defined(__WIN32__) || defined(__WINGDK__)
++#if (defined(__WIN32__) || defined(__WINGDK__)) && !defined(NXDK)
+         mouse->double_click_time = GetDoubleClickTime();
+ #elif defined(__OS2__)
+         mouse->double_click_time = WinQuerySysValue(HWND_DESKTOP, SV_DBLCLKTIME);
+@@ -1257,7 +1257,7 @@
+         return SDL_Unsupported();
+     }
+ 
+-#if defined(__WIN32__) || defined(__WINGDK__)
++#if (defined(__WIN32__) || defined(__WINGDK__)) && !defined(NXDK)
+     /* Windows mouse capture is tied to the current thread, and must be called
+      * from the thread that created the window being captured. Since we update
+      * the mouse capture state from the event processing, any application state
+--- a/src/file/SDL_rwops.c
++++ b/src/file/SDL_rwops.c
+@@ -30,14 +30,16 @@
+ 
+ #include "../SDL_internal.h"
+ 
+-#if defined(__WIN32__) || defined(__GDK__)
++#if (defined(__WIN32__) || defined(__GDK__)) && !defined(NXDK)
+ #include "../core/windows/SDL_windows.h"
+ #endif
+ 
+ #ifdef HAVE_STDIO_H
+ #include <stdio.h>
+ #include <errno.h>
++#ifndef NXDK
+ #include <sys/stat.h>
++#endif
+ #endif
+ #ifdef HAVE_LIMITS_H
+ #include <limits.h>
+@@ -67,7 +69,7 @@
+ #include "nacl_io/nacl_io.h"
+ #endif
+ 
+-#if defined(__WIN32__) || defined(__GDK__)
++#if (defined(__WIN32__) || defined(__GDK__)) && !defined(NXDK)
+ 
+ /* Functions to read/write Win32 API file pointers */
+ 
+@@ -528,7 +530,7 @@
+ 
+ /* Functions to create SDL_RWops structures from various data sources */
+ 
+-#if defined(HAVE_STDIO_H) && !(defined(__WIN32__) || defined(__GDK__))
++#if defined(HAVE_STDIO_H) && (!(defined(__WIN32__) || defined(__GDK__)) || defined(NXDK))
+ static SDL_bool IsRegularFileOrPipe(FILE *f)
+ {
+     #ifdef __WINRT__
+@@ -537,7 +539,7 @@
+         !((st.st_mode & _S_IFMT) == _S_IFREG || (st.st_mode & _S_IFMT) == _S_IFIFO)) {
+         return SDL_FALSE;
+     }
+-    #elif !defined __EMSCRIPTEN__
++    #elif !defined(__EMSCRIPTEN__) && !defined(NXDK)
+     struct stat st;
+     if (fstat(fileno(f), &st) < 0 || !(S_ISREG(st.st_mode) || S_ISFIFO(st.st_mode))) {
+         return SDL_FALSE;
+@@ -608,7 +610,7 @@
+     rwops->close = Android_JNI_FileClose;
+     rwops->type = SDL_RWOPS_JNIFILE;
+ 
+-#elif defined(__WIN32__) || defined(__GDK__)
++#elif (defined(__WIN32__) || defined(__GDK__)) && !defined(NXDK)
+     rwops = SDL_AllocRW();
+     if (!rwops) {
+         return NULL; /* SDL_SetError already setup by SDL_AllocRW() */
+--- a/src/joystick/SDL_joystick.c
++++ b/src/joystick/SDL_joystick.c
+@@ -39,7 +39,7 @@
+ /* This is included in only one place because it has a large static list of controllers */
+ #include "controller_type.h"
+ 
+-#if defined(__WIN32__) || defined(__WINGDK__)
++#if (defined(__WIN32__) || defined(__WINGDK__)) && !defined(NXDK)
+ /* Needed for checking for input remapping programs */
+ #include "../core/windows/SDL_windows.h"
+ 
+--- a/src/joystick/SDL_steam_virtual_gamepad.c
++++ b/src/joystick/SDL_steam_virtual_gamepad.c
+@@ -25,9 +25,9 @@
+ #include "SDL_joystick_c.h"
+ #include "SDL_steam_virtual_gamepad.h"
+ 
+-#ifdef __WIN32__
++#if defined(__WIN32__) && !defined(NXDK)
+ #include "../core/windows/SDL_windows.h"
+-#else
++#elif !defined(NXDK)
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #endif
+@@ -45,7 +45,7 @@
+ {
+     Uint64 modification_time = 0;
+ 
+-#ifdef __WIN32__
++#if defined(__WIN32__) && !defined(NXDK)
+     WCHAR *wFile = WIN_UTF8ToStringW(file);
+     if (wFile) {
+         HANDLE hFile = CreateFileW(wFile, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+@@ -60,7 +60,7 @@
+         }
+         SDL_free(wFile);
+     }
+-#else
++#elif !defined(NXDK)
+     struct stat sb;
+ 
+     if (stat(file, &sb) == 0) {
+--- a/src/stdlib/SDL_getenv.c
++++ b/src/stdlib/SDL_getenv.c
+@@ -25,7 +25,7 @@
+ 
+ #include "../SDL_internal.h"
+ 
+-#if defined(__WIN32__) || defined(__WINGDK__)
++#if (defined(__WIN32__) || defined(__WINGDK__)) && !defined(NXDK)
+ #include "../core/windows/SDL_windows.h"
+ #endif
+ 
+@@ -35,7 +35,7 @@
+ 
+ #include "SDL_stdinc.h"
+ 
+-#if (defined(__WIN32__) || defined(__WINGDK__)) && (!defined(HAVE_SETENV) || !defined(HAVE_GETENV))
++#if ((defined(__WIN32__) || defined(__WINGDK__)) && !defined(NXDK)) && (!defined(HAVE_SETENV) || !defined(HAVE_GETENV))
+ /* Note this isn't thread-safe! */
+ static char *SDL_envmem = NULL; /* Ugh, memory leak */
+ static size_t SDL_envmemlen = 0;
+@@ -53,7 +53,7 @@
+ 
+     return setenv(name, value, overwrite);
+ }
+-#elif defined(__WIN32__) || defined(__WINGDK__)
++#elif (defined(__WIN32__) || defined(__WINGDK__)) && !defined(NXDK)
+ int SDL_setenv(const char *name, const char *value, int overwrite)
+ {
+     /* Input validation */
+@@ -182,7 +182,7 @@
+ 
+     return getenv(name);
+ }
+-#elif defined(__WIN32__) || defined(__WINGDK__)
++#elif (defined(__WIN32__) || defined(__WINGDK__)) && !defined(NXDK)
+ char *SDL_getenv(const char *name)
+ {
+     size_t bufferlen;
+--- a/src/thread/windows/SDL_sysmutex.c
++++ b/src/thread/windows/SDL_sysmutex.c
+@@ -1,6 +1,6 @@
+ /*
+   Simple DirectMedia Layer
+-  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2019 Sam Lantinga <slouken@libsdl.org>
+ 
+   This software is provided 'as-is', without any express or implied
+   warranty.  In no event will the authors be held liable for any damages
+@@ -20,143 +20,32 @@
+ */
+ #include "../../SDL_internal.h"
+ 
+-#ifdef SDL_THREAD_WINDOWS
++#if SDL_THREAD_WINDOWS
+ 
+-/**
+- * Mutex functions using the Win32 API
+- * There are two implementations available based on:
+- * - Critical Sections. Available on all OS versions since Windows XP.
+- * - Slim Reader/Writer Locks. Requires Windows 7 or newer.
+- * which are chosen at runtime.
+- */
++/* Mutex functions using the Win32 API */
++
++#include "../../core/windows/SDL_windows.h"
++
++#include "SDL_mutex.h"
+ 
+ 
+-#include "SDL_hints.h"
+-
+-#include "SDL_sysmutex_c.h"
+-
+-/* Implementation will be chosen at runtime based on available Kernel features */
+-SDL_mutex_impl_t SDL_mutex_impl_active = { 0 };
+-
+-/**
+- * Implementation based on Slim Reader/Writer (SRW) Locks for Win 7 and newer.
+- */
+-
+-#ifdef __WINRT__
+-/* Functions are guaranteed to be available */
+-#define pReleaseSRWLockExclusive    ReleaseSRWLockExclusive
+-#define pAcquireSRWLockExclusive    AcquireSRWLockExclusive
+-#define pTryAcquireSRWLockExclusive TryAcquireSRWLockExclusive
+-#else
+-typedef VOID(WINAPI *pfnReleaseSRWLockExclusive)(PSRWLOCK);
+-typedef VOID(WINAPI *pfnAcquireSRWLockExclusive)(PSRWLOCK);
+-typedef BOOLEAN(WINAPI *pfnTryAcquireSRWLockExclusive)(PSRWLOCK);
+-static pfnReleaseSRWLockExclusive pReleaseSRWLockExclusive = NULL;
+-static pfnAcquireSRWLockExclusive pAcquireSRWLockExclusive = NULL;
+-static pfnTryAcquireSRWLockExclusive pTryAcquireSRWLockExclusive = NULL;
+-#endif
+-
+-static SDL_mutex *SDL_CreateMutex_srw(void)
++struct SDL_mutex
+ {
+-    SDL_mutex_srw *mutex;
+-
+-    /* Relies on SRWLOCK_INIT == 0. */
+-    mutex = (SDL_mutex_srw *)SDL_calloc(1, sizeof(*mutex));
+-    if (!mutex) {
+-        SDL_OutOfMemory();
+-    }
+-
+-    return (SDL_mutex *)mutex;
+-}
+-
+-static void SDL_DestroyMutex_srw(SDL_mutex *mutex)
+-{
+-    /* There are no kernel allocated resources */
+-    SDL_free(mutex);
+-}
+-
+-static int SDL_LockMutex_srw(SDL_mutex *_mutex) SDL_NO_THREAD_SAFETY_ANALYSIS /* clang doesn't know about NULL mutexes */
+-{
+-    SDL_mutex_srw *mutex = (SDL_mutex_srw *)_mutex;
+-    DWORD this_thread;
+-
+-    this_thread = GetCurrentThreadId();
+-    if (mutex->owner == this_thread) {
+-        ++mutex->count;
+-    } else {
+-        /* The order of operations is important.
+-           We set the locking thread id after we obtain the lock
+-           so unlocks from other threads will fail.
+-         */
+-        pAcquireSRWLockExclusive(&mutex->srw);
+-        SDL_assert(mutex->count == 0 && mutex->owner == 0);
+-        mutex->owner = this_thread;
+-        mutex->count = 1;
+-    }
+-    return 0;
+-}
+-
+-static int SDL_TryLockMutex_srw(SDL_mutex *_mutex)
+-{
+-    SDL_mutex_srw *mutex = (SDL_mutex_srw *)_mutex;
+-    DWORD this_thread;
+-    int retval = 0;
+-
+-    this_thread = GetCurrentThreadId();
+-    if (mutex->owner == this_thread) {
+-        ++mutex->count;
+-    } else {
+-        if (pTryAcquireSRWLockExclusive(&mutex->srw) != 0) {
+-            SDL_assert(mutex->count == 0 && mutex->owner == 0);
+-            mutex->owner = this_thread;
+-            mutex->count = 1;
+-        } else {
+-            retval = SDL_MUTEX_TIMEDOUT;
+-        }
+-    }
+-    return retval;
+-}
+-
+-static int SDL_UnlockMutex_srw(SDL_mutex *_mutex) SDL_NO_THREAD_SAFETY_ANALYSIS /* clang doesn't know about NULL mutexes */
+-{
+-    SDL_mutex_srw *mutex = (SDL_mutex_srw *)_mutex;
+-
+-    if (mutex->owner == GetCurrentThreadId()) {
+-        if (--mutex->count == 0) {
+-            mutex->owner = 0;
+-            pReleaseSRWLockExclusive(&mutex->srw);
+-        }
+-    } else {
+-        return SDL_SetError("mutex not owned by this thread");
+-    }
+-
+-    return 0;
+-}
+-
+-static const SDL_mutex_impl_t SDL_mutex_impl_srw = {
+-    &SDL_CreateMutex_srw,
+-    &SDL_DestroyMutex_srw,
+-    &SDL_LockMutex_srw,
+-    &SDL_TryLockMutex_srw,
+-    &SDL_UnlockMutex_srw,
+-    SDL_MUTEX_SRW,
++    CRITICAL_SECTION cs;
+ };
+ 
+-/**
+- * Fallback Mutex implementation using Critical Sections (before Win 7)
+- */
+-
+ /* Create a mutex */
+-static SDL_mutex *SDL_CreateMutex_cs(void)
++SDL_mutex *
++SDL_CreateMutex(void)
+ {
+-    SDL_mutex_cs *mutex;
++    SDL_mutex *mutex;
+ 
+     /* Allocate mutex memory */
+-    mutex = (SDL_mutex_cs *)SDL_malloc(sizeof(*mutex));
++    mutex = (SDL_mutex *) SDL_malloc(sizeof(*mutex));
+     if (mutex) {
+         /* Initialize */
+         /* On SMP systems, a non-zero spin count generally helps performance */
+-#ifdef __WINRT__
++#if __WINRT__
+         InitializeCriticalSectionEx(&mutex->cs, 2000, 0);
+ #else
+         InitializeCriticalSectionAndSpinCount(&mutex->cs, 2000);
+@@ -164,32 +53,39 @@
+     } else {
+         SDL_OutOfMemory();
+     }
+-    return (SDL_mutex *)mutex;
++    return (mutex);
+ }
+ 
+ /* Free the mutex */
+-static void SDL_DestroyMutex_cs(SDL_mutex *mutex_)
++void
++SDL_DestroyMutex(SDL_mutex * mutex)
+ {
+-    SDL_mutex_cs *mutex = (SDL_mutex_cs *)mutex_;
+-
+-    DeleteCriticalSection(&mutex->cs);
+-    SDL_free(mutex);
++    if (mutex) {
++        DeleteCriticalSection(&mutex->cs);
++        SDL_free(mutex);
++    }
+ }
+ 
+ /* Lock the mutex */
+-static int SDL_LockMutex_cs(SDL_mutex *mutex_) SDL_NO_THREAD_SAFETY_ANALYSIS /* clang doesn't know about NULL mutexes */
++int
++SDL_LockMutex(SDL_mutex * mutex)
+ {
+-    SDL_mutex_cs *mutex = (SDL_mutex_cs *)mutex_;
++    if (mutex == NULL) {
++        return SDL_SetError("Passed a NULL mutex");
++    }
+ 
+     EnterCriticalSection(&mutex->cs);
+-    return 0;
++    return (0);
+ }
+ 
+ /* TryLock the mutex */
+-static int SDL_TryLockMutex_cs(SDL_mutex *mutex_)
++int
++SDL_TryLockMutex(SDL_mutex * mutex)
+ {
+-    SDL_mutex_cs *mutex = (SDL_mutex_cs *)mutex_;
+     int retval = 0;
++    if (mutex == NULL) {
++        return SDL_SetError("Passed a NULL mutex");
++    }
+ 
+     if (TryEnterCriticalSection(&mutex->cs) == 0) {
+         retval = SDL_MUTEX_TIMEDOUT;
+@@ -198,91 +94,15 @@
+ }
+ 
+ /* Unlock the mutex */
+-static int SDL_UnlockMutex_cs(SDL_mutex *mutex_) SDL_NO_THREAD_SAFETY_ANALYSIS /* clang doesn't know about NULL mutexes */
++int
++SDL_UnlockMutex(SDL_mutex * mutex)
+ {
+-    SDL_mutex_cs *mutex = (SDL_mutex_cs *)mutex_;
++    if (mutex == NULL) {
++        return SDL_SetError("Passed a NULL mutex");
++    }
+ 
+     LeaveCriticalSection(&mutex->cs);
+-    return 0;
+-}
+-
+-static const SDL_mutex_impl_t SDL_mutex_impl_cs = {
+-    &SDL_CreateMutex_cs,
+-    &SDL_DestroyMutex_cs,
+-    &SDL_LockMutex_cs,
+-    &SDL_TryLockMutex_cs,
+-    &SDL_UnlockMutex_cs,
+-    SDL_MUTEX_CS,
+-};
+-
+-/**
+- * Runtime selection and redirection
+- */
+-
+-SDL_mutex *SDL_CreateMutex(void)
+-{
+-    if (!SDL_mutex_impl_active.Create) {
+-        /* Default to fallback implementation */
+-        const SDL_mutex_impl_t *impl = &SDL_mutex_impl_cs;
+-
+-        if (!SDL_GetHintBoolean(SDL_HINT_WINDOWS_FORCE_MUTEX_CRITICAL_SECTIONS, SDL_FALSE)) {
+-#ifdef __WINRT__
+-            /* Link statically on this platform */
+-            impl = &SDL_mutex_impl_srw;
+-#else
+-            /* Try faster implementation for Windows 7 and newer */
+-            HMODULE kernel32 = GetModuleHandle(TEXT("kernel32.dll"));
+-            if (kernel32) {
+-                /* Requires Vista: */
+-                pReleaseSRWLockExclusive = (pfnReleaseSRWLockExclusive)GetProcAddress(kernel32, "ReleaseSRWLockExclusive");
+-                pAcquireSRWLockExclusive = (pfnAcquireSRWLockExclusive)GetProcAddress(kernel32, "AcquireSRWLockExclusive");
+-                /* Requires 7: */
+-                pTryAcquireSRWLockExclusive = (pfnTryAcquireSRWLockExclusive)GetProcAddress(kernel32, "TryAcquireSRWLockExclusive");
+-                if (pReleaseSRWLockExclusive && pAcquireSRWLockExclusive && pTryAcquireSRWLockExclusive) {
+-                    impl = &SDL_mutex_impl_srw;
+-                }
+-            }
+-#endif
+-        }
+-
+-        /* Copy instead of using pointer to save one level of indirection */
+-        SDL_copyp(&SDL_mutex_impl_active, impl);
+-    }
+-    return SDL_mutex_impl_active.Create();
+-}
+-
+-void SDL_DestroyMutex(SDL_mutex *mutex)
+-{
+-    if (mutex) {
+-        SDL_mutex_impl_active.Destroy(mutex);
+-    }
+-}
+-
+-int SDL_LockMutex(SDL_mutex *mutex)
+-{
+-    if (!mutex) {
+-        return 0;
+-    }
+-
+-    return SDL_mutex_impl_active.Lock(mutex);
+-}
+-
+-int SDL_TryLockMutex(SDL_mutex *mutex)
+-{
+-    if (!mutex) {
+-        return 0;
+-    }
+-
+-    return SDL_mutex_impl_active.TryLock(mutex);
+-}
+-
+-int SDL_UnlockMutex(SDL_mutex *mutex)
+-{
+-    if (!mutex) {
+-        return 0;
+-    }
+-
+-    return SDL_mutex_impl_active.Unlock(mutex);
++    return (0);
+ }
+ 
+ #endif /* SDL_THREAD_WINDOWS */
+--- a/src/thread/windows/SDL_syssem.c
++++ b/src/thread/windows/SDL_syssem.c
+@@ -1,6 +1,6 @@
+ /*
+   Simple DirectMedia Layer
+-  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2019 Sam Lantinga <slouken@libsdl.org>
+ 
+   This software is provided 'as-is', without any express or implied
+   warranty.  In no event will the authors be held liable for any damages
+@@ -20,244 +20,32 @@
+ */
+ #include "../../SDL_internal.h"
+ 
+-#ifdef SDL_THREAD_WINDOWS
++#if SDL_THREAD_WINDOWS
+ 
+-/**
+- * Semaphore functions using the Win32 API
+- * There are two implementations available based on:
+- * - Kernel Semaphores. Available on all OS versions. (kern)
+- *   Heavy-weight inter-process kernel objects.
+- * - Atomics and WaitOnAddress API. (atom)
+- *   Faster due to significantly less context switches.
+- *   Requires Windows 8 or newer.
+- * which are chosen at runtime.
+- */
++/* Semaphore functions using the Win32 API */
+ 
+ #include "../../core/windows/SDL_windows.h"
+ 
+-#include "SDL_hints.h"
+ #include "SDL_thread.h"
+-#include "SDL_timer.h"
+ 
+-typedef SDL_sem * (*pfnSDL_CreateSemaphore)(Uint32);
+-typedef void (*pfnSDL_DestroySemaphore)(SDL_sem *);
+-typedef int (*pfnSDL_SemWaitTimeout)(SDL_sem *, Uint32);
+-typedef int (*pfnSDL_SemTryWait)(SDL_sem *);
+-typedef int (*pfnSDL_SemWait)(SDL_sem *);
+-typedef Uint32 (*pfnSDL_SemValue)(SDL_sem *);
+-typedef int (*pfnSDL_SemPost)(SDL_sem *);
+-
+-typedef struct SDL_semaphore_impl_t
+-{
+-    pfnSDL_CreateSemaphore Create;
+-    pfnSDL_DestroySemaphore Destroy;
+-    pfnSDL_SemWaitTimeout WaitTimeout;
+-    pfnSDL_SemTryWait TryWait;
+-    pfnSDL_SemWait Wait;
+-    pfnSDL_SemValue Value;
+-    pfnSDL_SemPost Post;
+-} SDL_sem_impl_t;
+-
+-/* Implementation will be chosen at runtime based on available Kernel features */
+-static SDL_sem_impl_t SDL_sem_impl_active = { 0 };
+-
+-/**
+- * Atomic + WaitOnAddress implementation
+- */
+-
+-/* APIs not available on WinPhone 8.1 */
+-/* https://www.microsoft.com/en-us/download/details.aspx?id=47328 */
+-
+-#if !SDL_WINAPI_FAMILY_PHONE
+-#ifdef __WINRT__
+-/* Functions are guaranteed to be available */
+-#define pWaitOnAddress       WaitOnAddress
+-#define pWakeByAddressSingle WakeByAddressSingle
+-#else
+-typedef BOOL(WINAPI *pfnWaitOnAddress)(volatile VOID *, PVOID, SIZE_T, DWORD);
+-typedef VOID(WINAPI *pfnWakeByAddressSingle)(PVOID);
+-
+-static pfnWaitOnAddress pWaitOnAddress = NULL;
+-static pfnWakeByAddressSingle pWakeByAddressSingle = NULL;
+-#endif
+-
+-typedef struct SDL_semaphore_atom
+-{
+-    LONG count;
+-} SDL_sem_atom;
+-
+-static SDL_sem *SDL_CreateSemaphore_atom(Uint32 initial_value)
+-{
+-    SDL_sem_atom *sem;
+-
+-    sem = (SDL_sem_atom *)SDL_malloc(sizeof(*sem));
+-    if (sem) {
+-        sem->count = initial_value;
+-    } else {
+-        SDL_OutOfMemory();
+-    }
+-    return (SDL_sem *)sem;
+-}
+-
+-static void SDL_DestroySemaphore_atom(SDL_sem *sem)
+-{
+-    if (sem) {
+-        SDL_free(sem);
+-    }
+-}
+-
+-static int SDL_SemTryWait_atom(SDL_sem *_sem)
+-{
+-    SDL_sem_atom *sem = (SDL_sem_atom *)_sem;
+-    LONG count;
+-
+-    if (!sem) {
+-        return SDL_InvalidParamError("sem");
+-    }
+-
+-    count = sem->count;
+-    if (count == 0) {
+-        return SDL_MUTEX_TIMEDOUT;
+-    }
+-
+-    if (InterlockedCompareExchange(&sem->count, count - 1, count) == count) {
+-        return 0;
+-    }
+-
+-    return SDL_MUTEX_TIMEDOUT;
+-}
+-
+-static int SDL_SemWait_atom(SDL_sem *_sem)
+-{
+-    SDL_sem_atom *sem = (SDL_sem_atom *)_sem;
+-    LONG count;
+-
+-    if (!sem) {
+-        return SDL_InvalidParamError("sem");
+-    }
+-
+-    for (;;) {
+-        count = sem->count;
+-        while (count == 0) {
+-            if (pWaitOnAddress(&sem->count, &count, sizeof(sem->count), INFINITE) == FALSE) {
+-                return SDL_SetError("WaitOnAddress() failed");
+-            }
+-            count = sem->count;
+-        }
+-
+-        if (InterlockedCompareExchange(&sem->count, count - 1, count) == count) {
+-            return 0;
+-        }
+-    }
+-}
+-
+-static int SDL_SemWaitTimeout_atom(SDL_sem *_sem, Uint32 timeout)
+-{
+-    SDL_sem_atom *sem = (SDL_sem_atom *)_sem;
+-    LONG count;
+-    Uint32 now;
+-    Uint32 deadline;
+-    DWORD timeout_eff;
+-
+-    if (timeout == SDL_MUTEX_MAXWAIT) {
+-        return SDL_SemWait_atom(_sem);
+-    }
+-
+-    if (!sem) {
+-        return SDL_InvalidParamError("sem");
+-    }
+-
+-    /**
+-     * WaitOnAddress is subject to spurious and stolen wakeups so we
+-     * need to recalculate the effective timeout before every wait
+-     */
+-    now = SDL_GetTicks();
+-    deadline = now + (DWORD)timeout;
+-
+-    for (;;) {
+-        count = sem->count;
+-        /* If no semaphore is available we need to wait */
+-        while (count == 0) {
+-            now = SDL_GetTicks();
+-            if (deadline > now) {
+-                timeout_eff = deadline - now;
+-            } else {
+-                return SDL_MUTEX_TIMEDOUT;
+-            }
+-            if (pWaitOnAddress(&sem->count, &count, sizeof(count), timeout_eff) == FALSE) {
+-                if (GetLastError() == ERROR_TIMEOUT) {
+-                    return SDL_MUTEX_TIMEDOUT;
+-                }
+-                return SDL_SetError("WaitOnAddress() failed");
+-            }
+-            count = sem->count;
+-        }
+-
+-        /* Actually the semaphore is only consumed if this succeeds */
+-        /* If it doesn't we need to do everything again */
+-        if (InterlockedCompareExchange(&sem->count, count - 1, count) == count) {
+-            return 0;
+-        }
+-    }
+-}
+-
+-static Uint32 SDL_SemValue_atom(SDL_sem *_sem)
+-{
+-    SDL_sem_atom *sem = (SDL_sem_atom *)_sem;
+-
+-    if (!sem) {
+-        SDL_InvalidParamError("sem");
+-        return 0;
+-    }
+-
+-    return (Uint32)sem->count;
+-}
+-
+-static int SDL_SemPost_atom(SDL_sem *_sem)
+-{
+-    SDL_sem_atom *sem = (SDL_sem_atom *)_sem;
+-
+-    if (!sem) {
+-        return SDL_InvalidParamError("sem");
+-    }
+-
+-    InterlockedIncrement(&sem->count);
+-    pWakeByAddressSingle(&sem->count);
+-
+-    return 0;
+-}
+-
+-static const SDL_sem_impl_t SDL_sem_impl_atom = {
+-    &SDL_CreateSemaphore_atom,
+-    &SDL_DestroySemaphore_atom,
+-    &SDL_SemWaitTimeout_atom,
+-    &SDL_SemTryWait_atom,
+-    &SDL_SemWait_atom,
+-    &SDL_SemValue_atom,
+-    &SDL_SemPost_atom,
+-};
+-#endif /* !SDL_WINAPI_FAMILY_PHONE */
+-
+-/**
+- * Fallback Semaphore implementation using Kernel Semaphores
+- */
+-
+-typedef struct SDL_semaphore_kern
++struct SDL_semaphore
+ {
+     HANDLE id;
+     LONG count;
+-} SDL_sem_kern;
++};
++
+ 
+ /* Create a semaphore */
+-static SDL_sem *SDL_CreateSemaphore_kern(Uint32 initial_value)
++SDL_sem *
++SDL_CreateSemaphore(Uint32 initial_value)
+ {
+-    SDL_sem_kern *sem;
++    SDL_sem *sem;
+ 
+     /* Allocate sem memory */
+-    sem = (SDL_sem_kern *)SDL_malloc(sizeof(*sem));
++    sem = (SDL_sem *) SDL_malloc(sizeof(*sem));
+     if (sem) {
+         /* Create the semaphore, with max value 32K */
+-#ifdef __WINRT__
++#if __WINRT__
+         sem->id = CreateSemaphoreEx(NULL, initial_value, 32 * 1024, NULL, 0, SEMAPHORE_ALL_ACCESS);
+ #else
+         sem->id = CreateSemaphore(NULL, initial_value, 32 * 1024, NULL);
+@@ -271,13 +59,13 @@
+     } else {
+         SDL_OutOfMemory();
+     }
+-    return (SDL_sem *)sem;
++    return (sem);
+ }
+ 
+ /* Free the semaphore */
+-static void SDL_DestroySemaphore_kern(SDL_sem *_sem)
++void
++SDL_DestroySemaphore(SDL_sem * sem)
+ {
+-    SDL_sem_kern *sem = (SDL_sem_kern *)_sem;
+     if (sem) {
+         if (sem->id) {
+             CloseHandle(sem->id);
+@@ -287,20 +75,20 @@
+     }
+ }
+ 
+-static int SDL_SemWaitTimeout_kern(SDL_sem *_sem, Uint32 timeout)
++int
++SDL_SemWaitTimeout(SDL_sem * sem, Uint32 timeout)
+ {
+-    SDL_sem_kern *sem = (SDL_sem_kern *)_sem;
+     int retval;
+     DWORD dwMilliseconds;
+ 
+     if (!sem) {
+-        return SDL_InvalidParamError("sem");
++        return SDL_SetError("Passed a NULL sem");
+     }
+ 
+     if (timeout == SDL_MUTEX_MAXWAIT) {
+         dwMilliseconds = INFINITE;
+     } else {
+-        dwMilliseconds = (DWORD)timeout;
++        dwMilliseconds = (DWORD) timeout;
+     }
+     switch (WaitForSingleObjectEx(sem->id, dwMilliseconds, FALSE)) {
+     case WAIT_OBJECT_0:
+@@ -317,32 +105,34 @@
+     return retval;
+ }
+ 
+-static int SDL_SemTryWait_kern(SDL_sem *sem)
++int
++SDL_SemTryWait(SDL_sem * sem)
+ {
+-    return SDL_SemWaitTimeout_kern(sem, 0);
++    return SDL_SemWaitTimeout(sem, 0);
+ }
+ 
+-static int SDL_SemWait_kern(SDL_sem *sem)
++int
++SDL_SemWait(SDL_sem * sem)
+ {
+-    return SDL_SemWaitTimeout_kern(sem, SDL_MUTEX_MAXWAIT);
++    return SDL_SemWaitTimeout(sem, SDL_MUTEX_MAXWAIT);
+ }
+ 
+ /* Returns the current count of the semaphore */
+-static Uint32 SDL_SemValue_kern(SDL_sem *_sem)
++Uint32
++SDL_SemValue(SDL_sem * sem)
+ {
+-    SDL_sem_kern *sem = (SDL_sem_kern *)_sem;
+     if (!sem) {
+-        SDL_InvalidParamError("sem");
++        SDL_SetError("Passed a NULL sem");
+         return 0;
+     }
+     return (Uint32)sem->count;
+ }
+ 
+-static int SDL_SemPost_kern(SDL_sem *_sem)
++int
++SDL_SemPost(SDL_sem * sem)
+ {
+-    SDL_sem_kern *sem = (SDL_sem_kern *)_sem;
+     if (!sem) {
+-        return SDL_InvalidParamError("sem");
++        return SDL_SetError("Passed a NULL sem");
+     }
+     /* Increase the counter in the first place, because
+      * after a successful release the semaphore may
+@@ -351,94 +141,12 @@
+      */
+     InterlockedIncrement(&sem->count);
+     if (ReleaseSemaphore(sem->id, 1, NULL) == FALSE) {
+-        InterlockedDecrement(&sem->count); /* restore */
++        InterlockedDecrement(&sem->count);      /* restore */
+         return SDL_SetError("ReleaseSemaphore() failed");
+     }
+     return 0;
+ }
+ 
+-static const SDL_sem_impl_t SDL_sem_impl_kern = {
+-    &SDL_CreateSemaphore_kern,
+-    &SDL_DestroySemaphore_kern,
+-    &SDL_SemWaitTimeout_kern,
+-    &SDL_SemTryWait_kern,
+-    &SDL_SemWait_kern,
+-    &SDL_SemValue_kern,
+-    &SDL_SemPost_kern,
+-};
+-
+-/**
+- * Runtime selection and redirection
+- */
+-
+-SDL_sem *SDL_CreateSemaphore(Uint32 initial_value)
+-{
+-    if (!SDL_sem_impl_active.Create) {
+-        /* Default to fallback implementation */
+-        const SDL_sem_impl_t *impl = &SDL_sem_impl_kern;
+-
+-#if !SDL_WINAPI_FAMILY_PHONE
+-        if (!SDL_GetHintBoolean(SDL_HINT_WINDOWS_FORCE_SEMAPHORE_KERNEL, SDL_FALSE)) {
+-#ifdef __WINRT__
+-            /* Link statically on this platform */
+-            impl = &SDL_sem_impl_atom;
+-#else
+-            /* We already statically link to features from this Api
+-             * Set (e.g. WaitForSingleObject). Dynamically loading
+-             * API Sets is not explicitly documented but according to
+-             * Microsoft our specific use case is legal and correct:
+-             * https://github.com/microsoft/STL/pull/593#issuecomment-655799859
+-             */
+-            HMODULE synch120 = GetModuleHandle(TEXT("api-ms-win-core-synch-l1-2-0.dll"));
+-            if (synch120) {
+-                /* Try to load required functions provided by Win 8 or newer */
+-                pWaitOnAddress = (pfnWaitOnAddress)GetProcAddress(synch120, "WaitOnAddress");
+-                pWakeByAddressSingle = (pfnWakeByAddressSingle)GetProcAddress(synch120, "WakeByAddressSingle");
+-
+-                if (pWaitOnAddress && pWakeByAddressSingle) {
+-                    impl = &SDL_sem_impl_atom;
+-                }
+-            }
+-#endif
+-        }
+-#endif
+-
+-        /* Copy instead of using pointer to save one level of indirection */
+-        SDL_copyp(&SDL_sem_impl_active, impl);
+-    }
+-    return SDL_sem_impl_active.Create(initial_value);
+-}
+-
+-void SDL_DestroySemaphore(SDL_sem *sem)
+-{
+-    SDL_sem_impl_active.Destroy(sem);
+-}
+-
+-int SDL_SemWaitTimeout(SDL_sem *sem, Uint32 timeout)
+-{
+-    return SDL_sem_impl_active.WaitTimeout(sem, timeout);
+-}
+-
+-int SDL_SemTryWait(SDL_sem *sem)
+-{
+-    return SDL_sem_impl_active.TryWait(sem);
+-}
+-
+-int SDL_SemWait(SDL_sem *sem)
+-{
+-    return SDL_sem_impl_active.Wait(sem);
+-}
+-
+-Uint32 SDL_SemValue(SDL_sem *sem)
+-{
+-    return SDL_sem_impl_active.Value(sem);
+-}
+-
+-int SDL_SemPost(SDL_sem *sem)
+-{
+-    return SDL_sem_impl_active.Post(sem);
+-}
+-
+ #endif /* SDL_THREAD_WINDOWS */
+ 
+ /* vi: set ts=4 sw=4 expandtab: */
+--- a/src/thread/windows/SDL_systhread.c
++++ b/src/thread/windows/SDL_systhread.c
+@@ -1,6 +1,6 @@
+ /*
+   Simple DirectMedia Layer
+-  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2019 Sam Lantinga <slouken@libsdl.org>
+ 
+   This software is provided 'as-is', without any express or implied
+   warranty.  In no event will the authors be held liable for any damages
+@@ -20,7 +20,7 @@
+ */
+ #include "../../SDL_internal.h"
+ 
+-#ifdef SDL_THREAD_WINDOWS
++#if SDL_THREAD_WINDOWS
+ 
+ /* Win32 thread management routines for SDL */
+ 
+@@ -30,114 +30,169 @@
+ #include "../SDL_systhread.h"
+ #include "SDL_systhread_c.h"
+ 
++#ifndef SDL_PASSED_BEGINTHREAD_ENDTHREAD
++/* We'll use the C library from this DLL */
++#include <process.h>
++
+ #ifndef STACK_SIZE_PARAM_IS_A_RESERVATION
+ #define STACK_SIZE_PARAM_IS_A_RESERVATION 0x00010000
+ #endif
+ 
+-#ifndef SDL_PASSED_BEGINTHREAD_ENDTHREAD
+-/* We'll use the C library from this DLL */
+-#include <process.h>
+-typedef uintptr_t(__cdecl *pfnSDL_CurrentBeginThread)(void *, unsigned,
+-                                                      unsigned(__stdcall *func)(void*),
+-                                                      void *arg, unsigned,
+-                                                      unsigned *threadID);
+-typedef void(__cdecl *pfnSDL_CurrentEndThread)(unsigned code);
++/* Cygwin gcc-3 ... MingW64 (even with a i386 host) does this like MSVC. */
++#if (defined(__MINGW32__) && (__GNUC__ < 4))
++typedef unsigned long (__cdecl *pfnSDL_CurrentBeginThread) (void *, unsigned,
++        unsigned (__stdcall *func)(void *), void *arg,
++        unsigned, unsigned *threadID);
++typedef void (__cdecl *pfnSDL_CurrentEndThread)(unsigned code);
++
++#elif defined(__WATCOMC__)
++/* This is for Watcom targets except OS2 */
++#if __WATCOMC__ < 1240
++#define __watcall
++#endif
++typedef unsigned long (__watcall * pfnSDL_CurrentBeginThread) (void *,
++                                                               unsigned,
++                                                               unsigned
++                                                               (__stdcall *
++                                                                func) (void
++                                                                       *),
++                                                               void *arg,
++                                                               unsigned,
++                                                               unsigned
++                                                               *threadID);
++typedef void (__watcall * pfnSDL_CurrentEndThread) (unsigned code);
++
++#else
++typedef uintptr_t(__cdecl * pfnSDL_CurrentBeginThread) (void *, unsigned,
++                                                        unsigned (__stdcall *
++                                                                  func) (void
++                                                                         *),
++                                                        void *arg, unsigned,
++                                                        unsigned *threadID);
++typedef void (__cdecl * pfnSDL_CurrentEndThread) (unsigned code);
++#endif
+ #endif /* !SDL_PASSED_BEGINTHREAD_ENDTHREAD */
+ 
+-static DWORD RunThread(void *data)
+-{
+-    SDL_Thread *thread = (SDL_Thread *)data;
+-    pfnSDL_CurrentEndThread pfnEndThread = (pfnSDL_CurrentEndThread)thread->endfunc;
+-    SDL_RunThread(thread);
+-    if (pfnEndThread) {
++
++typedef struct ThreadStartParms
++{
++    void *args;
++    pfnSDL_CurrentEndThread pfnCurrentEndThread;
++} tThreadStartParms, *pThreadStartParms;
++
++static DWORD
++RunThread(void *data)
++{
++    pThreadStartParms pThreadParms = (pThreadStartParms) data;
++    pfnSDL_CurrentEndThread pfnEndThread = pThreadParms->pfnCurrentEndThread;
++    void *args = pThreadParms->args;
++    SDL_free(pThreadParms);
++    SDL_RunThread(args);
++    if (pfnEndThread != NULL)
+         pfnEndThread(0);
+-    }
+-    return 0;
+-}
+-
+-static DWORD WINAPI MINGW32_FORCEALIGN RunThreadViaCreateThread(LPVOID data)
+-{
+-    return RunThread(data);
+-}
+-
+-static unsigned __stdcall MINGW32_FORCEALIGN RunThreadViaBeginThreadEx(void *data)
+-{
+-    return (unsigned)RunThread(data);
++    return (0);
++}
++
++static DWORD WINAPI
++RunThreadViaCreateThread(LPVOID data)
++{
++  return RunThread(data);
++}
++
++static unsigned __stdcall
++RunThreadViaBeginThreadEx(void *data)
++{
++  return (unsigned) RunThread(data);
+ }
+ 
+ #ifdef SDL_PASSED_BEGINTHREAD_ENDTHREAD
+-int SDL_SYS_CreateThread(SDL_Thread *thread,
+-                         pfnSDL_CurrentBeginThread pfnBeginThread,
+-                         pfnSDL_CurrentEndThread pfnEndThread)
++int
++SDL_SYS_CreateThread(SDL_Thread * thread,
++                     pfnSDL_CurrentBeginThread pfnBeginThread,
++                     pfnSDL_CurrentEndThread pfnEndThread)
+ {
+ #elif defined(__CYGWIN__) || defined(__WINRT__)
+-int SDL_SYS_CreateThread(SDL_Thread *thread)
++int
++SDL_SYS_CreateThread(SDL_Thread * thread)
+ {
+     pfnSDL_CurrentBeginThread pfnBeginThread = NULL;
+     pfnSDL_CurrentEndThread pfnEndThread = NULL;
+ #else
+-int SDL_SYS_CreateThread(SDL_Thread *thread)
++int
++SDL_SYS_CreateThread(SDL_Thread * thread)
+ {
+     pfnSDL_CurrentBeginThread pfnBeginThread = (pfnSDL_CurrentBeginThread)_beginthreadex;
+     pfnSDL_CurrentEndThread pfnEndThread = (pfnSDL_CurrentEndThread)_endthreadex;
+ #endif /* SDL_PASSED_BEGINTHREAD_ENDTHREAD */
++    void *args = thread->userdata;
++    pThreadStartParms pThreadParms =
++        (pThreadStartParms) SDL_malloc(sizeof(tThreadStartParms));
+     const DWORD flags = thread->stacksize ? STACK_SIZE_PARAM_IS_A_RESERVATION : 0;
+-
++    if (!pThreadParms) {
++        return SDL_OutOfMemory();
++    }
+     /* Save the function which we will have to call to clear the RTL of calling app! */
+-    thread->endfunc = pfnEndThread;
++    pThreadParms->pfnCurrentEndThread = pfnEndThread;
++    /* Also save the real parameters we have to pass to thread function */
++    pThreadParms->args = args;
+ 
+     /* thread->stacksize == 0 means "system default", same as win32 expects */
+     if (pfnBeginThread) {
+         unsigned threadid = 0;
+-        thread->handle = (SYS_ThreadHandle)((size_t)pfnBeginThread(NULL, (unsigned int)thread->stacksize,
+-                                                                   RunThreadViaBeginThreadEx,
+-                                                                   thread, flags, &threadid));
++        thread->handle = (SYS_ThreadHandle)
++            ((size_t) pfnBeginThread(NULL, (unsigned int) thread->stacksize,
++                                     RunThreadViaBeginThreadEx,
++                                     pThreadParms, flags, &threadid));
+     } else {
+         DWORD threadid = 0;
+         thread->handle = CreateThread(NULL, thread->stacksize,
+                                       RunThreadViaCreateThread,
+-                                      thread, flags, &threadid);
+-    }
+-    if (!thread->handle) {
++                                      pThreadParms, flags, &threadid);
++    }
++    if (thread->handle == NULL) {
+         return SDL_SetError("Not enough resources to create thread");
+     }
+     return 0;
+ }
+ 
+-#pragma pack(push, 8)
++#pragma pack(push,8)
+ typedef struct tagTHREADNAME_INFO
+ {
+-    DWORD dwType;     /* must be 0x1000 */
+-    LPCSTR szName;    /* pointer to name (in user addr space) */
++    DWORD dwType; /* must be 0x1000 */
++    LPCSTR szName; /* pointer to name (in user addr space) */
+     DWORD dwThreadID; /* thread ID (-1=caller thread) */
+-    DWORD dwFlags;    /* reserved for future use, must be zero */
++    DWORD dwFlags; /* reserved for future use, must be zero */
+ } THREADNAME_INFO;
+ #pragma pack(pop)
+ 
+-typedef HRESULT(WINAPI *pfnSetThreadDescription)(HANDLE, PCWSTR);
+-
+-void SDL_SYS_SetupThread(const char *name)
+-{
+-    if (name) {
+-#ifndef __WINRT__ /* !!! FIXME: There's no LoadLibrary() in WinRT; don't know if SetThreadDescription is available there at all at the moment. */
++
++typedef HRESULT (WINAPI *pfnSetThreadDescription)(HANDLE, PCWSTR);
++
++void
++SDL_SYS_SetupThread(const char *name)
++{
++    if (name != NULL) {
++        #ifndef NXDK
++        #ifndef __WINRT__   /* !!! FIXME: There's no LoadLibrary() in WinRT; don't know if SetThreadDescription is available there at all at the moment. */
+         static pfnSetThreadDescription pSetThreadDescription = NULL;
+-        static HMODULE kernel32 = NULL;
++        static HMODULE kernel32 = 0;
+ 
+         if (!kernel32) {
+-            kernel32 = GetModuleHandle(TEXT("kernel32.dll"));
++            kernel32 = LoadLibraryW(L"kernel32.dll");
+             if (kernel32) {
+-                pSetThreadDescription = (pfnSetThreadDescription)GetProcAddress(kernel32, "SetThreadDescription");
++                pSetThreadDescription = (pfnSetThreadDescription) GetProcAddress(kernel32, "SetThreadDescription");
+             }
+         }
+ 
+-        if (pSetThreadDescription) {
+-            WCHAR *strw = WIN_UTF8ToStringW(name);
++        if (pSetThreadDescription != NULL) {
++            WCHAR *strw = WIN_UTF8ToString(name);
+             if (strw) {
+                 pSetThreadDescription(GetCurrentThread(), strw);
+                 SDL_free(strw);
+             }
+         }
+-#endif
++        #endif
++        #endif
+ 
+         /* Presumably some version of Visual Studio will understand SetThreadDescription(),
+            but we still need to deal with older OSes and debuggers. Set it with the arcane
+@@ -155,21 +210,23 @@
+             SDL_zero(inf);
+             inf.dwType = 0x1000;
+             inf.szName = name;
+-            inf.dwThreadID = (DWORD)-1;
++            inf.dwThreadID = (DWORD) -1;
+             inf.dwFlags = 0;
+ 
+             /* The debugger catches this, renames the thread, continues on. */
+-            RaiseException(0x406D1388, 0, sizeof(inf) / sizeof(ULONG_PTR), (const ULONG_PTR *)&inf);
++            RaiseException(0x406D1388, 0, sizeof(inf) / sizeof(ULONG), (const ULONG_PTR*) &inf);
+         }
+     }
+ }
+ 
+-SDL_threadID SDL_ThreadID(void)
+-{
+-    return (SDL_threadID)GetCurrentThreadId();
+-}
+-
+-int SDL_SYS_SetThreadPriority(SDL_ThreadPriority priority)
++SDL_threadID
++SDL_ThreadID(void)
++{
++    return ((SDL_threadID) GetCurrentThreadId());
++}
++
++int
++SDL_SYS_SetThreadPriority(SDL_ThreadPriority priority)
+ {
+     int value;
+ 
+@@ -183,18 +240,24 @@
+         value = THREAD_PRIORITY_NORMAL;
+     }
+     if (!SetThreadPriority(GetCurrentThread(), value)) {
++        #ifndef NXDK
+         return WIN_SetError("SetThreadPriority()");
++        #else
++        return -1;
++        #endif
+     }
+     return 0;
+ }
+ 
+-void SDL_SYS_WaitThread(SDL_Thread *thread)
++void
++SDL_SYS_WaitThread(SDL_Thread * thread)
+ {
+     WaitForSingleObjectEx(thread->handle, INFINITE, FALSE);
+     CloseHandle(thread->handle);
+ }
+ 
+-void SDL_SYS_DetachThread(SDL_Thread *thread)
++void
++SDL_SYS_DetachThread(SDL_Thread * thread)
+ {
+     CloseHandle(thread->handle);
+ }
+--- a/src/thread/windows/SDL_systhread_c.h
++++ b/src/thread/windows/SDL_systhread_c.h
+@@ -1,6 +1,6 @@
+ /*
+   Simple DirectMedia Layer
+-  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2019 Sam Lantinga <slouken@libsdl.org>
+ 
+   This software is provided 'as-is', without any express or implied
+   warranty.  In no event will the authors be held liable for any damages
+--- a/src/thread/windows/SDL_systls.c
++++ b/src/thread/windows/SDL_systls.c
+@@ -73,7 +73,7 @@
+     }
+ 
+     if (!TlsSetValue(thread_local_storage, data)) {
+-        return WIN_SetError("TlsSetValue()");
++        return SDL_SetError("TlsSetValue()");
+     }
+     return 0;
+ }
+--- a/src/timer/windows/SDL_systimer.c
++++ b/src/timer/windows/SDL_systimer.c
+@@ -1,6 +1,6 @@
+ /*
+   Simple DirectMedia Layer
+-  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++  Copyright (C) 1997-2019 Sam Lantinga <slouken@libsdl.org>
+ 
+   This software is provided 'as-is', without any express or implied
+   warranty.  In no event will the authors be held liable for any damages
+@@ -23,7 +23,9 @@
+ #ifdef SDL_TIMER_WINDOWS
+ 
+ #include "../../core/windows/SDL_windows.h"
++#if !defined(__XBOX__)
+ #include <mmsystem.h>
++#endif
+ 
+ #include "SDL_timer.h"
+ #include "SDL_hints.h"
+@@ -31,16 +33,19 @@
+ 
+ /* The first (low-resolution) ticks value of the application */
+ static DWORD start = 0;
+-static BOOL ticks_started = FALSE;
+-
++static BOOL ticks_started = FALSE; 
++
++/* Store if a high-resolution performance counter exists on the system */
++static BOOL hires_timer_available;
+ /* The first high-resolution ticks value of the application */
+-static LARGE_INTEGER start_ticks;
++static LARGE_INTEGER hires_start_ticks;
+ /* The number of ticks per second of the high-resolution performance counter */
+-static LARGE_INTEGER ticks_per_second;
+-
+-static void SDL_SetSystemTimerResolution(const UINT uPeriod)
+-{
+-#if !defined(__WINRT__) && !defined(__XBOXONE__) && !defined(__XBOXSERIES__)
++static LARGE_INTEGER hires_ticks_per_second;
++
++static void
++SDL_SetSystemTimerResolution(const UINT uPeriod)
++{
++#if !defined(__WINRT__) && !defined(__XBOX__)
+     static UINT timer_period = 0;
+ 
+     if (uPeriod != timer_period) {
+@@ -57,7 +62,8 @@
+ #endif
+ }
+ 
+-static void SDLCALL SDL_TimerResolutionChanged(void *userdata, const char *name, const char *oldValue, const char *hint)
++static void SDLCALL
++SDL_TimerResolutionChanged(void *userdata, const char *name, const char *oldValue, const char *hint)
+ {
+     UINT uPeriod;
+ 
+@@ -72,10 +78,9 @@
+     }
+ }
+ 
+-void SDL_TicksInit(void)
+-{
+-    BOOL rc;
+-
++void
++SDL_TicksInit(void)
++{
+     if (ticks_started) {
+         return;
+     }
+@@ -87,56 +92,83 @@
+                         SDL_TimerResolutionChanged, NULL);
+ 
+     /* Set first ticks value */
+-    /* QueryPerformanceCounter allegedly is always available and reliable as of WinXP,
+-       so we'll rely on it here.
++    /* QueryPerformanceCounter has had problems in the past, but lots of games
++       use it, so we'll rely on it here.
+      */
+-    rc = QueryPerformanceFrequency(&ticks_per_second);
+-    SDL_assert(rc != 0); /* this should _never_ fail if you're on XP or later. */
+-    QueryPerformanceCounter(&start_ticks);
+-}
+-
+-void SDL_TicksQuit(void)
++    if (QueryPerformanceFrequency(&hires_ticks_per_second) == TRUE) {
++        hires_timer_available = TRUE;
++        QueryPerformanceCounter(&hires_start_ticks);
++    } else {
++        hires_timer_available = FALSE;
++#if !defined(__WINRT__) && !defined(__XBOX__)
++        start = timeGetTime();
++#endif
++    }
++}
++
++void
++SDL_TicksQuit(void)
+ {
+     SDL_DelHintCallback(SDL_HINT_TIMER_RESOLUTION,
+                         SDL_TimerResolutionChanged, NULL);
+ 
+-    SDL_SetSystemTimerResolution(0); /* always release our timer resolution request. */
++    SDL_SetSystemTimerResolution(0);  /* always release our timer resolution request. */
+ 
+     start = 0;
+     ticks_started = SDL_FALSE;
+ }
+ 
+-Uint64 SDL_GetTicks64(void)
+-{
+-    LARGE_INTEGER now;
+-    BOOL rc;
++Uint64
++SDL_GetTicks64(void)
++{
++    DWORD now = 0;
++    LARGE_INTEGER hires_now;
+ 
+     if (!ticks_started) {
+         SDL_TicksInit();
+     }
+ 
+-    rc = QueryPerformanceCounter(&now);
+-    SDL_assert(rc != 0); /* this should _never_ fail if you're on XP or later. */
+-    return (Uint64)(((now.QuadPart - start_ticks.QuadPart) * 1000) / ticks_per_second.QuadPart);
+-}
+-
+-Uint64 SDL_GetPerformanceCounter(void)
++    if (hires_timer_available) {
++        QueryPerformanceCounter(&hires_now);
++
++        hires_now.QuadPart -= hires_start_ticks.QuadPart;
++        hires_now.QuadPart *= 1000;
++        hires_now.QuadPart /= hires_ticks_per_second.QuadPart;
++
++        return (Uint64) hires_now.QuadPart;
++    } else {
++#if !defined(__WINRT__) && !defined(__XBOX__)
++        now = timeGetTime();
++#endif
++    }
++
++    return (Uint64)(now - start);
++}
++
++Uint64
++SDL_GetPerformanceCounter(void)
+ {
+     LARGE_INTEGER counter;
+-    const BOOL rc = QueryPerformanceCounter(&counter);
+-    SDL_assert(rc != 0); /* this should _never_ fail if you're on XP or later. */
+-    return (Uint64)counter.QuadPart;
+-}
+-
+-Uint64 SDL_GetPerformanceFrequency(void)
++
++    if (!QueryPerformanceCounter(&counter)) {
++        return SDL_GetTicks();
++    }
++    return counter.QuadPart;
++}
++
++Uint64
++SDL_GetPerformanceFrequency(void)
+ {
+     LARGE_INTEGER frequency;
+-    const BOOL rc = QueryPerformanceFrequency(&frequency);
+-    SDL_assert(rc != 0); /* this should _never_ fail if you're on XP or later. */
+-    return (Uint64)frequency.QuadPart;
+-}
+-
+-void SDL_Delay(Uint32 ms)
++
++    if (!QueryPerformanceFrequency(&frequency)) {
++        return 1000;
++    }
++    return frequency.QuadPart;
++}
++
++void
++SDL_Delay(Uint32 ms)
+ {
+     /* Sleep() is not publicly available to apps in early versions of WinRT.
+      *
+--- a/src/video/SDL_sysvideo.h
++++ b/src/video/SDL_sysvideo.h
+@@ -470,6 +470,7 @@
+ extern VideoBootStrap VITA_bootstrap;
+ extern VideoBootStrap RISCOS_bootstrap;
+ extern VideoBootStrap N3DS_bootstrap;
++extern VideoBootStrap XBOX_bootstrap;
+ extern VideoBootStrap RPI_bootstrap;
+ extern VideoBootStrap KMSDRM_bootstrap;
+ extern VideoBootStrap KMSDRM_LEGACY_bootstrap;
+--- a/src/video/SDL_video.c
++++ b/src/video/SDL_video.c
+@@ -146,6 +146,9 @@
+     &OFFSCREEN_bootstrap,
+ #endif
+ #ifdef SDL_VIDEO_DRIVER_DUMMY
++#if SDL_VIDEO_DRIVER_XBOX
++    &XBOX_bootstrap,
++#endif
+     &DUMMY_bootstrap,
+ #ifdef SDL_INPUT_LINUXEV
+     &DUMMY_evdev_bootstrap,
+--- /dev/null
++++ b/src/video/xbox/SDL_xbevents.c
+@@ -0,0 +1,41 @@
++/*
++  Simple DirectMedia Layer
++  Copyright (C) 1997-2016 Sam Lantinga <slouken@libsdl.org>
++
++  This software is provided 'as-is', without any express or implied
++  warranty.  In no event will the authors be held liable for any damages
++  arising from the use of this software.
++
++  Permission is granted to anyone to use this software for any purpose,
++  including commercial applications, and to alter it and redistribute it
++  freely, subject to the following restrictions:
++
++  1. The origin of this software must not be misrepresented; you must not
++     claim that you wrote the original software. If you use this software
++     in a product, an acknowledgment in the product documentation would be
++     appreciated but is not required.
++  2. Altered source versions must be plainly marked as such, and must not be
++     misrepresented as being the original software.
++  3. This notice may not be removed or altered from any source distribution.
++*/
++#include "../../SDL_internal.h"
++
++#if SDL_VIDEO_DRIVER_XBOX
++
++/* Being a null driver, there's no event stream. We just define stubs for
++   most of the API. */
++
++#include "../../events/SDL_events_c.h"
++
++#include "SDL_xbvideo.h"
++#include "SDL_xbevents_c.h"
++
++void
++XBOX_PumpEvents(_THIS)
++{
++    /* do nothing. */
++}
++
++#endif /* SDL_VIDEO_DRIVER_XBOX */
++
++/* vi: set ts=4 sw=4 expandtab: */
+--- /dev/null
++++ b/src/video/xbox/SDL_xbevents_c.h
+@@ -0,0 +1,27 @@
++/*
++  Simple DirectMedia Layer
++  Copyright (C) 1997-2016 Sam Lantinga <slouken@libsdl.org>
++
++  This software is provided 'as-is', without any express or implied
++  warranty.  In no event will the authors be held liable for any damages
++  arising from the use of this software.
++
++  Permission is granted to anyone to use this software for any purpose,
++  including commercial applications, and to alter it and redistribute it
++  freely, subject to the following restrictions:
++
++  1. The origin of this software must not be misrepresented; you must not
++     claim that you wrote the original software. If you use this software
++     in a product, an acknowledgment in the product documentation would be
++     appreciated but is not required.
++  2. Altered source versions must be plainly marked as such, and must not be
++     misrepresented as being the original software.
++  3. This notice may not be removed or altered from any source distribution.
++*/
++#include "../../SDL_internal.h"
++
++#include "SDL_xbvideo.h"
++
++extern void XBOX_PumpEvents(_THIS);
++
++/* vi: set ts=4 sw=4 expandtab: */
+--- /dev/null
++++ b/src/video/xbox/SDL_xbframebuffer.c
+@@ -0,0 +1,112 @@
++/*
++  Simple DirectMedia Layer
++  Copyright (C) 1997-2016 Sam Lantinga <slouken@libsdl.org>
++
++  This software is provided 'as-is', without any express or implied
++  warranty.  In no event will the authors be held liable for any damages
++  arising from the use of this software.
++
++  Permission is granted to anyone to use this software for any purpose,
++  including commercial applications, and to alter it and redistribute it
++  freely, subject to the following restrictions:
++
++  1. The origin of this software must not be misrepresented; you must not
++     claim that you wrote the original software. If you use this software
++     in a product, an acknowledgment in the product documentation would be
++     appreciated but is not required.
++  2. Altered source versions must be plainly marked as such, and must not be
++     misrepresented as being the original software.
++  3. This notice may not be removed or altered from any source distribution.
++*/
++#include "../../SDL_internal.h"
++
++#if SDL_VIDEO_DRIVER_XBOX
++
++#include "../SDL_sysvideo.h"
++#include "SDL_xbframebuffer_c.h"
++
++
++#define XBOX_SURFACE   "_SDL_XboxSurface"
++
++
++#include <hal/video.h>
++#include <assert.h>
++
++
++int SDL_XBOX_CreateWindowFramebuffer(_THIS, SDL_Window * window, Uint32 * format, void ** pixels, int *pitch)
++{
++    SDL_Surface *surface;
++    VIDEO_MODE vm = XVideoGetMode();
++    const Uint32 surface_format = pixelFormatSelector(vm.bpp);
++    int w, h;
++    int bpp;
++    Uint32 Rmask, Gmask, Bmask, Amask;
++
++    /* Free the old framebuffer surface */
++    surface = (SDL_Surface *) SDL_GetWindowData(window, XBOX_SURFACE);
++    SDL_FreeSurface(surface);
++
++    /* Create a new one */
++    SDL_PixelFormatEnumToMasks(surface_format, &bpp, &Rmask, &Gmask, &Bmask, &Amask);
++    SDL_GetWindowSize(window, &w, &h);
++    surface = SDL_CreateRGBSurface(0, w, h, bpp, Rmask, Gmask, Bmask, Amask);
++    if (!surface) {
++        return -1;
++    }
++
++    /* Save the info and return! */
++    SDL_SetWindowData(window, XBOX_SURFACE, surface);
++    *format = surface_format;
++    *pixels = surface->pixels;
++    *pitch = surface->pitch;
++    return 0;
++}
++
++int SDL_XBOX_UpdateWindowFramebuffer(_THIS, SDL_Window * window, const SDL_Rect * rects, int numrects)
++{
++    SDL_Surface *surface;
++
++    surface = (SDL_Surface *) SDL_GetWindowData(window, XBOX_SURFACE);
++    if (!surface) {
++        return SDL_SetError("Couldn't find Xbox surface for window");
++    }
++
++    VIDEO_MODE vm = XVideoGetMode();
++
++    // Get information about SDL window surface
++    const void *src = surface->pixels;
++    Uint32 src_format = surface->format->format;
++    int src_pitch = surface->pitch;
++
++    // Get information about GPU framebuffer
++    void *dst = XVideoGetFB();
++    Uint32 dst_format = pixelFormatSelector(vm.bpp);
++    int dst_bytes_per_pixel = SDL_BYTESPERPIXEL(dst_format);
++    int dst_pitch = vm.width * dst_bytes_per_pixel;
++
++    // Check if the SDL window fits into GPU framebuffer
++    int width = surface->w;
++    int height = surface->h;
++    assert(width <= vm.width);
++    assert(height <= vm.height);
++
++    // Copy SDL window surface to GPU framebuffer
++    SDL_ConvertPixels(width, height, src_format, src, src_pitch, dst_format, dst, dst_pitch);
++
++    // Writeback WC buffers
++    XVideoFlushFB();
++
++    return 0;
++}
++
++void SDL_XBOX_DestroyWindowFramebuffer(_THIS, SDL_Window * window)
++{
++    SDL_Surface *surface;
++
++    surface = (SDL_Surface *) SDL_SetWindowData(window, XBOX_SURFACE, NULL);
++    SDL_FreeSurface(surface);
++}
++
++#endif /* SDL_VIDEO_DRIVER_XBOX */
++
++/* vi: set ts=4 sw=4 expandtab: */
+--- /dev/null
++++ b/src/video/xbox/SDL_xbframebuffer_c.h
+@@ -0,0 +1,49 @@
++/*
++  Simple DirectMedia Layer
++  Copyright (C) 1997-2016 Sam Lantinga <slouken@libsdl.org>
++
++  This software is provided 'as-is', without any express or implied
++  warranty.  In no event will the authors be held liable for any damages
++  arising from the use of this software.
++
++  Permission is granted to anyone to use this software for any purpose,
++  including commercial applications, and to alter it and redistribute it
++  freely, subject to the following restrictions:
++
++  1. The origin of this software must not be misrepresented; you must not
++     claim that you wrote the original software. If you use this software
++     in a product, an acknowledgment in the product documentation would be
++     appreciated but is not required.
++  2. Altered source versions must be plainly marked as such, and must not be
++     misrepresented as being the original software.
++  3. This notice may not be removed or altered from any source distribution.
++*/
++#include "../../SDL_internal.h"
++#include "SDL_pixels.h"
++#include <assert.h>
++
++extern int SDL_XBOX_CreateWindowFramebuffer(_THIS, SDL_Window * window, Uint32 * format, void ** pixels, int *pitch);
++extern int SDL_XBOX_UpdateWindowFramebuffer(_THIS, SDL_Window * window, const SDL_Rect * rects, int numrects);
++extern void SDL_XBOX_DestroyWindowFramebuffer(_THIS, SDL_Window * window);
++
++static inline
++Uint32 pixelFormatSelector(int bpp) {
++    Uint32 ret_val = 0;
++    switch(bpp) {
++    case 15:
++        ret_val = SDL_PIXELFORMAT_RGB555;
++        break;
++    case 16:
++        ret_val = SDL_PIXELFORMAT_RGB565;
++        break;
++    case 32:
++        ret_val = SDL_PIXELFORMAT_RGB888;
++        break;
++    default:
++        assert(0);
++        break;
++    }
++    return ret_val;
++}
++
++/* vi: set ts=4 sw=4 expandtab: */
+--- /dev/null
++++ b/src/video/xbox/SDL_xbvideo.c
+@@ -0,0 +1,179 @@
++/*
++  Simple DirectMedia Layer
++  Copyright (C) 1997-2016 Sam Lantinga <slouken@libsdl.org>
++
++  This software is provided 'as-is', without any express or implied
++  warranty.  In no event will the authors be held liable for any damages
++  arising from the use of this software.
++
++  Permission is granted to anyone to use this software for any purpose,
++  including commercial applications, and to alter it and redistribute it
++  freely, subject to the following restrictions:
++
++  1. The origin of this software must not be misrepresented; you must not
++     claim that you wrote the original software. If you use this software
++     in a product, an acknowledgment in the product documentation would be
++     appreciated but is not required.
++  2. Altered source versions must be plainly marked as such, and must not be
++     misrepresented as being the original software.
++  3. This notice may not be removed or altered from any source distribution.
++*/
++#include "../../SDL_internal.h"
++
++#if SDL_VIDEO_DRIVER_XBOX
++
++/* Dummy SDL video driver implementation; this is just enough to make an
++ *  SDL-based application THINK it's got a working video driver, for
++ *  applications that call SDL_Init(SDL_INIT_VIDEO) when they don't need it,
++ *  and also for use as a collection of stubs when porting SDL to a new
++ *  platform for which you haven't yet written a valid video driver.
++ *
++ * This is also a great way to determine bottlenecks: if you think that SDL
++ *  is a performance problem for a given platform, enable this driver, and
++ *  then see if your application runs faster without video overhead.
++ *
++ * Initial work by Ryan C. Gordon (icculus@icculus.org). A good portion
++ *  of this was cut-and-pasted from Stephane Peter's work in the AAlib
++ *  SDL video driver.  Renamed to "XBOX" by Sam Lantinga.
++ */
++
++#include "SDL_video.h"
++#include "SDL_mouse.h"
++#include "../SDL_sysvideo.h"
++#include "../SDL_pixels_c.h"
++#include "../../events/SDL_events_c.h"
++
++#include "SDL_xbvideo.h"
++#include "SDL_xbevents_c.h"
++#include "SDL_xbframebuffer_c.h"
++
++#include <hal/video.h>
++
++#define XBOXVID_DRIVER_NAME "xbox"
++
++/* Initialization/Query functions */
++static int XBOX_VideoInit(_THIS);
++static int XBOX_SetDisplayMode(_THIS, SDL_VideoDisplay * display, SDL_DisplayMode * mode);
++static void XBOX_VideoQuit(_THIS);
++static int XBOX_CreateWindow(_THIS, SDL_Window * window);
++
++/* Currently only one window */
++static SDL_Window *xbox_window = NULL;
++
++static int
++XBOX_CreateWindow(_THIS, SDL_Window * window)
++{
++    if (xbox_window) {
++        return SDL_SetError("Xbox only supports one window");
++    }
++
++    /* Adjust the window data to match the screen */
++    VIDEO_MODE vm = XVideoGetMode();
++    window->x = 0;
++    window->y = 0;
++    window->w = vm.width;
++    window->h = vm.height;
++
++    window->flags &= ~SDL_WINDOW_RESIZABLE;     /* window is NEVER resizeable */
++    window->flags &= ~SDL_WINDOW_HIDDEN;
++    window->flags |= SDL_WINDOW_SHOWN;          /* only one window on Xbox */
++    window->flags |= SDL_WINDOW_FULLSCREEN;
++
++    /* One window, it always has focus */
++    SDL_SetMouseFocus(window);
++    SDL_SetKeyboardFocus(window);
++
++    xbox_window = window;
++
++    return 0;
++}
++
++/* XBOX driver bootstrap functions */
++
++static int
++XBOX_Available(void)
++{
++  return 1;
++    const char *envr = SDL_getenv("SDL_VIDEODRIVER");
++    if ((envr) && (SDL_strcmp(envr, XBOXVID_DRIVER_NAME) == 0)) {
++        return (1);
++    }
++
++    return (0);
++}
++
++static void
++XBOX_DeleteDevice(SDL_VideoDevice * device)
++{
++    SDL_free(device);
++}
++
++static SDL_VideoDevice *
++XBOX_CreateDevice(void)
++{
++    SDL_VideoDevice *device;
++
++    /* Initialize all variables that we clean on shutdown */
++    device = (SDL_VideoDevice *) SDL_calloc(1, sizeof(SDL_VideoDevice));
++    if (!device) {
++        SDL_OutOfMemory();
++        return (0);
++    }
++
++    /* Set the function pointers */
++    device->CreateSDLWindow = XBOX_CreateWindow;
++    device->VideoInit = XBOX_VideoInit;
++    device->VideoQuit = XBOX_VideoQuit;
++    device->SetDisplayMode = XBOX_SetDisplayMode;
++    device->PumpEvents = XBOX_PumpEvents;
++    device->CreateWindowFramebuffer = SDL_XBOX_CreateWindowFramebuffer;
++    device->UpdateWindowFramebuffer = SDL_XBOX_UpdateWindowFramebuffer;
++    device->DestroyWindowFramebuffer = SDL_XBOX_DestroyWindowFramebuffer;
++
++    device->free = XBOX_DeleteDevice;
++
++    return device;
++}
++
++VideoBootStrap XBOX_bootstrap = {
++    XBOXVID_DRIVER_NAME, "SDL XBOX video driver",
++    XBOX_CreateDevice, NULL
++};
++
++int
++XBOX_VideoInit(_THIS)
++{
++    SDL_DisplayMode mode;
++    VIDEO_MODE vm = XVideoGetMode();
++
++    /* Select display mode based on Xbox video mode */
++    mode.format = pixelFormatSelector(vm.bpp);
++    mode.w = vm.width;
++    mode.h = vm.height;
++    mode.refresh_rate = vm.refresh;
++    mode.driverdata = NULL;
++    if (SDL_AddBasicVideoDisplay(&mode) < 0) {
++        return -1;
++    }
++
++    SDL_zero(mode);
++    SDL_AddDisplayMode(&_this->displays[0], &mode);
++
++    /* We're done! */
++    return 0;
++}
++
++static int
++XBOX_SetDisplayMode(_THIS, SDL_VideoDisplay * display, SDL_DisplayMode * mode)
++{
++    return 0;
++}
++
++void
++XBOX_VideoQuit(_THIS)
++{
++}
++
++#endif /* SDL_VIDEO_DRIVER_XBOX */
++
++/* vi: set ts=4 sw=4 expandtab: */
+--- /dev/null
++++ b/src/video/xbox/SDL_xbvideo.h
+@@ -0,0 +1,30 @@
++/*
++  Simple DirectMedia Layer
++  Copyright (C) 1997-2016 Sam Lantinga <slouken@libsdl.org>
++
++  This software is provided 'as-is', without any express or implied
++  warranty.  In no event will the authors be held liable for any damages
++  arising from the use of this software.
++
++  Permission is granted to anyone to use this software for any purpose,
++  including commercial applications, and to alter it and redistribute it
++  freely, subject to the following restrictions:
++
++  1. The origin of this software must not be misrepresented; you must not
++     claim that you wrote the original software. If you use this software
++     in a product, an acknowledgment in the product documentation would be
++     appreciated but is not required.
++  2. Altered source versions must be plainly marked as such, and must not be
++     misrepresented as being the original software.
++  3. This notice may not be removed or altered from any source distribution.
++*/
++#include "../../SDL_internal.h"
++
++#ifndef _SDL_xbvideo_h
++#define _SDL_xbvideo_h
++
++#include "../SDL_sysvideo.h"
++
++#endif /* _SDL_nullvideo_h */
++
++/* vi: set ts=4 sw=4 expandtab: */
