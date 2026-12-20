@@ -102,6 +102,19 @@ and SDL companion libraries are unverified. Treat this as an experimental port
 patch, not a verified Xbox SDL release. Test source and build trees remain
 ignored under `build/port-probes/`.
 
+`sdl2-2.32.10-nxdk-cond-dispatch.patch` is applied after the experimental
+patch. SDL 2.32's generic condition-variable implementation is built with
+suffixes on NXDK, but SDL's public condition API needs unsuffixed dispatch
+symbols. The patch adds wrappers that forward public calls to the generic
+implementations and excludes `GlobalMemoryStatusEx`, which NXDK does not
+provide. With both patches applied to SDL 2.32.10, the full static SDL2
+archive built with NXDK video, XAudio, and XID joystick selected. `llvm-nm`
+confirmed public condition symbols, and the Proteus `proteus_threading_link_probe`
+linked as a PE32 executable against the staged archive using NXDK LLD. This is
+compile/link evidence; the probe was not run on Xbox, and it does not establish
+condition scheduling behavior or device output. The SDK installation is
+unchanged.
+
 ### NXDK SDL 2.0.9 geometry backport
 
 Apply `nxdk-sdl2-workspace-output.patch` first, then

@@ -349,6 +349,18 @@
           "compatibility": "Pinned SDL 2.0.9 Xbox sources with workspace-output and geometry-backport patches build into an isolated archive. Flat/textured geometry plus retained viewport/clip state compile for NXDK and an independent consumer relinks as PE32; a host dummy-video pixel probe passes clipped flat/textured software geometry and clip reset. Separately, the experimental official SDL 2.32.10 patch applies cleanly, builds the NXDK framebuffer/XAudio/XID joystick sources into a static archive, and links an independent video/audio/joystick/SDL_RenderGeometry consumer as PE32 with the NXDK USB archive and NDK LLD on PATH. Neither executable has been run on Xbox hardware; pixels, audio playback, controller discovery/input/rumble, and companion libraries remain unverified."
         },
         {
+          "platform": "xbox",
+          "role": "recipe",
+          "kind": "archive",
+          "provider": "Proteus experimental NXDK SDL patch",
+          "url": "https://www.libsdl.org/release/SDL2-2.32.10.tar.gz",
+          "revision": "2.32.10",
+          "sha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+          "package": "proteus-sdl2-2.32.10-nxdk",
+          "patches": ["recipes/patches/sdl2-2.32.10-nxdk-experimental.patch", "recipes/patches/sdl2-2.32.10-nxdk-cond-dispatch.patch"],
+          "compatibility": "Experimental SDL2 2.32.10 NXDK port patch sequence builds the static Xbox framebuffer/XAudio/XID archive and links the Proteus threading probe as PE32 with NXDK LLD. Hardware execution and device behavior remain unverified."
+        },
+        {
           "platform": "xbox360",
           "role": "community-port-investigation",
           "kind": "git",

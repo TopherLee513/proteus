@@ -1,0 +1,56 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1788,6 +1788,7 @@
+     set(SDL_THREAD_GENERIC_COND_SUFFIX 1)
+     list(APPEND SOURCE_FILES
+       ${SDL2_SOURCE_DIR}/src/thread/generic/SDL_syscond.c
++      ${SDL2_SOURCE_DIR}/src/thread/nxdk/SDL_syscond.c
+       ${SDL2_SOURCE_DIR}/src/thread/windows/SDL_sysmutex.c
+       ${SDL2_SOURCE_DIR}/src/thread/windows/SDL_syssem.c
+       ${SDL2_SOURCE_DIR}/src/thread/windows/SDL_systhread.c
+--- a/src/cpuinfo/SDL_cpuinfo.c
++++ b/src/cpuinfo/SDL_cpuinfo.c
+@@ -1131,7 +1131,7 @@
+             }
+         }
+ #endif
+-#if defined(__WIN32__) || defined(__GDK__)
++#if (defined(__WIN32__) || defined(__GDK__)) && !defined(NXDK)
+         if (SDL_SystemRAM <= 0) {
+             MEMORYSTATUSEX stat;
+             stat.dwLength = sizeof(stat);
+--- /dev/null
++++ b/src/thread/nxdk/SDL_syscond.c
+@@ -0,0 +1,32 @@
++/*
++  Simple DirectMedia Layer
++  Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
++
++  This software is provided 'as-is', without any express or implied
++  warranty.  In no event will the authors be held liable for any damages
++  arising from the use of this software.
++
++  Permission is granted to anyone to use this software for any purpose,
++  including commercial applications, and to alter it and redistribute it
++  freely, subject to the following restrictions:
++
++  1. The origin of this software must not be misrepresented; you must not
++     claim that you wrote the original software. If you use this software
++     in a product, an acknowledgment in the product documentation would be
++     appreciated but is not required.
++  2. Altered source versions must be plainly marked as such, and must not be
++     misrepresented as being the original software.
++  3. This notice may not be removed or altered from any source distribution.
++*/
++#include "../../SDL_internal.h"
++#include "SDL_thread.h"
++#include "../generic/SDL_syscond_c.h"
++
++SDL_cond *SDL_CreateCond(void) { return SDL_CreateCond_generic(); }
++void SDL_DestroyCond(SDL_cond *cond) { SDL_DestroyCond_generic(cond); }
++int SDL_CondSignal(SDL_cond *cond) { return SDL_CondSignal_generic(cond); }
++int SDL_CondBroadcast(SDL_cond *cond) { return SDL_CondBroadcast_generic(cond); }
++int SDL_CondWait(SDL_cond *cond, SDL_mutex *mutex) { return SDL_CondWait_generic(cond, mutex); }
++int SDL_CondWaitTimeout(SDL_cond *cond, SDL_mutex *mutex, Uint32 ms) {
++    return SDL_CondWaitTimeout_generic(cond, mutex, ms);
++}

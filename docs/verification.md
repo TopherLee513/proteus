@@ -3342,6 +3342,31 @@ unverified.
   packaging are not verified. Compilation emitted NXDK/SDL `alloca` and
   compiler-macro warnings, but the full default build exited successfully.
 
+### NXDK SDL2 2.32.10 condition-variable follow-up (2026-12-20)
+
+- Applied `recipes/patches/sdl2-2.32.10-nxdk-cond-dispatch.patch` after the
+  experimental NXDK SDL patch to expose SDL's generic condition-variable
+  implementation through the public SDL API and avoid the unavailable
+  `GlobalMemoryStatusEx` call.
+- Rebuilt the full SDL2 static archive from patched 2.32.10 source with NXDK
+  video, XAudio, and XID joystick selected. The build completed; warnings
+  included NXDK's `alloca` macro redefinition and SDK-header documentation
+  warnings. `llvm-nm` showed definitions for SDL_CreateCond,
+  SDL_DestroyCond, SDL_CondWait, SDL_CondWaitTimeout, SDL_CondSignal, and
+  SDL_CondBroadcast.
+- Staged the archive in the Proteus-generated Xbox workspace overlay and
+  linked `proteus_threading_link_probe.exe` successfully with NXDK LLD. This
+  resolves the prior missing-condition-symbol link failure. The probe was not
+  executed; thread scheduling, controller I/O, audio, renderer pixels,
+  packaging, and physical Xbox behavior are still unverified. No NXDK files
+  were modified.
+- Retried the full NXDK Engine build. The SDL2 consumer and threading probe
+  linked, but the overall build still fails in `proteus_scene_component_test`
+  because `Node::get_component<T>()` uses `dynamic_cast` and NXDK has no
+  `___RTDynamicCast`. This is separate from the SDL condition-variable issue;
+  the RTTI-free runtime node dispatch work does not yet cover arbitrary
+  user-defined component queries. No complete Engine build is claimed.
+
 ## Proteus graphics C facade SDL2 smoke consumer (2026-12-20)
 
 - Extended `proteus_sdl2_portlib_test` to create a `ProteusGfxDevice` around
