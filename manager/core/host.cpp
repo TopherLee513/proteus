@@ -457,6 +457,9 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   log("Manifest lookup does not clone or run recipe scripts.\n");
   return 0;
  }
+ if(action=="port-build-cmake"){
+  return build_local_cmake_port(*this,p,j,log);
+ }
  if(action=="port-check"){
   if(j.name.empty()||j.name=="sample")throw std::runtime_error("Select a portlib with --name <id>");
   if(j.port_mode!="preferred"&&j.port_mode!="sdk-package")throw std::runtime_error("port-check only checks sdk-package entries");

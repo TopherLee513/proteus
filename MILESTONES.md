@@ -42,6 +42,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Implement use-existing, rebuild-from-source and custom-patch modes; require approval before executing imported scripts.
 - [ ] Import source recipes, patch series and dependency constraints; pin sources and support offline cache.
 - [ ] Stage installations, validate architecture, publish atomically to managed sysroots; ownership, collision checks, rollback, uninstall and rebuild.
+- [x] Add an explicit local-source CMake port builder that uses the Proteus dispatcher, builds out of tree, installs into an isolated per-platform staging prefix, records installed files/toolchain fingerprint, and refuses to replace an existing stage. It does not fetch catalog sources or merge packages into the target sysroot; transactional publish and catalog recipe execution remain open.
 - [ ] Generate/validate CMake config and pkg-config metadata; never write vendor SDK directories.
 - [ ] Select and document JSON, XML, INI, glTF, image/audio/font, mesh, and archive providers; build or adopt only pinned, license-reviewed target packages.
 - [ ] Record package discovery, configure, compile, linked consumer, runtime parse, and rendered-output status per SDK; keep parsers optional when projects do not use them.

@@ -3854,6 +3854,12 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - PS3 used CMake `FindPNG` with explicit `PNG_PNG_INCLUDE_DIR` and `PNG_LIBRARY_RELEASE` pointing into the existing PS3DEV portlib prefix. It linked libpng14 1.4.4, zlib 1.2.13, and `m` into a static big-endian PowerPC64 PPU ELF. The first pkg-config imported-target attempt failed because the vendor `.pc` file embeds `/home/runner/work/ps3dev/...`; the first CMake FindPNG link also showed the SDK archive's unresolved `pow` calls until `m` was linked. No SDK files were modified.
 - Wii U and PS3 ELFs were inspected but not run. These tests prove linked consumer compatibility for existing SDK packages, not Proteus source rebuilds, package staging, or target image output.
 
+# Local CMake portlib staging vertical slice (2026-12-20)
+
+- Added `proteus port-build-cmake PLATFORM --name ID --port-source DIR`. The caller supplies the source tree explicitly; the action does not fetch repositories or execute recipe scripts from the catalog. It configures with the Proteus dispatcher, builds out of tree under `workspace/cache/_build/portlibs/`, installs under `workspace/cache/staged-portlibs/<platform>/<id>/<config>/`, validates CMake's install manifest remains inside that stage, and records a provenance receipt with source path, target, configuration, toolchain fingerprint, and installed file list.
+- The stage is isolated from both vendor SDK directories and the managed platform sysroot. Existing stages are rejected. Atomic publication, rollback/repair of failed partial installs, dependency recipe orchestration, package ownership after promotion, and automatic cleanup are not implemented.
+- `portlib_cmake_staging` built a synthetic static CMake library through the CLI, checked the installed archive/header and receipt, then confirmed a second invocation cannot overwrite the stage. Focused tests `portlib_repos`, `portlib_plan_cli`, `portlib_lock_cli`, `portlib_sdk_package_probe`, and `portlib_cmake_staging` passed (5/5). This exercises only the native Linux profile; no console source build is claimed.
+
 # Standalone installed toolchain consumer (2026-12-20)
 
 - Installed `proteus-toolchain/InstallToolchain.cmake` into `/tmp/proteus-direct-toolchain-probe/Proteus Toolchain`, a prefix containing spaces. A separate C++ CMake consumer at a spaced project path configured with the installed `<prefix>/Proteus.cmake`, `PROTEUS_PLATFORM=linux`, and a workspace under `/tmp`.

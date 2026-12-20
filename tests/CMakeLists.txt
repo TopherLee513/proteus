@@ -19,6 +19,12 @@ add_test(NAME portlib_sdk_package_probe
     "-DPORTLIB_MANIFEST=${PROJECT_SOURCE_DIR}/recipes/portlibs.json"
     "-DSDK_ROOT=${CMAKE_CURRENT_BINARY_DIR}/portlib-sdk-package-fixture"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/portlib_sdk_package_probe_test.cmake")
+add_test(NAME portlib_cmake_staging
+  COMMAND ${CMAKE_COMMAND}
+    "-DPROTEUS_EXE=$<TARGET_FILE:proteus>"
+    "-DTEST_WORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/portlib-cmake-stage-workspace"
+    "-DFIXTURE_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/portlib-cmake-project"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/portlib_cmake_stage_test.cmake")
 set_tests_properties(portlib_repos PROPERTIES
   ENVIRONMENT "PROTEUS_PORTLIB_MANIFEST=${CMAKE_SOURCE_DIR}/recipes/portlibs.json")
 add_executable(tool_catalog_test tool_catalog_test.cpp)

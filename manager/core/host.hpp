@@ -33,7 +33,7 @@ std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>
  const std::string& abi, const std::string& toolchain, const std::string& profile,
  const std::string& mode="preferred");
 struct InstalledPort { std::string name, config; std::size_t files=0, missing=0; };
-struct Project { std::string name="sample", source, config="Release", options, engine_options, android_abi="arm64-v8a", export_format, port_mode="preferred", lockfile; int android_api=24, jobs=2; };
+struct Project { std::string name="sample", source, port_source, config="Release", options, engine_options, android_abi="arm64-v8a", export_format, port_mode="preferred", lockfile; int android_api=24, jobs=2; };
 class Workspace {
 public:
  fs::path root;
@@ -52,6 +52,8 @@ public:
  void install_toolchain(Log) const;
  int execute(const std::string&,const Profile&,const Project&,Log) const;
 };
+/** Build a caller-supplied CMake source tree into a workspace-owned staged prefix. */
+int build_local_cmake_port(const Workspace&, const Profile&, const Project&, Log);
 fs::path expand_path(const std::string&);
 /** Locate installed Proteus resources, honoring PROTEUS_DATA_DIR and source builds. */
 fs::path proteus_data_dir();
