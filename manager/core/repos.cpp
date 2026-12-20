@@ -107,6 +107,10 @@ std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest) {
       for (const nlohmann::json& port : item.at("ports")) {
         PortlibPort entry;
         entry.platform = text_field(port, "platform");
+        entry.mode = text_field(port, "mode");
+        if (entry.mode.empty()) entry.mode = "source";
+        if (entry.mode != "source" && entry.mode != "sdk-package" && entry.mode != "investigation")
+          throw std::runtime_error(repo.id + " port mode must be source, sdk-package, or investigation");
         if (entry.platform.empty()) throw std::runtime_error(repo.id + " port is missing platform");
         entry.source = location_from(port);
         if (port.contains("dependencies"))
@@ -121,10 +125,13 @@ std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest) {
 
 std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>& repos,
     const std::vector<std::string>& requested, const std::string& platform,
-    const std::string& abi, const std::string& toolchain, const std::string& profile) {
+    const std::string& abi, const std::string& toolchain, const std::string& profile,
+    const std::string& mode) {
   if (requested.empty()) throw std::runtime_error("portlib plan needs at least one requested package");
   if (platform.empty() || abi.empty() || toolchain.empty() || profile.empty())
     throw std::runtime_error("portlib plan needs platform, ABI, toolchain identity, and profile");
+  if (mode != "preferred" && mode != "source" && mode != "sdk-package")
+    throw std::runtime_error("portlib plan mode must be preferred, source, or sdk-package");
   std::string normalized_profile = profile;
   std::transform(normalized_profile.begin(), normalized_profile.end(), normalized_profile.begin(),
       [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
@@ -159,13 +166,24 @@ std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>
     const auto found = by_id.find(id);
     if (found == by_id.end()) throw std::runtime_error("unknown portlib dependency: " + id);
     const PortlibRepo& repo = *found->second;
-    const PortlibPort* selected_port = nullptr;
+    std::vector<const PortlibPort*> candidates;
     for (const auto& port : repo.ports) {
       if ((scope == "host" && port.platform == "host") ||
           (scope == "target" && port.platform == platform)) {
-        if (selected_port) throw std::runtime_error("duplicate " + scope + " recipe for " + id);
-        selected_port = &port;
+        if (port.mode != "investigation" && (mode == "preferred" || port.mode == mode))
+          candidates.push_back(&port);
       }
+    }
+    const PortlibPort* selected_port = nullptr;
+    if (!candidates.empty()) {
+      if (mode == "preferred") {
+        std::sort(candidates.begin(), candidates.end(), [](const PortlibPort* left, const PortlibPort* right) {
+          return (left->mode == "sdk-package") > (right->mode == "sdk-package");
+        });
+      }
+      selected_port = candidates.front();
+      if (candidates.size() > 1 && candidates[0]->mode == candidates[1]->mode)
+        throw std::runtime_error("ambiguous " + candidates[0]->mode + " recipes for " + id + " on " + platform);
     }
     if (!selected_port && !repo.ports.empty())
       throw std::runtime_error("no " + scope + " recipe for " + id + " on " + (scope == "host" ? "host" : platform));
@@ -183,6 +201,7 @@ std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>
     std::string cache_key = "proteus-portlib-input-v1\n";
     append_key_field(cache_key, "id", id);
     append_key_field(cache_key, "scope", scope);
+    append_key_field(cache_key, "mode", selected_port ? selected_port->mode : mode);
     append_key_field(cache_key, "platform", node_platform);
     append_key_field(cache_key, "abi", scope == "host" ? "host" : abi);
     append_key_field(cache_key, "toolchain", scope == "host" ? "host" : toolchain);
@@ -204,7 +223,8 @@ std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>
     }
 
     cache_keys[node] = cache_key;
-    result.push_back({id, node_platform, scope, source.package, source, std::move(cache_key)});
+    result.push_back({id, node_platform, scope, selected_port ? selected_port->mode : mode,
+        source.package, source, std::move(cache_key)});
     stack.pop_back();
     state[node] = 2;
   };

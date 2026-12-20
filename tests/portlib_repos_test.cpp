@@ -22,6 +22,14 @@ int main() {
         std::cerr << "missing manifest entries\n";
         return fail(__LINE__);
     }
+    const auto vita_preferred = resolve_portlib_plan(repos, {"sdl2"}, "vita", "armv7", "vita-toolchain",
+        "release");
+    const auto vita_source = resolve_portlib_plan(repos, {"sdl2"}, "vita", "armv7", "vita-toolchain",
+        "release", "source");
+    if (vita_preferred.size() != 1 || vita_preferred.front().mode != "sdk-package" ||
+        vita_preferred.front().package != "sdl2" || vita_source.size() != 1 ||
+        vita_source.front().mode != "source" || vita_source.front().package != "proteus-sdl2-2.32.10-vita")
+        return fail(__LINE__);
     if (sdl->upstream.revision != "release-2.32.0") return fail(__LINE__);
     bool ogc_gamecube = false;
     bool ogc_wii = false;

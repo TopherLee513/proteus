@@ -19,6 +19,7 @@ void usage(std::ostream& output) {
         "      --kind git|archive --sha256 HASH --env NAME=value --name NAME\n"
         "      --source PATH --config Release --option -DKEY=VALUE\n"
         "      --engine-option -DKEY=VALUE --jobs N\n"
+        "      --mode preferred|source|sdk-package (port-plan only)\n"
         "      --export-format homebrew --android-abi ABI --android-api API]\n\n"
         "Project initialization requires the current directory to be empty. It creates\n"
         "proteus.project, sample assets, and an SDL2 windowed CMake app linked to Proteus Engine.\n"
@@ -28,7 +29,7 @@ void usage(std::ostream& output) {
         "Exports: export-homebrew, export-ps3-pkg, export-desktop, and export-android-apk.\n"
         "Android APK export currently builds the bundled sample template.\n"
         "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n"
-        "Portlib dependency planning: proteus port-plan PLATFORM --name PACKAGE.\n";
+        "Portlib dependency planning: proteus port-plan PLATFORM --name PACKAGE [--mode preferred|source|sdk-package].\n";
 }
 
 int initialize(int argc, char** argv) {
@@ -134,6 +135,7 @@ int main(int argc, char** argv) {
             else if (key == "--android-abi") project.android_abi = value;
             else if (key == "--android-api") project.android_api = std::stoi(value);
             else if (key == "--export-format") project.export_format = value;
+            else if (key == "--mode") project.port_mode = value;
             else throw std::runtime_error("Unknown option " + key);
         }
         const std::string action = argv[1];

@@ -32,6 +32,7 @@
                   "required": ["platform"],
                   "properties": {
                     "platform": { "type": "string" },
+                    "mode": { "enum": ["source", "sdk-package", "investigation"] },
                     "dependencies": {
                       "type": "array",
                       "items": { "$ref": "#/$defs/dependency" },

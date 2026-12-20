@@ -283,6 +283,7 @@
         },
         {
           "platform": "vita",
+          "mode": "source",
           "role": "recipe",
           "kind": "archive",
           "provider": "Proteus VitaSDK compatibility patch",
@@ -392,6 +393,7 @@
         },
         {
           "platform": "psp",
+          "mode": "sdk-package",
           "role": "recipe",
           "kind": "git",
           "provider": "pspdev",
@@ -403,6 +405,7 @@
         },
         {
           "platform": "vita",
+          "mode": "sdk-package",
           "role": "recipe",
           "kind": "git",
           "provider": "vitasdk",
