@@ -3350,12 +3350,15 @@ unverified.
   consumer now links through `proteus-gfx` rather than the SDL-specific leaf.
 - On Linux, built the test against pinned host SDL2 2.32.0 and ran with SDL's
   dummy video/audio drivers plus all three `--require-*` flags. Version,
-  timer/events, audio init, video/window, renderer clear, C facade geometry,
-  mesh and present all passed: 9 passed, 0 skipped, 0 failed.
+  timer/events, audio-device open and PCM queue, video/window, renderer clear,
+  C facade geometry, mesh and present all passed: 10 passed, 0 skipped,
+  0 failed. The dummy backend accepts the PCM buffer; it does not establish
+  that a physical device produces audible sound.
 - Reconfigured and linked the same consumer for NXDK against SDL2 2.32.10; it
   produced PE32 `proteus_sdl2_portlib_test.exe` with the `proteus-gfx` facade
-  and `proteus-gfx-sdl2` renderer in its link graph. This Xbox artifact was
-  not executed, so actual triangle pixels remain unobserved on NXDK.
+  and `proteus-gfx-sdl2` renderer in its link graph, including the SDL audio
+  queue calls. This Xbox artifact was not executed, so actual triangle pixels
+  and audible output remain unobserved on NXDK.
 
 ## Xbox 360 XSDK packaging hook and native example regression (2026-12-20)
 

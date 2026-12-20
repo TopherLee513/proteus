@@ -82,6 +82,10 @@ static int test_timer_events(TestResults *results) {
 }
 
 static void test_audio(TestResults *results, const TestOptions *options) {
+    SDL_AudioSpec desired;
+    SDL_AudioDeviceID device;
+    Sint16 samples[2048];
+    int i;
     if (SDL_Init(0) != 0) {
         report(results, "SDL base init for audio", "FAIL", SDL_GetError());
         return;
@@ -92,6 +96,29 @@ static void test_audio(TestResults *results, const TestOptions *options) {
         return;
     }
     report(results, "audio subsystem", "PASS", NULL);
+    SDL_zero(desired);
+    desired.freq = 22050;
+    desired.format = AUDIO_S16SYS;
+    desired.channels = 1;
+    desired.samples = 512;
+    device = SDL_OpenAudioDevice(NULL, 0, &desired, NULL, 0);
+    if (!device) {
+        report(results, "audio device and PCM queue", options->require_audio ? "FAIL" : "SKIP",
+               SDL_GetError());
+    } else {
+        for (i = 0; i < (int)(sizeof(samples) / sizeof(samples[0])); ++i)
+            samples[i] = ((i / 50) & 1) ? 7000 : -7000;
+        if (SDL_QueueAudio(device, samples, (Uint32)sizeof(samples)) != 0) {
+            report(results, "audio device and PCM queue", "FAIL", SDL_GetError());
+        } else {
+            SDL_PauseAudioDevice(device, 0);
+            SDL_Delay(20);
+            report(results, "audio device and PCM queue", "PASS",
+                   "PCM accepted and queued; audible output is not measured");
+        }
+        SDL_ClearQueuedAudio(device);
+        SDL_CloseAudioDevice(device);
+    }
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     SDL_Quit();
 }
