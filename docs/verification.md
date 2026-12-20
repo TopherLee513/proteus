@@ -3939,3 +3939,9 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - The nested native Engine run passed all 39 Engine tests, including TCP frame round trips, scene and input tests, GX2 shader source checks, OpenGL reference rendering, and SDL2 geometry tests.
 - The loopback networking test could not create a socket inside the restricted sandbox. Running the same `proteus_network_loopback_test` executable outside that sandbox passed; the full CTest suite then passed with local loopback access. This is host-test environment behavior, not console network validation.
 - A separate isolated rerun of `find_sdl2_target_prefix` passed and resolved SDL2 from its synthetic selected SDK prefix. No console targets were built or executed by this Manager/Engine CTest run.
+
+# Xbox 360 XSDK renderer and SDL scope review (2026-12-20)
+
+- Reviewed the current public XSDK overview and parity documentation. Upstream describes a direct Xenos GPU API, an `xsdk_add_xex()` CMake helper, offline shader tooling, and console-test evidence. Those statements describe upstream XSDK only; no XSDK checkout, compiler, XEX, or Proteus Xbox 360 runtime was validated here.
+- Reviewed the upstream SDL-xenon project and XSDK parity matrix. SDL-xenon is SDL 3.4.10 and reports audio, controller, path, thread, and timer support; video/rendering is left to XSDK's GPU layer or vulkan4xenon. This does not establish an SDL2 port or `SDL_RenderGeometry` support.
+- The resulting Proteus direction is to map the portable geometry facade to an XSDK-backed Xenos renderer and treat SDL2 compatibility as a distinct layer. The adapter and target proof remain open in M15.

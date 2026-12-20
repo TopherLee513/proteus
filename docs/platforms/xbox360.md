@@ -11,6 +11,37 @@ interchange. A compiler probe for one path cannot validate the others.
 | OXDK + supplied Microsoft XDK | Linux/macOS Clang/LLD with Xenon ABI patches; Microsoft XDK files supplied by the user | XEX2 | Community reports show SDL2 video/input samples; this depends on user-provided XDK content | No Proteus adapter, local XDK, or compile/link evidence |
 | RXDK-360 + supplied Microsoft XDK | Windows and Visual Studio 2022/2026 integration; Microsoft XDK files supplied by the user | XEX2 | `Wolf3s/SDL2x360` currently has Xbox 360 Visual Studio project files and a 2.32.10 version header; its README says migration to RXDK-360 is TODO | No Proteus adapter or local Windows/XDK build evidence |
 
+## XSDK graphics and SDL direction (2026-12-20)
+
+The current upstream XSDK documentation describes a direct Xenos GPU API,
+offline shader compilation through xost, command streams, indexed/instanced
+draws, textures, depth/blend state, render targets, and presentation. Its
+documented CMake path uses the SDK's `cmake/xsdk.cmake` and
+`xsdk_add_xex()`. These are upstream features and upstream console-test claims;
+Proteus has not built or run them.
+
+The related upstream SDL-xenon project reports SDL **3.4.10**. Its current
+documented Xbox 360 support covers audio, up to four controllers, paths,
+threads, and timers. Its parity notes explicitly leave video/render/GPU work
+to XSDK's GPU API or vulkan4xenon. This means XSDK already offers useful SDL
+platform services, but does not provide an SDL renderer that can directly
+implement `SDL_RenderGeometry` for Proteus.
+
+The Proteus path should keep its portable geometry calls and implement an
+XSDK-backed `Proteus::gfx` adapter over the direct Xenos API. Mapping
+`SDL_RenderGeometry` to that adapter can be a later SDL2 compatibility layer;
+SDL3's audio/controller support must not be described as native SDL2 or as a
+complete renderer. This matches the current backend boundary: SDL2 remains the
+preferred API on other targets, while Xbox 360 may use XSDK services and
+graphics behind the same Proteus facade.
+
+Upstream reports that its test title and recent milestones have been checked
+on RGH hardware, but those results do not validate Proteus's wrappers,
+resource ownership, geometry mapping, shaders, or packaging. The first
+Proteus acceptance slice remains an XSDK compiler/link probe, an XEX containing
+a clear and textured indexed geometry sample, and an independent package/run
+check on a user-owned RGH/JTAG console.
+
 The MIT-licensed [`xbox-360-port-enablers`](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers)
 repository at `c541aae8ec1f475d8b38c5c73bd4961d679b2ae8` is a reference
 implementation built with RXDK-360 and a user-owned
@@ -85,4 +116,7 @@ remaining gates.
 - [Xbox 360 port enablers](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers)
 - [SDL2x360 work in progress](https://github.com/Wolf3s/SDL2x360)
 - [SDL2x360 SDL version header](https://github.com/Wolf3s/SDL2x360/blob/main/SDL2x360/include/SDL_version.h)
+- [XSDK GPU and build overview](https://github.com/xenosworks/xsdk)
+- [XSDK SDL parity matrix](https://github.com/xenosworks/xsdk/blob/main/docs/PARITY.md)
+- [SDL-xenon Xbox 360 port](https://github.com/xenosworks/SDL-xenon)
 - [SDL2 SDL_RenderGeometry API](https://wiki.libsdl.org/SDL2/SDL_RenderGeometry)
