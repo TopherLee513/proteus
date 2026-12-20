@@ -15,6 +15,13 @@
 | Xbox 360 | Proteus has separate LibXenon and XSDK profiles. LibXenon is not link-verified. The local XSDK is not installed. A CTest dispatcher fixture passes for the two-root XSDK layout (`XSDK_ROOT` checkout plus `XSDK_TOOLCHAIN` compiler prefix), verifying vendor toolchain selection and compiler paths; no real SDK compile/link is claimed. The Engine hello example now invokes upstream `xsdk_add_xex()` for XEX packaging under the XSDK profile, but this integration has not been configured or built against a real SDK. Upstream `xenosworks/xsdk` documents an open-source XEX toolchain and Xenos API; this is not Proteus evidence. Its `SDL-xenon` project is SDL 3.4.10, not the Engine's SDL2 API. Xbox 360 SDL2 2.32.x remains unbuilt. OpenPak's XSDK fork and user-supplied-XDK OXDK glue remain untested candidates. |
 | Switch, 3DS, PS2, PS4, Dreamcast, Windows | Experimental wrappers. Target compilation and linking are unverified in the publication audit. |
 
+The reusable SDL2 consumer now runs the stable C graphics facade's
+capability query, RGBA8 upload, colored and textured indexed geometry, mesh
+lifecycle, present, and queued PCM checks. Linux dummy-driver execution passes
+10/10. The same consumer compiles and links against NXDK SDL2 2.32.10, a
+workspace PS3 SDL2 2.32.10 port, Wii U SDL2 2.32.10, and VitaSDK SDL2 2.26.3.
+These target binaries have not run; they prove compile/link coverage only.
+
 The PS3 `Proteus::proteus-ui-rsx` scene adapter now compiles and links with the
 PS3DEV toolchain, and a separate project links it through the installed Engine
 package. It submits Button fills and TextureRect meshes through the existing

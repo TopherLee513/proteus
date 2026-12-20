@@ -3362,6 +3362,13 @@ unverified.
   textured geometry and SDL audio queue calls. This Xbox artifact was not
   executed, so actual triangle pixels and audible output remain unobserved on
   NXDK.
+- Reconfigured and linked the same facade consumer on three more SDK profiles:
+  PS3DEV PPU GCC 7.2 with the separate workspace SDL2 2.32.10 install, Wii U
+  devkitPPC GCC 16.2 with SDK SDL2 2.32.10, and VitaSDK GCC with SDL2 2.26.3.
+  The resulting artifacts are, respectively, a statically linked 64-bit
+  big-endian PPU ELF, a 32-bit big-endian PowerPC ELF, and a 32-bit ARM EABI5
+  ELF. PS3's default installed SDK SDL2 is still 2.0.13; the SDL2 2.32.10 test
+  explicitly used the workspace prefix. None of these target binaries was run.
 
 ## Xbox 360 XSDK packaging hook and native example regression (2026-12-20)
 
