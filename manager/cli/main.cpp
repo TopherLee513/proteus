@@ -23,7 +23,8 @@ void usage(std::ostream& output) {
         "engine-project-build. Use 'proteus ACTION PLATFORM' for SDK and build services.\n"
         "Native development dependencies: engine-deps-plan linux, then engine-deps-install linux.\n"
         "Exports: export-homebrew, export-ps3-pkg, export-desktop, and export-android-apk.\n"
-        "Android APK export currently builds the bundled sample template.\n";
+        "Android APK export currently builds the bundled sample template.\n"
+        "Read-only catalogs: proteus tool-list [PLATFORM].\n";
 }
 
 int initialize(int argc, char** argv) {
@@ -57,6 +58,20 @@ int main(int argc, char** argv) {
             return argc == 1 ? 2 : 0;
         }
         if (std::string(argv[1]) == "--init") return initialize(argc, argv);
+        if (std::string(argv[1]) == "tool-list") {
+            if (argc > 3) throw std::runtime_error("Usage: proteus tool-list [PLATFORM]");
+            const std::string platform = argc == 3 ? argv[2] : std::string{};
+            for (const auto& tool : load_tool_catalog(tool_manifest_path())) {
+                if (!platform.empty() && tool.platform != platform) continue;
+                std::cout << tool.id << " | " << tool.name << " | " << tool.role << " | "
+                          << tool.platform << " | " << (tool.version.empty() ? "unversioned" : tool.version)
+                          << " | " << tool.status;
+                if (tool.pre_release) std::cout << " | pre-release";
+                if (!tool.sha256.empty()) std::cout << " | sha256:" << tool.sha256;
+                std::cout << "\n  " << tool.url << "\n";
+            }
+            return 0;
+        }
         if (argc < 3) {
             usage(std::cerr);
             return 2;

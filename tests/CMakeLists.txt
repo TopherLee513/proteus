@@ -3,6 +3,11 @@ target_link_libraries(portlib_repos_test PRIVATE proteus-core)
 add_test(NAME portlib_repos COMMAND portlib_repos_test)
 set_tests_properties(portlib_repos PROPERTIES
   ENVIRONMENT "PROTEUS_PORTLIB_MANIFEST=${CMAKE_SOURCE_DIR}/recipes/portlibs.json")
+add_executable(tool_catalog_test tool_catalog_test.cpp)
+target_link_libraries(tool_catalog_test PRIVATE proteus-core)
+add_test(NAME tool_catalog COMMAND tool_catalog_test)
+set_tests_properties(tool_catalog PROPERTIES
+  ENVIRONMENT "PROTEUS_TOOL_MANIFEST=${CMAKE_SOURCE_DIR}/recipes/tool_manifest.json")
 add_executable(sysroot_test sysroot_test.cpp)
 target_link_libraries(sysroot_test PRIVATE proteus-core)
 add_test(NAME sysroot COMMAND sysroot_test)

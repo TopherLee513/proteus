@@ -19,7 +19,7 @@
 extern char **environ;
 namespace proteus::host {
 fs::path proteus_data_dir(){
- auto usable=[](const fs::path& path){return fs::is_regular_file(path/"recipes/sdk_manifest.json")&&fs::is_directory(path/"engine")&&fs::is_directory(path/"proteus-toolchain");};
+ auto usable=[](const fs::path& path){return fs::is_regular_file(path/"recipes/sdk_manifest.json")&&fs::is_regular_file(path/"recipes/tool_manifest.json")&&fs::is_directory(path/"engine")&&fs::is_directory(path/"proteus-toolchain");};
  if(const char* override_path=std::getenv("PROTEUS_DATA_DIR");override_path&&*override_path){auto path=fs::absolute(expand_path(override_path));if(!usable(path))throw std::runtime_error("PROTEUS_DATA_DIR does not contain Proteus resources: "+path.string());return path;}
  std::error_code error;const auto executable=fs::read_symlink("/proc/self/exe",error);
  if(!error){auto installed=executable.parent_path().parent_path()/"share/proteus";if(usable(installed))return fs::canonical(installed);}

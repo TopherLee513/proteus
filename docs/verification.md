@@ -1001,6 +1001,16 @@ the Engine. `recipes/tool_manifest.json` now records the host asset as
 catalog-only. It was not downloaded or run. Real `.gsh` generation, WUT
 loading, pixels, and hardware execution remain unverified.
 
+The host-tool catalog is now validated by `tool_catalog_test`, and the CLI
+command `proteus tool-list [PLATFORM]` prints its read-only entries. A first
+CLI smoke test found that an older installed data directory was selected even
+though it lacked the new tool manifest; the resource-directory check now
+requires both SDK and host-tool manifests before preferring an installed copy.
+The native CLI rebuilt, `tool-list wiiu` showed the pinned CafeGLSL release,
+and `tool_catalog` plus `portlib_repos` passed. The complete host CLI CTest run
+then passed 19/19 top-level tests, including the nested Engine test suite. No
+tool was downloaded or executed.
+
 ## Wii U GX2 indexed triangle adapter (2026-12-14)
 
 Added optional `Proteus::proteus-gfx-gx2`, a narrow WUT adapter that prepares

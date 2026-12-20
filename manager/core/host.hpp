@@ -11,6 +11,15 @@ using Log=std::function<void(const std::string&)>;
 struct Profile { std::string platform="linux", sdk, toolchain, url, revision, kind="git", sha256, environment; std::string c_compiler, cxx_compiler, discovery_status; bool detected=false, toolchain_valid=false; };
 struct SDKRecipe { std::string platform, name, url, group, install_method, update_method, community_url; };
 const std::vector<SDKRecipe>& sdk_catalog();
+/** Read-only host-tool or auxiliary toolchain entry from recipes/tool_manifest.json. */
+struct ToolRecipe {
+ std::string id, name, role, platform, version, host, url, sha256, install_method, status, notes;
+ bool pre_release=false, not_a_target_sdk=false;
+};
+/** Resolve the tool manifest under the active Proteus resource directory. */
+fs::path tool_manifest_path();
+/** Parse and validate tool provenance without downloading or executing recipes. */
+std::vector<ToolRecipe> load_tool_catalog(const fs::path& manifest);
 struct RepoLocation { std::string role, kind, provider, url, revision, path, package, sha256, compatibility; std::vector<std::string> patches; };
 struct PortlibPort { std::string platform; RepoLocation source; };
 struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstream; std::vector<PortlibPort> ports; };
