@@ -47,6 +47,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Record package discovery, configure, compile, linked consumer, runtime parse, and rendered-output status per SDK; keep parsers optional when projects do not use them.
 - [ ] Reject project/export requirements unsupported by the selected target with named missing format, codec, renderer, or shader features; never silently strip content.
 - [ ] Build zlib on Linux and Wii U; link separate consumer; repeat on PS3 when SDK available.
+- [x] Add an independent `ZLIB::ZLIB` CMake consumer, run its compression round trip with Linux zlib 1.3, and compile/link it against devkitPro Wii U zlib 1.3.1 and PS3DEV zlib 1.2.13. Console ELFs were inspected, not executed; the Portlibs Manager has not rebuilt or staged these SDK packages.
 - [ ] Add SDL2 (2.x), raylib and Dear ImGui recipes; inspect existing community ports before patching.
 - [ ] Add a PSPDEV package adapter or explicit SDK-native package adoption path for `psp-makepkg`; validate upstream SDL2 2.32.10-3 and image/mixer/net/ttf packages with independent consumers before marking PSP capabilities available.
 - [x] Extend the portlib catalog/parser/UI with SHA256 and safe repository-relative patch-series metadata; record the experimental SDL2 2.32.10 OGC recipe for Wii/GameCube. The linked C consumers and parser traversal-rejection check pass; recipe execution/staging remains open.

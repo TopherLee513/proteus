@@ -3839,6 +3839,14 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Vita SDL2 declares `arm-vita-eabi` plus its SDL2 header, archive, and CMake config. `port-check vita --name sdl2` found all three under `/opt/vitasdk/arm-vita-eabi`; the separate static ARM EABI5 SDL2 consumer link remains the compile/link evidence.
 - `portlib_sdk_package_probe` creates a synthetic Vita package layout, confirms a present package, removes the archive, and confirms the missing file is reported. A fresh Debug Manager build completed; `portlib_repos`, `portlib_plan_cli`, `portlib_lock_cli`, and `portlib_sdk_package_probe` passed (4/4). PSP package-file probing is not configured because PSPDEV is absent and its installed prefix layout has not been verified locally.
 
+# Independent zlib package consumers (2026-12-20)
+
+- Added `tests/portlib-probes/zlib-cmake-consumer`, a standalone CMake project using `find_package(ZLIB)` and `ZLIB::ZLIB`; its program compresses and restores a fixed payload.
+- Native Linux selected system zlib 1.3, built the consumer, and passed `zlib_roundtrip` (1/1).
+- Wii U configured through `cmake/toolchains/Proteus.cmake` with devkitPPC GCC 16.2.0, selected `/opt/devkitpro/portlibs/ppc/lib/libz.a` version 1.3.1, and compiled/linked a static big-endian PowerPC ELF32.
+- PS3 configured with PS3DEV PPU GCC 7.2.0, selected `/home/topher/bin/ps3dev/portlibs/ppu/lib/libz.a` version 1.2.13, and compiled/linked a static big-endian PowerPC64 PPU ELF.
+- Console executables were inspected with `file` and the SDK `readelf`; neither was executed. These are linked-consumer checks of existing SDK packages, not Proteus source rebuilds or staged installs.
+
 # Standalone installed toolchain consumer (2026-12-20)
 
 - Installed `proteus-toolchain/InstallToolchain.cmake` into `/tmp/proteus-direct-toolchain-probe/Proteus Toolchain`, a prefix containing spaces. A separate C++ CMake consumer at a spaced project path configured with the installed `<prefix>/Proteus.cmake`, `PROTEUS_PLATFORM=linux`, and a workspace under `/tmp`.
