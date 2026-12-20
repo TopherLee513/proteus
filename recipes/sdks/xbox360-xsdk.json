@@ -3,5 +3,8 @@
   "name": "xsdk",
   "url": "https://github.com/xenosworks/xsdk.git",
   "package_group": "",
-  "method": "manual-release-or-source"
+  "method": "manual-toolchain-and-source",
+  "summary": "Active, separate Xbox 360 homebrew SDK. Builds XEX titles and provides a direct Xenos GPU layer; requires an RGH/JTAG console for retail-kernel hardware testing.",
+  "source_is_sdk": false,
+  "notes": "Upstream documents a separate compiler build at ~/xsdk-gcc and make in the SDK checkout. The toolchain build downloads components, so inspect and pin all inputs before automating. Proteus has not installed or built xsdk."
 }

@@ -175,8 +175,18 @@ and build into a new prefix when updating. The newer
 MIT-licensed fork of XSDK with its own C/C++ runtime, GPU layer, test title and
 `cmake/xsdk.cmake`; it appears compatible with the same compiler-prefix model.
 Treat it as an alternate XSDK source revision/fork until its diverging toolchain
-and package requirements are separately checked. Microsoft XDK binaries and
-leaked SDK sources are not part of Proteus acquisition or support.
+and package requirements are separately checked. The current `xenosworks/xsdk`
+project is a materially different Xbox 360 option: upstream documents a
+GCC/binutils/newlib `powerpc-xsdk-elf` toolchain, CMake/XEX packaging, and a
+direct Xenos GPU API, along with console-tested system and graphics milestones.
+It is MIT licensed with BSD notices for some incorporated code. Upstream's
+hardware results require an RGH/JTAG console and do not establish Proteus
+compatibility. Proteus has no local `xsdk` checkout or compiler, and this
+profile has not passed a configure/link/package probe against that upstream
+tree. Keep the compiler prefix and SDK source checkout separate. The SDK
+Manager currently catalogs but does not bootstrap the compiler, pin its
+downloaded source components, or validate XEX output. Microsoft XDK binaries
+and leaked SDK sources are not part of Proteus acquisition or support.
 
 For LibXenon, the documented build sequence is `build-xenon-toolchain toolchain`,
 then `libxenon`, and optionally `libs`. Pass the same user-owned `PREFIX` each
@@ -251,6 +261,10 @@ until the compiler and sample link are validated. The inspected workstation has
 no `PSPDEV`, `psp-gcc`, or `psp-config`, so PSP compilation has not been tested.
 The SDK catalog has release/source guidance, but Proteus does not yet automate
 PSPDEV asset selection, release digest verification, or a side-by-side upgrade.
+Upstream's `v20261202` notes report a fix for textured
+`SDL_RenderGeometry()` in the PSP renderer; the inspected `v20261203` release
+is a small PSPSDK fix release. This is upstream package evidence only: Proteus
+has not built or run PSP SDL2.
 
 ## Other SDKs
 
@@ -301,7 +315,9 @@ PSPDEV asset selection, release digest verification, or a side-by-side upgrade.
 - [nxdk prerequisites](https://github.com/XboxDev/nxdk/wiki/Install-the-Prerequisites)
 - [LibXenon install guide](https://github.com/Free60Project/libxenon) and
   [XSDK](https://github.com/xenosworks/xsdk) and its
-  [OpenPak fork](https://github.com/openpak/x360-sdk)
+  [OpenPak fork](https://github.com/openpak/x360-sdk). `xenosworks/xsdk` is
+  an active retail-kernel/Xenos implementation; its upstream build and hardware
+  results are not Proteus test evidence.
 - [VitaSDK package manager/bootstrap](https://github.com/vitasdk/vdpm)
 - [PSPDEV installation](https://pspdev.github.io/installation.html) and
   [release archives](https://github.com/pspdev/pspdev/releases)
