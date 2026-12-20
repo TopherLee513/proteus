@@ -3406,3 +3406,21 @@ unverified.
 - This confirms configure, compile, and link only. No probe was executed on a
   PS3, so RSX pixels, synchronization behavior, input, and package output are
   not validated by this rebuild.
+
+
+## SDL2 geometry pixel conformance additions (2026-12-20)
+
+- Expanded `engine/tests/gfx_sdl2_test.cpp` with software-renderer pixel
+  assertions for texture and vertex RGB modulation, texture plus vertex alpha
+  blending over a known destination, and `SDL_RenderSetClipRect` behavior for
+  indexed geometry. Existing checks cover basic textured geometry, invalid
+  indices/counts, near-plane clipping, fully clipped geometry, and painter
+  ordering.
+- Configured a fresh native Linux Engine build with GCC 13.3.0 and pinned host
+  dependencies in `build/engine/linux-sdl2-geometry-conformance2`, built
+  `proteus_gfx_sdl2_test`, and ran
+  `ctest --test-dir build/engine/linux-sdl2-geometry-conformance2 -R
+  '^gfx_sdl2_geometry$' --output-on-failure`. The test passed (1/1) under SDL's
+  dummy video driver.
+- This validates SDL's Linux software renderer only. It does not establish
+  pixel equivalence for NXDK, PS3, Wii, Wii U, or native GX/GX2/RSX backends.
