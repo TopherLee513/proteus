@@ -17,7 +17,7 @@ Transform2D local_transform(const Node2D& node) {
 Transform2D Node2D::global_parent_transform() const {
     std::vector<const Node2D*> ancestry;
     for (const Node* current = parent(); current; current = current->parent())
-        if (const auto* spatial = dynamic_cast<const Node2D*>(current))
+        if (const auto* spatial = node_cast<Node2D>(current))
             ancestry.push_back(spatial);
     Transform2D result;
     for (auto it = ancestry.rbegin(); it != ancestry.rend(); ++it)
@@ -32,7 +32,7 @@ Transform2D Node2D::global_transform() const {
 Transform3D Node3D::global_parent_transform() const {
     std::vector<const Node3D*> ancestry;
     for (const Node* current = parent(); current; current = current->parent())
-        if (const auto* spatial = dynamic_cast<const Node3D*>(current))
+        if (const auto* spatial = node_cast<Node3D>(current))
             ancestry.push_back(spatial);
 
     Transform3D result;
@@ -124,7 +124,7 @@ namespace {
 bool hit_button(Node& node, Vector2 point, Vector2 parent_position, Vector2 parent_size,
                 SceneDisplayTarget display, bool in_gamepad = false, bool is_root = false) {
     if (!node.visible) return false;
-    if (dynamic_cast<WiiUGamePadViewport*>(&node)) {
+    if (node_cast<WiiUGamePadViewport>(&node)) {
         if (display == SceneDisplayTarget::Primary || in_gamepad) return false;
         for (const auto& child : node.children())
             if (hit_button(*child, point, {}, parent_size, display, true, true)) return true;
@@ -137,13 +137,13 @@ bool hit_button(Node& node, Vector2 point, Vector2 parent_position, Vector2 pare
     }
     Vector2 offset = parent_position;
     Vector2 child_size = parent_size;
-    if (auto* control = dynamic_cast<NodeUI*>(&node)) {
+    if (auto* control = node_cast<NodeUI>(&node)) {
         const auto rectangle = resolve_control_rect(*control, parent_position, parent_size);
         offset = rectangle.position;
         child_size = rectangle.size;
         if (is_root && rectangle.size.x <= 0 && rectangle.size.y <= 0) child_size = parent_size;
         if (control->enabled) {
-            if (auto* button = dynamic_cast<Button*>(control)) {
+            if (auto* button = node_cast<Button>(control)) {
                 const bool inside = point.x >= offset.x && point.y >= offset.y &&
                     point.x < offset.x + rectangle.size.x && point.y < offset.y + rectangle.size.y;
                 if (inside) {
@@ -152,7 +152,7 @@ bool hit_button(Node& node, Vector2 point, Vector2 parent_position, Vector2 pare
                 }
             }
         }
-    } else if (auto* node2d = dynamic_cast<Node2D*>(&node)) {
+    } else if (auto* node2d = node_cast<Node2D>(&node)) {
         offset = offset + node2d->position;
     }
     for (auto iterator = node.children().rbegin(); iterator != node.children().rend(); ++iterator)
@@ -163,7 +163,7 @@ bool hit_button(Node& node, Vector2 point, Vector2 parent_position, Vector2 pare
 void collect_buttons(Node& node, SceneDisplayTarget display, std::vector<Button*>& buttons,
                     bool in_gamepad = false) {
     if (!node.visible) return;
-    if (dynamic_cast<WiiUGamePadViewport*>(&node)) {
+    if (node_cast<WiiUGamePadViewport>(&node)) {
         if (display == SceneDisplayTarget::Primary || in_gamepad) return;
         for (const auto& child : node.children()) collect_buttons(*child, display, buttons, true);
         return;
@@ -172,7 +172,7 @@ void collect_buttons(Node& node, SceneDisplayTarget display, std::vector<Button*
         for (const auto& child : node.children()) collect_buttons(*child, display, buttons, false);
         return;
     }
-    if (auto* button = dynamic_cast<Button*>(&node); button && button->enabled)
+    if (auto* button = node_cast<Button>(&node); button && button->enabled)
         buttons.push_back(button);
     for (const auto& child : node.children()) collect_buttons(*child, display, buttons, in_gamepad);
 }
@@ -183,8 +183,8 @@ SceneTree::SceneTree(std::unique_ptr<Node> root) : root_(std::move(root)) {
     if (!root_) return;
     auto find_first_button = [&](auto&& self, Node& node) -> Button* {
         if (!node.visible) return nullptr;
-        if (dynamic_cast<WiiUGamePadViewport*>(&node)) return nullptr;
-        if (auto* button = dynamic_cast<Button*>(&node); button && button->enabled) return button;
+        if (node_cast<WiiUGamePadViewport>(&node)) return nullptr;
+        if (auto* button = node_cast<Button>(&node); button && button->enabled) return button;
         for (const auto& child : node.children())
             if (auto* button = self(self, *child)) return button;
         return nullptr;
@@ -197,7 +197,7 @@ SceneTree::SceneTree(std::unique_ptr<Node> root) : root_(std::move(root)) {
 
 bool SceneTree::pointer_down(Vector2 position) {
     Vector2 size{};
-    if (const auto* ui = root_ ? dynamic_cast<const NodeUI*>(root_.get()) : nullptr) size = ui->size;
+    if (const auto* ui = root_ ? node_cast<NodeUI>(root_.get()) : nullptr) size = ui->size;
     return pointer_down(position, size);
 }
 

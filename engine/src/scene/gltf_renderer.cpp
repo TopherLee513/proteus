@@ -53,7 +53,7 @@ uint8_t color_byte(float value) {
 const Camera3D* find_camera(const Node& node, bool ancestors_visible = true) {
     const bool visible = ancestors_visible && node.visible;
     if (!visible) return nullptr;
-    if (const auto* camera = dynamic_cast<const Camera3D*>(&node)) return camera;
+    if (const auto* camera = node_cast<Camera3D>(&node)) return camera;
     for (const auto& child : node.children())
         if (const auto* camera = find_camera(*child, visible)) return camera;
     return nullptr;
@@ -333,7 +333,7 @@ bool SceneGltfRenderer::draw(const Node& root, const float view_projection[16],
         const auto collect = [&](const auto& self, const Node& node, bool parent_visible) -> void {
             const bool visible = parent_visible && node.visible;
             if (!visible) return;
-            if (const auto* instance = dynamic_cast<const MeshInstance3D*>(&node);
+            if (const auto* instance = node_cast<MeshInstance3D>(&node);
                 instance && !instance->mesh_path.empty()) {
                 const auto world = matrix_from_transform(instance->global_transform());
                 const float x = view_projection[0] * world[12] + view_projection[4] * world[13] +
@@ -390,7 +390,7 @@ bool SceneGltfRenderer::draw_node(const Node& node, const float view_projection[
                                   std::string& error) {
     const bool visible = ancestors_visible && node.visible;
     if (visible) {
-        if (const auto* instance = dynamic_cast<const MeshInstance3D*>(&node);
+        if (const auto* instance = node_cast<MeshInstance3D>(&node);
             instance && !instance->mesh_path.empty()) {
             if (!draw_instance(*instance, view_projection, lights, error)) return false;
         }
@@ -490,7 +490,7 @@ void SceneGltfRenderer::collect_lights(const Node& node, bool ancestors_visible,
                                        std::vector<Light>& lights) const {
     const bool visible = ancestors_visible && node.visible;
     if (!visible) return;
-    if (const auto* light = dynamic_cast<const DirectionalLight3D*>(&node)) {
+    if (const auto* light = node_cast<DirectionalLight3D>(&node)) {
         const auto transform = matrix_from_transform(light->global_transform());
         const Vector3 direction = normalized_or({transform[8], transform[9], transform[10]});
         if (std::isfinite(light->energy) && light->energy > 0 &&

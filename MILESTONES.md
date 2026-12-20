@@ -470,3 +470,4 @@ Host GUI uses SDL2 for windowing/input and official Dear ImGui backends. SDLRend
 Reference: [SDL2 geometry API compatibility](docs/compatibility/graphics.md) and [patch series policy](recipes/patches/README.md).
 
 See [verification notes](docs/verification.md) for the commands and scope of these checks. The runtime and Workbench alpha gates remain open.
+- [x] Remove C++ RTTI dependencies from built-in scene node dispatch and `Variant` value access; native type/scene JSON tests pass, PS3 scene JSON consumer links, and NXDK links the Variant test plus scene JSON consumer as PE32. No Xbox execution is claimed. The full NXDK default build still has a separate SDL2 condition-variable link failure; see `docs/verification.md`.

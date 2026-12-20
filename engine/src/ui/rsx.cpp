@@ -29,8 +29,8 @@ const char* rsx_error(ProteusGfxRsxResult result) {
 }
 
 void add_node_offset(const Node& node, Vector2& offset) {
-    if (const auto* ui = dynamic_cast<const NodeUI*>(&node)) offset = offset + ui->position;
-    else if (const auto* node2d = dynamic_cast<const Node2D*>(&node)) offset = offset + node2d->position;
+    if (const auto* ui = node_cast<NodeUI>(&node)) offset = offset + ui->position;
+    else if (const auto* node2d = node_cast<Node2D>(&node)) offset = offset + node2d->position;
 }
 
 } // namespace
@@ -223,12 +223,12 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                      Vector2 parent_size, bool is_root) -> void {
         if (!ok || !node.visible) return;
         Vector2 position = parent_position, child_size = parent_size;
-        if (const auto* ui = dynamic_cast<const NodeUI*>(&node)) {
+        if (const auto* ui = node_cast<NodeUI>(&node)) {
             const Rect2 rectangle = resolve_control_rect(*ui, parent_position, parent_size);
             position = rectangle.position; child_size = rectangle.size;
-            const auto* label_node = dynamic_cast<const Label*>(&node);
+            const auto* label_node = node_cast<Label>(&node);
             if (ui->enabled && ((child_size.x > 0 && child_size.y > 0) || label_node)) {
-                if (const auto* image_node = dynamic_cast<const TextureRect*>(&node)) {
+                if (const auto* image_node = node_cast<TextureRect>(&node)) {
                     if (!image_node->texture_path.empty()) {
                         auto* texture = load_texture(&node, image_node->texture_path, error);
                         if (!texture) { ok = false; return; }
@@ -250,7 +250,7 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                         seen_meshes.insert(Key{&node,0});
                         if (!draw_quad(&node,0,image_rect,Color{1,1,1,1},texture,clip_ptr,error)) ok = false;
                     }
-                } else if (const auto* button = dynamic_cast<const Button*>(&node)) {
+                } else if (const auto* button = node_cast<Button>(&node)) {
                     const Color fill = (button->hovered || button->focused) ? button->hover_color : button->normal_color;
                     seen_meshes.insert(Key{&node,0});
                     if (!draw_quad(&node,0,Rect2{position,child_size},fill,nullptr,nullptr,error)) { ok = false; return; }

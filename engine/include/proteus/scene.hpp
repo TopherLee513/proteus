@@ -21,6 +21,13 @@ public:
     virtual void process(real_t delta_seconds) { (void)delta_seconds; }
 };
 
+/** Runtime node ancestry tags used by console compilers without RTTI. */
+enum class NodeType : uint8_t {
+    Node, Node2D, Node3D, MeshInstance3D, Camera3D, DirectionalLight3D,
+    NodeUI, Control, WiiUGamePadViewport, TextureRect, Button, Label,
+    AudioStreamPlayer, VideoStreamPlayer
+};
+
 /** Godot-inspired parent/child scene node with opt-in component composition. */
 class Node {
 public:
@@ -41,6 +48,7 @@ public:
     /** Read-only view of owned components for engine subsystems that traverse scenes. */
     const std::vector<std::unique_ptr<Component>>& components() const { return components_; }
     virtual const char* class_name() const { return "Node"; }
+    virtual bool is_a(NodeType type) const { return type == NodeType::Node; }
     /** Process enabled components and visible children. Items added while this
      * node is processing start on the next update. `remove_child` returns an
      * empty pointer while the parent is processing.
@@ -89,6 +97,7 @@ class Node2D : public Node {
 public:
     using Node::Node;
     const char* class_name() const override { return "Node2D"; }
+    bool is_a(NodeType type) const override { return type == NodeType::Node2D || Node::is_a(type); }
     Vector2 position{};
     Vector2 scale{1, 1};
     real_t rotation = 0;
@@ -102,6 +111,7 @@ class Node3D : public Node {
 public:
     using Node::Node;
     const char* class_name() const override { return "Node3D"; }
+    bool is_a(NodeType type) const override { return type == NodeType::Node3D || Node::is_a(type); }
     Transform3D transform;
     /** Compose transforms from Node3D ancestors, excluding this node. */
     Transform3D global_parent_transform() const;
@@ -114,6 +124,7 @@ class MeshInstance3D : public Node3D {
 public:
     using Node3D::Node3D;
     const char* class_name() const override { return "MeshInstance3D"; }
+    bool is_a(NodeType type) const override { return type == NodeType::MeshInstance3D || Node3D::is_a(type); }
     std::string mesh_path;
 };
 
@@ -123,6 +134,7 @@ class Camera3D : public Node3D {
 public:
     using Node3D::Node3D;
     const char* class_name() const override { return "Camera3D"; }
+    bool is_a(NodeType type) const override { return type == NodeType::Camera3D || Node3D::is_a(type); }
     Camera3DProjection projection = Camera3DProjection::Perspective;
     real_t field_of_view_degrees = 75;
     real_t orthographic_size = 10;
@@ -135,6 +147,7 @@ class DirectionalLight3D : public Node3D {
 public:
     using Node3D::Node3D;
     const char* class_name() const override { return "DirectionalLight3D"; }
+    bool is_a(NodeType type) const override { return type == NodeType::DirectionalLight3D || Node3D::is_a(type); }
     Color color{};
     real_t energy = 1;
 };
@@ -144,6 +157,7 @@ class NodeUI : public Node {
 public:
     using Node::Node;
     const char* class_name() const override { return "NodeUI"; }
+    bool is_a(NodeType type) const override { return type == NodeType::NodeUI || Node::is_a(type); }
     Vector2 position{};
     Vector2 size{};
     // Normalized Godot-style anchors and pixel offsets, ordered left, top, right, bottom.
@@ -157,6 +171,7 @@ class Control : public NodeUI {
 public:
     using NodeUI::NodeUI;
     const char* class_name() const override { return "Control"; }
+    bool is_a(NodeType type) const override { return type == NodeType::Control || NodeUI::is_a(type); }
 };
 
 /** Wii U-only secondary display root. Its Control children are laid out in
@@ -167,6 +182,7 @@ class WiiUGamePadViewport : public Control {
 public:
     using Control::Control;
     const char* class_name() const override { return "WiiUGamePadViewport"; }
+    bool is_a(NodeType type) const override { return type == NodeType::WiiUGamePadViewport || Control::is_a(type); }
 };
 
 enum class SceneDisplayTarget : uint8_t { Primary, WiiUGamePad };
@@ -176,6 +192,7 @@ class TextureRect : public NodeUI {
 public:
     using NodeUI::NodeUI;
     const char* class_name() const override { return "TextureRect"; }
+    bool is_a(NodeType type) const override { return type == NodeType::TextureRect || NodeUI::is_a(type); }
     std::string texture_path;
     TextureFilter filter = TextureFilter::Linear;
     enum class AspectMode : uint8_t { Ignore, Keep, KeepCentered, Cover };
@@ -187,6 +204,7 @@ class Button : public NodeUI {
 public:
     using NodeUI::NodeUI;
     const char* class_name() const override { return "Button"; }
+    bool is_a(NodeType type) const override { return type == NodeType::Button || NodeUI::is_a(type); }
     std::string text;
     Color normal_color{0.24f, 0.08f, 0.10f, 1};
     Color hover_color{0.48f, 0.12f, 0.14f, 1};
@@ -200,6 +218,7 @@ class Label : public NodeUI {
 public:
     using NodeUI::NodeUI;
     const char* class_name() const override { return "Label"; }
+    bool is_a(NodeType type) const override { return type == NodeType::Label || NodeUI::is_a(type); }
     std::string text;
 };
 
@@ -207,6 +226,7 @@ class AudioStreamPlayer : public Node {
 public:
     using Node::Node;
     const char* class_name() const override { return "AudioStreamPlayer"; }
+    bool is_a(NodeType type) const override { return type == NodeType::AudioStreamPlayer || Node::is_a(type); }
     AudioStream stream;
     AudioOutputRoute output_route{};
     bool autoplay = false;
@@ -222,10 +242,36 @@ class VideoStreamPlayer : public Node {
 public:
     using Node::Node;
     const char* class_name() const override { return "VideoStreamPlayer"; }
+    bool is_a(NodeType type) const override { return type == NodeType::VideoStreamPlayer || Node::is_a(type); }
     VideoStream stream;
     bool autoplay = false;
     bool play_to_completion(void* sdl_renderer, std::string& error) const;
 };
+
+template<class T> T* node_cast(Node* node);
+template<class T> const T* node_cast(const Node* node);
+#define PROTEUS_NODE_CAST(Type, Tag) \
+    template<> inline Type* node_cast<Type>(Node* node) { \
+        return node && node->is_a(NodeType::Tag) ? static_cast<Type*>(node) : nullptr; \
+    } \
+    template<> inline const Type* node_cast<Type>(const Node* node) { \
+        return node && node->is_a(NodeType::Tag) ? static_cast<const Type*>(node) : nullptr; \
+    }
+PROTEUS_NODE_CAST(Node, Node)
+PROTEUS_NODE_CAST(Node2D, Node2D)
+PROTEUS_NODE_CAST(Node3D, Node3D)
+PROTEUS_NODE_CAST(MeshInstance3D, MeshInstance3D)
+PROTEUS_NODE_CAST(Camera3D, Camera3D)
+PROTEUS_NODE_CAST(DirectionalLight3D, DirectionalLight3D)
+PROTEUS_NODE_CAST(NodeUI, NodeUI)
+PROTEUS_NODE_CAST(Control, Control)
+PROTEUS_NODE_CAST(WiiUGamePadViewport, WiiUGamePadViewport)
+PROTEUS_NODE_CAST(TextureRect, TextureRect)
+PROTEUS_NODE_CAST(Button, Button)
+PROTEUS_NODE_CAST(Label, Label)
+PROTEUS_NODE_CAST(AudioStreamPlayer, AudioStreamPlayer)
+PROTEUS_NODE_CAST(VideoStreamPlayer, VideoStreamPlayer)
+#undef PROTEUS_NODE_CAST
 
 /** Resolve a UI control's rectangle against its parent's logical rectangle. */
 Rect2 resolve_control_rect(const NodeUI& control, Vector2 parent_position, Vector2 parent_size);

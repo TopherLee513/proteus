@@ -17,8 +17,8 @@ uint8_t channel(real_t value) {
 }
 
 void add_node_offset(const Node& node, Vector2& offset) {
-    if (const auto* ui = dynamic_cast<const NodeUI*>(&node)) offset = offset + ui->position;
-    else if (const auto* node2d = dynamic_cast<const Node2D*>(&node)) offset = offset + node2d->position;
+    if (const auto* ui = node_cast<NodeUI>(&node)) offset = offset + ui->position;
+    else if (const auto* node2d = node_cast<Node2D>(&node)) offset = offset + node2d->position;
 }
 
 ProteusGfxGx2RenderState display_state(uint32_t width, uint32_t height,
@@ -273,7 +273,7 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
     auto visit = [&](auto&& self, const Node& node, Vector2 parent_position,
                      Vector2 parent_size, bool in_gamepad, bool is_root) -> void {
         if (!ok || !node.visible) return;
-        if (dynamic_cast<const WiiUGamePadViewport*>(&node)) {
+        if (node_cast<WiiUGamePadViewport>(&node)) {
             if (display == SceneDisplayTarget::Primary || in_gamepad) return;
             const Vector2 viewport{static_cast<real_t>(width), static_cast<real_t>(height)};
             for (const auto& child : node.children()) self(self, *child, {}, viewport, true, false);
@@ -287,14 +287,14 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
 
         Vector2 position = parent_position;
         Vector2 child_size = parent_size;
-        if (const auto* ui = dynamic_cast<const NodeUI*>(&node)) {
+        if (const auto* ui = node_cast<NodeUI>(&node)) {
             const auto rectangle = resolve_control_rect(*ui, parent_position, parent_size);
             position = rectangle.position;
             child_size = rectangle.size;
             if (is_root && rectangle.size.x <= 0 && rectangle.size.y <= 0) child_size = parent_size;
-            const auto* label_for_size = dynamic_cast<const Label*>(&node);
+            const auto* label_for_size = node_cast<Label>(&node);
             if (ui->enabled && ((rectangle.size.x > 0 && rectangle.size.y > 0) || label_for_size)) {
-                if (const auto* texture_rect = dynamic_cast<const TextureRect*>(&node)) {
+                if (const auto* texture_rect = node_cast<TextureRect>(&node)) {
                     if (!texture_rect->texture_path.empty()) {
                         auto* texture = load_texture(&node, texture_rect->texture_path, display, error);
                         if (!texture) { ok = false; return; }
@@ -322,7 +322,7 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                         if (!draw_quad(&node, 0, image_rect, Color{1, 1, 1, 1}, texture,
                                        clip, width, height, display, error)) ok = false;
                     }
-                } else if (const auto* button = dynamic_cast<const Button*>(&node)) {
+                } else if (const auto* button = node_cast<Button>(&node)) {
                     const Color color = (button->hovered || button->focused)
                         ? button->hover_color : button->normal_color;
                     seen_meshes.insert(MeshKey{&node, 0, display});
@@ -341,7 +341,7 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                         if (!draw_quad(&node, 1, text_rect, Color{1, 1, 1, 1}, texture,
                                        nullptr, width, height, display, error)) ok = false;
                     }
-                } else if (const auto* label = dynamic_cast<const Label*>(&node)) {
+                } else if (const auto* label = node_cast<Label>(&node)) {
                     if (!label->text.empty()) {
                         auto* texture = load_text(&node, label->text, display, error);
                         if (!texture) { ok = false; return; }

@@ -224,7 +224,7 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
     }
 
     if (!property_bool(node->properties, "visible", true, name, node->visible, error)) return {};
-    if (auto* node2d = dynamic_cast<Node2D*>(node.get())) {
+    if (auto* node2d = node_cast<Node2D>(node.get())) {
         float position[2]{}; float scale[2]{1, 1};
         if (!load_vector(node->properties, "position", position, name, error) ||
             !load_vector(node->properties, "scale", scale, name, error)) return {};
@@ -247,7 +247,7 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         }
 #endif
     }
-    if (auto* node3d = dynamic_cast<Node3D*>(node.get())) {
+    if (auto* node3d = node_cast<Node3D>(node.get())) {
         float position[3]{}; float scale[3]{1, 1, 1}; float rotation[4]{0, 0, 0, 1};
         if (!load_vector(node->properties, "position", position, name, error) ||
             !load_vector(node->properties, "scale", scale, name, error) ||
@@ -284,7 +284,7 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         }
 #endif
     }
-    if (auto* camera = dynamic_cast<Camera3D*>(node.get())) {
+    if (auto* camera = node_cast<Camera3D>(node.get())) {
         if (const auto* p = property(node->properties, "projection")) {
             if (*p == "perspective") camera->projection = Camera3DProjection::Perspective;
             else if (*p == "orthographic") camera->projection = Camera3DProjection::Orthographic;
@@ -294,32 +294,32 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         for (const auto& field : fields) if (const auto* v = property(node->properties, field.key)) if (!parse_components(*v, field.value, 1, field.key, name, error)) return {};
         if ((camera->projection == Camera3DProjection::Perspective && (camera->field_of_view_degrees <= 0 || camera->field_of_view_degrees >= 180)) || (camera->projection == Camera3DProjection::Orthographic && camera->orthographic_size <= 0) || camera->near_plane <= 0 || camera->far_plane <= camera->near_plane) { set_error(error, "Camera3D node '" + name + "' has invalid projection values"); return {}; }
     }
-    if (auto* light = dynamic_cast<DirectionalLight3D*>(node.get())) {
+    if (auto* light = node_cast<DirectionalLight3D>(node.get())) {
         if (const auto* v = property(node->properties, "color")) { float color[4]{1, 1, 1, 1}; if (!parse_components(*v, color, 4, "color", name, error)) return {}; light->color = {color[0], color[1], color[2], color[3]}; }
         if (const auto* v = property(node->properties, "energy")) { float energy[1]{}; if (!parse_components(*v, energy, 1, "energy", name, error)) return {}; light->energy = energy[0]; }
         if (light->energy < 0) { set_error(error, "DirectionalLight3D node '" + name + "' has negative energy"); return {}; }
     }
-    if (auto* mesh = dynamic_cast<MeshInstance3D*>(node.get())) if (const auto* p = property(node->properties, "mesh")) if (!resolve_resource(resource_root, *p, name, "mesh", mesh->mesh_path, error)) return {};
-    if (auto* ui = dynamic_cast<NodeUI*>(node.get())) {
+    if (auto* mesh = node_cast<MeshInstance3D>(node.get())) if (const auto* p = property(node->properties, "mesh")) if (!resolve_resource(resource_root, *p, name, "mesh", mesh->mesh_path, error)) return {};
+    if (auto* ui = node_cast<NodeUI>(node.get())) {
         float position[2]{}, size[2]{}, anchors[4]{}, offsets[4]{}, minimum[2]{};
         if (!load_vector(node->properties, "position", position, name, error) || !load_vector(node->properties, "size", size, name, error) || !load_vector(node->properties, "anchors", anchors, name, error) || !load_vector(node->properties, "offsets", offsets, name, error) || !load_vector(node->properties, "custom_minimum_size", minimum, name, error)) return {};
         ui->position = {position[0], position[1]}; ui->size = {size[0], size[1]}; ui->anchors = {anchors[0], anchors[1], anchors[2], anchors[3]}; ui->offsets = {offsets[0], offsets[1], offsets[2], offsets[3]}; ui->custom_minimum_size = {minimum[0], minimum[1]};
         if (!property_bool(node->properties, "enabled", true, name, ui->enabled, error)) return {};
     }
-    if (auto* texture = dynamic_cast<TextureRect*>(node.get())) {
+    if (auto* texture = node_cast<TextureRect>(node.get())) {
         if (const auto* p = property(node->properties, "texture")) if (!resolve_resource(resource_root, *p, name, "texture", texture->texture_path, error)) return {};
         if (const auto* p = property(node->properties, "aspect_mode")) { if (*p == "ignore") texture->aspect_mode = TextureRect::AspectMode::Ignore; else if (*p == "keep") texture->aspect_mode = TextureRect::AspectMode::Keep; else if (*p == "centered") texture->aspect_mode = TextureRect::AspectMode::KeepCentered; else if (*p == "covered") texture->aspect_mode = TextureRect::AspectMode::Cover; else { set_error(error, "Node '" + name + "' has an unknown aspect_mode: " + *p); return {}; } }
         if (const auto* p = property(node->properties, "filter")) { if (*p == "nearest") texture->filter = TextureFilter::Nearest; else if (*p == "linear") texture->filter = TextureFilter::Linear; else { set_error(error, "Node '" + name + "' has an unknown texture filter: " + *p); return {}; } }
     }
-    if (auto* button = dynamic_cast<Button*>(node.get())) if (const auto* p = property(node->properties, "text")) button->text = *p;
-    if (auto* label = dynamic_cast<Label*>(node.get())) if (const auto* p = property(node->properties, "text")) label->text = *p;
-    if (auto* audio = dynamic_cast<AudioStreamPlayer*>(node.get())) {
+    if (auto* button = node_cast<Button>(node.get())) if (const auto* p = property(node->properties, "text")) button->text = *p;
+    if (auto* label = node_cast<Label>(node.get())) if (const auto* p = property(node->properties, "text")) label->text = *p;
+    if (auto* audio = node_cast<AudioStreamPlayer>(node.get())) {
         if (const auto* p = property(node->properties, "stream")) if (!resolve_resource(resource_root, *p, name, "stream", audio->stream.path, error)) return {};
         if (!property_bool(node->properties, "autoplay", false, name, audio->autoplay, error) || !property_bool(node->properties, "looping", false, name, audio->looping, error)) return {};
         if (const auto* p = property(node->properties, "output_route")) { if (*p == "main") audio->output_route.kind = AudioOutputRouteKind::Main; else if (*p == "controller") audio->output_route.kind = AudioOutputRouteKind::ControllerSpeaker; else if (*p == "wiimote") audio->output_route.kind = AudioOutputRouteKind::WiiRemoteSpeaker; else if (*p == "wiiu_gamepad") audio->output_route.kind = AudioOutputRouteKind::WiiUGamePad; else { set_error(error, "Node '" + name + "' has an unknown output_route: " + *p); return {}; } }
         if (const auto* device = property(node->properties, "output_device_id")) { uint32_t parsed = 0; bool valid = !device->empty(); for (const char digit : *device) { if (digit < '0' || digit > '9') { valid = false; break; } const uint32_t number = static_cast<uint32_t>(digit - '0'); if (parsed > (std::numeric_limits<uint32_t>::max() - number) / 10u) { valid = false; break; } parsed = parsed * 10u + number; } if (!valid) { set_error(error, "Node '" + name + "' has an invalid output_device_id"); return {}; } audio->output_route.device_id = parsed; }
     }
-    if (auto* video = dynamic_cast<VideoStreamPlayer*>(node.get())) {
+    if (auto* video = node_cast<VideoStreamPlayer>(node.get())) {
         if (const auto* p = property(node->properties, "stream")) if (!resolve_resource(resource_root, *p, name, "stream", video->stream.path, error)) return {};
         if (!property_bool(node->properties, "autoplay", false, name, video->autoplay, error)) return {};
     }

@@ -27,8 +27,8 @@ Uint8 color_channel(real_t value) {
 }
 
 void offset_node(const Node& node, Vector2& offset) {
-    if (const auto* ui = dynamic_cast<const NodeUI*>(&node)) offset = offset + ui->position;
-    else if (const auto* node2d = dynamic_cast<const Node2D*>(&node)) offset = offset + node2d->position;
+    if (const auto* ui = node_cast<NodeUI>(&node)) offset = offset + ui->position;
+    else if (const auto* node2d = node_cast<Node2D>(&node)) offset = offset + node2d->position;
 }
 
 } // namespace
@@ -89,7 +89,7 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
     auto visit = [&](auto&& self, const Node& node, Vector2 parent_position, Vector2 parent_size,
                      bool in_gamepad) -> void {
         if (!ok || !node.visible) return;
-        if (dynamic_cast<const WiiUGamePadViewport*>(&node)) {
+        if (node_cast<WiiUGamePadViewport>(&node)) {
             if (display == SceneDisplayTarget::Primary || in_gamepad) return;
             for (const auto& child : node.children())
                 self(self, *child, {}, Vector2{static_cast<real_t>(output_width),
@@ -103,13 +103,13 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
         }
         Vector2 position = parent_position;
         Vector2 child_size = parent_size;
-        if (const auto* ui = dynamic_cast<const NodeUI*>(&node)) {
+        if (const auto* ui = node_cast<NodeUI>(&node)) {
             const auto rectangle = resolve_control_rect(*ui, parent_position, parent_size);
             position = rectangle.position;
             child_size = rectangle.size;
             if (&node == &root && rectangle.size.x <= 0 && rectangle.size.y <= 0) child_size = parent_size;
         } else offset_node(node, position);
-        if (const auto* texture_rect = dynamic_cast<const TextureRect*>(&node)) {
+        if (const auto* texture_rect = node_cast<TextureRect>(&node)) {
             if (!texture_rect->texture_path.empty() && child_size.x > 0 && child_size.y > 0) {
 #if PROTEUS_UI_HAS_IMAGE
                 auto found = textures_.find(texture_rect);
@@ -181,7 +181,7 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 return;
 #endif
             }
-        } else if (const auto* button = dynamic_cast<const Button*>(&node)) {
+        } else if (const auto* button = node_cast<Button>(&node)) {
             SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
                 static_cast<int>(child_size.x), static_cast<int>(child_size.y)};
             const auto color = (button->hovered || button->focused) ? button->hover_color : button->normal_color;
@@ -237,7 +237,7 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 return;
 #endif
             }
-        } else if (const auto* label = dynamic_cast<const Label*>(&node)) {
+        } else if (const auto* label = node_cast<Label>(&node)) {
             if (!label->text.empty()) {
 #if PROTEUS_UI_HAS_TTF
                 if (font_size_ <= 0) {

@@ -3511,3 +3511,21 @@ unverified.
 - After the refactor, the existing PS3 scene JSON consumer probe rebuilt and
   linked successfully again as a PPU ELF. This confirms the change preserves
   the PS3 compile/link path; it is still not a runtime parse test.
+
+## NXDK RTTI-free scene and Variant consumer links (2026-12-20)
+
+- Added explicit built-in `NodeType` ancestry tags and `node_cast` helpers;
+  scene traversal, SDL/GX2/RSX UI traversal, glTF scene rendering, and JSON
+  loading no longer use `dynamic_cast` for built-in node classes.
+- Replaced `Variant` holder RTTI checks with per-C++-type tokens, preserving the
+  existing `Variant::Type` values while distinguishing `int` from `int64_t`.
+- Native `engine_types` and `scene_json_runtime_load` tests pass. The desktop
+  SDL UI library compiles, and PS3's scene JSON consumer links as a PPU ELF.
+- A clean NXDK build linked `proteus_engine_types_test.exe`, the complete
+  Engine's SDL2 UI library, and `proteus_scene_json_link_probe.exe` (PE32).
+  The JSON probe was not executed on Xbox.
+- The full NXDK default build still stops at
+  `proteus_threading_link_probe.exe`: its SDL2 portlib lacks
+  `SDL_CreateCond`, `SDL_DestroyCond`, `SDL_CondWait`, `SDL_CondSignal`, and
+  `SDL_CondBroadcast`. This is a separate SDL2 threading-port gap; the scene
+  JSON and Variant links above completed successfully.

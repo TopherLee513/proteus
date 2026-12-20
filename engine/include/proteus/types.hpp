@@ -348,14 +348,14 @@ public:
     Variant(Dictionary value);
 
     Type type() const { return value_ ? value_->type() : Type::Nil; }
-    template<class T> bool is() const { return value_ && value_->type_info() == typeid(T); }
+    template<class T> bool is() const { return value_ && value_->type_tag() == type_tag<T>(); }
     template<class T> const T* get_if() const {
-        const auto* holder = dynamic_cast<const Holder<T>*>(value_.get());
-        return holder ? &holder->value : nullptr;
+        if (!is<T>()) return nullptr;
+        return &static_cast<const Holder<T>*>(value_.get())->value;
     }
     template<class T> T* get_if() {
-        auto* holder = dynamic_cast<Holder<T>*>(value_.get());
-        return holder ? &holder->value : nullptr;
+        if (!is<T>()) return nullptr;
+        return &static_cast<Holder<T>*>(value_.get())->value;
     }
     Array* as_array() { return get_if<Array>(); }
     const Array* as_array() const { return get_if<Array>(); }
@@ -365,16 +365,20 @@ public:
 private:
     struct ValueBase {
         virtual ~ValueBase() = default;
-        virtual const std::type_info& type_info() const = 0;
         virtual Type type() const = 0;
+        virtual const void* type_tag() const = 0;
     };
     template<class T> struct Holder final : ValueBase {
         explicit Holder(T item, Type kind) : value(std::move(item)), kind(kind) {}
-        const std::type_info& type_info() const override { return typeid(T); }
         Type type() const override { return kind; }
+        const void* type_tag() const override { return Variant::type_tag<T>(); }
         T value;
         Type kind;
     };
+    template<class T> static const void* type_tag() {
+        static const char tag = 0;
+        return &tag;
+    }
     template<class T> void set(T value, Type kind) { value_ = std::make_shared<Holder<T>>(std::move(value), kind); }
     std::shared_ptr<ValueBase> value_;
 };
