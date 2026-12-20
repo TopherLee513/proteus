@@ -3795,8 +3795,16 @@ toolchain fixtures remain discovery/install-planning evidence only.
   [sdl360 video source](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers/blob/c541aae8ec1f475d8b38c5c73bd4961d679b2ae8/sdl360/sdl360_video.cpp),
   [hardware notes](https://github.com/Stu1dd3m0n9/xbox-360-port-enablers/blob/c541aae8ec1f475d8b38c5c73bd4961d679b2ae8/docs/HW-NOTES.md), and
   [RXDK-360](https://github.com/Team-Resurgent/RXDK360).
+
 # PS3 SPU toolchain probe (2026-12-20)
 
 - Using the existing local `$PS3DEV` installation, `tests/ps3_spu_toolchain_probe.cmake` compiled and linked a small SPU ELF with `spu-gcc`, embedded it with `powerpc64-ps3-elf-embedspu`, and linked the embedded object as a PPU relocatable object.
 - Command: `cmake -DPS3DEV=/home/topher/bin/ps3dev -DTEST_ROOT=/tmp/proteus-ps3-spu-cmake -P tests/ps3_spu_toolchain_probe.cmake`.
 - This does not prove a runnable PPU title, SPU launch, DMA behavior, synchronization, performance, emulator support, or hardware behavior. No SDK files were modified. See [`platforms/ps3.md`](platforms/ps3.md).
+
+# Native no-console-SDK build gate (2026-12-20)
+
+- Configured the root Manager with CLI and tests enabled, GUI disabled, and all console/mobile SDK environment variables unset. The native Manager and test binaries built successfully.
+- Command: `env -u DEVKITPRO -u DEVKITPPC -u DEVKITARM -u DEVKITA64 -u PS3DEV -u PSL1GHT -u PSPDEV -u VITASDK -u NXDK -u NXDK_DIR -u XSDK_ROOT -u XSDK_TOOLCHAIN -u ANDROID_NDK -u ANDROID_NDK_ROOT cmake -S . -B /tmp/proteus-manager-host-check -G Ninja -DCMAKE_BUILD_TYPE=Release -DPROTEUS_BUILD_CLI=ON -DPROTEUS_BUILD_GUI=OFF -DPROTEUS_BUILD_TESTS=ON`.
+- The no-SDK Manager CTest suite passed 20/20, including standalone Engine configure/build and its 39 tests. The first Engine suite run had one sandbox-only failure: `network_tcp_framing` could not create a loopback socket. The same test passed when rerun with reviewed elevated execution, and the full no-SDK suite then passed 20/20. All 39 Engine tests passed in that final run.
+- The Engine build is independent of the Manager and was configured as a native Linux profile; no console toolchain or SDK was selected. This does not verify the GUI build, Android packaging, console runtime, emulator, or hardware behavior.
