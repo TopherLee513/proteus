@@ -16,11 +16,13 @@
 | Switch, 3DS, PS2, PS4, Dreamcast, Windows | Experimental wrappers. Target compilation and linking are unverified in the publication audit. |
 
 The reusable SDL2 consumer now runs the stable C graphics facade's
-capability query, RGBA8 upload, colored and textured indexed geometry, mesh
-lifecycle, present, and queued PCM checks. Linux dummy-driver execution passes
-10/10. The same consumer compiles and links against NXDK SDL2 2.32.10, a
-workspace PS3 SDL2 2.32.10 port, Wii U SDL2 2.32.10, and VitaSDK SDL2 2.26.3.
-These target binaries have not run; they prove compile/link coverage only.
+capability query, embedded BMP decode, RGBA8 texture create/update, colored and
+textured indexed geometry, mesh lifecycle, present, and queued PCM checks.
+Linux dummy-driver execution passes 10/10. The same consumer compiles and
+links against NXDK SDL2 2.32.10, a workspace PS3 SDL2 2.32.10 port, Wii U SDL2
+2.32.10, and VitaSDK SDL2 2.26.3. These target binaries have not run; they
+prove compile/link coverage only. PNG/JPEG decoding through SDL2_image is not
+covered by this consumer.
 
 The PS3 `Proteus::proteus-ui-rsx` scene adapter now compiles and links with the
 PS3DEV toolchain, and a separate project links it through the installed Engine

@@ -123,6 +123,40 @@ static void test_audio(TestResults *results, const TestOptions *options) {
     SDL_Quit();
 }
 
+static ProteusGfxResult load_embedded_bmp_texture(
+    ProteusGfxDevice *device, void **texture_out) {
+    static const Uint8 bmp[70] = {
+        'B', 'M', 70, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0,
+        40, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 24, 0,
+        0, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        /* Bottom row: blue, white, then two bytes of row padding. */
+        255, 0, 0, 255, 255, 255, 0, 0,
+        /* Top row: red, green, then two bytes of row padding. */
+        0, 0, 255, 0, 255, 0, 0, 0
+    };
+    SDL_RWops *rw = SDL_RWFromConstMem(bmp, (int)sizeof(bmp));
+    SDL_Surface *decoded;
+    SDL_Surface *rgba;
+    ProteusGfxResult result;
+    if (!rw) return PROTEUS_GFX_RESOURCE_ERROR;
+    decoded = SDL_LoadBMP_RW(rw, 1);
+    if (!decoded) return PROTEUS_GFX_RESOURCE_ERROR;
+    rgba = SDL_ConvertSurfaceFormat(decoded, SDL_PIXELFORMAT_RGBA32, 0);
+    SDL_FreeSurface(decoded);
+    if (!rgba) return PROTEUS_GFX_RESOURCE_ERROR;
+    if (SDL_MUSTLOCK(rgba) && SDL_LockSurface(rgba) != 0) {
+        SDL_FreeSurface(rgba);
+        return PROTEUS_GFX_RESOURCE_ERROR;
+    }
+    result = proteus_gfx_texture_create_rgba8(device,
+        (const uint8_t *)rgba->pixels, (uint32_t)rgba->w, (uint32_t)rgba->h,
+        (uint32_t)rgba->pitch, texture_out);
+    if (SDL_MUSTLOCK(rgba)) SDL_UnlockSurface(rgba);
+    SDL_FreeSurface(rgba);
+    return result;
+}
+
 static int test_window(TestResults *results, const TestOptions *options) {
     SDL_Window *window;
     SDL_Renderer *renderer;
@@ -174,6 +208,7 @@ static int test_window(TestResults *results, const TestOptions *options) {
             ProteusGfxDevice *device = NULL;
             ProteusGfxMesh *mesh = NULL;
             void *texture = NULL;
+            void *bmp_texture = NULL;
             ProteusGfxCapabilitiesV1 capabilities = {0};
             ProteusGfxResult result = proteus_gfx_create_sdl2(renderer, &device);
             if (result == PROTEUS_GFX_OK) {
@@ -189,27 +224,32 @@ static int test_window(TestResults *results, const TestOptions *options) {
                 if (result == PROTEUS_GFX_OK)
                     result = proteus_gfx_texture_create_rgba8(device, pixels, 2, 2, 8, &texture);
                 if (result == PROTEUS_GFX_OK)
+                    result = proteus_gfx_texture_update_rgba8(device, texture, pixels, 2, 2, 8);
+                if (result == PROTEUS_GFX_OK)
+                    result = load_embedded_bmp_texture(device, &bmp_texture);
+                if (result == PROTEUS_GFX_OK)
                     result = proteus_gfx_draw_triangles_2d(device, texture, vertices, 3, indices, 3);
                 if (result == PROTEUS_GFX_OK)
                     result = proteus_gfx_mesh_create_2d(device, vertices, 3, indices, 3, &mesh);
                 if (result == PROTEUS_GFX_OK)
-                    result = proteus_gfx_draw_mesh_2d(device, mesh, texture);
+                    result = proteus_gfx_draw_mesh_2d(device, mesh, bmp_texture);
                 if (result == PROTEUS_GFX_OK)
                     result = proteus_gfx_present(device);
                 if (result == PROTEUS_GFX_OK)
-                    report(results, "Proteus C graphics facade RGBA8 texture and geometry", "PASS", NULL);
+                    report(results, "Proteus C facade BMP decode, texture update and geometry", "PASS", NULL);
                 else
-                    report(results, "Proteus C graphics facade RGBA8 texture and geometry", "FAIL", SDL_GetError());
+                    report(results, "Proteus C facade BMP decode, texture update and geometry", "FAIL", SDL_GetError());
             } else {
-                report(results, "Proteus C graphics facade RGBA8 texture and geometry", "FAIL",
+                report(results, "Proteus C facade BMP decode, texture update and geometry", "FAIL",
                        result == PROTEUS_GFX_OK ? "colored or textured 2D capability missing" : SDL_GetError());
             }
             proteus_gfx_mesh_destroy(device, mesh);
             proteus_gfx_texture_destroy(device, texture);
+            proteus_gfx_texture_destroy(device, bmp_texture);
             proteus_gfx_destroy(device);
         }
 #else
-        report(results, "Proteus C graphics facade RGBA8 texture and geometry", "SKIP",
+        report(results, "Proteus C facade BMP decode, texture update and geometry", "SKIP",
                "SDL_RenderGeometry requires SDL 2.0.18 or newer");
 #endif
         SDL_DestroyRenderer(renderer);
