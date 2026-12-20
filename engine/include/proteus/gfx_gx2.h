@@ -166,6 +166,15 @@ ProteusGfxGx2Result proteus_gfx_gx2_texture_create_rgba8(
     const uint8_t *pixels, uint32_t width, uint32_t height,
     uint32_t pitch_bytes, ProteusGfxGx2Texture **texture_out);
 
+/** Replace all pixels of an owned texture with RGBA8 data of matching size.
+ * Waits for prior GPU work before copying and invalidates the CPU texture
+ * cache afterward. This synchronous operation may stall the GPU. Render target
+ * texture views cannot be updated this way.
+ */
+ProteusGfxGx2Result proteus_gfx_gx2_texture_update_rgba8(
+    ProteusGfxGx2Texture *texture, const uint8_t *pixels, uint32_t width,
+    uint32_t height, uint32_t pitch_bytes);
+
 /** Release the GX2 texture allocation after synchronously waiting for queued
  * draws. Borrowed render-target texture views are not destroyed independently.
  */

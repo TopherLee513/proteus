@@ -67,6 +67,13 @@ uint64_t proteus_gfx_rsx_mesh_memory_bytes(const ProteusGfxRsxMesh *mesh);
 ProteusGfxRsxResult proteus_gfx_rsx_texture_create_rgba8(
     const uint8_t *pixels, uint32_t width, uint32_t height,
     uint32_t pitch_bytes, ProteusGfxRsxTexture **texture_out);
+/** Replace all pixels of an owned texture with same-sized RGBA8 data. Waits
+ * for preceding RSX use of this texture in the supplied context before the
+ * CPU writes. Command submission on that context must be serialized.
+ */
+ProteusGfxRsxResult proteus_gfx_rsx_texture_update_rgba8(
+    void *rsx_context, ProteusGfxRsxTexture *texture, const uint8_t *pixels,
+    uint32_t width, uint32_t height, uint32_t pitch_bytes);
 void proteus_gfx_rsx_texture_destroy(ProteusGfxRsxTexture *texture);
 uint64_t proteus_gfx_rsx_texture_memory_bytes(const ProteusGfxRsxTexture *texture);
 

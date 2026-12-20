@@ -3621,3 +3621,29 @@ unverified.
 - A clean native Linux profile with optional Box2D, Bullet, glTF, OpenGL, and
   Vulkan disabled built `proteus_scene_component_test`; CTest passed
   `scene_component_lifecycle` (1/1).
+
+## Dynamic RGBA8 updates for GX2 and RSX (2026-12-20)
+
+Added synchronous full-image update calls for owned GX2 and RSX textures. Both
+require the existing texture dimensions and accept a row-pitched RGBA8 source.
+GX2 drains queued draws before copying and invalidates the CPU texture cache
+afterward. RSX waits for preceding use in the supplied context and converts
+RGBA bytes to the adapter's A8R8G8B8 word layout. Borrowed render-target views
+are rejected. These calls are full texture replacements, not partial-region
+updates, and can stall while waiting for GPU work.
+
+- Host CTest `gfx_texture_upload_rows` verifies padded source rows, row copies,
+  invalid source arguments, and RGBA-to-ARGB conversion.
+- Wii U GX2 and PS3 RSX backend/link probes reference the new C ABI. SDK builds
+  establish compile/link compatibility only; neither texture updates nor
+  dynamic video frames were run on hardware or an emulator.
+- `cmake --build build/engine/components-host --target
+  proteus_texture_upload_test --parallel 2` and CTest filter
+  `^gfx_texture_upload_rows$` passed (1/1).
+- `cmake --build build/engine/wiiu-sdl2-deps-20261220 --target
+  proteus-gfx-gx2 proteus_gx2_geometry_link_probe --parallel 2` rebuilt the
+  GX2 archive and linked the Wii U probe ELF with devkitPPC 16.2.0.
+- `cmake --build build/engine/ps3 --target proteus-gfx-rsx
+  proteus_rsx_geometry_link_probe --parallel 2` rebuilt the RSX archive and
+  linked the PPU probe using the local PS3DEV/PSL1GHT toolchain. This does not
+  establish correct PS3 cache or RSX texture behavior at runtime.

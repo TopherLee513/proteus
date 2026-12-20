@@ -1,6 +1,7 @@
 #include <proteus/gfx_gx2.h>
 #include "gx2_state.hpp"
 #include "memory_budget.hpp"
+#include "texture_upload.hpp"
 
 #include <gx2/draw.h>
 #include <gx2/enum.h>
@@ -385,6 +386,25 @@ extern "C" void proteus_gfx_gx2_texture_destroy(ProteusGfxGx2Texture *texture) {
         MEMFreeToDefaultHeap(texture->native.surface.image);
     gx2_memory_budget.release(texture->budget_bytes);
     delete texture;
+}
+
+extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_update_rgba8(
+    ProteusGfxGx2Texture *texture, const uint8_t *pixels, uint32_t width,
+    uint32_t height, uint32_t pitch_bytes) {
+    if (!texture || !texture->owns_image || texture->borrowed_view ||
+        !texture->native.surface.image ||
+        !proteus::gfx::valid_rgba8_source(pixels, width, height, pitch_bytes) ||
+        width != texture->native.surface.width || height != texture->native.surface.height)
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    if (samples_active_render_target(texture)) return PROTEUS_GFX_GX2_INVALID_STATE;
+    GX2DrawDone();
+    const uint32_t destination_pitch = texture->native.surface.pitch * 4u;
+    proteus::gfx::copy_rgba8_rows(
+        static_cast<uint8_t *>(texture->native.surface.image), destination_pitch,
+        pixels, pitch_bytes, width, height);
+    GX2Invalidate(GX2_INVALIDATE_MODE_CPU_TEXTURE,
+                  texture->native.surface.image, texture->native.surface.imageSize);
+    return PROTEUS_GFX_GX2_OK;
 }
 
 extern "C" ProteusGfxGx2Result proteus_gfx_gx2_texture_memory_bytes(

@@ -29,6 +29,7 @@ int main() {
     const auto draw_mesh = proteus_gfx_gx2_draw_mesh_clip(nullptr, nullptr);
     ProteusGfxGx2Texture *texture = nullptr;
     const auto create_texture = proteus_gfx_gx2_texture_create_rgba8(nullptr, 0, 0, 0, &texture);
+    const auto update_texture = proteus_gfx_gx2_texture_update_rgba8(texture, nullptr, 0, 0, 0);
     const auto draw_textured = proteus_gfx_gx2_draw_mesh_textured_clip(nullptr, nullptr, nullptr);
     const auto draw_textured_range = proteus_gfx_gx2_draw_mesh_textured_clip_range(
         nullptr, nullptr, nullptr, 0, 3);
@@ -46,6 +47,7 @@ int main() {
            static_cast<int>(prepare_mvp) + static_cast<int>(prepare_mvp_textured) +
            static_cast<int>(draw) + static_cast<int>(create) + static_cast<int>(memory) +
            static_cast<int>(draw_mesh) + static_cast<int>(create_texture) +
+           static_cast<int>(update_texture) +
            static_cast<int>(draw_textured) + static_cast<int>(draw_mvp) +
            static_cast<int>(draw_textured_range) + static_cast<int>(draw_mvp_textured) +
            static_cast<int>(texture_memory);

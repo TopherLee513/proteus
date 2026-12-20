@@ -3,6 +3,7 @@
 #include "rsx_color.hpp"
 #include "rsx_state.hpp"
 #include "memory_budget.hpp"
+#include "texture_upload.hpp"
 
 #include <rsx/rsx.h>
 
@@ -411,6 +412,25 @@ extern "C" void proteus_gfx_rsx_texture_destroy(ProteusGfxRsxTexture *texture) {
     if (texture->owns_pixels && texture->pixels) rsxFree(texture->pixels);
     rsx_memory_budget.release(texture->budget_bytes);
     delete texture;
+}
+
+extern "C" ProteusGfxRsxResult proteus_gfx_rsx_texture_update_rgba8(
+    void *opaque_context, ProteusGfxRsxTexture *texture, const uint8_t *pixels,
+    uint32_t width, uint32_t height, uint32_t pitch_bytes) {
+    auto *context = static_cast<gcmContextData *>(opaque_context);
+    if (!context || !texture || !texture->owns_pixels || texture->borrowed_view ||
+        !texture->pixels || !proteus::gfx::valid_rgba8_source(
+            pixels, width, height, pitch_bytes) ||
+        width != texture->native.width || height != texture->native.height)
+        return PROTEUS_GFX_RSX_INVALID_ARGUMENT;
+    if (texture->last_context && texture->last_context != context)
+        return PROTEUS_GFX_RSX_UNSUPPORTED;
+    wait_for_rsx_use(texture->last_context);
+    proteus::gfx::copy_rgba8_to_argb8888_rows(
+        static_cast<uint8_t *>(texture->pixels), texture->native.pitch,
+        pixels, pitch_bytes, width, height);
+    texture->last_context = context;
+    return PROTEUS_GFX_RSX_OK;
 }
 
 extern "C" uint64_t proteus_gfx_rsx_texture_memory_bytes(
