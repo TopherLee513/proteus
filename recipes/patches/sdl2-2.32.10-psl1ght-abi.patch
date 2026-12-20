@@ -1,0 +1,55 @@
+--- a/src/audio/psl1ght/SDL_psl1ghtaudio.c
++++ b/src/audio/psl1ght/SDL_psl1ghtaudio.c
+@@ -22,6 +22,7 @@
+     This file written by Ryan C. Gordon (icculus@icculus.org)
+ */
+ #include "SDL_config.h"
++#include <stdio.h>
+ 
+ /* Output audio to PSL1GHT */
+ 
+@@ -43,9 +44,9 @@
+ #endif
+ 
+ static int
+-PSL1GHT_AUD_OpenDevice(_THIS, void *handle, const char *devname, int iscapture)
++PSL1GHT_AUD_OpenDevice(_THIS, const char *devname)
+ {
+-	deprintf( "PSL1GHT_AUD_OpenDevice(%08X.%08X, %s, %d)\n", SHW64(this), devname, iscapture);
++	deprintf( "PSL1GHT_AUD_OpenDevice(%08X.%08X, %s)\n", SHW64(this), devname);
+     SDL_AudioFormat test_format = SDL_FirstAudioFormat(this->spec.format);
+     int valid_datatype = 0;
+ 
+@@ -171,7 +172,7 @@
+ }
+ 
+ 
+-	static int
++	static SDL_bool
+ PSL1GHT_AUD_Init(SDL_AudioDriverImpl * impl)
+ {
+ 	deprintf( "PSL1GHT_AUD_Init(%08X.%08X)\n", SHW64(impl));
+@@ -184,7 +185,7 @@
+     /* and the capabilities */
+     impl->OnlyHasDefaultOutputDevice = 1;
+ 
+-    return 1;   /* this audio target is available. */
++    return SDL_TRUE;   /* this audio target is available. */
+ }
+ 
+ AudioBootStrap PSL1GHTAUDIO_bootstrap = {
+--- a/src/video/psl1ght/SDL_PSL1GHTvideo.c
++++ b/src/video/psl1ght/SDL_PSL1GHTvideo.c
+@@ -213,10 +213,10 @@
+ }
+ 
+ static SDL_VideoDevice *
+-PSL1GHT_CreateDevice(int devindex)
++PSL1GHT_CreateDevice(void)
+ {
+     SDL_VideoDevice *device;
+-    deprintf (1, "PSL1GHT_CreateDevice( %16X)\n", devindex);
++    deprintf (1, "PSL1GHT_CreateDevice()\n");
+ 
+     /* Initialize all variables that we clean on shutdown */
+     device = (SDL_VideoDevice *) SDL_calloc(1, sizeof(SDL_VideoDevice));

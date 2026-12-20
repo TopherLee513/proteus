@@ -68,8 +68,9 @@ int main() {
         if (port.platform == "ps3" && port.source.package == "proteus-sdl2-2.32.10-psl1ght") {
             if (port.source.revision != "2.32.10" ||
                 port.source.sha256 != "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165" ||
-                port.source.patches.size() != 1 ||
+                port.source.patches.size() != 2 ||
                 port.source.patches.front() != "recipes/patches/sdl2-2.32.10-psl1ght.patch" ||
+                port.source.patches.back() != "recipes/patches/sdl2-2.32.10-psl1ght-abi.patch" ||
                 port.source.compatibility.find("SDL_RenderGeometry") == std::string::npos) return fail(__LINE__);
             ps3_232 = true;
         }

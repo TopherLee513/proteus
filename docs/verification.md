@@ -3702,6 +3702,41 @@ checks the API path without claiming physical vibration behavior.
   audio, controller enumeration, axis/button values, rumble, and display output
   remain unverified on target.
 
+## Clean SDL2 2.32.10 PS3 and NXDK rebuild recheck (2026-12-20)
+
+- Clean-rebuilt `build/port-probes/sdl2-2.32.10/ps3-next-build` with the
+  installed PS3DEV PPU GCC 7.2.0 using
+  `cmake --build build/port-probes/sdl2-2.32.10/ps3-next-build --clean-first
+  --target SDL2-static --parallel 1`. All 100% of the static archive built.
+  The build emits existing warnings in SDL's signed joystick loop, PPU
+  integer typedef conversions, PSL1GHT C90 declaration ordering and vendor
+  pthread macros; it is not warning-clean.
+- Rebuilt `SDL2main`, installed the refreshed archives into the workspace
+  `ps3-next-install` prefix, and clean-rebuilt the independent Proteus
+  `proteus_sdl2_portlib_test` with
+  `cmake --build build/engine/ps3-sdl232-facade-verify-20261220 --clean-first
+  --target proteus_sdl2_portlib_test --parallel 1`. The final result is a
+  statically linked, big-endian PowerPC64 ELF. No PS3 executable was run.
+- Clean-rebuilt the patched SDL2 2.32.10 NXDK archive from the tracked
+  experimental patch sequence using
+  `PATH="/home/topher/bin/android-ndk-r30/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+  cmake --build build/port-probes/sdl2-2.32.10/nxdk-core-probe
+  --clean-first --parallel 2`: 233/233 Ninja steps completed and produced
+  `libSDL2.lib`. Rebuilt the independent geometry/audio/input consumer with
+  `PATH="/home/topher/bin/android-ndk-r30/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+  cmake --build build/port-probes/sdl2-2.32.10/nxdk-consumer-build
+  --clean-first --parallel 2`; LLD produced a PE32 `.exe`. LLD reports that
+  compiler `-D` flags reach its link command and are ignored, plus an `.edata`
+  merge warning. The link succeeds. NXDK emits repeated `alloca`/thread macro and vendor
+  documentation warnings, plus legacy Xbox driver C90/unused-variable
+  warnings. Neither Xbox executable was run.
+- Added `recipes/patches/sdl2-2.32.10-psl1ght-abi.patch` after the main PS3
+  port patch. It aligns the PSL1GHT `OpenDevice`, audio bootstrap return type,
+  and video `create` callback with SDL 2.32's internal ABI. The ordered patch
+  sequence applied cleanly to pristine SDL 2.32.10; refreshed driver objects
+  compiled, and the prior incompatible callback-pointer warnings disappeared.
+  The PS3 SDK's runtime audio and framebuffer behavior remain unverified.
+
 ## Xbox 360 SDK availability audit (2026-12-20)
 
 Checked the current process environment, common local prefixes, and executable
