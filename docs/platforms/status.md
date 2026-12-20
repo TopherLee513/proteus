@@ -24,6 +24,12 @@ links against NXDK SDL2 2.32.10, a workspace PS3 SDL2 2.32.10 port, Wii U SDL2
 prove compile/link coverage only. PNG/JPEG decoding through SDL2_image is not
 covered by this consumer.
 
+A fresh incremental build of the RSX-enabled PS3 Engine profile recompiled
+`proteus-gfx-rsx` and `proteus-ui-rsx` and linked the geometry and UI probes as
+static big-endian PPU ELFs. It used the SDK portlib prefix, whose profile still
+lacks JsonCpp, SDL2_ttf, and raylib. This remains compile/link evidence; no PS3
+binary or rendered output was tested. See the [verification record](../verification.md#ps3-rsx-enabled-engine-rebuild-2026-12-20).
+
 The PS3 `Proteus::proteus-ui-rsx` scene adapter now compiles and links with the
 PS3DEV toolchain, and a separate project links it through the installed Engine
 package. It submits Button fills and TextureRect meshes through the existing

@@ -3387,3 +3387,22 @@ unverified.
 - The existing `build/engine/linux` directory could not regenerate during a
   separate renderer check because its cached Box2D source directory is absent;
   a fresh isolated native example build succeeded.
+
+## PS3 RSX-enabled Engine rebuild (2026-12-20)
+
+- Rebuilt `build/engine/ps3` through its existing Proteus PS3DEV/PSL1GHT
+  profile with `PROTEUS_ENGINE_BUILD_RSX_RENDERER=ON`. CMake selected the
+  SDK's `/home/topher/bin/ps3dev/portlibs/ppu` prefix and reported the
+  experimental PS3 RSX geometry renderer enabled.
+- The 16-step build recompiled and linked `proteus-gfx-rsx` and
+  `proteus-ui-rsx`, then linked `proteus_rsx_geometry_link_probe`,
+  `proteus_rsx_ui_link_probe`, the SDL2 portlib consumer, and the UI/image
+  consumer. `file` identifies the RSX geometry and UI probes as statically
+  linked 64-bit big-endian PPU ELFs.
+- The profile reports runtime scene JSON unavailable (JsonCpp missing),
+  SDL2_ttf unavailable, and raylib unavailable; image loading uses the libpng
+  fallback. SDL's SDK config warns that its shared target is converted to
+  static. These dependencies were not installed or modified.
+- This confirms configure, compile, and link only. No probe was executed on a
+  PS3, so RSX pixels, synchronization behavior, input, and package output are
+  not validated by this rebuild.
