@@ -391,6 +391,21 @@ PPSSPP or hardware run. Availability in the upstream catalog is not Proteus
 build evidence. The upstream package index and update procedure are documented
 in the [PSP packages repository](https://github.com/pspdev/psp-packages).
 
+When a PSPDEV install is available, use the isolated Engine preset to compile
+the existing SDL2/Proteus graphics consumer against the SDK's packages:
+
+```sh
+cd engine
+cmake --preset psp-sdl2-probe
+cmake --build --preset psp-sdl2-probe
+```
+
+The preset requires PSPDEV's SDL2 package and builds a consumer that references
+timer/event, audio queue, software renderer, `SDL_RenderGeometry`, BMP decode,
+and Proteus graphics-facade APIs. A successful cross build proves compilation
+and linking only; run the result separately with PPSSPP or on hardware to check
+device behavior.
+
 The SDK Manager's **Update selected SDK** action now invokes the selected
 `bin/psp-pacman -Syu --noconfirm` with `PSPDEV` set to that SDK root. This
 updates PSPDEV packages in the existing install; it does not replace the

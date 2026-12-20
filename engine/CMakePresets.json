@@ -118,6 +118,14 @@
       }
     },
     {
+      "name": "psp-sdl2-probe",
+      "inherits": "psp",
+      "binaryDir": "${sourceDir}/../build/engine/${presetName}",
+      "cacheVariables": {
+        "PROTEUS_ENGINE_BUILD_SDL2_TESTS": true
+      }
+    },
+    {
       "name": "vita",
       "inherits": "engine-base",
       "cacheVariables": {
@@ -178,6 +186,7 @@
     { "name": "xbox360-xsdk", "configurePreset": "xbox360-xsdk", "jobs": 2 },
     { "name": "ps4", "configurePreset": "ps4", "jobs": 2 },
     { "name": "psp", "configurePreset": "psp", "jobs": 2 },
+    { "name": "psp-sdl2-probe", "configurePreset": "psp-sdl2-probe", "jobs": 2 },
     { "name": "vita", "configurePreset": "vita", "jobs": 2 },
     { "name": "switch", "configurePreset": "switch", "jobs": 2 },
     { "name": "3ds", "configurePreset": "3ds", "jobs": 2 },
