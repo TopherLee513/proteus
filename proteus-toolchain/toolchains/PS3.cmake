@@ -31,6 +31,21 @@ if(DEFINED PS3DEV AND NOT "${PS3DEV}" STREQUAL "")
 endif()
 list(REMOVE_DUPLICATES _ps3_roots)
 
+# PS3Dev keeps its C library headers beside the PPU compiler rather than in a
+# conventional sysroot. Expose these SDK-owned target include roots to CMake's
+# feature checks and every C/C++ target without replacing vendor flags.
+foreach(_root IN LISTS _ps3_roots)
+  if(IS_DIRECTORY "${_root}/ppu/include")
+    list(APPEND CMAKE_C_STANDARD_INCLUDE_DIRECTORIES "${_root}/ppu/include")
+    list(APPEND CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES "${_root}/ppu/include")
+    if(IS_DIRECTORY "${_root}/portlibs/ppu/include")
+      list(APPEND CMAKE_C_STANDARD_INCLUDE_DIRECTORIES "${_root}/portlibs/ppu/include")
+      list(APPEND CMAKE_CXX_STANDARD_INCLUDE_DIRECTORIES "${_root}/portlibs/ppu/include")
+    endif()
+    break()
+  endif()
+endforeach()
+
 set(_ps3_c)
 set(_ps3_cxx)
 foreach(_root IN LISTS _ps3_roots)
