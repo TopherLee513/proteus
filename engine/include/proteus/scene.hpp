@@ -13,12 +13,24 @@
 
 namespace proteus {
 
+namespace detail {
+template<class T>
+const void* component_type_token() noexcept {
+    static const unsigned char token = 0;
+    return &token;
+}
+} // namespace detail
+
 /** Base for reusable data/behavior attached to scene nodes. */
 class Component {
 public:
     virtual ~Component() = default;
     bool enabled = true;
     virtual void process(real_t delta_seconds) { (void)delta_seconds; }
+
+private:
+    friend class Node;
+    const void* registered_type_ = nullptr;
 };
 
 /** Runtime node ancestry tags used by console compilers without RTTI. */
@@ -63,19 +75,32 @@ public:
         static_assert(std::is_base_of<Component, T>::value, "T must derive from Component");
         auto component = std::make_unique<T>(std::forward<Args>(args)...);
         T& reference = *component;
+        component->registered_type_ = detail::component_type_token<T>();
         components_.push_back(std::move(component));
         return reference;
     }
-    /** Find the first attached component compatible with T. */
+    /** Find the first attached component registered as the concrete type T.
+     * This exact-type lookup works on targets compiled without C++ RTTI.
+     */
     template<class T> T* get_component() {
+        static_assert(std::is_base_of<Component, T>::value, "T must derive from Component");
+        if constexpr (std::is_same<T, Component>::value) {
+            return components_.empty() ? nullptr : components_.front().get();
+        }
         for (auto& component : components_)
-            if (auto* typed = dynamic_cast<T*>(component.get())) return typed;
+            if (component->registered_type_ == detail::component_type_token<T>())
+                return static_cast<T*>(component.get());
         return nullptr;
     }
-    /** Find the first attached component compatible with T. */
+    /** Find the first attached component registered as the concrete type T. */
     template<class T> const T* get_component() const {
+        static_assert(std::is_base_of<Component, T>::value, "T must derive from Component");
+        if constexpr (std::is_same<T, Component>::value) {
+            return components_.empty() ? nullptr : components_.front().get();
+        }
         for (const auto& component : components_)
-            if (auto* typed = dynamic_cast<const T*>(component.get())) return typed;
+            if (component->registered_type_ == detail::component_type_token<T>())
+                return static_cast<const T*>(component.get());
         return nullptr;
     }
 

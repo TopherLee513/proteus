@@ -3360,12 +3360,37 @@ unverified.
   executed; thread scheduling, controller I/O, audio, renderer pixels,
   packaging, and physical Xbox behavior are still unverified. No NXDK files
   were modified.
-- Retried the full NXDK Engine build. The SDL2 consumer and threading probe
-  linked, but the overall build still fails in `proteus_scene_component_test`
+- In the first full-build retry, the SDL2 consumer and threading probe linked,
+  but the build then failed in `proteus_scene_component_test`
   because `Node::get_component<T>()` uses `dynamic_cast` and NXDK has no
   `___RTDynamicCast`. This is separate from the SDL condition-variable issue;
   the RTTI-free runtime node dispatch work does not yet cover arbitrary
-  user-defined component queries. No complete Engine build is claimed.
+  user-defined component queries. The next subsection records the fix and
+  subsequent successful full compile/link build.
+
+### NXDK full-build follow-up: RTTI-free component lookup (2026-12-20)
+
+- `Node::add_component<T>()` now records an inline per-type token; mutable and
+  const `get_component<T>()` use that token and `static_cast` instead of
+  `dynamic_cast`. Lookup by the base `Component` still returns the first
+  attached component. Derived component base-class queries beyond `Component`
+  require explicit relationship metadata and are not currently supported.
+- The native Linux `proteus_scene_component_test` rebuilt and
+  `scene_component_lifecycle` passed (1/1) in the dependency-light
+  `build/engine/components-host` profile.
+- Rebuilt the NXDK `proteus_scene_component_test.exe`,
+  `proteus_scene_json_link_probe.exe`, and `proteus_threading_link_probe.exe`
+  using NDK r30's LLD on `PATH`; all linked. Retried the complete build in
+  `build/engine/xbox-sdl232-engine-20261220`; all remaining targets completed,
+  including `proteus_hello.exe`. This is a complete compile/link build for the
+  configured profile, not an Xbox runtime, renderer, audio, input, or packaging
+  test. No executable was run on hardware.
+- The PS3 `proteus_scene_component_test` and `proteus_scene_json_link_probe`
+  also rebuilt and linked as PPU targets. No PS3 executable was run.
+- The Wii U `proteus-scene-json` target rebuilt after CMake selected the
+  installed devkitPro SDL2/JsonCpp packages and GX2 renderer. This is a static
+  library build only; the tests-disabled Wii U profile does not contain a
+  component test executable or consumer link probe.
 
 ## Proteus graphics C facade SDL2 smoke consumer (2026-12-20)
 
@@ -3544,13 +3569,21 @@ unverified.
   loading no longer use `dynamic_cast` for built-in node classes.
 - Replaced `Variant` holder RTTI checks with per-C++-type tokens, preserving the
   existing `Variant::Type` values while distinguishing `int` from `int64_t`.
+- Replaced `Node::get_component<T>()`'s `dynamic_cast` with a registered
+  concrete-type token assigned by `add_component<T>()`. Queries for the base
+  `Component` type still return the first attached component. Queries for
+  derived component base classes beyond `Component` now require an explicit
+  type relationship mechanism; exact concrete-type lookup is supported without
+  RTTI.
 - Native `engine_types` and `scene_json_runtime_load` tests pass. The desktop
   SDL UI library compiles, and PS3's scene JSON consumer links as a PPU ELF.
 - A clean NXDK build linked `proteus_engine_types_test.exe`, the complete
   Engine's SDL2 UI library, and `proteus_scene_json_link_probe.exe` (PE32).
   The JSON probe was not executed on Xbox.
-- The full NXDK default build still stops at
-  `proteus_threading_link_probe.exe`: its SDL2 portlib lacks
-  `SDL_CreateCond`, `SDL_DestroyCond`, `SDL_CondWait`, `SDL_CondSignal`, and
-  `SDL_CondBroadcast`. This is a separate SDL2 threading-port gap; the scene
-  JSON and Variant links above completed successfully.
+- After replacing the NXDK SDL2 archive with the patched 2.32.10 build,
+  `proteus_threading_link_probe.exe` also links. The `proteus_scene_component_test`
+  target compiled and linked after the component lookup change. Neither target
+  executable has been run on Xbox.
+- A clean native Linux profile with optional Box2D, Bullet, glTF, OpenGL, and
+  Vulkan disabled built `proteus_scene_component_test`; CTest passed
+  `scene_component_lifecycle` (1/1).

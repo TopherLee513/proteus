@@ -32,6 +32,8 @@ struct ComponentSpawner final : proteus::Component {
     bool spawned = false;
 };
 
+struct MissingComponent final : proteus::Component {};
+
 struct ChildSpawner final : proteus::Node {
     ChildSpawner(std::string name, int& child_count, bool& removal_blocked)
         : Node(std::move(name)), child_count(child_count), removal_blocked(removal_blocked) {}
@@ -77,6 +79,10 @@ int main() {
     require(root->children().size() == 2, "child attachment during update was lost");
     require(root->get_component<ComponentSpawner>() != nullptr,
             "typed component lookup failed");
+    require(root->get_component<Component>() != nullptr,
+            "base Component lookup failed");
+    require(root->get_component<MissingComponent>() == nullptr,
+            "missing component lookup should return null");
 
     root->process(1.0f / 60.0f);
     require(owner_count == 2, "existing component did not process on second update");
