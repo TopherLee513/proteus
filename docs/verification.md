@@ -3868,6 +3868,7 @@ toolchain fixtures remain discovery/install-planning evidence only.
 
 - Found a clean LibXenon source checkout at `/home/topher/.local/proteus/src/libxenon`, commit `6be28d945d6a26919ec451db62c2b23bda0cd6a4`; no Xenon compiler was found in the inspected local binary/SDK roots. The managed LibXenon prefix contains only its Proteus marker and dependency metadata. No XSDK checkout or compiler was found.
 - Reviewed, but did not run, LibXenon's `toolchain/build-xenon-toolchain`. It downloads several dependencies without integrity checks, may invoke `sudo`, runs `rm -rf build` in its own source directory, and hardcodes `/opt/local` for GCC prerequisites. These are reasons to build from a reviewed, staged recipe rather than execute the upstream script as-is.
+- Ran `PROTEUS_WORKSPACE=/tmp/proteus-xsdk-reviewed-plan proteus sdk-plan xbox360-xsdk --revision 9e6de98f6b5d737bce0fecd2864edae94bdd2637`. Planning created the usual empty workspace directory skeleton and printed clone, compiler build, SDK make, and copy steps; it created no SDK destination or source checkout. Inspected `tools/toolchain/build.sh` at the pinned XSDK commit: it verifies SHA-256 for all three downloaded GNU archives and uses explicit `PREFIX`, `WORK`, and bounded `JOBS`. Execution remains unapproved and untested.
 
 # Standalone installed toolchain consumer (2026-12-20)
 

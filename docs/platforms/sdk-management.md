@@ -503,3 +503,19 @@ artifacts out of sync. Proteus rejects generic in-place update for both Xbox
 run compiler, link, XEX/ELF packaging, and runtime checks before selecting it.
 The source recipe and synthetic dispatch fixtures are not evidence that the
 XSDK compiler or an Xbox 360 title has been built by Proteus.
+
+On 2026-12-20, the command
+
+```sh
+proteus sdk-plan xbox360-xsdk --revision 9e6de98f6b5d737bce0fecd2864edae94bdd2637
+```
+
+resolved the source checkout to
+`<workspace>/sources/xbox360-xsdk-sdk` and the SDK to
+`<workspace>/sdks/xbox360-xsdk`. At that pinned revision,
+[`tools/toolchain/build.sh`](https://github.com/xenosworks/xsdk/blob/9e6de98f6b5d737bce0fecd2864edae94bdd2637/tools/toolchain/build.sh)
+uses fixed SHA-256 values for binutils, GCC, and newlib archives, requires a
+user-selected `PREFIX` and `WORK`, and does not call `sudo`. The source recipe
+also refuses to overwrite an existing source checkout or SDK destination.
+Proteus has not executed this script; the exact workspace build still needs
+explicit approval and completion evidence.
