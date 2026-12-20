@@ -610,6 +610,17 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
     log("Updating packages in the selected VitaSDK with vdpm upgrade: "+sdk_root.string()+"\n");
     return run({vdpm.string(),"upgrade"},log,env);
    }
+   if(p.platform=="psp"){
+    const auto sdk_root=fs::absolute(expand_path(p.sdk.empty()?dest.string():p.sdk));
+    const auto pacman=sdk_root/"bin"/"psp-pacman";
+    if(!fs::is_regular_file(pacman))throw std::runtime_error("PSPDEV package update requires psp-pacman in the selected SDK's bin directory; install or select a current PSPDEV release first");
+    env["PSPDEV"]=sdk_root.string();
+    const auto sdk_bin=(sdk_root/"bin").string();
+    const auto path=env.find("PATH");
+    env["PATH"]=sdk_bin+(path==env.end()||path->second.empty()?std::string{}:":"+path->second);
+    log("Updating packages in the selected PSPDEV with psp-pacman -Syu: "+sdk_root.string()+"\n");
+    return run({pacman.string(),"-Syu","--noconfirm"},log,env);
+   }
    if(p.kind!="git"||!fs::is_directory(dest/".git"))throw std::runtime_error("Only SDK-specific package managers or managed Git checkouts support in-place update; archives require a new installation");int rc=call({"git","-C",dest.string(),"pull","--ff-only"});return rc;
   }
   if(fs::exists(dest))throw std::runtime_error("Destination exists; refusing overwrite");if(p.url.empty()||p.url[0]=='-')throw std::runtime_error("Source URL required");auto stage=fs::path(dest.string()+".partial");if(fs::exists(stage))throw std::runtime_error("Partial download exists; inspect/remove it first");int rc;

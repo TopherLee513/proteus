@@ -49,6 +49,47 @@ int main() {
     }
     assert(rejected);
 
+    const auto psp_sdk = base / "pspdev";
+    const auto pacman = psp_sdk / "bin" / "psp-pacman";
+    fs::create_directories(pacman.parent_path());
+    {
+        std::ofstream script(pacman);
+        script << "#!/bin/sh\n"
+                  "printf 'PSPDEV=%s\\n' \"$PSPDEV\"\n"
+                  "printf 'PATH=%s\\n' \"$PATH\"\n"
+                  "printf 'ARG1=%s\\n' \"$1\"\n"
+                  "printf 'ARG2=%s\\n' \"$2\"\n";
+    }
+    fs::permissions(pacman, fs::perms::owner_read | fs::perms::owner_write |
+                                fs::perms::owner_exec,
+                    fs::perm_options::replace);
+
+    Profile psp;
+    psp.platform = "psp";
+    psp.sdk = psp_sdk.string();
+    output.clear();
+    const auto psp_result = workspace.execute(
+        "sdk-update", psp, project,
+        [&](const std::string& chunk) { output += chunk; });
+    assert(psp_result == 0);
+    assert(output.find("PSPDEV=" + psp_sdk.string()) != std::string::npos);
+    assert(output.find("PATH=" + (psp_sdk / "bin").string() + ":") !=
+           std::string::npos);
+    assert(output.find("ARG1=-Syu") != std::string::npos);
+    assert(output.find("ARG2=--noconfirm") != std::string::npos);
+
+    Profile missing_psp;
+    missing_psp.platform = "psp";
+    missing_psp.sdk = (base / "missing-pspdev").string();
+    rejected = false;
+    try {
+        workspace.execute("sdk-update", missing_psp, project,
+                          [](const std::string&) {});
+    } catch (const std::runtime_error& error) {
+        rejected = std::string(error.what()).find("psp-pacman") != std::string::npos;
+    }
+    assert(rejected);
+
     fs::remove_all(base, ec);
-    std::cout << "Vita SDK update fixture passed\n";
+    std::cout << "Vita and PSP SDK update fixtures passed\n";
 }

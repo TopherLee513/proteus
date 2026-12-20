@@ -354,6 +354,16 @@ Upstream's `v20261202` notes report a fix for textured
 is a small PSPSDK fix release. This is upstream package evidence only: Proteus
 has not built or run PSP SDL2.
 
+The SDK Manager's **Update selected SDK** action now invokes the selected
+`bin/psp-pacman -Syu --noconfirm` with `PSPDEV` set to that SDK root. This
+updates PSPDEV packages in the existing install; it does not replace the
+compiler/toolchain release. For a PSPDEV release change, install the reviewed
+host-specific archive into a new prefix and validate it before selecting it.
+The update path has a fake `psp-pacman` test fixture; no real PSPDEV SDK or
+package database was modified. Upstream documents `psp-pacman -Syu` for updating
+packages ([PSP Pacman](https://pspdev.github.io/psp-pacman/)) and the aggregate
+PSPDEV release packages ([PSPDEV releases](https://github.com/pspdev/pspdev/releases)).
+
 ## Other SDKs
 
 - **VitaSDK:** current upstream has moved from the old `vitasdk-update` flow to

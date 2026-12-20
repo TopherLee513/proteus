@@ -412,7 +412,7 @@ Host GUI uses SDL2 for windowing/input and official Dear ImGui backends. SDLRend
 - [x] Debian local reviewed package bootstrap entry point (actual transaction unverified).
 - [x] GUI repository package filtering and multi-selection; CLI multi-package operations (GUI uncompiled).
 - [x] Native CLI build and C/C++ compile/link probe.
-- [x] Add selected VitaSDK `vdpm upgrade` dispatch through an absolute argv path and selected `VITASDK` root; a fake-updater fixture verifies the command/environment and missing-updater rejection. No real VitaSDK packages were changed.
+- [x] Add provider-specific SDK Manager package updates: selected VitaSDK `vdpm upgrade` and PSPDEV `psp-pacman -Syu --noconfirm`, each through an absolute argv path with the selected SDK root in its provider environment. Fake-updater fixtures verify commands/environment and reject missing managers. Release/toolchain upgrades remain side-by-side installs; no real SDK package databases were changed.
 - [ ] Automatic devkitPro bootstrap download, remaining provider installers, non-GitHub release selection.
 - [ ] Rollback/repair, structured installed/update comparison, dependency transaction previews, official portlibs detection.
 - [ ] Real GUI builds, SDK installs, console cross-compilation and packaging.

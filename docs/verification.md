@@ -3230,3 +3230,19 @@ unverified.
   isolated TCP test passed and the full suite passed 36/36:
   `ctest --test-dir build/engine/linux-rsx-feedback-verify --output-on-failure`.
   No external network service was contacted.
+
+## PSPDEV package updater dispatch (2026-12-20)
+
+- `sdk-update` now selects the `psp-pacman` executable from the chosen PSPDEV
+  root, supplies `PSPDEV` and prepends that root's `bin` directory to `PATH`,
+  then runs `-Syu --noconfirm` through the argument-vector process runner.
+  This is an in-release package update; changing the PSPDEV compiler release
+  still requires installing and validating a separate prefix.
+- Extended `tests/sdk_update_test.cpp` with a fake PSPDEV executable and a
+  missing-package-manager rejection case. The existing Vita `vdpm upgrade`
+  fixture continues to pass.
+- `cmake --build build/proteus-cli --target sdk_update_test -j2` completed and
+  `ctest --test-dir build/proteus-cli -R '^sdk_update$' --output-on-failure`
+  passed. `cmake --build build/proteus-gui --target proteus-gui -j2` also
+  completed, validating the shared Manager core in the GUI target. No real
+  PSPDEV or VitaSDK package database was changed.
