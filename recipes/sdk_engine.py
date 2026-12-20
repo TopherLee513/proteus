@@ -6,12 +6,14 @@ from pathlib import Path
 def select(releases, machine):
     aliases={'x86_64':('x86_64','amd64','x64'), 'aarch64':('aarch64','arm64')}.get(machine,())
     if not aliases: raise ValueError('Unsupported host architecture: '+machine)
+    linux_names=('linux','ubuntu','debian','fedora','archlinux')
     for release in releases:
         if release.get('draft') or release.get('prerelease'): continue
         matches=[]
         for a in release.get('assets',[]):
             n=a['name'].lower(); digest=a.get('digest') or ''
-            if 'linux' not in n or not any(re.search(r'(?<![a-z0-9])'+x+r'(?![a-z0-9])',n) for x in aliases): continue
+            linux_asset=any(re.search(r'(?<![a-z0-9])'+x+r'(?![a-z0-9])',n) for x in linux_names)
+            if not linux_asset or not any(re.search(r'(?<![a-z0-9])'+x+r'(?![a-z0-9])',n) for x in aliases): continue
             if not n.endswith(('.tar.gz','.tar.xz','.tar.bz2','.zip','.tgz')): continue
             if not re.fullmatch(r'sha256:[0-9a-fA-F]{64}',digest): continue
             url=a['browser_download_url']

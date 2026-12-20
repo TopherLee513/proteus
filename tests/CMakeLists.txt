@@ -70,6 +70,15 @@ add_test(NAME sdk_acquisition_plans
     "-DPROTEUS_EXE=$<TARGET_FILE:proteus>"
     "-DTEST_WORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/sdk-acquisition-plan-workspace"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/sdk_acquisition_plan_test.cmake")
+find_package(Python3 3.9 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME psp_release_resolver
+    COMMAND ${CMAKE_COMMAND}
+      "-DPYTHON=${Python3_EXECUTABLE}"
+      "-DSCRIPT=${PROJECT_SOURCE_DIR}/recipes/sdk_engine.py"
+      "-DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/pspdev-releases.json"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/sdk_release_resolver_test.cmake")
+endif()
 add_executable(project_pipeline_test project_pipeline_test.cpp)
 target_link_libraries(project_pipeline_test PRIVATE proteus-core)
 add_test(NAME external_cmake_pipeline COMMAND project_pipeline_test)

@@ -1,0 +1,31 @@
+[
+  {
+    "tag_name": "v20261203",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "pspdev-ubuntu-latest-x86_64.tar.gz",
+        "browser_download_url": "https://github.com/pspdev/pspdev/releases/download/v20261203/pspdev-ubuntu-latest-x86_64.tar.gz",
+        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "name": "pspdev-ubuntu-latest-arm64.tar.gz",
+        "browser_download_url": "https://github.com/pspdev/pspdev/releases/download/v20261203/pspdev-ubuntu-latest-arm64.tar.gz",
+        "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    ]
+  },
+  {
+    "tag_name": "v20261202",
+    "draft": false,
+    "prerelease": false,
+    "assets": [
+      {
+        "name": "pspdev-ubuntu-latest-x86_64.tar.gz",
+        "browser_download_url": "https://github.com/pspdev/pspdev/releases/download/v20261202/pspdev-ubuntu-latest-x86_64.tar.gz",
+        "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    ]
+  }
+]

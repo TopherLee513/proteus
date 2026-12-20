@@ -3880,6 +3880,7 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Added `sdk_archive_install`, an offline host fixture that places a fake `curl` first on a private test `PATH`, creates a local tar archive, and invokes the real `Workspace::execute("sdk-install")` flow.
 - A deliberately incorrect digest is rejected before the managed SDK destination is created. The correct digest extracts the fixture into the managed destination, and a subsequent install is refused because the destination already exists. `cmake --build /tmp/proteus-manager-debug-check --target sdk_archive_install_test --parallel 2` succeeded; `ctest --test-dir /tmp/proteus-manager-debug-check -R '^sdk_archive_install$' --output-on-failure` passed 1/1.
 - This validates the local HTTPS/archive installer control flow with a substituted downloader; it does not contact GitHub, verify a PSPDEV release digest, validate PSPDEV contents, or compile PSP software.
+- Added a synthetic PSPDEV GitHub release response fixture. `psp_release_resolver` selects the Ubuntu x86_64 archive and its `sha256:` digest from the newest stable release while ignoring the ARM64 asset; it verifies the URL/digest output format without contacting GitHub. The actual PSPDEV release and archive checksum remain subject to live metadata review.
 
 # Standalone installed toolchain consumer (2026-12-20)
 
