@@ -33,7 +33,7 @@ std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>
  const std::string& abi, const std::string& toolchain, const std::string& profile,
  const std::string& mode="preferred");
 struct InstalledPort { std::string name, config; std::size_t files=0, missing=0; };
-struct Project { std::string name="sample", source, config="Release", options, engine_options, android_abi="arm64-v8a", export_format, port_mode="preferred"; int android_api=24, jobs=2; };
+struct Project { std::string name="sample", source, config="Release", options, engine_options, android_abi="arm64-v8a", export_format, port_mode="preferred", lockfile; int android_api=24, jobs=2; };
 class Workspace {
 public:
  fs::path root;

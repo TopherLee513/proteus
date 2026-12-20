@@ -29,7 +29,8 @@ void usage(std::ostream& output) {
         "Exports: export-homebrew, export-ps3-pkg, export-desktop, and export-android-apk.\n"
         "Android APK export currently builds the bundled sample template.\n"
         "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n"
-        "Portlib dependency planning: proteus port-plan PLATFORM --name PACKAGE [--mode preferred|source|sdk-package].\n";
+        "Portlib commands: port-plan PLATFORM --name PACKAGE [--mode preferred|source|sdk-package];\n"
+        "  port-lock PLATFORM --name PACKAGE [--mode preferred|source|sdk-package] [--lockfile PATH].\n";
 }
 
 int initialize(int argc, char** argv) {
@@ -136,6 +137,7 @@ int main(int argc, char** argv) {
             else if (key == "--android-api") project.android_api = std::stoi(value);
             else if (key == "--export-format") project.export_format = value;
             else if (key == "--mode") project.port_mode = value;
+            else if (key == "--lockfile") project.lockfile = value;
             else throw std::runtime_error("Unknown option " + key);
         }
         const std::string action = argv[1];

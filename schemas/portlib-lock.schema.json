@@ -14,11 +14,12 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "scope", "platform", "cache_key", "source"],
+        "required": ["id", "scope", "platform", "mode", "cache_key", "source"],
         "properties": {
           "id": { "type": "string", "minLength": 1 },
           "scope": { "enum": ["host", "target"] },
           "platform": { "type": "string", "minLength": 1 },
+          "mode": { "enum": ["source", "sdk-package"] },
           "cache_key": { "type": "string", "minLength": 1 },
           "source": { "$ref": "portlibs.schema.json#/$defs/location" }
         },

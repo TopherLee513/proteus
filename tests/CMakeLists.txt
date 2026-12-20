@@ -6,6 +6,13 @@ add_test(NAME portlib_plan_cli
     "PROTEUS_WORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/portlib-plan-workspace"
     "PROTEUS_PORTLIB_MANIFEST=${PROJECT_SOURCE_DIR}/recipes/portlibs.json"
     $<TARGET_FILE:proteus> port-plan wiiu --name libpng)
+add_test(NAME portlib_lock_cli
+  COMMAND ${CMAKE_COMMAND}
+    "-DPROTEUS_EXE=$<TARGET_FILE:proteus>"
+    "-DPORTLIB_MANIFEST=${PROJECT_SOURCE_DIR}/recipes/portlibs.json"
+    "-DWORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/portlib-lock-workspace"
+    "-DLOCKFILE=${CMAKE_CURRENT_BINARY_DIR}/portlib-lock-workspace/libpng-wiiu.lock.json"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/portlib_lock_cli_test.cmake")
 set_tests_properties(portlib_repos PROPERTIES
   ENVIRONMENT "PROTEUS_PORTLIB_MANIFEST=${CMAKE_SOURCE_DIR}/recipes/portlibs.json")
 add_executable(tool_catalog_test tool_catalog_test.cpp)

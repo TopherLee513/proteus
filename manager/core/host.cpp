@@ -1,5 +1,6 @@
 #include "host.hpp"
 #include "project.hpp"
+#include <nlohmann/json.hpp>
 #include "export.hpp"
 #include <json/json.h>
 #include <fstream>
@@ -438,11 +439,44 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   log("Manifest lookup does not clone or run recipe scripts.\n");
   return 0;
  }
- if(action=="port-plan"){
+ if(action=="port-plan"||action=="port-lock"){
   if(j.name.empty()||j.name=="sample")throw std::runtime_error("Select a portlib with --name <id>");
   const std::string abi=p.platform=="android"?j.android_abi:(p.platform=="linux"?"native":"default");
   const std::string toolchain=!p.toolchain.empty()?p.toolchain:(!p.cxx_compiler.empty()?p.cxx_compiler:"native-system-cxx");
   const auto plan=resolve_portlib_plan(load_portlib_repos(portlib_manifest_path()),{j.name},p.platform,abi,toolchain,j.config,j.port_mode);
+  if(action=="port-lock"){
+   std::string normalized_profile=j.config;std::transform(normalized_profile.begin(),normalized_profile.end(),normalized_profile.begin(),
+       [](unsigned char value){return static_cast<char>(std::tolower(value));});
+   nlohmann::json lock={{"schema_version",1},{"platform",p.platform},{"abi",abi},{"toolchain",toolchain},
+       {"profile",normalized_profile},{"packages",nlohmann::json::array()}};
+   for(const auto& item:plan){
+    nlohmann::json source={{"url",item.source.url}};
+    if(!item.source.role.empty())source["role"]=item.source.role;
+    if(!item.source.kind.empty())source["kind"]=item.source.kind;
+    if(!item.source.provider.empty())source["provider"]=item.source.provider;
+    if(!item.source.revision.empty())source["revision"]=item.source.revision;
+    if(!item.source.path.empty())source["path"]=item.source.path;
+    if(!item.source.package.empty())source["package"]=item.source.package;
+    if(!item.source.sha256.empty())source["sha256"]=item.source.sha256;
+    if(!item.source.compatibility.empty())source["compatibility"]=item.source.compatibility;
+    if(!item.source.patches.empty())source["patches"]=item.source.patches;
+    lock["packages"].push_back({{"id",item.id},{"scope",item.scope},{"platform",item.platform},
+        {"mode",item.mode},{"cache_key",item.cache_key},{"source",std::move(source)}});
+   }
+   const std::string serialized=lock.dump(2)+"\n";
+   if(j.lockfile.empty()){log(serialized);return 0;}
+   const fs::path destination=fs::absolute(expand_path(j.lockfile));
+   if(fs::exists(destination))throw std::runtime_error("Refusing to overwrite existing portlib lockfile: "+destination.string());
+   if(!fs::is_directory(destination.parent_path()))throw std::runtime_error("Portlib lockfile parent directory does not exist: "+destination.parent_path().string());
+   const fs::path temporary=destination.string()+".partial";
+   if(fs::exists(temporary))throw std::runtime_error("Portlib lockfile temporary path already exists: "+temporary.string());
+   {std::ofstream output(temporary,std::ios::binary|std::ios::out|std::ios::trunc);output<<serialized;output.close();if(!output){std::error_code ignored;fs::remove(temporary,ignored);throw std::runtime_error("Could not write portlib lockfile: "+temporary.string());}}
+   std::error_code move_error;fs::create_hard_link(temporary,destination,move_error);
+   std::error_code cleanup_error;fs::remove(temporary,cleanup_error);
+   if(move_error)throw std::runtime_error("Could not publish portlib lockfile without overwriting an existing file: "+move_error.message());
+   if(cleanup_error)throw std::runtime_error("Lockfile was written but temporary file cleanup failed: "+temporary.string());
+   log("Wrote portlib lockfile: "+destination.string()+"\n");return 0;
+  }
   log("Portlib build plan (planning only; no sources fetched and no recipe commands run)\n");
   for(std::size_t index=0;index<plan.size();++index){
    const auto& item=plan[index];

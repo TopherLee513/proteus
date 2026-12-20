@@ -3823,7 +3823,13 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - The current `/opt/vitasdk` contains `arm-vita-eabi/include/SDL2/SDL.h`, `lib/libSDL2.a`, and `lib/cmake/SDL2/SDL2Config.cmake`. Its target `sdl2.pc` reports SDL2 **2.26.3** (the package file contains a stale `/usr/local/vitasdk` prefix; Proteus rewrites it to the detected SDK root during target pkg-config discovery).
 - `cmake --preset vita` configured with VitaSDK GCC 10.3.0, selected the SDK SDL2 config, and resolved image, mixer, net, and TTF libraries. A full preset build stopped at the pinned cgltf ExternalProject download because the Git clone could not access the network.
 - Reconfigured the same build directory with `cmake --preset vita -DPROTEUS_ENGINE_ENABLE_GLTF=OFF -DPROTEUS_ENGINE_BUILD_SDL2_TESTS=ON`, then built `proteus_sdl2_portlib_test`. The SDL2 consumer compiled and linked successfully as a static 32-bit little-endian ARM EABI5 executable using the installed SDK package. It was inspected with `file` and the Vita `readelf`; it was not executed on the host or on Vita hardware.
-- This confirms an SDK-native SDL2 consumer link for this legacy VitaSDK install, not adoption tooling, package-manager inventory, 2.32.10 coverage, runtime geometry pixels, audio, or hardware behavior. PSPDEV and its SDL2 package remain unavailable locally.
+- This confirms an SDK-native SDL2 consumer link for this legacy VitaSDK install, not adoption tooling, package-manager inventory, runtime geometry pixels, audio, or hardware behavior. The local SDK package is 2.26.3; a separate earlier probe built and linked the patched 2.32.10 source recipe (see the SDL2 2.32.10 Vita probe above). PSPDEV and its SDL2 package remain unavailable locally.
+
+# Portlib lockfile output (2026-12-20)
+
+- Added `proteus port-lock PLATFORM --name PACKAGE [--mode ...] [--lockfile PATH]`. Without a path, the versioned JSON lock is written to stdout. With a path, the command writes a sibling temporary file and publishes it with an atomic no-overwrite hard link; existing lockfiles are preserved and rejected.
+- The lock records schema version, platform, ABI, toolchain identity, normalized build profile, dependency-first package order, host/target scope, selected recipe mode, cache identity, and source/revision/patch metadata. It does not contain credentials. SDK package presence is not probed and no source or recipe command is run.
+- Added `portlib_lock_cli` to create and inspect a Wii U `libpng` lock, assert `zlib` precedes `libpng`, and verify a second write is rejected. Manager build passed; `portlib_repos`, `portlib_plan_cli`, and `portlib_lock_cli` passed (3/3). The lock schema was syntax-checked with Python's JSON parser.
 
 # Standalone installed toolchain consumer (2026-12-20)
 

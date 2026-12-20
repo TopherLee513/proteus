@@ -34,7 +34,7 @@ Install the manager with `cmake --install build/proteus-gui --prefix "$HOME/.loc
 
 ## Build a project with the Workbench
 
-The CLI uses `proteus ACTION PLATFORM`. These commands configure, build and install a trusted native CMake project. `proteus port-plan wiiu --name libpng` prints the catalog dependency order and cache inputs without fetching or running recipe code. Use `--mode source` to choose a source recipe, or `--mode sdk-package` to select an SDK package entry; package presence is not verified by this planning command.
+The CLI uses `proteus ACTION PLATFORM`. These commands configure, build and install a trusted native CMake project. `proteus port-plan wiiu --name libpng` prints the catalog dependency order and cache inputs without fetching or running recipe code. `proteus port-lock wiiu --name libpng --lockfile build/portlibs-wiiu.lock.json` writes the same resolved inputs as a versioned lockfile and refuses to overwrite an existing file. Use `--mode source` to choose a source recipe, or `--mode sdk-package` to select an SDK package entry; package presence is not verified by planning or lock generation.
 
 ```sh
 proteus configure linux --name mylib --source /absolute/path/to/mylib
