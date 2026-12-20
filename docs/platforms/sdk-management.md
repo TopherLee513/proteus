@@ -241,8 +241,53 @@ process environment for a standalone CMake invocation. Android NDK r30's LLD
 linked a minimal NXDK object as PE32. C/C++ `sdk-verify` passed with the
 workspace NXDK overlay that contains the separately built `libc++.lib`; using
 the raw SDK root still fails its C++ link because that library is absent. The
-LLD discovery does not provide SDL's missing NXDK thread backend or establish
-SDL 2.32 compatibility.
+SDL 2.32.10 now has an experimental NXDK patch with adapted thread and timer
+sources; compile/link evidence and limits are recorded below.
+
+### Xbox 360 SDL support status
+
+Track SDL versions separately. The maintained `xenosworks/SDL-xenon` branch is
+SDL 3.4.10 for `xsdk`; it supplies platform audio, controller, path, thread,
+and timer work according to its upstream description. Proteus targets SDL2 for
+the current Engine API, so this is useful evidence and a future adapter
+candidate, not an SDL2 drop-in. A separate `Wolf3s/SDL2x360` community project
+reports SDL2 plus image/mixer/net/ttf subprojects but calls itself work in
+progress and lists real-hardware crashes. Treat it as a source investigation
+until the exact base revision, license, reproducible build, and runtime behavior
+are checked.
+
+For the original Xbox, Proteus' experimental patch series applies to official
+SDL 2.32.10 and compiles the NXDK framebuffer video and XAudio source sets. An
+independent software-renderer consumer using `SDL_RenderGeometry` and opening
+an audio device links as PE32 when LLD is available on the host PATH. That is
+compile/link evidence only: the executable has not run, sound/pixels are
+unverified, and joystick input is not included in this 2.32.10 probe. Keep the
+SDL 2.0.9 geometry-backport path as a separate compatibility baseline; neither
+result proves complete SDL2 support.
+
+### SDK update channels
+
+- **PS3DEV:** upstream publishes dated GitHub Actions nightly releases. Select
+  and record a specific tag and asset digest, install it side by side, then
+  verify the compiler and link a consumer. The releases page shows frequent
+  nightlies, so Proteus should model stable/release and nightly channels instead
+  of assuming monthly cadence. Never replace a working PS3DEV prefix in place.
+- **PSPDEV:** use the aggregate `pspdev/pspdev` release/build instructions,
+  not the PSPSDK component repository alone. The official site provides
+  host-specific Linux, macOS, and Windows guides plus a Docker route. Set
+  `PSPDEV`, put its `bin` first on `PATH`, and verify
+  `psp-config --pspdev-path` and `psp-gcc --version`. Update into a new prefix;
+  this machine has no detected PSP compiler, so no compile/link claim is made.
+- **VitaSDK:** use the signed, versioned `vdpm` channels. Install/bootstrap into
+  a new prefix, then use `vdpm status`; `vdpm upgrade` updates packages within
+  the selected release, while `vdpm refresh <series>` explicitly selects or
+  resynchronizes a release. `nightly` is a moving development channel. The old
+  March 2023 local SDK has not been replaced. SDK acquisition and bootstrap
+  execution remain explicit actions.
+
+These provider-specific flows should appear through one Proteus SDK inventory,
+but each provider owns its updater, signing, and package database. Do not
+flatten them into a fake universal pacman interface.
 
 ## PSP / PSPDEV
 

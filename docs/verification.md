@@ -3112,15 +3112,18 @@ unverified.
   and companion SDL libraries remain unverified. See patch notes for scope.
 - SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
   official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
-  describes several community ports but does not list Wii, Wii U, or PS3 as
-  known-working platforms. Keep SDL3 as a later experiment after the SDL2
-  platform profiles have reproducible patches and linked samples.
+  describes community ports. The independently maintained
+  [SDL-xenon](https://github.com/xenosworks/SDL-xenon) project now targets
+  Xbox 360 `xsdk` with SDL 3.4.10; this is upstream information, not a Proteus
+  build result, and does not replace the SDL2 API. Keep the SDL2 platform
+  profiles separately versioned and verified.
 - SFML is not a suitable common console layer for Proteus: its official
   [support FAQ](https://www.sfml-dev.org/faq/general/) lists desktop and
   Android/iOS targets, and its [build requirements](https://www.sfml-dev.org/faq/build-use/)
   bring a separate C++ multimedia stack. No console build was attempted.
 - Next checks: add safe staged recipe execution for the OGC patch; validate
   runtime on real Wii/GameCube hardware; forward-port the PSL1GHT
-  renderer before claiming PS3 2.0.18+; and inspect the NXDK SDL2 fork and
-  Xbox SDL_RenderGeometry path before updating its package. SDL3/SFML remain
-  exploratory and are not Engine dependencies.
+  renderer before claiming PS3 2.0.18+; add joystick/controller sources to the
+  SDL2 2.32.10 NXDK probe; and independently assess the SDL2x360 WIP sources
+  against XSDK and LibXenon. SDL3 is an optional upstream Xbox 360 candidate,
+  not a Proteus dependency. SFML remains exploratory.

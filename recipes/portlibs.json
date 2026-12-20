@@ -346,7 +346,17 @@
           "revision": "ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8",
           "package": "proteus-sdl2-nxdk-2.0.9",
           "patches": ["recipes/patches/nxdk-sdl2-workspace-output.patch", "recipes/patches/nxdk-sdl2-geometry-backport.patch"],
-          "compatibility": "Pinned SDL 2.0.9 Xbox sources with workspace-output and geometry-backport patches build into an isolated archive. Flat/textured geometry plus the retained viewport/clip state compile for NXDK and an independent consumer relinks as PE32. A host dummy-video test passes flat/textured software-raster clipping and clip reset; Xbox driver pixels and execution remain unverified. The upstream 2.0.18 attempt did not build."
+          "compatibility": "Pinned SDL 2.0.9 Xbox sources with workspace-output and geometry-backport patches build into an isolated archive. Flat/textured geometry plus the retained viewport/clip state compile for NXDK and an independent consumer relinks as PE32. A host dummy-video test passes flat/textured software-raster clipping and clip reset. Separately, the experimental official SDL 2.32.10 patch in sdl2-2.32.10-nxdk-experimental.patch applies cleanly, compiles NXDK framebuffer video and XAudio sources, and links an independent software-renderer/SDL_RenderGeometry/audio-open consumer as PE32 when NDK LLD is on PATH. Neither executable has been run on Xbox hardware; joystick input is not yet included in the 2.32.10 probe."
+        },
+        {
+          "platform": "xbox360",
+          "role": "community-port-investigation",
+          "kind": "git",
+          "provider": "Wolf3s SDL2x360 (RXDK/libSDL2x base)",
+          "url": "https://github.com/Wolf3s/SDL2x360.git",
+          "revision": "main",
+          "package": "sdl2x360-community-probe",
+          "compatibility": "Community work-in-progress Xbox 360 SDL2 port with SDL2_image, mixer, net, and ttf directories. The README reports known real-hardware crashes and does not establish a reproducible 2.32.x build. Discovery only; no source was fetched or build script run. The maintained xenosworks SDL-xenon project targets SDL 3, not SDL2."
         },
         {
           "platform": "android",
