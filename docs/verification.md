@@ -3319,3 +3319,22 @@ unverified.
   target; the new pkg-config fallback did not replace those config targets.
   No Wii U executable was run and no rendered pixels or media playback were
   observed.
+
+## NXDK SDL2 2.32.10 Proteus Engine integration compile (2026-12-20)
+
+- Configured a fresh Engine build through `cmake/toolchains/Proteus.cmake`
+  using the local NXDK C++ runtime overlay and a workspace-staged SDL2 2.32.10
+  prefix. The source-built SDL port and Engine workspace are both under
+  `build/`; the NXDK install was not modified.
+- The first configure exposed that NXDK's Clang defines `_MSC_VER`, causing
+  SDL headers to include unavailable `<sal.h>`. `FindSDL2.cmake` now propagates
+  `SDL_DISABLE_ANALYZE_MACROS` to SDL imported targets for original Xbox.
+- `proteus_sdl2_portlib_test` linked as PE32 `.exe`; `proteus-gfx-sdl2` and
+  `proteus-ui-sdl2` compiled as NXDK static libraries. The renderer's
+  allocation-failure catches are conditional on C++ exception support because
+  NXDK compiles with exceptions disabled. The final build emitted NXDK/SDL
+  `alloca` and compiler-macro warnings, but no errors.
+- This verifies compile and link of those selected targets, not a complete
+  Engine application. The build has no SDL2_image, SDL2_mixer, SDL2_ttf,
+  SDL2_net, or JSON target package; Xbox execution, display output, controller
+  input, audio, and packaging are not verified.

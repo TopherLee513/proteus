@@ -6,6 +6,28 @@
 # package discovery.
 include(FindPackageHandleStandardArgs)
 
+# NXDK advertises an MSVC-compatible compiler version, so SDL headers enable
+# Microsoft SAL annotations even though NXDK does not ship <sal.h>. SDL's
+# compatibility switch removes those annotations for all consumers of its
+# imported target, matching the flags used to build the NXDK SDL2 port.
+function(_proteus_configure_sdl2_platform_target)
+  if(NOT _proteus_sdl2_platform STREQUAL "xbox")
+    return()
+  endif()
+  foreach(_target SDL2::SDL2 SDL2::SDL2-static)
+    if(TARGET "${_target}")
+      get_target_property(_aliased_target "${_target}" ALIASED_TARGET)
+      if(_aliased_target)
+        set(_property_target "${_aliased_target}")
+      else()
+        set(_property_target "${_target}")
+      endif()
+      set_property(TARGET "${_property_target}" APPEND PROPERTY
+        INTERFACE_COMPILE_DEFINITIONS SDL_DISABLE_ANALYZE_MACROS)
+    endif()
+  endforeach()
+endfunction()
+
 # Some community SDK CMake packages are generated in CI and retain that
 # builder's absolute prefix. Keep the package's transitive link metadata, but
 # relocate its imported files and include roots to the selected SDK portlib.
@@ -99,6 +121,7 @@ if(TARGET SDL2::SDL2-static AND NOT TARGET SDL2::SDL2)
   set_property(TARGET SDL2::SDL2 PROPERTY INTERFACE_LINK_LIBRARIES SDL2::SDL2-static)
 endif()
 if(TARGET SDL2::SDL2 OR TARGET SDL2::SDL2-static)
+  _proteus_configure_sdl2_platform_target()
   get_property(_proteus_sdl2_shared_supported GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS)
   if(NOT _proteus_sdl2_shared_supported AND TARGET SDL2::SDL2-static)
     set(SDL2_TARGET SDL2::SDL2-static)
@@ -118,6 +141,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     set_property(TARGET SDL2::SDL2 PROPERTY INTERFACE_LINK_LIBRARIES SDL2::SDL2-static)
   endif()
   if(TARGET SDL2::SDL2 OR TARGET SDL2::SDL2-static)
+    _proteus_configure_sdl2_platform_target()
     set(SDL2_TARGET SDL2::SDL2)
     set(SDL2_FOUND TRUE)
     return()
@@ -164,6 +188,7 @@ if(SDL2_FOUND AND NOT TARGET SDL2::SDL2)
   endif()
 endif()
 if(SDL2_FOUND AND TARGET SDL2::SDL2)
+  _proteus_configure_sdl2_platform_target()
   set(SDL2_TARGET SDL2::SDL2)
 endif()
 mark_as_advanced(SDL2_INCLUDE_DIR SDL2_LIBRARY)

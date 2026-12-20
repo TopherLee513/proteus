@@ -92,7 +92,11 @@ void proteus_gfx_sdl2_destroy_texture(void *texture_handle) {
 
 ProteusGfxSdl2Result proteus_gfx_sdl2_draw_triangles_2d(
     void *renderer_handle, void *texture_handle, const ProteusGfxVertex2D *vertices,
-    uint32_t vertex_count, const uint32_t *indices, uint32_t index_count) try {
+    uint32_t vertex_count, const uint32_t *indices, uint32_t index_count)
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (!valid_geometry(renderer_handle, vertices, vertex_count, indices, index_count))
         return PROTEUS_GFX_SDL2_INVALID_ARGUMENT;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
@@ -119,15 +123,23 @@ ProteusGfxSdl2Result proteus_gfx_sdl2_draw_triangles_2d(
     SDL_SetError("indexed geometry requires SDL 2.0.18 or newer");
     return PROTEUS_GFX_SDL2_UNSUPPORTED;
 #endif
+#if defined(__cpp_exceptions)
 } catch (...) {
     SDL_SetError("2D geometry allocation failed");
     return PROTEUS_GFX_SDL2_RENDER_ERROR;
 }
+#else
+}
+#endif
 
 ProteusGfxSdl2Result proteus_gfx_sdl2_draw_triangles_3d(
     void *renderer_handle, void *texture_handle, const ProteusGfxVertex3D *vertices,
     uint32_t vertex_count, const uint32_t *indices, uint32_t index_count,
-    const float mvp[16]) try {
+    const float mvp[16])
+#if defined(__cpp_exceptions)
+    try
+#endif
+{
     if (!mvp) {
         SDL_SetError("3D geometry requires an MVP transform");
         return PROTEUS_GFX_SDL2_INVALID_ARGUMENT;
@@ -258,7 +270,11 @@ ProteusGfxSdl2Result proteus_gfx_sdl2_draw_triangles_3d(
     SDL_SetError("3D triangle submission requires SDL 2.0.18 or newer");
     return PROTEUS_GFX_SDL2_UNSUPPORTED;
 #endif
+#if defined(__cpp_exceptions)
 } catch (...) {
     SDL_SetError("3D geometry allocation failed");
     return PROTEUS_GFX_SDL2_RENDER_ERROR;
 }
+#else
+}
+#endif
