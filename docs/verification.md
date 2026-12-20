@@ -3000,14 +3000,22 @@ unverified.
   serve as a forward-port. A pristine CMake configure with PPU GCC 7.2.0 and
   static-only options stops with `Threads are needed by many SDL subsystems and
   may not be disabled`: upstream SDL has no selected PSL1GHT threading backend.
-  No library or consumer link was produced. The 2.0.18 PS3 result remains a
-  separate patch baseline; porting 2.32 requires updating/replacing the target
-  drivers and threading integration.
-  A follow-up ignored-source experiment grafted the old PSL1GHT drivers and
-  added missing config plumbing for standard headers, the platform thread
-  selector, and dynamic API loading. Common sources compiled, but the build was
-  stopped before a library or consumer link. These manual probe edits were not
-  promoted to a recipe because this did not establish a reproducible port.
+  The new tracked `sdl2-2.32.10-psl1ght.patch` adds the required PSL1GHT driver,
+  thread, timer and configuration integration. It applies cleanly to the
+  official archive and recreates the exact source tree used in the probe. The
+  patched static library compiled/installed, and an independent C++
+  `SDL_RenderGeometry` consumer linked as big-endian PPU ELF. Target execution,
+  pixels and hardware input/audio remain unverified.
+  A follow-up port now carries those changes as
+  `recipes/patches/sdl2-2.32.10-psl1ght.patch`. The patch applies cleanly to a
+  fresh extraction of the official archive and recreates the exact source tree
+  used for the probe. With explicit PPU SDK include/configuration flags and
+  static-only output, SDL 2.32.10 compiled and installed in the ignored probe
+  prefix. An independent C++ consumer using `SDL_RenderGeometry` compiled and
+  linked as a big-endian PPU ELF. This is compile/link evidence only: no target
+  execution, pixel check, audio/input validation, or staged Portlibs Manager
+  build has been done. The new manifest entry records the patch and evidence;
+  it does not change the installed PS3 SDK SDL2 package.
 - SDL2 2.32.10 Vita probe: CMake configure passed with `/opt/vitasdk` and
   `-DVITA=ON -DVIDEO_VITA_PIB=ON`, selecting SDL's native Vita source paths and
   Piglet libraries. The first configure without `-DVITA=ON` selected generic

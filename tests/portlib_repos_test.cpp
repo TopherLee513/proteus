@@ -25,6 +25,7 @@ int main() {
     bool ogc_wii = false;
     bool ps3_patch = false;
     bool ps3_geometry = false;
+    bool ps3_232 = false;
     bool xbox_patch = false;
     bool vita_patch = false;
     bool wiiu = false;
@@ -54,6 +55,14 @@ int main() {
                 port.source.compatibility.find("SDL_RenderGeometry") == std::string::npos) return fail(__LINE__);
             ps3_geometry = true;
         }
+        if (port.platform == "ps3" && port.source.package == "proteus-sdl2-2.32.10-psl1ght") {
+            if (port.source.revision != "2.32.10" ||
+                port.source.sha256 != "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165" ||
+                port.source.patches.size() != 1 ||
+                port.source.patches.front() != "recipes/patches/sdl2-2.32.10-psl1ght.patch" ||
+                port.source.compatibility.find("SDL_RenderGeometry") == std::string::npos) return fail(__LINE__);
+            ps3_232 = true;
+        }
         if (port.platform == "xbox" && port.source.package == "proteus-sdl2-nxdk-2.0.9") {
             if (port.source.revision != "ac96ebbfa6ea1bfe6f27575f3d8b8a018a0141f8" ||
                 port.source.patches.size() != 2 ||
@@ -71,7 +80,7 @@ int main() {
             vita_patch = true;
         }
     }
-    if (!wiiu || !ogc_gamecube || !ogc_wii || !ps3_patch || !ps3_geometry || !xbox_patch || !vita_patch) {
+    if (!wiiu || !ogc_gamecube || !ogc_wii || !ps3_patch || !ps3_geometry || !ps3_232 || !xbox_patch || !vita_patch) {
         std::cerr << "SDL2 platform recipe missing\n";
         return fail(__LINE__);
     }
