@@ -3029,11 +3029,17 @@ unverified.
   linked ARM EABI5 ELF. No VPK was built and the ELF was not run. The active
   VitaSDK prefix is still the March 2023 version; the current 2026.08 channel
   was not installed because network access is unavailable.
-- SDL2 2.32.10 NXDK configure: Proteus found `/home/topher/bin/nxdk` and
-  selected `nxdk-cc`, but CMake's compiler try-link failed because the local
-  `nxdk-link` wrapper could not find its `lld` executable (`lld: not found`).
-  SDL CMake configuration was never reached. No latest SDL build is claimed;
-  the SDK needs a host LLD executable available on PATH before retrying.
+- NXDK host linker follow-up: `nxdk-link` invokes the host command `lld
+  -flavor link`; NXDK's official prerequisite guide lists LLD separately from
+  Clang. No system LLD is installed, but this workspace has an extracted
+  LLD 18.1.3 package at `build/host-tools/llvm-lld-18/root/usr/lib/llvm-18/bin`,
+  and Android NDK r30 also supplies `toolchains/llvm/prebuilt/linux-x86_64/bin/lld`.
+  With either directory prepended only for the process, a minimal NXDK-compiled
+  object linked into a PE32 executable; no SDK files were changed. Retrying
+  SDL 2.32.10 with the NDK LLD passed compiler identification and reached SDL's
+  CMake checks, which then failed because SDL upstream has no NXDK thread
+  backend. No SDL 2.32 Xbox archive or consumer link is claimed. See the
+  [NXDK prerequisite guide](https://github.com/XboxDev/nxdk/wiki/Install-the-Prerequisites).
 - Manager regression checks: native CMake configure passed; `sdk_discovery`
   passed with separate XSDK source/compiler roots and isolated synthetic SDK
   variables. `portlib_repos` passed after its expectations were aligned with

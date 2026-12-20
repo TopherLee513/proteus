@@ -221,6 +221,16 @@ cd nxdk
 ./bin/activate
 ```
 
+`nxdk-link` invokes an `lld` executable from `PATH`. Keep this host tool
+separate from NXDK: the inspected installation does not contain LLD. The
+workspace has an extracted LLVM 18 LLD package at
+`build/host-tools/llvm-lld-18/root/usr/lib/llvm-18/bin`, and Android NDK r30
+also supplies LLD under
+`$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin` when that NDK
+layout is used. Prepending either directory to `PATH` for a build was verified
+to link a minimal NXDK object as PE32; it does not provide SDL's missing NXDK
+thread backend or establish SDL 2.32 compatibility.
+
 ## PSP / PSPDEV
 
 PSPDEV is actively maintained; its latest inspected release is `v20261203`.
