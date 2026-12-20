@@ -78,6 +78,11 @@ if(Python3_Interpreter_FOUND)
       "-DSCRIPT=${PROJECT_SOURCE_DIR}/recipes/sdk_engine.py"
       "-DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/pspdev-releases.json"
       -P "${CMAKE_CURRENT_SOURCE_DIR}/sdk_release_resolver_test.cmake")
+  add_test(NAME psp_release_host_matching
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/sdk_release_host_test.py"
+      "${PROJECT_SOURCE_DIR}/recipes/sdk_engine.py"
+      "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/pspdev-releases.json")
 endif()
 add_executable(project_pipeline_test project_pipeline_test.cpp)
 target_link_libraries(project_pipeline_test PRIVATE proteus-core)

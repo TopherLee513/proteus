@@ -378,14 +378,14 @@ before compiling a Proteus consumer. Update by selecting a reviewed PSPDEV
 release or pinned source revision into a second prefix; keep the old prefix
 until the compiler and sample link are validated. The inspected workstation has
 no `PSPDEV`, `psp-gcc`, or `psp-config`, so PSP compilation has not been tested.
-On Linux, `proteus sdk-auto-plan psp` resolves an unambiguous host-matched
-GitHub release asset with a published SHA-256. Review the URL and digest, then
+On Linux and macOS, `proteus sdk-auto-plan psp` resolves an unambiguous
+host-matched GitHub release asset with a published SHA-256. Review the URL and digest, then
 pass those exact values to `sdk-auto-install`; it rejects values that differ
 from the preview. Other hosts or ambiguous releases can use a manually
 selected PSPDEV release archive with its HTTPS URL and SHA-256. The installer downloads with HTTPS-only
 curl settings, checks the digest before extraction, extracts into a temporary
 prefix, and refuses to overwrite an existing SDK. It does not yet resolve
-host-specific GitHub release assets automatically outside Linux; select a
+host-specific GitHub release assets automatically outside Linux and macOS; select a
 release asset from upstream and verify its published digest before supplying
 the values. PSP package updates through `psp-pacman -Syu` are a separate
 in-place operation within the selected SDK.
