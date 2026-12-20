@@ -2,6 +2,21 @@
   "schema_version": 1,
   "tools": [
     {
+      "id": "cafeglsl-linux-x86_64",
+      "name": "CafeGLSL host compiler",
+      "role": "host-shader-compiler",
+      "platform": "wiiu",
+      "version": "1.0.0-rc1",
+      "host": "linux-x86_64",
+      "url": "https://github.com/Exzap/CafeGLSL/releases/download/v1.0.0-rc1/cafeglsl-1.0.0-rc1-linux-x86_64.tar.xz",
+      "sha256": "fdbd561539080f1db74ec3f248edee4e1988d329a4d20f2273c72adf55015f97",
+      "install_method": "Pre-release host tool. Download only after explicit user selection, verify the published SHA-256, and extract into the workspace host-tools prefix; set PROTEUS_GX2_GLSL_COMPILER to its glslcompiler executable. Do not install the Wii U CafeGLSL library into the SDK or link it into the Engine for offline shader generation.",
+      "status": "catalog-only",
+      "pre_release": true,
+      "not_a_target_sdk": true,
+      "notes": "The tool generates Wii U GFD/GX2 .gsh shader assets on Linux. The checkout has not downloaded or executed this release, so authentic shader compilation and output remain unverified. Preserve the project's Mesa and MIT license notices if redistributing the tool."
+    },
+    {
       "id": "rexglue",
       "name": "ReXGlue SDK",
       "role": "host-recompiler",

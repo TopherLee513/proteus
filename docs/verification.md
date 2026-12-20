@@ -991,6 +991,16 @@ not execute during CMake toolchain evaluation and does not bundle CafeGLSL.
   shader compilation, WUT shader loading, rendered pixels, and Wii U hardware
   validation remain open.
 
+### CafeGLSL host compiler release discovery (2026-12-20)
+
+CafeGLSL's `v1.0.0-rc1` release now publishes a Linux x86_64 host bundle with
+SHA-256 `fdbd561539080f1db74ec3f248edee4e1988d329a4d20f2273c72adf55015f97`.
+The release also has a separate Wii U library asset; Proteus's offline shader
+packaging needs only the host executable and must not link that library into
+the Engine. `recipes/tool_manifest.json` now records the host asset as
+catalog-only. It was not downloaded or run. Real `.gsh` generation, WUT
+loading, pixels, and hardware execution remain unverified.
+
 ## Wii U GX2 indexed triangle adapter (2026-12-14)
 
 Added optional `Proteus::proteus-gfx-gx2`, a narrow WUT adapter that prepares

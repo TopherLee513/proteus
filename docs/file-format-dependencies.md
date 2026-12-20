@@ -3,10 +3,12 @@
 **Status: dependency research plus an optional GX2 shader packaging hook.**
 The Engine does not bundle CafeGLSL. A Wii U cross build can opt in to calling
 an explicitly selected host `glslcompiler` to generate clip-space and MVP
-color/textured `.gsh` pairs plus a fingerprint manifest; the compiler is absent
-from the local WUT installation, so only the build-command wiring has been
-fixture-tested. The existing Proteus cgltf importer remains the only Engine
-parser slice in this plan. Godot-specific
+color/textured `.gsh` pairs plus a fingerprint manifest. CafeGLSL v1.0.0-rc1
+publishes a Linux x86_64 host bundle with a SHA-256; Proteus records it as a
+catalog-only tool, but it has not been downloaded or executed here. The local
+WUT installation still lacks the compiler, so Proteus's command wiring has
+only been fixture-tested. The existing Proteus cgltf importer remains the only
+Engine parser slice in this plan. Godot-specific
 work remains behind the Runtime and Workbench alpha gates in
 [AGENTS.md](../AGENTS.md).
 
@@ -165,7 +167,7 @@ not as linking a self-contained glTF library.
 | Backend | Research finding | Planned support boundary |
 | --- | --- | --- |
 | Linux / Android GLES | Godot Compatibility emits shaders for OpenGL/GLES; Proteus can use this as the reference for a restricted shader language. | First prove Godot shading-language parsing and a documented GLSL/GLES subset; reject unsupported built-ins and stages. |
-| Wii U GX2 | [CafeGLSL](https://github.com/Exzap/CafeGLSL) is a community Mesa-derived GLSL-to-GX2 compiler. Its docs support offline `.gsh` generation, no geometry/compute/tessellation stages, and a shared GX2 uniform mode. Proteus has an opt-in host compiler invocation and artifact fingerprint, but the compiler isn't installed locally; generated output and runtime loading are not verified. | Supply a reviewed CafeGLSL host compiler via `PROTEUS_GX2_GLSL_COMPILER`, compile and inspect a real `.gsh`, load through WUT, then verify simple vertex/fragment materials. Do not claim Godot renderer compatibility until shader semantics and runtime pipeline work. |
+| Wii U GX2 | [CafeGLSL](https://github.com/Exzap/CafeGLSL) is a community Mesa-derived GLSL-to-GX2 compiler. It supports offline `.gsh` generation and lacks geometry, compute, and tessellation stages. The v1.0.0-rc1 release includes a Linux x86_64 host compiler bundle (SHA-256 `fdbd561539080f1db74ec3f248edee4e1988d329a4d20f2273c72adf55015f97`) and a separate Wii U library; Proteus catalogs only the host tool for offline builds. Neither asset is installed locally and authentic output/runtime loading remain unverified. | After explicit selection, verify and extract the host bundle into workspace tools, compile and inspect a real `.gsh`, load it through WUT, then verify simple vertex/fragment materials. Do not claim Godot renderer compatibility until shader semantics and runtime pipeline work. |
 | PS3 RSX | PSL1GHT documents `.vcg`/`.fcg` to RSX shader binaries through the discontinued proprietary NVIDIA Cg Toolkit, which is not included in PS3DEV. | Treat general user shader compilation as blocked until a redistributable, licensed compiler or validated open implementation exists. Permit only reviewed precompiled shader assets or a deliberately limited fixed-material path in the meantime. |
 | Wii/GameCube GX | GX is a fixed-function pipeline with TEV-style material stages, not a programmable GLSL target. | Map a documented subset of unlit/textured/fixed-function materials. Reject custom Godot shaders and unsupported effects; no GLSL compiler claim. |
 
