@@ -30,7 +30,7 @@ PowerPC ELFs. No console parser execution is claimed. The catalog also has a sha
 | PSP | JsonCpp source recipes are present in the catalog, but PSPDEV is not installed and no Proteus consumer-link evidence is recorded. | Not audited. | Not audited. | Not audited. |
 | Vita | The installed VitaSDK JsonCpp CMake package resolves for `proteus-scene-json`; the public consumer links as a static ARM EABI5 ELF. The parser was not run on Vita. | Not audited. | Not audited. | Not audited. |
 | Android | Engine builds pinned JsonCpp 1.9.6 sources when the NDK profile has no target package; a standalone AArch64 scene JSON consumer links. No APK packaging or device parse run is claimed. | Not audited. | Not audited. | Not audited beyond the host and console results above. |
-| Windows / WebAssembly / original Xbox / Xbox 360 | No cross-target JSON provider or consumer status is recorded. Host availability does not prove target availability. | Local devkitPro 3DS/Switch portlib trees include TinyXML2 files, but this is only local prefix evidence. | Not audited. | Not audited. |
+| Original Xbox (NXDK) | Pinned JsonCpp 1.9.6 and the Proteus JSON loader compile into a static archive with JsonCpp no-exception mode. The independent consumer does not link because the Proteus scene hierarchy needs unavailable NXDK `___RTDynamicCast`; JSON is not yet usable on this target. | Local devkitPro 3DS/Switch portlib trees include TinyXML2 files, but this is only local prefix evidence. | Not audited. | Not audited. |
 
 `recipes/portlibs.json` already records JsonCpp upstream and selected devkitPro,
 PSP, and Vita package recipes. The catalog is metadata, not a package build

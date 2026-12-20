@@ -401,6 +401,11 @@ elseif(PROTEUS_JSONCPP_SOURCE_DIR)
   target_compile_features(proteus-scene-json PUBLIC cxx_std_17)
   target_include_directories(proteus-scene-json PRIVATE "${PROTEUS_JSONCPP_SOURCE_DIR}/include")
   target_link_libraries(proteus-scene-json PUBLIC proteus-scene)
+  if(PROTEUS_PLATFORM STREQUAL "xbox")
+    # NXDK does not ship a C++ exception runtime. JsonCpp supports an explicit
+    # no-exception mode; propagate it so consumers see the same public config.
+    target_compile_definitions(proteus-scene-json PUBLIC JSON_USE_EXCEPTION=0)
+  endif()
   if(PROTEUS_PLATFORM STREQUAL "ps3")
     # PS3Dev GCC 7.2's libstdc++ omits std::snprintf; JsonCpp expects it.
     set(_proteus_jsoncpp_sources

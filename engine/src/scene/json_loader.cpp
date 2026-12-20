@@ -16,7 +16,6 @@
 #include <locale>
 #include <sstream>
 #include <set>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -26,6 +25,11 @@ namespace {
 constexpr std::size_t max_scene_bytes = 16u * 1024u * 1024u;
 constexpr std::size_t max_scene_depth = 128;
 constexpr std::size_t max_scene_nodes = 10000;
+
+bool set_error(std::string& error, std::string message) {
+    error = std::move(message);
+    return false;
+}
 
 bool valid_property_name(const std::string& name) {
     if (name.empty()) return false;
@@ -52,33 +56,45 @@ bool valid_editor_id(const std::string& id) {
     return true;
 }
 
-void parse_components(const std::string& text, float* result, std::size_t count,
-                      const std::string& field, const std::string& node_name) {
+bool parse_components(const std::string& text, float* result, std::size_t count,
+                      const std::string& field, const std::string& node_name,
+                      std::string& error) {
     std::istringstream input(text);
     input.imbue(std::locale::classic());
     for (std::size_t i = 0; i < count; ++i) {
         input >> std::ws;
         if (!(input >> result[i]) || !std::isfinite(result[i]))
-            throw std::runtime_error("Node '" + node_name + "' has an invalid '" + field + "' vector");
+            return set_error(error, "Node '" + node_name + "' has an invalid '" + field + "' vector");
         input >> std::ws;
         if (i + 1 < count) {
             char separator = 0;
             if (!(input >> separator) || separator != ',')
-                throw std::runtime_error("Node '" + node_name + "' has an invalid '" + field + "' vector");
+                return set_error(error, "Node '" + node_name + "' has an invalid '" + field + "' vector");
         }
     }
     input >> std::ws;
     if (!input.eof())
-        throw std::runtime_error("Node '" + node_name + "' has extra values in '" + field + "'");
+        return set_error(error, "Node '" + node_name + "' has extra values in '" + field + "'");
+    return true;
 }
 
 bool property_bool(const std::map<std::string, std::string>& properties,
-                   const char* key, bool fallback, const std::string& node_name) {
+                   const char* key, bool fallback, const std::string& node_name,
+                   bool& result, std::string& error) {
     const auto found = properties.find(key);
-    if (found == properties.end() || found->second.empty()) return fallback;
-    if (found->second == "true") return true;
-    if (found->second == "false") return false;
-    throw std::runtime_error("Node '" + node_name + "' property '" + key + "' must be true or false");
+    if (found == properties.end() || found->second.empty()) {
+        result = fallback;
+        return true;
+    }
+    if (found->second == "true") {
+        result = true;
+        return true;
+    }
+    if (found->second == "false") {
+        result = false;
+        return true;
+    }
+    return set_error(error, "Node '" + node_name + "' property '" + key + "' must be true or false");
 }
 
 const std::string* property(const std::map<std::string, std::string>& properties, const char* key) {
@@ -87,43 +103,58 @@ const std::string* property(const std::map<std::string, std::string>& properties
     return &found->second;
 }
 
-uint16_t property_bitfield(const std::map<std::string, std::string>& properties,
-                           const char* key, uint16_t fallback,
-                           bool allow_zero, const std::string& node_name) {
+bool property_bitfield(const std::map<std::string, std::string>& properties,
+                       const char* key, uint16_t fallback,
+                       bool allow_zero, const std::string& node_name,
+                       uint16_t& result, std::string& error) {
     const auto* text = property(properties, key);
-    if (!text) return fallback;
+    if (!text) {
+        result = fallback;
+        return true;
+    }
     float value[1]{};
-    parse_components(*text, value, 1, key, node_name);
+    if (!parse_components(*text, value, 1, key, node_name, error)) return false;
     if (value[0] < (allow_zero ? 0.0f : 1.0f) || value[0] > 65535.0f ||
         std::floor(value[0]) != value[0])
-        throw std::runtime_error("Node '" + node_name + "' property '" + key +
-                                 "' must be a valid 16-bit bitfield");
-    return static_cast<uint16_t>(value[0]);
+        return set_error(error, "Node '" + node_name + "' property '" + key +
+                                "' must be a valid 16-bit bitfield");
+    result = static_cast<uint16_t>(value[0]);
+    return true;
 }
 
-std::string resolve_resource(const std::string& resource_root, const std::string& relative,
-                             const std::string& node_name, const char* property_name) {
-    if (relative.empty()) return {};
+bool resolve_resource(const std::string& resource_root, const std::string& relative,
+                      const std::string& node_name, const char* property_name,
+                      std::string& result, std::string& error) {
+    if (relative.empty()) {
+        result.clear();
+        return true;
+    }
     if (relative.front() == '/' || relative.front() == '\\' ||
         (relative.size() > 1 && relative[1] == ':'))
-        throw std::runtime_error("Node '" + node_name + "' property '" + property_name +
-                                 "' must be a project-relative path");
+        return set_error(error, "Node '" + node_name + "' property '" + property_name +
+                                "' must be a project-relative path");
 
     std::vector<std::string> segments;
     std::string segment;
-    auto accept_segment = [&]() {
+    auto accept_segment = [&]() -> bool {
         if (segment == "..")
-            throw std::runtime_error("Node '" + node_name + "' property '" + property_name +
-                                     "' cannot escape the project resource root");
+            return set_error(error, "Node '" + node_name + "' property '" + property_name +
+                                    "' cannot escape the project resource root");
         if (!segment.empty() && segment != ".") segments.push_back(segment);
         segment.clear();
+        return true;
     };
     for (const char value : relative) {
-        if (value == '/' || value == '\\') accept_segment();
+        if (value == '/' || value == '\\') {
+            if (!accept_segment()) return false;
+        }
         else segment.push_back(value);
     }
-    accept_segment();
-    if (segments.empty()) return {};
+    if (!accept_segment()) return false;
+    if (segments.empty()) {
+        result.clear();
+        return true;
+    }
 
     std::string path = resource_root;
     if (!path.empty() && path.back() != '/' && path.back() != '\\')
@@ -132,10 +163,12 @@ std::string resolve_resource(const std::string& resource_root, const std::string
         if (i) path.push_back(path.find('\\') != std::string::npos && path.find('/') == std::string::npos ? '\\' : '/');
         path += segments[i];
     }
-    return path;
+    result = std::move(path);
+    return true;
 }
 
-std::unique_ptr<Node> make_node(const std::string& type, const std::string& name) {
+std::unique_ptr<Node> make_node(const std::string& type, const std::string& name,
+                                std::string& error) {
     if (type == "Node") return std::make_unique<Node>(name);
     if (type == "Node2D") return std::make_unique<Node2D>(name);
     if (type == "Node3D") return std::make_unique<Node3D>(name);
@@ -149,307 +182,165 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "Label") return std::make_unique<Label>(name);
     if (type == "AudioStreamPlayer") return std::make_unique<AudioStreamPlayer>(name);
     if (type == "VideoStreamPlayer") return std::make_unique<VideoStreamPlayer>(name);
-    throw std::runtime_error("Scene node type '" + type + "' has no runtime implementation");
+    set_error(error, "Scene node type '" + type + "' has no runtime implementation");
+    return {};
 }
 
 template<std::size_t N>
-void load_vector(const std::map<std::string, std::string>& properties, const char* key,
-                 float (&values)[N], const std::string& node_name) {
+bool load_vector(const std::map<std::string, std::string>& properties, const char* key,
+                 float (&values)[N], const std::string& node_name, std::string& error) {
     if (const auto* text = property(properties, key))
-        parse_components(*text, values, N, key, node_name);
+        return parse_components(*text, values, N, key, node_name, error);
+    return true;
 }
 
 std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth,
                                      std::size_t& count, const std::string& resource_root,
-                                     std::set<std::string>& editor_ids) {
-    if (depth > max_scene_depth) throw std::runtime_error("Scene node nesting exceeds 128 levels");
-    if (++count > max_scene_nodes) throw std::runtime_error("Scene exceeds the 10000-node document limit");
-    if (!value.isObject() || !value["type"].isString() || !value["name"].isString())
-        throw std::runtime_error("Scene node requires string 'type' and 'name' fields");
+                                     std::set<std::string>& editor_ids, std::string& error) {
+    if (depth > max_scene_depth) { set_error(error, "Scene node nesting exceeds 128 levels"); return {}; }
+    if (++count > max_scene_nodes) { set_error(error, "Scene exceeds the 10000-node document limit"); return {}; }
+    if (!value.isObject() || !value["type"].isString() || !value["name"].isString()) {
+        set_error(error, "Scene node requires string 'type' and 'name' fields"); return {};
+    }
     const std::string type = value["type"].asString();
     const std::string name = value["name"].asString();
-    if (name.empty() || name.size() > 255)
-        throw std::runtime_error("Scene node names must contain 1 to 255 characters");
-    if (value.isMember("children") && !value["children"].isArray())
-        throw std::runtime_error("Scene node children must be an array");
+    if (name.empty() || name.size() > 255) { set_error(error, "Scene node names must contain 1 to 255 characters"); return {}; }
+    if (value.isMember("children") && !value["children"].isArray()) { set_error(error, "Scene node children must be an array"); return {}; }
 
-    auto node = make_node(type, name);
+    auto node = make_node(type, name, error);
+    if (!node) return {};
     if (value.isMember("id")) {
-        if (!value["id"].isString() || !valid_editor_id(value["id"].asString()))
-            throw std::runtime_error("Scene node 'id' must be a canonical UUID");
+        if (!value["id"].isString() || !valid_editor_id(value["id"].asString())) {
+            set_error(error, "Scene node 'id' must be a canonical UUID"); return {};
+        }
         node->editor_id = value["id"].asString();
-        if (!editor_ids.insert(node->editor_id).second)
-            throw std::runtime_error("Scene node IDs must be unique within a document");
+        if (!editor_ids.insert(node->editor_id).second) { set_error(error, "Scene node IDs must be unique within a document"); return {}; }
     }
     for (const auto& key : value.getMemberNames()) {
         if (key == "type" || key == "name" || key == "id" || key == "children") continue;
-        if (!valid_property_name(key))
-            throw std::runtime_error("Invalid scene property name: " + key);
-        if (!value[key].isString())
-            throw std::runtime_error("Scene node property '" + key + "' must be a string in schema version 1");
+        if (!valid_property_name(key)) { set_error(error, "Invalid scene property name: " + key); return {}; }
+        if (!value[key].isString()) { set_error(error, "Scene node property '" + key + "' must be a string in schema version 1"); return {}; }
         node->properties.emplace(key, value[key].asString());
     }
 
-    node->visible = property_bool(node->properties, "visible", true, name);
+    if (!property_bool(node->properties, "visible", true, name, node->visible, error)) return {};
     if (auto* node2d = dynamic_cast<Node2D*>(node.get())) {
-        float position[2]{};
-        float scale[2]{1, 1};
-        load_vector(node->properties, "position", position, name);
-        load_vector(node->properties, "scale", scale, name);
-        node2d->position = {position[0], position[1]};
-        node2d->scale = {scale[0], scale[1]};
+        float position[2]{}; float scale[2]{1, 1};
+        if (!load_vector(node->properties, "position", position, name, error) ||
+            !load_vector(node->properties, "scale", scale, name, error)) return {};
+        node2d->position = {position[0], position[1]}; node2d->scale = {scale[0], scale[1]};
         if (const auto* rotation = property(node->properties, "rotation")) {
-            float value[1]{};
-            parse_components(*rotation, value, 1, "rotation", name);
-            node2d->rotation = value[0];
+            float parsed[1]{}; if (!parse_components(*rotation, parsed, 1, "rotation", name, error)) return {};
+            node2d->rotation = parsed[0];
         }
 #if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS2D)
         if (const auto* shape = property(node->properties, "physics2d_shape")) {
-            if (*shape != "box")
-                throw std::runtime_error("Node '" + name + "' has an unknown physics2d_shape: " + *shape);
+            if (*shape != "box") { set_error(error, "Node '" + name + "' has an unknown physics2d_shape: " + *shape); return {}; }
             float dimensions[2]{0.5f, 0.5f};
-            if (const auto* value = property(node->properties, "physics2d_dimensions"))
-                parse_components(*value, dimensions, 2, "physics2d_dimensions", name);
+            if (const auto* v = property(node->properties, "physics2d_dimensions")) if (!parse_components(*v, dimensions, 2, "physics2d_dimensions", name, error)) return {};
             float density[1]{1.0f};
-            if (const auto* value = property(node->properties, "physics2d_density"))
-                parse_components(*value, density, 1, "physics2d_density", name);
-            if (dimensions[0] <= 0 || dimensions[1] <= 0 || density[0] <= 0)
-                throw std::runtime_error("Node '" + name + "' has invalid physics2d box dimensions or density");
-            const bool dynamic_body = property_bool(
-                node->properties, "physics2d_dynamic", true, name);
-            auto& body = node2d->add_component<physics::PhysicsBody2DComponent>(
-                Vector2{dimensions[0], dimensions[1]}, dynamic_body, density[0]);
-            body.enabled = property_bool(node->properties, "physics2d_enabled", true, name);
+            if (const auto* v = property(node->properties, "physics2d_density")) if (!parse_components(*v, density, 1, "physics2d_density", name, error)) return {};
+            if (dimensions[0] <= 0 || dimensions[1] <= 0 || density[0] <= 0) { set_error(error, "Node '" + name + "' has invalid physics2d box dimensions or density"); return {}; }
+            bool dynamic_body = true; if (!property_bool(node->properties, "physics2d_dynamic", true, name, dynamic_body, error)) return {};
+            auto& body = node2d->add_component<physics::PhysicsBody2DComponent>(Vector2{dimensions[0], dimensions[1]}, dynamic_body, density[0]);
+            if (!property_bool(node->properties, "physics2d_enabled", true, name, body.enabled, error)) return {};
         }
 #endif
     }
     if (auto* node3d = dynamic_cast<Node3D*>(node.get())) {
-        float position[3]{};
-        float scale[3]{1, 1, 1};
-        float rotation[4]{0, 0, 0, 1};
-        load_vector(node->properties, "position", position, name);
-        load_vector(node->properties, "scale", scale, name);
-        load_vector(node->properties, "rotation_quaternion", rotation, name);
-        node3d->transform = transform_from_trs(
-            {position[0], position[1], position[2]},
-            {rotation[0], rotation[1], rotation[2], rotation[3]},
-            {scale[0], scale[1], scale[2]});
+        float position[3]{}; float scale[3]{1, 1, 1}; float rotation[4]{0, 0, 0, 1};
+        if (!load_vector(node->properties, "position", position, name, error) ||
+            !load_vector(node->properties, "scale", scale, name, error) ||
+            !load_vector(node->properties, "rotation_quaternion", rotation, name, error)) return {};
+        node3d->transform = transform_from_trs({position[0], position[1], position[2]}, {rotation[0], rotation[1], rotation[2], rotation[3]}, {scale[0], scale[1], scale[2]});
 #if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
         if (const auto* shape = property(node->properties, "physics_shape")) {
             physics::PhysicsBody3DComponent::Shape collider_shape;
             if (*shape == "box") collider_shape = physics::PhysicsBody3DComponent::Shape::Box;
             else if (*shape == "sphere") collider_shape = physics::PhysicsBody3DComponent::Shape::Sphere;
             else if (*shape == "capsule") collider_shape = physics::PhysicsBody3DComponent::Shape::Capsule;
-            else throw std::runtime_error("Node '" + name + "' has an unknown physics_shape: " + *shape);
-            float dimensions[3]{0.5f, 0.5f, 0.5f};
-            load_vector(node->properties, "physics_dimensions", dimensions, name);
-            float mass[1]{1.0f};
-            if (const auto* value = property(node->properties, "physics_mass"))
-                parse_components(*value, mass, 1, "physics_mass", name);
-            float friction[1]{0.5f};
-            if (const auto* value = property(node->properties, "physics_friction"))
-                parse_components(*value, friction, 1, "physics_friction", name);
-            float restitution[1]{0.0f};
-            if (const auto* value = property(node->properties, "physics_restitution"))
-                parse_components(*value, restitution, 1, "physics_restitution", name);
-            if (friction[0] < 0.0f || restitution[0] < 0.0f || restitution[0] > 1.0f)
-                throw std::runtime_error("Node '" + name + "' has invalid physics material values");
-            const uint16_t collision_layer = property_bitfield(
-                node->properties, "physics_collision_layer", 1, false, name);
-            const uint16_t collision_mask = property_bitfield(
-                node->properties, "physics_collision_mask", 0xffff, true, name);
-            auto& body = node3d->add_component<physics::PhysicsBody3DComponent>(
-                collider_shape, Vector3{dimensions[0], dimensions[1], dimensions[2]}, mass[0],
-                friction[0], restitution[0], collision_layer, collision_mask);
-            body.enabled = property_bool(node->properties, "physics_enabled", true, name);
+            else { set_error(error, "Node '" + name + "' has an unknown physics_shape: " + *shape); return {}; }
+            float dimensions[3]{0.5f, 0.5f, 0.5f}; if (!load_vector(node->properties, "physics_dimensions", dimensions, name, error)) return {};
+            float mass[1]{1.0f}; if (const auto* v = property(node->properties, "physics_mass")) if (!parse_components(*v, mass, 1, "physics_mass", name, error)) return {};
+            float friction[1]{0.5f}; if (const auto* v = property(node->properties, "physics_friction")) if (!parse_components(*v, friction, 1, "physics_friction", name, error)) return {};
+            float restitution[1]{}; if (const auto* v = property(node->properties, "physics_restitution")) if (!parse_components(*v, restitution, 1, "physics_restitution", name, error)) return {};
+            if (friction[0] < 0 || restitution[0] < 0 || restitution[0] > 1) { set_error(error, "Node '" + name + "' has invalid physics material values"); return {}; }
+            uint16_t layer = 1, mask = 0xffff;
+            if (!property_bitfield(node->properties, "physics_collision_layer", 1, false, name, layer, error) || !property_bitfield(node->properties, "physics_collision_mask", 0xffff, true, name, mask, error)) return {};
+            auto& body = node3d->add_component<physics::PhysicsBody3DComponent>(collider_shape, Vector3{dimensions[0], dimensions[1], dimensions[2]}, mass[0], friction[0], restitution[0], layer, mask);
+            if (!property_bool(node->properties, "physics_enabled", true, name, body.enabled, error)) return {};
         }
         if (const auto* joint_type = property(node->properties, "physics_joint_type")) {
-            if (*joint_type != "hinge")
-                throw std::runtime_error("Node '" + name + "' has an unknown physics_joint_type: " + *joint_type);
+            if (*joint_type != "hinge") { set_error(error, "Node '" + name + "' has an unknown physics_joint_type: " + *joint_type); return {}; }
             const auto* body_b = property(node->properties, "physics_joint_body");
-            if (!body_b || !valid_editor_id(*body_b) || node3d->editor_id.empty())
-                throw std::runtime_error("Node '" + name + "' hinge requires a body UUID reference and its own scene UUID");
-            if (!node3d->get_component<physics::PhysicsBody3DComponent>())
-                throw std::runtime_error("Node '" + name + "' hinge owner must also define physics_shape");
-            float pivot_a[3]{};
-            float pivot_b[3]{};
-            float axis_a[3]{0, 0, 1};
-            float axis_b[3]{0, 0, 1};
-            load_vector(node->properties, "physics_joint_pivot_a", pivot_a, name);
-            load_vector(node->properties, "physics_joint_pivot_b", pivot_b, name);
-            load_vector(node->properties, "physics_joint_axis_a", axis_a, name);
-            load_vector(node->properties, "physics_joint_axis_b", axis_b, name);
-            const auto nonzero = [](const float (&axis)[3]) {
-                return axis[0] != 0 || axis[1] != 0 || axis[2] != 0;
-            };
-            if (!nonzero(axis_a) || !nonzero(axis_b))
-                throw std::runtime_error("Node '" + name + "' hinge axes must be nonzero");
-            auto& joint = node3d->add_component<physics::PhysicsHingeJoint3DComponent>(
-                *body_b, Vector3{pivot_a[0], pivot_a[1], pivot_a[2]},
-                Vector3{pivot_b[0], pivot_b[1], pivot_b[2]},
-                Vector3{axis_a[0], axis_a[1], axis_a[2]},
-                Vector3{axis_b[0], axis_b[1], axis_b[2]});
-            joint.enabled = property_bool(node->properties, "physics_joint_enabled", true, name);
+            if (!body_b || !valid_editor_id(*body_b) || node3d->editor_id.empty()) { set_error(error, "Node '" + name + "' hinge requires a body UUID reference and its own scene UUID"); return {}; }
+            if (!node3d->get_component<physics::PhysicsBody3DComponent>()) { set_error(error, "Node '" + name + "' hinge owner must also define physics_shape"); return {}; }
+            float pa[3]{}, pb[3]{}, aa[3]{0, 0, 1}, ab[3]{0, 0, 1};
+            if (!load_vector(node->properties, "physics_joint_pivot_a", pa, name, error) || !load_vector(node->properties, "physics_joint_pivot_b", pb, name, error) || !load_vector(node->properties, "physics_joint_axis_a", aa, name, error) || !load_vector(node->properties, "physics_joint_axis_b", ab, name, error)) return {};
+            const auto nonzero = [](const float (&axis)[3]) { return axis[0] != 0 || axis[1] != 0 || axis[2] != 0; };
+            if (!nonzero(aa) || !nonzero(ab)) { set_error(error, "Node '" + name + "' hinge axes must be nonzero"); return {}; }
+            auto& joint = node3d->add_component<physics::PhysicsHingeJoint3DComponent>(*body_b, Vector3{pa[0], pa[1], pa[2]}, Vector3{pb[0], pb[1], pb[2]}, Vector3{aa[0], aa[1], aa[2]}, Vector3{ab[0], ab[1], ab[2]});
+            if (!property_bool(node->properties, "physics_joint_enabled", true, name, joint.enabled, error)) return {};
         }
 #endif
     }
     if (auto* camera = dynamic_cast<Camera3D*>(node.get())) {
-        if (const auto* projection = property(node->properties, "projection")) {
-            if (*projection == "perspective")
-                camera->projection = Camera3DProjection::Perspective;
-            else if (*projection == "orthographic")
-                camera->projection = Camera3DProjection::Orthographic;
-            else
-                throw std::runtime_error("Camera3D node '" + name +
-                    "' has an unknown projection mode: " + *projection);
+        if (const auto* p = property(node->properties, "projection")) {
+            if (*p == "perspective") camera->projection = Camera3DProjection::Perspective;
+            else if (*p == "orthographic") camera->projection = Camera3DProjection::Orthographic;
+            else { set_error(error, "Camera3D node '" + name + "' has an unknown projection mode: " + *p); return {}; }
         }
-        if (const auto* field_of_view = property(node->properties, "field_of_view_degrees")) {
-            float value[1]{};
-            parse_components(*field_of_view, value, 1, "field_of_view_degrees", name);
-            camera->field_of_view_degrees = value[0];
-        }
-        if (const auto* orthographic_size = property(node->properties, "orthographic_size")) {
-            float value[1]{};
-            parse_components(*orthographic_size, value, 1, "orthographic_size", name);
-            camera->orthographic_size = value[0];
-        }
-        if (const auto* near_plane = property(node->properties, "near_plane")) {
-            float value[1]{};
-            parse_components(*near_plane, value, 1, "near_plane", name);
-            camera->near_plane = value[0];
-        }
-        if (const auto* far_plane = property(node->properties, "far_plane")) {
-            float value[1]{};
-            parse_components(*far_plane, value, 1, "far_plane", name);
-            camera->far_plane = value[0];
-        }
-        if ((camera->projection == Camera3DProjection::Perspective &&
-             (camera->field_of_view_degrees <= 0 || camera->field_of_view_degrees >= 180)) ||
-            (camera->projection == Camera3DProjection::Orthographic && camera->orthographic_size <= 0) ||
-            camera->near_plane <= 0 ||
-            camera->far_plane <= camera->near_plane)
-            throw std::runtime_error("Camera3D node '" + name + "' has invalid projection values");
+        const struct { const char* key; float* value; } fields[] = {{"field_of_view_degrees", &camera->field_of_view_degrees}, {"orthographic_size", &camera->orthographic_size}, {"near_plane", &camera->near_plane}, {"far_plane", &camera->far_plane}};
+        for (const auto& field : fields) if (const auto* v = property(node->properties, field.key)) if (!parse_components(*v, field.value, 1, field.key, name, error)) return {};
+        if ((camera->projection == Camera3DProjection::Perspective && (camera->field_of_view_degrees <= 0 || camera->field_of_view_degrees >= 180)) || (camera->projection == Camera3DProjection::Orthographic && camera->orthographic_size <= 0) || camera->near_plane <= 0 || camera->far_plane <= camera->near_plane) { set_error(error, "Camera3D node '" + name + "' has invalid projection values"); return {}; }
     }
     if (auto* light = dynamic_cast<DirectionalLight3D*>(node.get())) {
-        if (const auto* color = property(node->properties, "color")) {
-            float value[4]{1, 1, 1, 1};
-            parse_components(*color, value, 4, "color", name);
-            light->color = {value[0], value[1], value[2], value[3]};
-        }
-        if (const auto* energy = property(node->properties, "energy")) {
-            float value[1]{};
-            parse_components(*energy, value, 1, "energy", name);
-            light->energy = value[0];
-        }
-        if (light->energy < 0)
-            throw std::runtime_error("DirectionalLight3D node '" + name +
-                "' has negative energy");
+        if (const auto* v = property(node->properties, "color")) { float color[4]{1, 1, 1, 1}; if (!parse_components(*v, color, 4, "color", name, error)) return {}; light->color = {color[0], color[1], color[2], color[3]}; }
+        if (const auto* v = property(node->properties, "energy")) { float energy[1]{}; if (!parse_components(*v, energy, 1, "energy", name, error)) return {}; light->energy = energy[0]; }
+        if (light->energy < 0) { set_error(error, "DirectionalLight3D node '" + name + "' has negative energy"); return {}; }
     }
-    if (auto* mesh = dynamic_cast<MeshInstance3D*>(node.get())) {
-        if (const auto* path = property(node->properties, "mesh"))
-            mesh->mesh_path = resolve_resource(resource_root, *path, name, "mesh");
-    }
+    if (auto* mesh = dynamic_cast<MeshInstance3D*>(node.get())) if (const auto* p = property(node->properties, "mesh")) if (!resolve_resource(resource_root, *p, name, "mesh", mesh->mesh_path, error)) return {};
     if (auto* ui = dynamic_cast<NodeUI*>(node.get())) {
-        float position[2]{};
-        float size[2]{};
-        float anchors[4]{};
-        float offsets[4]{};
-        float minimum[2]{};
-        load_vector(node->properties, "position", position, name);
-        load_vector(node->properties, "size", size, name);
-        load_vector(node->properties, "anchors", anchors, name);
-        load_vector(node->properties, "offsets", offsets, name);
-        load_vector(node->properties, "custom_minimum_size", minimum, name);
-        ui->position = {position[0], position[1]};
-        ui->size = {size[0], size[1]};
-        ui->anchors = {anchors[0], anchors[1], anchors[2], anchors[3]};
-        ui->offsets = {offsets[0], offsets[1], offsets[2], offsets[3]};
-        ui->custom_minimum_size = {minimum[0], minimum[1]};
-        ui->enabled = property_bool(node->properties, "enabled", true, name);
+        float position[2]{}, size[2]{}, anchors[4]{}, offsets[4]{}, minimum[2]{};
+        if (!load_vector(node->properties, "position", position, name, error) || !load_vector(node->properties, "size", size, name, error) || !load_vector(node->properties, "anchors", anchors, name, error) || !load_vector(node->properties, "offsets", offsets, name, error) || !load_vector(node->properties, "custom_minimum_size", minimum, name, error)) return {};
+        ui->position = {position[0], position[1]}; ui->size = {size[0], size[1]}; ui->anchors = {anchors[0], anchors[1], anchors[2], anchors[3]}; ui->offsets = {offsets[0], offsets[1], offsets[2], offsets[3]}; ui->custom_minimum_size = {minimum[0], minimum[1]};
+        if (!property_bool(node->properties, "enabled", true, name, ui->enabled, error)) return {};
     }
     if (auto* texture = dynamic_cast<TextureRect*>(node.get())) {
-        if (const auto* path = property(node->properties, "texture"))
-            texture->texture_path = resolve_resource(resource_root, *path, name, "texture");
-        if (const auto* aspect = property(node->properties, "aspect_mode")) {
-            if (*aspect == "ignore") texture->aspect_mode = TextureRect::AspectMode::Ignore;
-            else if (*aspect == "keep") texture->aspect_mode = TextureRect::AspectMode::Keep;
-            else if (*aspect == "centered") texture->aspect_mode = TextureRect::AspectMode::KeepCentered;
-            else if (*aspect == "covered") texture->aspect_mode = TextureRect::AspectMode::Cover;
-            else throw std::runtime_error("Node '" + name + "' has an unknown aspect_mode: " + *aspect);
-        }
-        if (const auto* filter = property(node->properties, "filter")) {
-            if (*filter == "nearest") texture->filter = TextureFilter::Nearest;
-            else if (*filter == "linear") texture->filter = TextureFilter::Linear;
-            else throw std::runtime_error("Node '" + name + "' has an unknown texture filter: " + *filter);
-        }
+        if (const auto* p = property(node->properties, "texture")) if (!resolve_resource(resource_root, *p, name, "texture", texture->texture_path, error)) return {};
+        if (const auto* p = property(node->properties, "aspect_mode")) { if (*p == "ignore") texture->aspect_mode = TextureRect::AspectMode::Ignore; else if (*p == "keep") texture->aspect_mode = TextureRect::AspectMode::Keep; else if (*p == "centered") texture->aspect_mode = TextureRect::AspectMode::KeepCentered; else if (*p == "covered") texture->aspect_mode = TextureRect::AspectMode::Cover; else { set_error(error, "Node '" + name + "' has an unknown aspect_mode: " + *p); return {}; } }
+        if (const auto* p = property(node->properties, "filter")) { if (*p == "nearest") texture->filter = TextureFilter::Nearest; else if (*p == "linear") texture->filter = TextureFilter::Linear; else { set_error(error, "Node '" + name + "' has an unknown texture filter: " + *p); return {}; } }
     }
-    if (auto* button = dynamic_cast<Button*>(node.get())) {
-        if (const auto* text = property(node->properties, "text")) button->text = *text;
-    }
-    if (auto* label = dynamic_cast<Label*>(node.get())) {
-        if (const auto* text = property(node->properties, "text")) label->text = *text;
-    }
+    if (auto* button = dynamic_cast<Button*>(node.get())) if (const auto* p = property(node->properties, "text")) button->text = *p;
+    if (auto* label = dynamic_cast<Label*>(node.get())) if (const auto* p = property(node->properties, "text")) label->text = *p;
     if (auto* audio = dynamic_cast<AudioStreamPlayer*>(node.get())) {
-        if (const auto* path = property(node->properties, "stream"))
-            audio->stream.path = resolve_resource(resource_root, *path, name, "stream");
-        audio->autoplay = property_bool(node->properties, "autoplay", false, name);
-        audio->looping = property_bool(node->properties, "looping", false, name);
-        if (const auto* route = property(node->properties, "output_route")) {
-            if (*route == "main") audio->output_route.kind = AudioOutputRouteKind::Main;
-            else if (*route == "controller") audio->output_route.kind = AudioOutputRouteKind::ControllerSpeaker;
-            else if (*route == "wiimote") audio->output_route.kind = AudioOutputRouteKind::WiiRemoteSpeaker;
-            else if (*route == "wiiu_gamepad") audio->output_route.kind = AudioOutputRouteKind::WiiUGamePad;
-            else throw std::runtime_error("Node '" + name + "' has an unknown output_route: " + *route);
-        }
-        if (const auto* device = property(node->properties, "output_device_id")) {
-            uint32_t value = 0;
-            bool valid = !device->empty();
-            for (const char digit : *device) {
-                if (digit < '0' || digit > '9') {
-                    valid = false;
-                    break;
-                }
-                const uint32_t number = static_cast<uint32_t>(digit - '0');
-                if (value > (std::numeric_limits<uint32_t>::max() - number) / 10u) {
-                    valid = false;
-                    break;
-                }
-                value = value * 10u + number;
-            }
-            if (!valid)
-                throw std::runtime_error("Node '" + name + "' has an invalid output_device_id");
-            audio->output_route.device_id = value;
-        }
+        if (const auto* p = property(node->properties, "stream")) if (!resolve_resource(resource_root, *p, name, "stream", audio->stream.path, error)) return {};
+        if (!property_bool(node->properties, "autoplay", false, name, audio->autoplay, error) || !property_bool(node->properties, "looping", false, name, audio->looping, error)) return {};
+        if (const auto* p = property(node->properties, "output_route")) { if (*p == "main") audio->output_route.kind = AudioOutputRouteKind::Main; else if (*p == "controller") audio->output_route.kind = AudioOutputRouteKind::ControllerSpeaker; else if (*p == "wiimote") audio->output_route.kind = AudioOutputRouteKind::WiiRemoteSpeaker; else if (*p == "wiiu_gamepad") audio->output_route.kind = AudioOutputRouteKind::WiiUGamePad; else { set_error(error, "Node '" + name + "' has an unknown output_route: " + *p); return {}; } }
+        if (const auto* device = property(node->properties, "output_device_id")) { uint32_t parsed = 0; bool valid = !device->empty(); for (const char digit : *device) { if (digit < '0' || digit > '9') { valid = false; break; } const uint32_t number = static_cast<uint32_t>(digit - '0'); if (parsed > (std::numeric_limits<uint32_t>::max() - number) / 10u) { valid = false; break; } parsed = parsed * 10u + number; } if (!valid) { set_error(error, "Node '" + name + "' has an invalid output_device_id"); return {}; } audio->output_route.device_id = parsed; }
     }
     if (auto* video = dynamic_cast<VideoStreamPlayer*>(node.get())) {
-        if (const auto* path = property(node->properties, "stream"))
-            video->stream.path = resolve_resource(resource_root, *path, name, "stream");
-        video->autoplay = property_bool(node->properties, "autoplay", false, name);
+        if (const auto* p = property(node->properties, "stream")) if (!resolve_resource(resource_root, *p, name, "stream", video->stream.path, error)) return {};
+        if (!property_bool(node->properties, "autoplay", false, name, video->autoplay, error)) return {};
     }
-
-    if (value.isMember("children")) {
-        for (const auto& child_json : value["children"]) {
-            auto child = node_from_json(child_json, depth + 1, count, resource_root, editor_ids);
-            if (!node->add_child(std::move(child)))
-                throw std::runtime_error("Could not attach a child node to '" + name + "'");
-        }
+    if (value.isMember("children")) for (const auto& child_json : value["children"]) {
+        auto child = node_from_json(child_json, depth + 1, count, resource_root, editor_ids, error);
+        if (!child) return {};
+        if (!node->add_child(std::move(child))) { set_error(error, "Could not attach a child node to '" + name + "'"); return {}; }
     }
     return node;
 }
 
 #if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
-void validate_physics_joint_references(const Node& node, const Node& root) {
+bool validate_physics_joint_references(const Node& node, const Node& root, std::string& error) {
     if (const auto* joint = node.get_component<physics::PhysicsHingeJoint3DComponent>()) {
         const Node* target = root.find_by_editor_id(joint->body_b_editor_id());
         if (!target || !target->get_component<physics::PhysicsBody3DComponent>())
-            throw std::runtime_error("Node '" + node.name +
-                "' hinge target does not resolve to a scene physics body: " +
-                joint->body_b_editor_id());
-        if (target == &node)
-            throw std::runtime_error("Node '" + node.name + "' hinge cannot target itself");
+            return set_error(error, "Node '" + node.name + "' hinge target does not resolve to a scene physics body: " + joint->body_b_editor_id());
+        if (target == &node) return set_error(error, "Node '" + node.name + "' hinge cannot target itself");
     }
-    for (const auto& child : node.children())
-        validate_physics_joint_references(*child, root);
+    for (const auto& child : node.children()) if (!validate_physics_joint_references(*child, root, error)) return false;
+    return true;
 }
 #endif
 
@@ -457,44 +348,27 @@ void validate_physics_joint_references(const Node& node, const Node& root) {
 
 std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& error,
                                       const std::string& resource_root) {
-    if (json.size() > max_scene_bytes) {
-        error = "Scene document exceeds the 16 MiB limit";
-        return {};
-    }
+    if (json.size() > max_scene_bytes) { set_error(error, "Scene document exceeds the 16 MiB limit"); return {}; }
     Json::CharReaderBuilder builder;
-    builder["allowComments"] = false;
-    builder["failIfExtra"] = true;
-    builder["rejectDupKeys"] = true;
-    Json::Value document;
-    std::string parse_error;
+    builder["allowComments"] = false; builder["failIfExtra"] = true; builder["rejectDupKeys"] = true;
+    Json::Value document; std::string parse_error;
     auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
-    if (!reader->parse(json.data(), json.data() + json.size(), &document, &parse_error)) {
-        error = "Invalid scene JSON: " + parse_error;
-        return {};
-    }
-    try {
-        if (!document.isObject() || !document["schema_version"].isInt() ||
-            document["schema_version"].asInt() != 1 || !document["root"].isObject())
-            throw std::runtime_error("Scene document requires schema_version 1 and an object root");
-        for (const auto& key : document.getMemberNames())
-            if (key != "schema_version" && key != "root")
-                throw std::runtime_error("Unknown scene document field: " + key);
-        std::size_t count = 0;
-        std::set<std::string> editor_ids;
-        auto root = node_from_json(document["root"], 1, count, resource_root, editor_ids);
+    if (!reader->parse(json.data(), json.data() + json.size(), &document, &parse_error)) { set_error(error, "Invalid scene JSON: " + parse_error); return {}; }
+    if (!document.isObject() || !document["schema_version"].isInt() || document["schema_version"].asInt() != 1 || !document["root"].isObject()) { set_error(error, "Scene document requires schema_version 1 and an object root"); return {}; }
+    for (const auto& key : document.getMemberNames()) if (key != "schema_version" && key != "root") { set_error(error, "Unknown scene document field: " + key); return {}; }
+    std::size_t count = 0; std::set<std::string> editor_ids;
+    auto root = node_from_json(document["root"], 1, count, resource_root, editor_ids, error);
+    if (!root) return {};
 #if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
-        validate_physics_joint_references(*root, *root);
+    if (!validate_physics_joint_references(*root, *root, error)) return {};
 #endif
-        if (root->class_name() != std::string("Node") && root->class_name() != std::string("Node2D") &&
-            root->class_name() != std::string("Node3D") && root->class_name() != std::string("Control") &&
-            root->class_name() != std::string("WiiUGamePadViewport"))
-            throw std::runtime_error("Scene root type must be Node, Node2D, Node3D, Control, or WiiUGamePadViewport");
-        error.clear();
-        return root;
-    } catch (const std::exception& exception) {
-        error = exception.what();
+    if (root->class_name() != std::string("Node") && root->class_name() != std::string("Node2D") &&
+        root->class_name() != std::string("Node3D") && root->class_name() != std::string("Control") &&
+        root->class_name() != std::string("WiiUGamePadViewport")) {
+        set_error(error, "Scene root type must be Node, Node2D, Node3D, Control, or WiiUGamePadViewport");
         return {};
     }
+    error.clear(); return root;
 }
 
 std::unique_ptr<Node> load_scene_json_file(const std::string& path, std::string& error,

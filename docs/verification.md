@@ -3492,3 +3492,22 @@ unverified.
 - This did not modify the legacy VitaSDK installation or run the executable on
   a Vita. Package discovery and static link do not prove runtime parsing or
   VPK packaging.
+
+## NXDK scene JSON no-exception probe (2026-12-20)
+
+- Refactored `json_loader.cpp` validation to return errors through the existing
+  `error` string instead of throwing C++ exceptions. The native Linux
+  `scene_json_runtime_load` test passes after this change.
+- JsonCpp 1.9.6 also supports `JSON_USE_EXCEPTION=0`; the Xbox profile now
+  enables that mode for the source-built library and propagates it to API
+  consumers. NXDK compiled `json_reader.cpp`, `json_value.cpp`,
+  `json_writer.cpp`, and `json_loader.cpp` into a static archive.
+- The independent NXDK scene JSON consumer still fails to link because the
+  existing Proteus scene hierarchy uses `dynamic_cast`, which references
+  `___RTDynamicCast`; that symbol is not present in the selected NXDK runtime.
+  This is compile-only evidence for the JSON archive, not a linked JSON feature
+  or Xbox runtime support. Next step: add an RTTI-free node type dispatch (or
+  an available NXDK RTTI runtime) across the scene hierarchy before retrying.
+- After the refactor, the existing PS3 scene JSON consumer probe rebuilt and
+  linked successfully again as a PPU ELF. This confirms the change preserves
+  the PS3 compile/link path; it is still not a runtime parse test.
