@@ -80,13 +80,14 @@ An additional isolated probe used pristine SDL 2.32.10 source with NXDK's
 vendor CMake toolchain. SDL's ordinary platform detection misses thread support
 under NXDK's `Generic` system name; selecting Win32 wholesale instead enables
 unavailable desktop APIs. A test-only NXDK branch enabled SDL core/thread
-sources and compiled several core files, but the build then stopped in
-`SDL_rwops.c` because NXDK has no `sys/stat.h`. Disabling SDL's dynamic API and
-skipping the Win32 double-click query were also necessary to get past earlier
-missing APIs. This is evidence that a real SDL 2.32 NXDK port needs deliberate
-platform adaptations for the filesystem, threading, timers, input, audio and
-video layers. No tracked 2.32 patch, archive, consumer link, or Xbox runtime is
-claimed; the test source and build tree are ignored under `build/port-probes/`.
+sources and compiled several core files. A test-only stdio path got past the
+missing `sys/stat.h`, then the generic joystick source stopped at missing
+`tlhelp32.h`. Disabling SDL's dynamic API and skipping the Win32 double-click
+query were also necessary to get past earlier missing APIs. This is evidence
+that a real SDL 2.32 NXDK port needs deliberate platform adaptations for the
+filesystem, threading, timers, input, audio and video layers. No tracked 2.32
+patch, archive, consumer link, or Xbox runtime is claimed; the test source and
+build tree are ignored under `build/port-probes/`.
 
 ### NXDK SDL 2.0.9 geometry backport
 
