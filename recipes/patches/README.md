@@ -83,11 +83,14 @@ unavailable desktop APIs. A test-only NXDK branch enabled SDL core/thread
 sources and compiled several core files. Test-only adaptations got past the
 missing `sys/stat.h` and `tlhelp32.h` assumptions; the build then stopped in
 SDL's Windows mutex implementation at missing `GetModuleHandle` and `TEXT`.
-Disabling SDL's dynamic API and skipping the Win32 double-click query were
-also necessary to get past earlier missing APIs. The latest attempt compiled
-over 50 additional source objects but did not produce an archive. This is
-evidence that a real SDL 2.32 NXDK port needs deliberate platform adaptations
-for filesystem, threading, timers, input, audio and video. No tracked 2.32
+Forcing its critical-section mutex fallback got past that file, but semaphore
+and thread sources use the same unavailable APIs and additionally call Win32
+Unicode helpers that NXDK does not provide. Disabling SDL's dynamic API and
+skipping the Win32 double-click query were also necessary to get past earlier
+missing APIs. The latest attempt compiled over 50 additional source objects
+but did not produce an archive. This is evidence that a real SDL 2.32 NXDK
+port needs an NXDK thread backend or a carefully adapted existing one, plus
+platform work for filesystem, timers, input, audio and video. No tracked 2.32
 patch, archive, consumer link, or Xbox runtime is claimed; the test source and
 build tree are ignored under `build/port-probes/`.
 
