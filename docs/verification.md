@@ -1299,6 +1299,17 @@ interfaces. They do not validate CafeGLSL extensions, GFD packaging, GX2
 shader binary loading, or Wii U output. CafeGLSL remains absent from the
 installed SDK and host PATH.
 
+## GX2 clear-color parity with RSX (2026-12-20)
+
+- Made Wii U display and offscreen render-target begin calls share one
+  validator/normalizer: null or non-finite RGBA input is rejected, and finite
+  channels are clamped to `[0,1]`, consistent with the RSX clear contract.
+- The native `gx2_display_target_state` CTest passed (1/1), covering lower and
+  upper clamping, in-range preservation, null pointers, and NaN rejection.
+- Rebuilt `proteus-gfx-gx2` and `proteus_gx2_geometry_link_probe.elf` with the
+  local Wii U SDK profile. This is compile/link evidence; no Wii U display or
+  render-target pixels were observed.
+
 ## RSX render-target clear pass (2026-12-15)
 
 Added `proteus_gfx_rsx_render_target_begin_clear()` so a reused offscreen

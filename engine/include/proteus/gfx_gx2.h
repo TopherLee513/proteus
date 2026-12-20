@@ -54,7 +54,8 @@ ProteusGfxGx2Result proteus_gfx_gx2_wiiu_display_size(
  */
 ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_frame(void);
 /** Bind and clear the selected WHBGfx TV or GamePad color/depth buffers. The
- * call uses the SDK-reported surface size and clobbers GX2 render state.
+ * call uses the SDK-reported surface size, clamps finite clear channels to
+ * [0,1], and clobbers GX2 render state.
  */
 ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_display(
     ProteusGfxGx2WiiUDisplay display, const float clear_rgba[4]);
@@ -186,7 +187,8 @@ ProteusGfxGx2Result proteus_gfx_gx2_render_target_create(
  */
 void proteus_gfx_gx2_render_target_destroy(ProteusGfxGx2RenderTarget *target);
 /** Bind the target color/depth surfaces, set matching viewport/scissor, and
- * clear color plus depth. This changes global GX2 state. Offscreen passes
+ * clear color plus depth. Finite clear channels are clamped to [0,1]. This
+ * changes global GX2 state. Offscreen passes
  * cannot overlap a WHBGfx frame or another offscreen pass. Call end before
  * sampling; then begin a WHBGfx frame or explicitly bind the desired display
  * color/depth buffers.

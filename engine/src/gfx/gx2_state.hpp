@@ -1,7 +1,19 @@
 #ifndef PROTEUS_GFX_GX2_STATE_HPP
 #define PROTEUS_GFX_GX2_STATE_HPP
 
+#include <algorithm>
+#include <cmath>
+
 namespace proteus::gfx::gx2 {
+
+inline bool normalize_clear_rgba(const float *input, float output[4]) noexcept {
+    if (!input || !output) return false;
+    for (unsigned i = 0; i < 4; ++i) {
+        if (!std::isfinite(input[i])) return false;
+        output[i] = std::clamp(input[i], 0.0f, 1.0f);
+    }
+    return true;
+}
 
 constexpr bool is_render_target_feedback(const void *active_target_view,
                                          const void *sampled_view) noexcept {

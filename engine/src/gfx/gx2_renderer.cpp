@@ -218,12 +218,12 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_display(
     if (!proteus::gfx::gx2::can_begin_wiiu_display(
             wiiu_frame_open, wiiu_display_open, active_render_target != nullptr))
         return PROTEUS_GFX_GX2_INVALID_STATE;
-    if (!clear_rgba || (display != PROTEUS_GFX_GX2_WIIU_TV &&
-                        display != PROTEUS_GFX_GX2_WIIU_GAMEPAD))
+    if (display != PROTEUS_GFX_GX2_WIIU_TV &&
+        display != PROTEUS_GFX_GX2_WIIU_GAMEPAD)
         return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
-    for (uint32_t i = 0; i < 4; ++i)
-        if (!std::isfinite(clear_rgba[i]) || clear_rgba[i] < 0.0f || clear_rgba[i] > 1.0f)
-            return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    float normalized_clear[4];
+    if (!proteus::gfx::gx2::normalize_clear_rgba(clear_rgba, normalized_clear))
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
 
     GX2ColorBuffer *color = display == PROTEUS_GFX_GX2_WIIU_TV
         ? WHBGfxGetTVColourBuffer() : WHBGfxGetDRCColourBuffer();
@@ -239,7 +239,8 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_wiiu_begin_display(
     GX2SetViewport(0.0f, 0.0f, static_cast<float>(color->surface.width),
                    static_cast<float>(color->surface.height), 0.0f, 1.0f);
     GX2SetScissor(0, 0, color->surface.width, color->surface.height);
-    GX2ClearColor(color, clear_rgba[0], clear_rgba[1], clear_rgba[2], clear_rgba[3]);
+    GX2ClearColor(color, normalized_clear[0], normalized_clear[1],
+                  normalized_clear[2], normalized_clear[3]);
     GX2ClearDepthStencilEx(depth, depth->depthClear, depth->stencilClear,
                            GX2_CLEAR_FLAGS_DEPTH | GX2_CLEAR_FLAGS_STENCIL);
     wiiu_active_display = display;
@@ -538,8 +539,9 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_render_target_begin(
     if (!proteus::gfx::gx2::can_begin_render_target(
             wiiu_frame_open, wiiu_display_open, active_render_target != nullptr))
         return PROTEUS_GFX_GX2_INVALID_STATE;
-    for (unsigned i = 0; i < 4; ++i)
-        if (!std::isfinite(clear_rgba[i])) return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
+    float normalized_clear[4];
+    if (!proteus::gfx::gx2::normalize_clear_rgba(clear_rgba, normalized_clear))
+        return PROTEUS_GFX_GX2_INVALID_ARGUMENT;
     GX2SetColorBuffer(&target->color, GX2_RENDER_TARGET_0);
     GX2SetDepthBuffer(&target->depth);
     GX2SetViewport(0.0f, 0.0f, static_cast<float>(target->color.surface.width),
@@ -547,7 +549,8 @@ extern "C" ProteusGfxGx2Result proteus_gfx_gx2_render_target_begin(
     GX2SetScissor(0, 0, target->color.surface.width, target->color.surface.height);
     GX2SetRasterizerClipControlEx(GX2_ENABLE, GX2_ENABLE, GX2_DISABLE);
     GX2SetDepthOnlyControl(GX2_ENABLE, GX2_ENABLE, GX2_COMPARE_FUNC_LESS);
-    GX2ClearColor(&target->color, clear_rgba[0], clear_rgba[1], clear_rgba[2], clear_rgba[3]);
+    GX2ClearColor(&target->color, normalized_clear[0], normalized_clear[1],
+                  normalized_clear[2], normalized_clear[3]);
     GX2ClearDepthStencilEx(&target->depth, 1.0f, 0, GX2_CLEAR_FLAGS_DEPTH);
     target->active = true;
     active_render_target = target;
