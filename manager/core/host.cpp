@@ -28,7 +28,7 @@ fs::path proteus_data_dir(){
  if(usable(PROTEUS_SOURCE_DIR))return fs::path(PROTEUS_SOURCE_DIR);
  throw std::runtime_error("Proteus resource files were not found. Set PROTEUS_DATA_DIR to the installed share/proteus directory.");
 }
-const std::vector<SDKRecipe>& sdk_catalog(){static const std::vector<SDKRecipe> entries=[](){std::vector<SDKRecipe> out;Json::Value root;std::ifstream in(proteus_data_dir()/"recipes/sdk_manifest.json");if(!in||!(in>>root)||!root["sdks"].isArray())throw std::runtime_error("Could not load recipes/sdk_manifest.json");for(const auto& e:root["sdks"]){SDKRecipe r;r.platform=e["id"].asString();r.name=e["name"].asString();r.url=e.get("install_url","").asString();r.group=e.get("package_group","").asString();r.install_method=e.get("install_method","").asString();r.update_method=e.get("update_method","").asString();r.community_url=e.get("community_url","").asString();out.push_back(std::move(r));}return out;}();return entries;}
+const std::vector<SDKRecipe>& sdk_catalog(){static const std::vector<SDKRecipe> entries=[](){std::vector<SDKRecipe> out;Json::Value root;std::ifstream in(proteus_data_dir()/"recipes/sdk_manifest.json");if(!in||!(in>>root)||!root["sdks"].isArray())throw std::runtime_error("Could not load recipes/sdk_manifest.json");for(const auto& e:root["sdks"]){SDKRecipe r;r.platform=e["id"].asString();r.name=e["name"].asString();r.url=e.get("install_url","").asString();r.group=e.get("package_group","").asString();r.install_method=e.get("install_method","").asString();r.update_method=e.get("update_method","").asString();r.community_url=e.get("community_url","").asString();r.website_url=e.get("website_url",r.url).asString();out.push_back(std::move(r));}return out;}();return entries;}
 static void id(const std::string& s){if(s.empty()||s=="."||s==".."||s.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-. ")!=std::string::npos) throw std::runtime_error("Invalid identifier: "+s);}
 static nlohmann::json portlib_plan_json(const std::vector<PortlibPlanItem>& plan){
  nlohmann::json packages=nlohmann::json::array();
@@ -109,7 +109,7 @@ Profile Workspace::discover(Profile p)const{
   else candidates={"cmake/GameCube.cmake","cmake/Platform/GameCube.cmake"};
  }else if(p.platform=="ps3"){envroot("PS3DEV");envroot("PS3DEV_ROOT");envroot("PSL1GHT");envroot("PSL1GHT_ROOT");candidates={"ppu/share/ps3dev/ppu.cmake","ppu/share/ps3dev/ps3.toolchain.cmake","ps3.toolchain.cmake","share/psl1ght/toolchain.cmake","cmake/PS3.cmake","ppu/share/ps3dev.cmake","psl1ght/share/psl1ght/toolchain.cmake"};}
  else if(p.platform=="ps4"){envroot("OO_PS4_TOOLCHAIN");envroot("OO_PS4_TOOLCHAIN_ROOT");candidates={"cmake/PS4.cmake","toolchain.cmake"};}
- else if(p.platform=="psp"){envroot("PSPDEV");envroot("PSPDEV_ROOT");candidates={"psp/share/pspdev.cmake","share/pspdev.cmake"};}
+ else if(p.platform=="psp"){envroot("PSPDEV");envroot("PSPDEV_ROOT");candidates={"psp/share/pspdev.cmake","share/pspdev.cmake","psp/share/psp.toolchain.cmake","share/psp.toolchain.cmake"};c_compiler_candidates={"bin/psp-gcc","bin/mipsel-sony-psp-gcc"};cxx_compiler_candidates={"bin/psp-g++","bin/mipsel-sony-psp-g++"};}
  else if(p.platform=="vita"){envroot("VITASDK");envroot("VITA_SDK");candidates={"share/vita.toolchain.cmake"};}
  else if(p.platform=="android"){for(const char* key:{"ANDROID_NDK_ROOT","ANDROID_NDK_HOME","ANDROID_NDK","NDK_ROOT","NDK_HOME"})envroot(key);candidates={"build/cmake/android.toolchain.cmake"};}
  else if(p.platform=="xbox"){envroot("NXDK_DIR");envroot("NXDK");envroot("NXDK_ROOT");candidates={"share/toolchain-nxdk.cmake","cmake/toolchain-nxdk.cmake"};}
@@ -575,12 +575,38 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
 
  if(action=="sdk-releases"){
   for(const auto& r:sdk_catalog())if(r.platform==p.platform){
-   auto repo=r.url;const std::string base="https://github.com/";
+   auto repo=r.community_url.empty()?r.url:r.community_url;const std::string base="https://github.com/";
    if(repo.rfind(base,0)!=0||repo.find('/',base.size())==std::string::npos)throw std::runtime_error("Provider has no GitHub release repository; consult "+repo);
    repo=repo.substr(base.size());if(repo.size()>4&&repo.substr(repo.size()-4)==".git")repo.resize(repo.size()-4);
    log("Release metadata (choose a host-compatible asset and independently verify its SHA256):\n");
    return run({"curl","--fail","--silent","--show-error","--proto","=https","--header","Accept: application/vnd.github+json","https://api.github.com/repos/"+repo+"/releases?per_page=5"},log);
   }throw std::runtime_error("No catalog entry");
+ }
+ if(action=="sdk-download-latest"){
+  if(p.platform!="psp")throw std::runtime_error("A host-aware verified release downloader is currently available for PSPDEV only.");
+  std::string resolved;
+  const auto resolver=proteus_data_dir()/"recipes/sdk_engine.py";
+  const int resolve_status=run({"python3",resolver.string(),"psp"},[&](const std::string& chunk){resolved+=chunk;},process_env);
+  if(resolve_status)throw std::runtime_error("Could not resolve one host-compatible PSPDEV release archive with a published SHA256.");
+  std::istringstream fields(resolved);std::string url,digest,extra;std::getline(fields,url);std::getline(fields,digest);
+  if(url.rfind("https://github.com/",0)!=0||digest.size()!=64||digest.find_first_not_of("0123456789abcdef")!=std::string::npos||std::getline(fields,extra))
+   throw std::runtime_error("PSPDEV release resolver returned invalid download metadata");
+  const auto filename=url.substr(url.find_last_of('/')+1);
+  if(filename.empty()||filename.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")!=std::string::npos)
+   throw std::runtime_error("PSPDEV release has an unsafe asset filename");
+  const auto cache=root/"cache"/"sdk-releases";fs::create_directories(cache);
+  const auto archive=cache/("psp-"+digest.substr(0,16)+"-"+filename);
+  if(!fs::is_regular_file(archive)){
+   const auto temporary=fs::path(archive.string()+".partial");
+   if(fs::exists(temporary))throw std::runtime_error("Partial PSPDEV archive exists; inspect/remove it before retrying: "+temporary.string());
+   int download=run({"curl","--fail","--location","--proto","=https","--output",temporary.string(),url},log,process_env);if(download)return download;
+   std::string hash;download=run({"sha256sum",temporary.string()},[&](const std::string& chunk){hash+=chunk;},process_env);
+   if(download||hash.rfind(digest+" ",0)!=0){fs::remove(temporary);throw std::runtime_error("Downloaded PSPDEV release did not match the published SHA256");}
+   fs::rename(temporary,archive);
+  }
+  Json::Value metadata(Json::objectValue);metadata["url"]=url;metadata["sha256"]=digest;metadata["archive"]=archive.string();
+  Json::StreamWriterBuilder writer;writer["indentation"]="  ";const auto tmp=cache/"psp-latest.json.tmp";std::ofstream output(tmp);output<<Json::writeString(writer,metadata);output.close();if(!output)throw std::runtime_error("Could not save PSPDEV release metadata");fs::rename(tmp,cache/"psp-latest.json");
+  log("Verified PSPDEV archive downloaded to "+archive.string()+". Choose Install selected SDK to extract it into the Proteus workspace.\n");return 0;
  }
  if(action=="sysroot"){auto path=ensure_sysroot(p,j.android_abi);log("Sysroot: "+path.string()+"\nInstall prefix for libraries this manager compiles. Later configures search this prefix. Vendor SDK sysroots stay separate.\n");log("JSON dependencies: jsoncpp "+std::string(PROTEUS_JSONCPP_VERSION)+" and nlohmann-json "+std::string(PROTEUS_NLOHMANN_JSON_VERSION)+"\n");return 0;}
  if(action=="deps"){
@@ -754,7 +780,18 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   }
   if(fs::exists(dest))throw std::runtime_error("Destination exists; refusing overwrite");if(p.url.empty()||p.url[0]=='-')throw std::runtime_error("Source URL required");auto stage=fs::path(dest.string()+".partial");if(fs::exists(stage))throw std::runtime_error("Partial download exists; inspect/remove it first");int rc;
   if(p.kind=="git"){rc=call({"git","clone","--",p.url,stage.string()});if(!rc&&!p.revision.empty())rc=call({"git","-C",stage.string(),"checkout","--detach",p.revision});}
-  else if(p.kind=="archive"){if(p.url.rfind("https://",0)!=0||p.sha256.size()!=64||p.sha256.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)throw std::runtime_error("Archives require HTTPS and SHA256");auto archive=root/"cache"/(p.platform+"-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".download");rc=call({"curl","--fail","--location","--proto","=https","--output",archive.string(),p.url});if(!rc){std::string hash;rc=run({"sha256sum",archive.string()},[&](const std::string& s){hash+=s;log(s);},env);auto expected=p.sha256;std::transform(expected.begin(),expected.end(),expected.begin(),::tolower);if(rc||hash.find(expected+" ")==std::string::npos)throw std::runtime_error("Archive checksum mismatch");fs::create_directories(stage);rc=call({"bsdtar","-xf",archive.string(),"-C",stage.string(),"--no-same-owner","--no-same-permissions"});}}
+  else if(p.kind=="archive"){
+   fs::path archive;std::string url=p.url,expected=p.sha256;
+   if(p.platform=="psp"&&url.empty()){
+    Json::Value metadata;std::ifstream input(root/"cache/sdk-releases/psp-latest.json");
+    if(!input||!(input>>metadata))throw std::runtime_error("Download the latest PSPDEV release first");
+    archive=metadata["archive"].asString();url=metadata["url"].asString();expected=metadata["sha256"].asString();
+   }
+   if(url.rfind("https://",0)!=0||expected.size()!=64||expected.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)throw std::runtime_error("Archives require HTTPS and SHA256");
+   if(archive.empty())archive=root/"cache"/(p.platform+"-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".download");
+   if(!fs::is_regular_file(archive))rc=call({"curl","--fail","--location","--proto","=https","--output",archive.string(),url});else rc=0;
+   if(!rc){std::string hash;rc=run({"sha256sum",archive.string()},[&](const std::string& s){hash+=s;log(s);},env);std::transform(expected.begin(),expected.end(),expected.begin(),::tolower);if(rc||hash.find(expected+" ")==std::string::npos)throw std::runtime_error("Archive checksum mismatch");fs::create_directories(stage);rc=call({"bsdtar","-xf",archive.string(),"-C",stage.string(),"--no-same-owner","--no-same-permissions"});}
+  }
   else throw std::runtime_error("Unknown source kind");if(!rc)fs::rename(stage,dest);return rc;
  }
  if(action=="engine-build"||action=="engine-sample-build"||action=="engine-project-build"){

@@ -9,7 +9,7 @@ namespace fs=std::filesystem;
 using Args=std::vector<std::string>;
 using Log=std::function<void(const std::string&)>;
 struct Profile { std::string platform="linux", sdk, toolchain, url, revision, kind="git", sha256, environment; std::string c_compiler, cxx_compiler, discovery_status; bool detected=false, toolchain_valid=false; };
-struct SDKRecipe { std::string platform, name, url, group, install_method, update_method, community_url; };
+struct SDKRecipe { std::string platform, name, url, group, install_method, update_method, community_url, website_url; };
 const std::vector<SDKRecipe>& sdk_catalog();
 /** Read-only host-tool or auxiliary toolchain entry from recipes/tool_manifest.json. */
 struct ToolRecipe {

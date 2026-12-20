@@ -1613,9 +1613,20 @@ int main() {
                     ImGui::Text("%s", recipe->name.c_str());
                     ImGui::TextWrapped("Install: %s", recipe->install_method.c_str());
                     ImGui::TextWrapped("Update: %s", recipe->update_method.c_str());
-                    if (!recipe->url.empty() && ImGui::Button("Open installation guide")) SDL_OpenURL(recipe->url.c_str());
-                    ImGui::SameLine();
-                    if (!recipe->community_url.empty() && ImGui::Button("Open upstream project")) SDL_OpenURL(recipe->community_url.c_str());
+                    if (!recipe->website_url.empty() && ImGui::Button("Website")) SDL_OpenURL(recipe->website_url.c_str());
+                    if (profile.platform == "psp") {
+                        ImGui::SameLine();
+                        if (ImGui::Button("Download latest verified release")) {
+                            profile.kind = "archive";
+                            launch("sdk-download-latest");
+                        }
+                    }
+                    if (!recipe->community_url.empty() && recipe->community_url.rfind("https://github.com/", 0) == 0) {
+                        ImGui::SameLine();
+                        if (ImGui::Button("Check releases")) launch("sdk-releases");
+                    }
+                    ImGui::TextWrapped("Managed SDK install location: %s", workspace.sdk_dir(profile).string().c_str());
+                    ImGui::TextDisabled("SDK archives are kept in the workspace cache. Proteus installs into its user-owned workspace; it does not use /usr/local or replace an existing SDK.");
                 }
                 ImGui::Separator();
                 if (ImGui::BeginCombo("Acquisition method", profile.kind.c_str())) {

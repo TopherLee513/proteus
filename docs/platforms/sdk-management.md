@@ -432,6 +432,27 @@ package database was modified. Upstream documents `psp-pacman -Syu` for updating
 packages ([PSP Pacman](https://pspdev.github.io/psp-pacman/)) and the aggregate
 PSPDEV release packages ([PSPDEV releases](https://github.com/pspdev/pspdev/releases)).
 
+SDK Manager discovery reads `VITASDK`/`VITA_SDK` and searches for
+`share/vita.toolchain.cmake`, `bin/arm-vita-eabi-gcc`, and
+`bin/arm-vita-eabi-g++`. PSP discovery reads `PSPDEV`/`PSPDEV_ROOT` and
+checks `psp/share/pspdev.cmake` and `share/pspdev.cmake` plus `psp-gcc` and
+`psp-g++` (with `mipsel-sony-psp-*` compiler aliases). These checks validate
+file presence; compiler verification still performs the separate compile,
+link, and architecture probe. The desktop GUI inherits environment variables
+from the process that starts it, so restart the GUI after changing `.bashrc`.
+
+Each manifest SDK entry supplies a **Website** destination. GitHub-backed
+SDK entries also expose **Check releases**. PSPDEV's **Download latest
+verified release** action is host-aware, accepts only one matching archive
+with a published SHA-256, and saves the checked archive under the workspace
+cache. **Install selected SDK** then extracts it into the workspace-managed
+`sdks/psp` path after confirmation. It does not install to `/usr/local` or
+replace an existing SDK. VitaSDK is not offered as a raw GitHub archive: its
+current bootstrap/channel workflow assembles a complete SDK, and an arbitrary
+vdpm release asset is not a complete SDK root. Other providers currently
+expose release metadata and documented acquisition instructions; a generic
+Download action requires a provider-specific host and integrity resolver.
+
 ## Other SDKs
 
 - **VitaSDK:** current upstream has moved from the old `vitasdk-update` flow to
