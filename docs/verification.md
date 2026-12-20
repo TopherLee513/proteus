@@ -3072,6 +3072,13 @@ unverified.
   the preceding `v20261202` release notes include a PSP SDL2 fix for textured
   `SDL_RenderGeometry()`. This is upstream evidence, not a Proteus build:
   PSPDEV remains absent locally and no PSP SDL2 compile/link was performed.
+- Host Workbench/Engine regression suite (2026-12-20): rebuilt the native
+  `host-cli` preset, including all registered test executables, then ran the
+  full `build/proteus-cli` CTest suite outside the restricted sandbox. All
+  18/18 top-level tests passed, including all 38 nested Engine tests. The
+  sandboxed run had failed only `network_tcp_framing` because loopback socket
+  creation was denied; the same test passed in the unsandboxed suite. These
+  are host results and do not change console target or hardware status.
 - NXDK SDL 2.0.9 geometry backport: applied
   `recipes/patches/nxdk-sdl2-geometry-backport.patch` after
   `nxdk-sdl2-workspace-output.patch` on commit
