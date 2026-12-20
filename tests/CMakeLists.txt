@@ -1,6 +1,11 @@
 add_executable(portlib_repos_test portlib_repos_test.cpp)
 target_link_libraries(portlib_repos_test PRIVATE proteus-core)
 add_test(NAME portlib_repos COMMAND portlib_repos_test)
+add_test(NAME portlib_plan_cli
+  COMMAND ${CMAKE_COMMAND} -E env
+    "PROTEUS_WORKSPACE=${CMAKE_CURRENT_BINARY_DIR}/portlib-plan-workspace"
+    "PROTEUS_PORTLIB_MANIFEST=${PROJECT_SOURCE_DIR}/recipes/portlibs.json"
+    $<TARGET_FILE:proteus> port-plan wiiu --name libpng)
 set_tests_properties(portlib_repos PROPERTIES
   ENVIRONMENT "PROTEUS_PORTLIB_MANIFEST=${CMAKE_SOURCE_DIR}/recipes/portlibs.json")
 add_executable(tool_catalog_test tool_catalog_test.cpp)

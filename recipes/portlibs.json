@@ -816,6 +816,9 @@
       "name": "libpng",
       "license": "libpng-2.0",
       "summary": "PNG decode and encode. Depends on zlib.",
+      "dependencies": [
+        { "id": "zlib", "scope": "target" }
+      ],
       "upstream": {
         "role": "upstream",
         "kind": "git",

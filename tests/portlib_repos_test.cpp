@@ -11,10 +11,12 @@ int main() {
     const PortlibRepo* sdl = nullptr;
     const PortlibRepo* zlib = nullptr;
     const PortlibRepo* entt = nullptr;
+    const PortlibRepo* libpng = nullptr;
     for (const auto& repo : repos) {
         if (repo.id == "sdl2") sdl = &repo;
         if (repo.id == "zlib") zlib = &repo;
         if (repo.id == "entt") entt = &repo;
+        if (repo.id == "libpng") libpng = &repo;
     }
     if (!sdl || !zlib) {
         std::cerr << "missing manifest entries\n";
@@ -118,6 +120,57 @@ int main() {
         else return fail(__LINE__);
     }
     if (!entt_linux || !entt_wiiu || !entt_ps3) return fail(__LINE__);
+    if (!libpng || libpng->dependencies.size() != 1 || libpng->dependencies.front().id != "zlib" ||
+        libpng->dependencies.front().scope != "target") return fail(__LINE__);
+
+    const auto plan_manifest = fs::temp_directory_path() /
+        ("proteus-portlib-plan-" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()) + ".json");
+    {
+        std::ofstream output(plan_manifest);
+        output << R"({"version":1,"libraries":[
+          {"id":"host-tool","name":"Host tool","upstream":{"url":"https://example.invalid/host.git","revision":"host-1"}},
+          {"id":"zlib","name":"zlib","upstream":{"url":"https://example.invalid/zlib.git","revision":"zlib-1"},"ports":[{"platform":"wiiu","url":"https://example.invalid/zlib-wiiu.git","revision":"zlib-wiiu-1","package":"wiiu-zlib"}]},
+          {"id":"libpng","name":"libpng","upstream":{"url":"https://example.invalid/libpng.git","revision":"libpng-1"},"dependencies":[{"id":"zlib","scope":"target"}],"ports":[{"platform":"wiiu","url":"https://example.invalid/libpng-wiiu.git","revision":"libpng-wiiu-1","package":"wiiu-libpng"}]},
+          {"id":"sample","name":"sample","upstream":{"url":"https://example.invalid/sample.git","revision":"sample-1"},"ports":[{"platform":"wiiu","url":"https://example.invalid/sample-wiiu.git","revision":"sample-wiiu-1","dependencies":[{"id":"host-tool","scope":"host"},{"id":"libpng","scope":"target"}]}]}
+        ]})";
+        if (!output) return fail(__LINE__);
+    }
+    const auto plan_repos = load_portlib_repos(plan_manifest);
+    const auto plan = resolve_portlib_plan(plan_repos, {"sample"}, "wiiu", "ppc32", "devkitPPC-16",
+        "release");
+    std::error_code plan_remove_error;
+    fs::remove(plan_manifest, plan_remove_error);
+    if (plan_remove_error || plan.size() != 4 || plan[0].id != "host-tool" ||
+        plan[0].scope != "host" || plan[0].platform != "host" || plan[1].id != "zlib" ||
+        plan[2].id != "libpng" || plan[3].id != "sample" || plan[3].scope != "target" ||
+        plan[3].platform != "wiiu" || plan[3].cache_key.find("ppc32") == std::string::npos) return fail(__LINE__);
+    const auto debug_plan = resolve_portlib_plan(plan_repos, {"sample"}, "wiiu", "ppc32", "devkitPPC-16",
+        "debug");
+    if (debug_plan.size() != plan.size() || debug_plan[3].cache_key == plan[3].cache_key ||
+        debug_plan[0].cache_key == plan[0].cache_key) return fail(__LINE__);
+
+    const auto cycle_manifest = fs::temp_directory_path() /
+        ("proteus-portlib-cycle-" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()) + ".json");
+    {
+        std::ofstream output(cycle_manifest);
+        output << R"({"version":1,"libraries":[
+          {"id":"cycle-a","name":"A","upstream":{"url":"https://example.invalid/a.git","revision":"1"},"ports":[{"platform":"wiiu","url":"https://example.invalid/a-wiiu.git","revision":"1","dependencies":[{"id":"cycle-b","scope":"target"}]}]},
+          {"id":"cycle-b","name":"B","upstream":{"url":"https://example.invalid/b.git","revision":"1"},"ports":[{"platform":"wiiu","url":"https://example.invalid/b-wiiu.git","revision":"1","dependencies":[{"id":"cycle-a","scope":"target"}]}]}
+        ]})";
+        if (!output) return fail(__LINE__);
+    }
+    bool rejected_cycle = false;
+    try {
+        (void)resolve_portlib_plan(load_portlib_repos(cycle_manifest), {"cycle-a"}, "wiiu", "ppc32",
+            "devkitPPC-16", "release");
+    } catch (const std::runtime_error& error) {
+        rejected_cycle = std::string(error.what()).find("portlib dependency cycle") != std::string::npos;
+    }
+    std::error_code cycle_remove_error;
+    fs::remove(cycle_manifest, cycle_remove_error);
+    if (!rejected_cycle || cycle_remove_error) return fail(__LINE__);
 
     const auto invalid_manifest = fs::temp_directory_path() /
         ("proteus-invalid-portlib-" + std::to_string(

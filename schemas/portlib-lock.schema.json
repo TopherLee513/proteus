@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://proteus.local/schemas/portlib-lock.schema.json",
+  "title": "Proteus portlib build lock",
+  "type": "object",
+  "required": ["schema_version", "platform", "abi", "toolchain", "profile", "packages"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "platform": { "type": "string", "minLength": 1 },
+    "abi": { "type": "string", "minLength": 1 },
+    "toolchain": { "type": "string", "minLength": 1 },
+    "profile": { "enum": ["debug", "release", "relwithdebinfo", "minsizerel"] },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "scope", "platform", "cache_key", "source"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "scope": { "enum": ["host", "target"] },
+          "platform": { "type": "string", "minLength": 1 },
+          "cache_key": { "type": "string", "minLength": 1 },
+          "source": { "$ref": "portlibs.schema.json#/$defs/location" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

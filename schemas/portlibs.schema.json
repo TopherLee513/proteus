@@ -16,13 +16,29 @@
           "name": { "type": "string" },
           "license": { "type": "string" },
           "summary": { "type": "string" },
+          "dependencies": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/dependency" },
+            "uniqueItems": true
+          },
           "upstream": { "$ref": "#/$defs/location" },
           "ports": {
             "type": "array",
             "items": {
               "allOf": [
                 { "$ref": "#/$defs/location" },
-                { "type": "object", "required": ["platform"], "properties": { "platform": { "type": "string" } } }
+                {
+                  "type": "object",
+                  "required": ["platform"],
+                  "properties": {
+                    "platform": { "type": "string" },
+                    "dependencies": {
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/dependency" },
+                      "uniqueItems": true
+                    }
+                  }
+                }
               ]
             }
           }
@@ -31,6 +47,15 @@
     }
   },
   "$defs": {
+    "dependency": {
+      "type": "object",
+      "required": ["id", "scope"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "scope": { "enum": ["host", "target"] }
+      },
+      "additionalProperties": false
+    },
     "location": {
       "type": "object",
       "required": ["url"],

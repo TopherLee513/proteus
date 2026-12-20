@@ -438,6 +438,19 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   log("Manifest lookup does not clone or run recipe scripts.\n");
   return 0;
  }
+ if(action=="port-plan"){
+  if(j.name.empty()||j.name=="sample")throw std::runtime_error("Select a portlib with --name <id>");
+  const std::string abi=p.platform=="android"?j.android_abi:(p.platform=="linux"?"native":"default");
+  const std::string toolchain=!p.toolchain.empty()?p.toolchain:(!p.cxx_compiler.empty()?p.cxx_compiler:"native-system-cxx");
+  const auto plan=resolve_portlib_plan(load_portlib_repos(portlib_manifest_path()),{j.name},p.platform,abi,toolchain,j.config);
+  log("Portlib build plan (planning only; no sources fetched and no recipe commands run)\n");
+  for(std::size_t index=0;index<plan.size();++index){
+   const auto& item=plan[index];
+   log(std::to_string(index+1)+". "+item.id+" scope="+item.scope+" platform="+item.platform+
+       (item.package.empty()?std::string{}:" package="+item.package)+"\n  cache-key="+item.cache_key);
+  }
+  return 0;
+ }
  if(action=="sdk-catalog-install"||action=="sdk-plan"){
   for(const auto& r:sdk_catalog())if(r.platform==p.platform){
    log("Provider: "+r.name+"\nSource: "+r.url+"\n");

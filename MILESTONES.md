@@ -36,7 +36,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Test arbitrary external CMake project with no runtime linkage, including offline and failed build cases.
 
 ## M3 — Portlibs and community rebuilds
-- [ ] Define recipe/catalog/lockfile schemas, dependency DAG, cycle detection, host/target distinction and ABI cache keys.
+- [x] Define recipe/catalog/lockfile schemas, dependency DAG, cycle detection, host/target distinction and ABI cache identities. `proteus port-plan` resolves dependency order and identifies inputs; it does not fetch sources, execute recipes, or write lockfiles yet. See `docs/verification.md`.
 - [ ] Discover configurable community catalogs and SDK portlibs metadata; record source, license, revision and availability.
 - [x] Add a validated read-only host-tool catalog and `proteus tool-list [PLATFORM] [--json]`, keeping host tools such as CafeGLSL and ReXGlue separate from target SDKs. Catalog listing never downloads or executes an entry; the SDK Manager does not yet install these tools.
 - [ ] Implement use-existing, rebuild-from-source and custom-patch modes; require approval before executing imported scripts.

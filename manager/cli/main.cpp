@@ -27,7 +27,8 @@ void usage(std::ostream& output) {
         "Native development dependencies: engine-deps-plan linux, then engine-deps-install linux.\n"
         "Exports: export-homebrew, export-ps3-pkg, export-desktop, and export-android-apk.\n"
         "Android APK export currently builds the bundled sample template.\n"
-        "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n";
+        "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n"
+        "Portlib dependency planning: proteus port-plan PLATFORM --name PACKAGE.\n";
 }
 
 int initialize(int argc, char** argv) {

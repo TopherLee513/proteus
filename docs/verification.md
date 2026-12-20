@@ -3809,6 +3809,13 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - The no-SDK Manager CTest suite passed 20/20, including standalone Engine configure/build and its 39 tests. The first Engine suite run had one sandbox-only failure: `network_tcp_framing` could not create a loopback socket. The same test passed when rerun with reviewed elevated execution, and the full no-SDK suite then passed 20/20. All 39 Engine tests passed in that final run.
 - The Engine build is independent of the Manager and was configured as a native Linux profile; no console toolchain or SDK was selected. This does not verify the GUI build, Android packaging, console runtime, emulator, or hardware behavior.
 
+# Portlib dependency planning (2026-12-20)
+
+- Added recipe dependency declarations with explicit `host` or `target` scope, a versioned portlib manifest schema, and a lockfile schema. The current catalog records the Wii U `libpng → zlib` target dependency.
+- The planner performs dependency-first ordering, platform selection, unknown-dependency and cycle rejection, and emits cache identities containing source/revision/patch inputs, scope, target platform, ABI, toolchain, configuration, and dependency identities. These are structured cache identities, not cryptographic digests. Lockfile serialization and cache reuse are not implemented.
+- Commands: `cmake --build /tmp/proteus-manager-host-check --target portlib_repos_test proteus --parallel 2`; `ctest --test-dir /tmp/proteus-manager-host-check --output-on-failure -R '^(portlib_repos|portlib_plan_cli)$'` (2/2 passed). JSON syntax validation passed for the recipe manifest and both schemas.
+- `PROTEUS_WORKSPACE=/tmp/proteus-port-plan-manual PROTEUS_PORTLIB_MANIFEST=$PWD/recipes/portlibs.json /tmp/proteus-manager-host-check/manager/cli/proteus port-plan wiiu --name libpng` emitted `zlib` then `libpng` and included the detected Wii U toolchain in the identities. Planning fetched no sources and executed no recipe commands. Portlib builds, staging, ownership, linked consumers, and real console compilation remain open.
+
 # Standalone installed toolchain consumer (2026-12-20)
 
 - Installed `proteus-toolchain/InstallToolchain.cmake` into `/tmp/proteus-direct-toolchain-probe/Proteus Toolchain`, a prefix containing spaces. A separate C++ CMake consumer at a spaced project path configured with the installed `<prefix>/Proteus.cmake`, `PROTEUS_PLATFORM=linux`, and a workspace under `/tmp`.

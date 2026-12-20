@@ -21,10 +21,16 @@ fs::path tool_manifest_path();
 /** Parse and validate tool provenance without downloading or executing recipes. */
 std::vector<ToolRecipe> load_tool_catalog(const fs::path& manifest);
 struct RepoLocation { std::string role, kind, provider, url, revision, path, package, sha256, compatibility; std::vector<std::string> patches; };
-struct PortlibPort { std::string platform; RepoLocation source; };
-struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstream; std::vector<PortlibPort> ports; };
+struct PortlibDependency { std::string id, scope; };
+struct PortlibPort { std::string platform; RepoLocation source; std::vector<PortlibDependency> dependencies; };
+struct PortlibRepo { std::string id, name, license, summary; RepoLocation upstream; std::vector<PortlibDependency> dependencies; std::vector<PortlibPort> ports; };
+struct PortlibPlanItem { std::string id, platform, scope, package; RepoLocation source; std::string cache_key; };
 fs::path portlib_manifest_path();
 std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest);
+/** Resolve pinned portlib dependencies in build order without fetching or running recipes. */
+std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>& repos,
+ const std::vector<std::string>& requested, const std::string& platform,
+ const std::string& abi, const std::string& toolchain, const std::string& profile);
 struct InstalledPort { std::string name, config; std::size_t files=0, missing=0; };
 struct Project { std::string name="sample", source, config="Release", options, engine_options, android_abi="arm64-v8a", export_format; int android_api=24, jobs=2; };
 class Workspace {

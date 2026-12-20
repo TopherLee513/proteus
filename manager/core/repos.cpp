@@ -6,12 +6,29 @@
 #include <sstream>
 #include <stdexcept>
 #include <cctype>
+#include <functional>
+#include <map>
 namespace proteus::host {
 namespace {
 std::string text_field(const nlohmann::json& value, const char* key) {
   if (!value.contains(key) || value.at(key).is_null()) return {};
   if (!value.at(key).is_string()) throw std::runtime_error(std::string(key) + " must be a string");
   return value.at(key).get<std::string>();
+}
+std::vector<PortlibDependency> dependencies_from(const nlohmann::json& value, const std::string& owner) {
+  if (!value.is_array()) throw std::runtime_error(owner + " dependencies must be an array");
+  std::vector<PortlibDependency> result;
+  for (const auto& dependency : value) {
+    if (!dependency.is_object()) throw std::runtime_error(owner + " dependency must be an object");
+    PortlibDependency parsed;
+    parsed.id = text_field(dependency, "id");
+    parsed.scope = text_field(dependency, "scope");
+    if (parsed.id.empty()) throw std::runtime_error(owner + " dependency is missing id");
+    if (parsed.scope != "host" && parsed.scope != "target")
+      throw std::runtime_error(owner + " dependency scope must be host or target");
+    result.push_back(std::move(parsed));
+  }
+  return result;
 }
 RepoLocation location_from(const nlohmann::json& value) {
   if (!value.is_object()) throw std::runtime_error("repository location must be an object");
@@ -83,6 +100,8 @@ std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest) {
     if (repo.id.empty() || repo.name.empty()) throw std::runtime_error("library entry needs id and name");
     if (!item.contains("upstream")) throw std::runtime_error(repo.id + " is missing upstream");
     repo.upstream = location_from(item.at("upstream"));
+    if (item.contains("dependencies"))
+      repo.dependencies = dependencies_from(item.at("dependencies"), repo.id);
     if (item.contains("ports")) {
       if (!item.at("ports").is_array()) throw std::runtime_error(repo.id + " ports must be an array");
       for (const nlohmann::json& port : item.at("ports")) {
@@ -90,11 +109,104 @@ std::vector<PortlibRepo> load_portlib_repos(const fs::path& manifest) {
         entry.platform = text_field(port, "platform");
         if (entry.platform.empty()) throw std::runtime_error(repo.id + " port is missing platform");
         entry.source = location_from(port);
+        if (port.contains("dependencies"))
+          entry.dependencies = dependencies_from(port.at("dependencies"), repo.id + " port " + entry.platform);
         repo.ports.push_back(std::move(entry));
       }
     }
     repos.push_back(std::move(repo));
   }
   return repos;
+}
+
+std::vector<PortlibPlanItem> resolve_portlib_plan(const std::vector<PortlibRepo>& repos,
+    const std::vector<std::string>& requested, const std::string& platform,
+    const std::string& abi, const std::string& toolchain, const std::string& profile) {
+  if (requested.empty()) throw std::runtime_error("portlib plan needs at least one requested package");
+  if (platform.empty() || abi.empty() || toolchain.empty() || profile.empty())
+    throw std::runtime_error("portlib plan needs platform, ABI, toolchain identity, and profile");
+  std::string normalized_profile = profile;
+  std::transform(normalized_profile.begin(), normalized_profile.end(), normalized_profile.begin(),
+      [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+  if (normalized_profile != "debug" && normalized_profile != "release" &&
+      normalized_profile != "relwithdebinfo" && normalized_profile != "minsizerel")
+    throw std::runtime_error("unsupported portlib build profile: " + profile);
+
+  std::map<std::string, const PortlibRepo*> by_id;
+  for (const auto& repo : repos) {
+    if (!by_id.emplace(repo.id, &repo).second)
+      throw std::runtime_error("duplicate portlib recipe id: " + repo.id);
+  }
+
+  std::vector<PortlibPlanItem> result;
+  std::map<std::string, int> state;
+  std::map<std::string, std::string> cache_keys;
+  std::vector<std::string> stack;
+  auto append_key_field = [](std::string& key, const std::string& name, const std::string& value) {
+    key += name + "=" + std::to_string(value.size()) + ":" + value + "\n";
+  };
+  std::function<void(const std::string&, const std::string&)> visit;
+  visit = [&](const std::string& id, const std::string& scope) {
+    const std::string node = scope + ":" + id;
+    const auto current = state.find(node);
+    if (current != state.end() && current->second == 2) return;
+    if (current != state.end() && current->second == 1) {
+      std::string path;
+      for (const auto& entry : stack) path += (path.empty() ? "" : " -> ") + entry;
+      path += " -> " + node;
+      throw std::runtime_error("portlib dependency cycle: " + path);
+    }
+    const auto found = by_id.find(id);
+    if (found == by_id.end()) throw std::runtime_error("unknown portlib dependency: " + id);
+    const PortlibRepo& repo = *found->second;
+    const PortlibPort* selected_port = nullptr;
+    for (const auto& port : repo.ports) {
+      if ((scope == "host" && port.platform == "host") ||
+          (scope == "target" && port.platform == platform)) {
+        if (selected_port) throw std::runtime_error("duplicate " + scope + " recipe for " + id);
+        selected_port = &port;
+      }
+    }
+    if (!selected_port && !repo.ports.empty())
+      throw std::runtime_error("no " + scope + " recipe for " + id + " on " + (scope == "host" ? "host" : platform));
+
+    state[node] = 1;
+    stack.push_back(node);
+    for (const auto& dependency : repo.dependencies) visit(dependency.id, dependency.scope);
+    if (selected_port)
+      for (const auto& dependency : selected_port->dependencies) visit(dependency.id, dependency.scope);
+
+    const RepoLocation& source = selected_port ? selected_port->source : repo.upstream;
+    const std::string node_platform = scope == "host" ? "host" : platform;
+    std::string cache_key = "proteus-portlib-input-v1\n";
+    append_key_field(cache_key, "id", id);
+    append_key_field(cache_key, "scope", scope);
+    append_key_field(cache_key, "platform", node_platform);
+    append_key_field(cache_key, "abi", scope == "host" ? "host" : abi);
+    append_key_field(cache_key, "toolchain", scope == "host" ? "host" : toolchain);
+    append_key_field(cache_key, "profile", normalized_profile);
+    append_key_field(cache_key, "kind", source.kind);
+    append_key_field(cache_key, "url", source.url);
+    append_key_field(cache_key, "revision", source.revision);
+    append_key_field(cache_key, "path", source.path);
+    append_key_field(cache_key, "sha256", source.sha256);
+    append_key_field(cache_key, "package", source.package);
+    for (const auto& patch : source.patches) append_key_field(cache_key, "patch", patch);
+    for (const auto& dependency : repo.dependencies)
+      append_key_field(cache_key, "dependency:" + dependency.scope + ":" + dependency.id,
+          cache_keys.at(dependency.scope + ":" + dependency.id));
+    if (selected_port) {
+      for (const auto& dependency : selected_port->dependencies)
+        append_key_field(cache_key, "dependency:" + dependency.scope + ":" + dependency.id,
+            cache_keys.at(dependency.scope + ":" + dependency.id));
+    }
+
+    cache_keys[node] = cache_key;
+    result.push_back({id, node_platform, scope, source.package, source, std::move(cache_key)});
+    stack.pop_back();
+    state[node] = 2;
+  };
+  for (const auto& id : requested) visit(id, "target");
+  return result;
 }
 }

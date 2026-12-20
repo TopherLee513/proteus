@@ -34,7 +34,7 @@ Install the manager with `cmake --install build/proteus-gui --prefix "$HOME/.loc
 
 ## Build a project with the Workbench
 
-The CLI uses `proteus ACTION PLATFORM`. These commands configure, build and install a trusted native CMake project.
+The CLI uses `proteus ACTION PLATFORM`. These commands configure, build and install a trusted native CMake project. `proteus port-plan wiiu --name libpng` prints the catalog dependency order and cache inputs without fetching or running recipe code.
 
 ```sh
 proteus configure linux --name mylib --source /absolute/path/to/mylib
