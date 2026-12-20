@@ -3060,6 +3060,18 @@ unverified.
   fake `bin/vdpm` fixture verified that the selected SDK root is passed as
   `VITASDK`, that the argument is `upgrade`, and that a missing updater is
   rejected. The installed `/opt/vitasdk` was not updated.
+- SDL 2.32.10 PS3 recheck (2026-12-20): rebuilt the configured static SDL
+  archive serially from `build/port-probes/sdl2-2.32.10/ps3-next-build`, then
+  rebuilt the independent C++ consumer from
+  `ps3-next-consumer-build3`. Both CMake builds completed. `file` identifies
+  the consumer as a statically linked 64-bit MSB PowerPC ELF; the PS3 cross
+  `nm` confirms that `libSDL2.a` contains `SDL_RenderGeometry`. This is a
+  compile/link artifact check only. It does not establish correct RSX pixels,
+  input/audio behavior, packaging, or target execution.
+- PSPDEV upstream recheck (2026-12-20): the latest release is `v20261203`;
+  the preceding `v20261202` release notes include a PSP SDL2 fix for textured
+  `SDL_RenderGeometry()`. This is upstream evidence, not a Proteus build:
+  PSPDEV remains absent locally and no PSP SDL2 compile/link was performed.
 - NXDK SDL 2.0.9 geometry backport: applied
   `recipes/patches/nxdk-sdl2-geometry-backport.patch` after
   `nxdk-sdl2-workspace-output.patch` on commit

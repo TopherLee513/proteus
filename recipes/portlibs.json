@@ -228,7 +228,7 @@
       "id": "sdl2",
       "name": "SDL2",
       "license": "Zlib",
-      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. Experimental OGC patches update Wii/GameCube to SDL2 2.32.10 with compile/link evidence; a VitaSDK HID compatibility patch builds SDL2 2.32.10 and links an independent C++ geometry consumer as ARM EABI5 ELF. A tracked PSL1GHT patch now compiles SDL2 2.32.10 and links an independent SDL_RenderGeometry consumer as big-endian PPU ELF; target execution remains unverified. PS3 SDL 2.0.18 geometry consumers also link. NXDK SDL 2.0.9 has a geometry backport and PE32 consumer link evidence; SDL2 2.32.10 NXDK configuration stops at a missing LLD executable. The Portlibs Manager cannot yet execute staged source recipes, and SDK packages remain unchanged.",
+      "summary": "Window, input, audio, and software rendering. Android SDL2 2.32.0 has a verified static arm64 source build. Experimental OGC patches update Wii/GameCube to SDL2 2.32.10 with compile/link evidence; a VitaSDK HID compatibility patch builds SDL2 2.32.10 and links an independent C++ geometry consumer as ARM EABI5 ELF. A tracked PSL1GHT patch builds SDL2 2.32.10 and links an independent SDL_RenderGeometry consumer as big-endian PPU ELF; target execution remains unverified. NXDK SDL 2.0.9 has a geometry backport and PE32 consumer link evidence; experimental SDL2 2.32.10 NXDK video/audio/joystick sources build into a static archive and an independent consumer links as PE32 when NDK LLD is on PATH. No console execution or Portlibs Manager staged build is verified, and SDK-installed packages remain unchanged.",
       "upstream": {
         "role": "upstream",
         "kind": "git",

@@ -293,7 +293,11 @@ flatten them into a fake universal pacman interface.
 
 ## PSP / PSPDEV
 
-PSPDEV is actively maintained; its latest inspected release is `v20261203`.
+PSPDEV is actively maintained; the latest release checked on 2026-12-20 is
+`v20261203`. The preceding `v20261202` release notes include a PSP SDL2 fix
+for textured `SDL_RenderGeometry()`, relevant to Proteus's common 2D submission
+path. This is upstream evidence; the local workstation has no PSPDEV compiler
+and Proteus has not built the PSP port.
 Use the aggregate `pspdev/pspdev` project rather
 than installing only the `pspdev/pspsdk` library repository. Upstream publishes
 host-specific SDK archives on its releases page and documents building the
