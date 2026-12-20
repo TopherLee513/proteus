@@ -3424,3 +3424,19 @@ unverified.
   dummy video driver.
 - This validates SDL's Linux software renderer only. It does not establish
   pixel equivalence for NXDK, PS3, Wii, Wii U, or native GX/GX2/RSX backends.
+
+## Native Engine regression after SDL geometry conformance update (2026-12-20)
+
+- Configured a fresh Linux Engine build with GCC 13.3.0, the pinned SDL2
+  2.32.0 dependency prefix, Engine tests enabled, SDL pixel tests enabled, and
+  optional OpenGL/Vulkan/glTF/physics/Lua modules disabled for this focused
+  baseline. `cmake --build
+  build/engine/linux-sdl2-geometry-conformance2 --parallel 2` completed all 93
+  build steps.
+- The first sandboxed CTest run passed 35/36; `network_tcp_framing` could not
+  create its loopback socket because sandbox networking was denied. Re-running
+  the same suite with loopback access passed all 36/36, including
+  `gfx_sdl2_geometry`, `gfx_portable_facade`, SDL input, scene/UI, threading,
+  filesystem, and GX2 shader contract tests.
+- This is a native Linux regression result. Cross-console pixel output and
+  console execution remain unverified.
