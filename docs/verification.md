@@ -3105,11 +3105,11 @@ unverified.
   applies to a fresh copy of pristine source. It enables the existing NXDK
   Xbox framebuffer video backend and uses adapted SDL 2.0.9 NXDK thread/timer
   sources. With `-DNXDK` passed to compiler and consumer, the static archive
-  built with Xbox video enabled and an independent app selecting
-  `SDL_VIDEODRIVER=xbox`, creating a software renderer, and calling
-  `SDL_RenderGeometry` linked as PE32. No executable was run. Pixel output,
-  audio, joystick input, blending/clipping, and companion SDL libraries remain
-  unverified; SDL audio was disabled. See the patch notes for probe scope.
+  built with Xbox video and XAudio backends enabled. An independent consumer
+  selected both Xbox drivers, opened an audio device, created a software
+  renderer, and called `SDL_RenderGeometry`; it linked as PE32. No executable
+  was run. Pixel output, audio playback, joystick input, blending/clipping,
+  and companion SDL libraries remain unverified. See patch notes for scope.
 - SDL3 is a separate API/porting project, not a drop-in SDL2 update. The
   official [SDL3 platform list](https://wiki.libsdl.org/SDL3/README-platforms)
   describes several community ports but does not list Wii, Wii U, or PS3 as
