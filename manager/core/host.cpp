@@ -257,6 +257,10 @@ void Workspace::install_toolchain(Log log) const {
   const fs::path source = fs::is_directory(downloaded) ? downloaded : proteus_data_dir() / "proteus-toolchain";
   copy_dir(source/"toolchains", root/"toolchain"/"toolchains");
   copy_dir(source/"modules", root/"toolchain"/"modules");
+  const auto registry = source / "platform-registry.json";
+  if (!fs::is_regular_file(registry))
+    throw std::runtime_error("Missing Proteus platform registry: " + registry.string());
+  fs::copy_file(registry, root/"toolchain"/"platform-registry.json", fs::copy_options::overwrite_existing);
   std::ofstream shim(toolchain_file());
   shim << "include(\"${CMAKE_CURRENT_LIST_DIR}/toolchains/Proteus.cmake\")\n";
   shim.close();

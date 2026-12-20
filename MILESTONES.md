@@ -12,8 +12,8 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Verify the native Manager (CLI/core/tests) and standalone native Engine without console SDK environment variables. Manager build passed; full CTest passed 20/20, including the nested Engine build and 39/39 Engine tests. The Engine TCP test requires loopback permission: it failed in the restricted sandbox and passed when rerun with the reviewed elevated test command. See `docs/verification.md`.
 
 ## M1 — Unified toolchain and platform sysroots
-- [ ] Define versioned platform registry: gamecube, wii, wiiu, ps3, ps4, psp, vita, android, linux, windows (later implementation).
-- [ ] Implement Proteus.cmake dispatcher before project(); require explicit cross target, validate aliases and reject unknown targets.
+- [x] Define `proteus-toolchain/platform-registry.json` schema version 1 for platform IDs, wrapper mappings, and aliases. The dispatcher and both standalone/Workbench toolchain installers consume the registry.
+- [x] Implement the Proteus.cmake dispatcher before `project()`; require explicit `PROTEUS_PLATFORM`, canonicalize `psvita` through the registry, and reject unknown IDs. Negative configure checks cover missing and unknown targets.
 - [ ] Implement override precedence, SDK discovery and diagnostics; support custom SDK toolchain paths.
 - [ ] Add GameCube.cmake, Wii.cmake, WiiU.cmake, PS3.cmake, PS4.cmake, PSP.cmake, Vita.cmake, Android.cmake, Linux.cmake, Windows.cmake wrappers; unavailable adapters fail clearly.
 - [ ] Discover SDK-supplied files (including powerpc*.cmake) and include exactly one verified toolchain; preserve SDK compiler, ABI and linker settings.

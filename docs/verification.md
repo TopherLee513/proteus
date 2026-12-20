@@ -3813,3 +3813,9 @@ toolchain fixtures remain discovery/install-planning evidence only.
 
 - Installed `proteus-toolchain/InstallToolchain.cmake` into `/tmp/proteus-direct-toolchain-probe/Proteus Toolchain`, a prefix containing spaces. A separate C++ CMake consumer at a spaced project path configured with the installed `<prefix>/Proteus.cmake`, `PROTEUS_PLATFORM=linux`, and a workspace under `/tmp`.
 - `cmake --build` produced an x86-64 Linux executable and the executable ran with exit code 0. This verifies installed dispatcher relocation, path quoting, and native standalone CMake use without the Workbench or Engine. It does not validate a console compiler or SDK.
+
+# Versioned platform registry and Vita alias (2026-12-20)
+
+- Added `proteus-toolchain/platform-registry.json` (schema version 1) as the dispatcher source for platform IDs, CMake wrapper stems, and platform aliases. The source-checkout dispatcher reads the registry before `project()`; both the standalone installer and Workbench workspace installer stage it beside `Proteus.cmake`.
+- Updated and ran `tests/toolchain_paths_test.cmake`. The fake Wii U project configured and built through a vendor toolchain with paths containing spaces; the test also verifies missing-SDK diagnostics, missing/unknown platform rejection, profile mismatch rejection, target-only library/package lookup, and idempotent toolchain evaluation.
+- Reinstalled the standalone dispatcher into a prefix containing spaces and reconfigured/built the independent Linux consumer successfully. Then configured and linked the same independent C++ consumer using `PROTEUS_PLATFORM=psvita`, the local `/opt/vitasdk` vendor toolchain, and the installed registry. Output is a statically linked ARM EABI5 ELF. The Vita executable was inspected but not run.

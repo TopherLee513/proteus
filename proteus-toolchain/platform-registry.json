@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "platforms": [
+    { "id": "gamecube", "wrapper": "GameCube" },
+    { "id": "wii", "wrapper": "Wii" },
+    { "id": "wiiu", "wrapper": "WiiU" },
+    { "id": "ps3", "wrapper": "PS3" },
+    { "id": "ps4", "wrapper": "PS4" },
+    { "id": "psp", "wrapper": "PSP" },
+    { "id": "vita", "wrapper": "Vita" },
+    { "id": "android", "wrapper": "Android" },
+    { "id": "linux", "wrapper": "Linux" },
+    { "id": "windows", "wrapper": "Windows" },
+    { "id": "xbox", "wrapper": "Xbox" },
+    { "id": "xbox360-libxenon", "wrapper": "Xbox360LibXenon" },
+    { "id": "xbox360-xsdk", "wrapper": "Xbox360XSDK" },
+    { "id": "switch", "wrapper": "Switch" },
+    { "id": "3ds", "wrapper": "Nintendo3DS" },
+    { "id": "ps2", "wrapper": "PS2" },
+    { "id": "dreamcast", "wrapper": "Dreamcast" }
+  ],
+  "aliases": [
+    { "id": "psvita", "platform": "vita" }
+  ]
+}

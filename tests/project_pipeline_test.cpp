@@ -25,10 +25,14 @@ int main() {
     try {
         fs::create_directories(root);
         Workspace workspace(root / "workspace with spaces");
-        Profile profile;
-        profile.platform = "linux";
         std::string output;
         const auto capture = [&](const std::string& text) { output += text; };
+        workspace.install_toolchain(capture);
+        const auto installed_registry = workspace.toolchain_file().parent_path() / "platform-registry.json";
+        require(fs::is_regular_file(installed_registry) && fs::file_size(installed_registry) > 0,
+            "Workspace toolchain install omitted its versioned platform registry");
+        Profile profile;
+        profile.platform = "linux";
 
         const auto standalone = root / "standalone source";
         fs::create_directories(standalone);

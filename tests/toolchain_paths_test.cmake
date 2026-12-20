@@ -170,3 +170,29 @@ string(CONCAT _missing_output "${_missing_stdout}" "${_missing_stderr}")
 if(NOT _missing_output MATCHES "No SDK toolchain for wiiu")
   message(FATAL_ERROR "Missing SDK failure was not explicit\n${_missing_output}")
 endif()
+
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  -S "${_project}" -B "${TEST_ROOT}/missing-platform-build"
+  "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"
+  -DPROTEUS_PLATFORM=
+  RESULT_VARIABLE _no_platform_result OUTPUT_VARIABLE _no_platform_stdout ERROR_VARIABLE _no_platform_stderr)
+if(_no_platform_result EQUAL 0)
+  message(FATAL_ERROR "Dispatcher inferred a target when PROTEUS_PLATFORM was not selected")
+endif()
+string(CONCAT _no_platform_output "${_no_platform_stdout}" "${_no_platform_stderr}")
+if(NOT _no_platform_output MATCHES "Select PROTEUS_PLATFORM explicitly")
+  message(FATAL_ERROR "Missing platform did not produce the expected diagnostic\n${_no_platform_output}")
+endif()
+
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  -S "${_project}" -B "${TEST_ROOT}/unknown-platform-build"
+  "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"
+  -DPROTEUS_PLATFORM=not-a-proteus-platform
+  RESULT_VARIABLE _unknown_result OUTPUT_VARIABLE _unknown_stdout ERROR_VARIABLE _unknown_stderr)
+if(_unknown_result EQUAL 0)
+  message(FATAL_ERROR "Dispatcher accepted an ID absent from the platform registry")
+endif()
+string(CONCAT _unknown_output "${_unknown_stdout}" "${_unknown_stderr}")
+if(NOT _unknown_output MATCHES "Unknown Proteus platform: not-a-proteus-platform")
+  message(FATAL_ERROR "Unknown platform did not produce the expected diagnostic\n${_unknown_output}")
+endif()
