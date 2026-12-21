@@ -42,8 +42,10 @@ mapped controller input. The SDL2 renderer highlights the focused button.
 normalized left/top/right/bottom anchors, and pixel offsets; `Button::pressed` is
 a callback. `LineEdit` supports pointer focus, UTF-8 text entry, an optional
 character limit, backspace, and submit/text-change callbacks through
-`SceneTree`. `Sdl2UiRenderer::handle_event` routes SDL text and editing events
-and starts/stops SDL text input for mobile keyboards. Its SDL2 renderer draws
+`SceneTree`. `SceneTree::focus_next_text_control` cycles through enabled,
+visible, editable LineEdit nodes in scene order and wraps in either direction.
+The SDL2 UI renderer maps `Tab` and `Shift+Tab` to that traversal, routes SDL
+text/editing events, and starts/stops SDL text input for mobile keyboards. Its SDL2 renderer draws
 text and placeholders when SDL2_ttf is available. These are C++ callbacks,
 not a serializable general signal system. The SDL2 UI renderer resolves anchors against its parent control or
 the viewport and applies the custom minimum size. This is a composition-ready scene tree, not a full archetype ECS or
@@ -62,7 +64,7 @@ RSX.
 
 ### UI interaction and project file dialogs (planned)
 
-The current callback on `Button::pressed` is a single C++ callback, not a
+The current callbacks on `Button::pressed` and LineEdit are C++ callbacks, not a
 general signal system. The next UI slice should add typed, connectable signals
 for `Button::pressed`, `LineEdit::text_changed`, and `LineEdit::text_submitted`,
 with explicit disconnect/lifetime behavior and tests for callbacks that remove

@@ -205,3 +205,17 @@ Current installed-SDK recheck for v0.0.11:
 - These SDK/toolchain blockers do not affect the successful Linux,
   GameCube/Wii/Wii U, Android, and PS3 builds listed above. Android is a shared
   native library rather than an APK, and console artifacts were not executed.
+
+## v0.0.12 LineEdit keyboard traversal (2026-12-21)
+
+- Linux Engine rebuilt and all 38 CTests passed. The focused scene input and
+  SDL display/UI tests also passed 2/2 after adding synthetic Tab and
+  Shift+Tab events. The Linux Simple Sample was reinstalled/relinked against
+  Engine 0.0.12 and its menu smoke run loaded scene JSON, image, font, and WAV.
+- Android NDK r30 rebuilt the Engine, installed the Engine 0.0.12 package into
+  the Proteus workspace overlay, and relinked the sample as AArch64
+  `libmain.so`. No APK or device run is claimed.
+- Scene/UI targets rebuilt for GameCube, Wii, and Wii U, including Wii U GX2;
+  the PS3 SceneTree, SDL UI, and RSX UI targets also compiled/linked with PPU
+  GCC 7.2.0. These are compile/link checks only; target keyboard behavior and
+  UI rendering were not run on hardware.

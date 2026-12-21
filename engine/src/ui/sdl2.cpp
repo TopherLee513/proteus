@@ -58,6 +58,13 @@ bool Sdl2UiRenderer::handle_event(const void* raw_event, SceneTree& scene,
         return handled;
     }
     if (event.type == SDL_TEXTINPUT) return scene.text_input(event.text.text);
+    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_TAB) {
+        const bool backwards = (event.key.keysym.mod & KMOD_SHIFT) != 0;
+        const bool handled = scene.focus_next_text_control(display, backwards);
+        if (handled) SDL_StartTextInput();
+        else SDL_StopTextInput();
+        return handled;
+    }
     if (event.type == SDL_KEYDOWN && scene.has_text_focus()) {
         if (event.key.keysym.sym == SDLK_BACKSPACE) return scene.text_backspace();
         if (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_KP_ENTER)

@@ -527,3 +527,10 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Compile and link Android NDK r30 Engine/sample with scene JSON enabled as AArch64 `libmain.so`, and PS3DEV PPU GCC 7.2.0 Engine/sample with scene JSON enabled as a static PPU ELF. The PS3 profile used the cached pinned source as an offline source override; neither target was run.
 - [x] Rebuild the Proteus CLI and GUI and pass all 30 Workbench CTests after the JsonCpp and sample integration changes.
 - [ ] Validate Android APK asset packaging and parse the sample scene on Android/PS3 runtime or emulator. Continue full UI authoring, Editor viewport, and per-SDK runtime coverage.
+
+## v0.0.12 — Keyboard focus traversal for LineEdit (2026-12-21)
+
+- [x] Add display-scoped `SceneTree::focus_next_text_control` traversal. It skips hidden, disabled, and non-editable LineEdit nodes, wraps forward/backward, and clears button focus on the active display when text focus changes.
+- [x] Route SDL `Tab` and `Shift+Tab` into the shared SceneTree focus API and update SDL text-input activation when focus moves.
+- [x] Add host tests for first focus, traversal past hidden/disabled controls, forward/backward wrap, and Wii U GamePad display scoping. Console behavior remains limited to platform event adapters that call the shared API; target keyboard behavior and hardware execution are unverified.
+- [ ] Continue full NodeUI authoring: typed serializable signals/NodePath, cursor selection and editing, general focus navigation across all Controls, layout containers, ItemList, tab containers, FileDialog, Inspector authoring, and an Engine-backed Editor viewport.

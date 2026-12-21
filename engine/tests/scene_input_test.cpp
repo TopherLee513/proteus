@@ -114,6 +114,38 @@ int main() {
     require(text_tree.dispatch_input(submit, {640, 480}) && submitted == 1 && submitted_value == "A",
             "Accept action did not submit the focused LineEdit text");
 
+    auto focus_root = std::make_unique<proteus::Control>("FocusForm");
+    auto first_edit = std::make_unique<proteus::LineEdit>("First");
+    auto disabled_edit = std::make_unique<proteus::LineEdit>("Disabled");
+    auto hidden_edit = std::make_unique<proteus::LineEdit>("Hidden");
+    auto last_edit = std::make_unique<proteus::LineEdit>("Last");
+    auto focus_gamepad_view = std::make_unique<proteus::WiiUGamePadViewport>("GamePad");
+    auto gamepad_edit = std::make_unique<proteus::LineEdit>("GamePadEdit");
+    disabled_edit->enabled = false;
+    hidden_edit->visible = false;
+    auto* first_edit_ref = first_edit.get();
+    auto* last_edit_ref = last_edit.get();
+    auto* gamepad_edit_ref = gamepad_edit.get();
+    focus_gamepad_view->add_child(std::move(gamepad_edit));
+    focus_root->add_child(std::move(first_edit));
+    focus_root->add_child(std::move(disabled_edit));
+    focus_root->add_child(std::move(hidden_edit));
+    focus_root->add_child(std::move(last_edit));
+    focus_root->add_child(std::move(focus_gamepad_view));
+    proteus::SceneTree focus_tree(std::move(focus_root));
+    require(focus_tree.focus_next_text_control() && first_edit_ref->focused &&
+            focus_tree.has_text_focus(), "Forward focus did not select the first editable control");
+    require(focus_tree.focus_next_text_control() && last_edit_ref->focused && !first_edit_ref->focused,
+            "Forward focus did not skip hidden and disabled controls");
+    require(focus_tree.focus_next_text_control() && first_edit_ref->focused && !last_edit_ref->focused,
+            "Forward focus did not wrap to the first control");
+    require(focus_tree.focus_next_text_control(proteus::SceneDisplayTarget::Primary, true) &&
+            last_edit_ref->focused && !first_edit_ref->focused,
+            "Backward focus did not wrap to the final control");
+    require(focus_tree.focus_next_text_control(proteus::SceneDisplayTarget::WiiUGamePad) &&
+            gamepad_edit_ref->focused && !last_edit_ref->focused,
+            "GamePad focus traversal selected a primary-display control");
+
     auto removal_root = std::make_unique<proteus::Control>("RemovalForm");
     auto transient_edit = std::make_unique<proteus::LineEdit>("Transient");
     transient_edit->size = {160, 36};

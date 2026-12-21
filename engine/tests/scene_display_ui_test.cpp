@@ -83,6 +83,28 @@ int main() {
         require(themed_panel_border_pixel.r > 240 && themed_panel_border_pixel.g > 240,
                 "Panel did not render its theme border");
 
+        auto focus_root = std::make_unique<proteus::Control>("TextFocusRoot");
+        auto first_edit = std::make_unique<proteus::LineEdit>("FirstEdit");
+        auto second_edit = std::make_unique<proteus::LineEdit>("SecondEdit");
+        auto* first_edit_ref = first_edit.get();
+        auto* second_edit_ref = second_edit.get();
+        focus_root->add_child(std::move(first_edit));
+        focus_root->add_child(std::move(second_edit));
+        proteus::SceneTree focus_tree(std::move(focus_root));
+        SDL_Event key{};
+        key.type = SDL_KEYDOWN;
+        key.key.keysym.sym = SDLK_TAB;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->focused,
+                "SDL Tab did not focus the first LineEdit");
+        key.key.keysym.mod = KMOD_SHIFT;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && second_edit_ref->focused &&
+                !first_edit_ref->focused,
+                "SDL Shift+Tab did not wrap to the previous LineEdit");
+        key.key.keysym.mod = KMOD_NONE;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->focused &&
+                !second_edit_ref->focused,
+                "SDL Tab did not advance to the next LineEdit");
+
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);
         require(ui.draw_display(*root, proteus::SceneDisplayTarget::WiiUGamePad, error), error.c_str());

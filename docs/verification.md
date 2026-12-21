@@ -4054,3 +4054,29 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - PS3DEV contains `ppu/lib/libpthread.a`. Proteus's `FindSDL2.cmake` now appends `pthread` to imported PS3 SDL2 targets, leaving the SDK installation and portlib source untouched.
 - Reconfiguring and rebuilding `proteus_sdl2_portlib_test` linked successfully against the same PS3 SDL 2.32.10 prefix. The follow-up full Engine build then completed, including SDL UI/image/mixer targets, the PS3 networking probe, and all configured Engine targets. This build uses SDL 2.32.10 but does not include SDL2_ttf because that separate configured overlay was not selected; the earlier TTF evidence remains from the other PS3 workspace profile.
 - Upstream VitaSDK setup documentation uses `$VITASDK/share/vita.toolchain.cmake` as the CMake entry point ([VitaSDK getting started](https://vitasdk.org/), [official vita-toolchain file](https://github.com/vitasdk/vita-toolchain/blob/master/cmake_toolchain/vita.toolchain.cmake)). The next check needs the actual current SDK root. No SDK repository was altered.
+
+# NodeUI keyboard focus traversal (2026-12-21)
+
+- Added display-scoped `SceneTree::focus_next_text_control`, which traverses
+  visible, enabled, editable LineEdits in tree order, wraps forward/backward,
+  and clears focus from controls skipped by the traversal. SDL maps `Tab` and
+  `Shift+Tab` into this API and enables/disables SDL text input accordingly.
+- `scene_input_dispatch` covers first selection, hidden/disabled skipping,
+  wraparound in both directions, and primary/GamePad display scoping.
+  `scene_display_ui_routing` sends synthetic
+  SDL keyboard events through `Sdl2UiRenderer::handle_event` for Tab and
+  Shift+Tab. Both focused tests passed 2/2; the complete Engine suite passed
+  38/38 after the SceneTree implementation was built.
+- Engine and sample rebuilt on Linux; the installed Linux Engine 0.0.12 was
+  consumed by the sample, whose dummy-driver menu smoke loaded scene JSON,
+  image, font, and WAV. Android NDK r30 rebuilt and installed Engine 0.0.12,
+  then linked the sample as AArch64 `libmain.so`.
+- Scene and SDL UI libraries rebuilt for GameCube and Wii; Wii U also rebuilt
+  its GX2 UI library. PS3 rebuilt SceneTree, SDL UI, and RSX UI targets with
+  PPU GCC 7.2.0. No target binary was run. The C++ focus API is available to
+  platform input adapters, but real keyboard/remote focus behavior is not
+  demonstrated on console hardware.
+- This does not complete NodeUI. General focus navigation across all Control
+  types, editable cursor/selection, serializable signals/NodePath, layout
+  containers, ItemList/tabs/FileDialog, complete Inspector authoring, and a
+  self-hosted Engine-backed Editor remain open.

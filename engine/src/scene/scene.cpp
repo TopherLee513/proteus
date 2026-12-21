@@ -225,6 +225,30 @@ void collect_buttons(Node& node, SceneDisplayTarget display, std::vector<Button*
     for (const auto& child : node.children()) collect_buttons(*child, display, buttons, in_gamepad);
 }
 
+void collect_line_edits(Node& node, SceneDisplayTarget display, std::vector<LineEdit*>& edits,
+                        bool in_gamepad = false, bool ancestors_enabled = true) {
+    if (!node.visible) return;
+    if (node_cast<WiiUGamePadViewport>(&node)) {
+        if (display == SceneDisplayTarget::Primary || in_gamepad) return;
+        for (const auto& child : node.children())
+            collect_line_edits(*child, display, edits, true, ancestors_enabled);
+        return;
+    }
+    if (display == SceneDisplayTarget::WiiUGamePad && !in_gamepad) {
+        for (const auto& child : node.children())
+            collect_line_edits(*child, display, edits, false, ancestors_enabled);
+        return;
+    }
+
+    bool enabled = ancestors_enabled;
+    if (auto* control = node_cast<NodeUI>(&node)) enabled = enabled && control->enabled;
+    if (!enabled) return;
+    if (auto* edit = node_cast<LineEdit>(&node); edit && edit->enabled && edit->editable)
+        edits.push_back(edit);
+    for (const auto& child : node.children())
+        collect_line_edits(*child, display, edits, in_gamepad, enabled);
+}
+
 } // namespace
 
 SceneTree::SceneTree(std::unique_ptr<Node> root) : root_(std::move(root)) {
@@ -263,11 +287,50 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDispl
         if (focused_line_edit_) focused_line_edit_->focused = false;
         focused_line_edit_ = clicked_line_edit;
         if (focused_line_edit_) {
+            focused_line_edit_display_ = display;
             focused_line_edit_->focused = true;
             return true;
         }
     }
     return root_ && hit_button(*root_, position, {}, viewport_size, display, false, true);
+}
+
+bool SceneTree::focus_next_text_control(SceneDisplayTarget display, bool backwards) {
+    if (!root_ || (display != SceneDisplayTarget::Primary &&
+                   display != SceneDisplayTarget::WiiUGamePad)) return false;
+    std::vector<LineEdit*> edits;
+    collect_line_edits(*root_, display, edits);
+    if (edits.empty()) {
+        if (display == focused_line_edit_display_ && focused_line_edit_ &&
+            contains_node(*root_, focused_line_edit_)) {
+            focused_line_edit_->focused = false;
+            focused_line_edit_ = nullptr;
+        }
+        return false;
+    }
+
+    int current = -1;
+    if (display == focused_line_edit_display_ && focused_line_edit_ &&
+        contains_node(*root_, focused_line_edit_)) {
+        const auto found = std::find(edits.begin(), edits.end(), focused_line_edit_);
+        if (found != edits.end()) current = static_cast<int>(found - edits.begin());
+    }
+    const int count = static_cast<int>(edits.size());
+    const int next = current < 0 ? (backwards ? count - 1 : 0)
+        : (current + (backwards ? count - 1 : 1)) % count;
+
+    if (focused_line_edit_ && contains_node(*root_, focused_line_edit_))
+        focused_line_edit_->focused = false;
+    focused_line_edit_ = edits[static_cast<size_t>(next)];
+    focused_line_edit_display_ = display;
+    focused_line_edit_->focused = true;
+
+    const int display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;
+    std::vector<Button*> buttons;
+    collect_buttons(*root_, display, buttons);
+    for (Button* button : buttons) button->focused = false;
+    focused_button_index_[display_index] = -1;
+    return true;
 }
 
 bool SceneTree::dispatch_input(const ProteusInputEvent& event, Vector2 viewport_size) {

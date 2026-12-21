@@ -363,6 +363,11 @@ public:
                                            SceneDisplayTarget display);
     /** Append UTF-8 text to the focused LineEdit, enforcing its character limit. */
     bool text_input(const char* utf8_text);
+    /** Move text focus through visible, enabled LineEdit nodes in scene order.
+     * Traversal wraps at either end and is scoped to one display tree.
+     */
+    bool focus_next_text_control(SceneDisplayTarget display = SceneDisplayTarget::Primary,
+                                 bool backwards = false);
     /** Apply editing keys to the focused LineEdit. */
     bool text_backspace();
     bool text_submit();
@@ -373,6 +378,7 @@ private:
     std::unique_ptr<Node> root_;
     int focused_button_index_[2] = {-1, -1};
     LineEdit* focused_line_edit_ = nullptr;
+    SceneDisplayTarget focused_line_edit_display_ = SceneDisplayTarget::Primary;
 };
 
 } // namespace proteus
