@@ -3,10 +3,13 @@
 ## Project Manager as the first Engine-built frontend
 
 The Project Manager is the first standalone Proteus Project intended to use
-Proteus Engine and NodeUI. Its initial vertical slice loads a scene document,
-lists projects, shows project metadata, selects a build target, and submits a
-build request to the existing host Workbench services. It is a prototype and
-still uses host-only project/build APIs; it is not yet an Android application.
+Proteus Engine and NodeUI. Its initial vertical slice lists projects, shows
+project metadata, selects a build target, and submits a build request to the
+existing host Workbench services. Opening a selected project now starts the
+installed sibling `proteus-gui` with `--project <directory>` and closes the
+Project Manager window. This is a process handoff to the current Workbench
+Editor, not yet a handoff to an Engine-rendered NodeUI Editor. The Manager still
+uses host-only project/build APIs; it is not yet an Android application.
 The host SDK Manager remains a separate Workbench tool and is intentionally
 excluded from any future Android Project Manager or Editor build.
 
@@ -29,6 +32,23 @@ Implementation order:
    design is implemented.
 5. Build the Proteus Editor on the same portable UI/project libraries and
    Engine renderer, then add 2D and 3D authoring iteratively.
+
+### Current handoff contract
+
+- `proteus-project-manager` opens projects only when they contain a valid
+  `proteus.project`. It locates `proteus-gui` beside itself, with
+  `PROTEUS_EDITOR_EXECUTABLE` available for development and packaging layouts.
+- `proteus-gui --project <directory>` opens the supplied project directory;
+  without the option it keeps the existing current-directory startup behavior.
+- The Project Manager exits after the OS accepts the child process. It does not
+  monitor the Editor after handoff or transfer unsaved state.
+- The current Inspector edits the serialized fields listed in
+  [NodeUI Inspector coverage](ui-node-inspector.md), but property metadata,
+  validation/reset controls, and undoable property editing are still needed
+  before calling every node professionally editable.
+- SDK Manager remains a host Workbench screen. A reusable Engine-backed SDK
+  status/manager surface, separate from project editing and omitted on Android,
+  remains future work.
 
 Android UI status must distinguish source/configure, compile/link, APK package,
 emulator, and physical-device evidence. A native Android Engine library alone

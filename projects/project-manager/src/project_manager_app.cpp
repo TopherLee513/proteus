@@ -5,8 +5,12 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <cstdlib>
+#include <spawn.h>
 #include <stdexcept>
 #include <utility>
+
+extern char** environ;
 
 ProjectManagerApp::~ProjectManagerApp() {
     actions_.reset();
@@ -42,6 +46,9 @@ int ProjectManagerApp::run(int frame_limit) {
 
     screen_ = std::make_unique<ProjectLibraryScreen>(workspace_, renderer_);
     actions_ = std::make_unique<ProjectActions>(workspace_);
+    screen_->set_open_callback([this](const std::filesystem::path& project_root) {
+        return launch_editor(project_root);
+    });
     screen_->set_build_callback([this] {
         const auto project = screen_->selected_project();
         const auto platform = screen_->selected_platform();
@@ -61,10 +68,48 @@ int ProjectManagerApp::run(int frame_limit) {
                 screen_->resize(event.window.data1, event.window.data2);
             screen_->handle_event(&event);
         }
+        if (editor_started_) {
+            open = false;
+            continue;
+        }
         drain_status();
         screen_->render();
         SDL_Delay(1);
         if (frame_limit > 0 && ++frames >= frame_limit) open = false;
     }
     return 0;
+}
+
+bool ProjectManagerApp::launch_editor(const std::filesystem::path& project_root) {
+    std::filesystem::path executable;
+    if (const char* override_path = std::getenv("PROTEUS_EDITOR_EXECUTABLE");
+        override_path && *override_path) {
+        executable = override_path;
+    } else {
+        char* base_path = SDL_GetBasePath();
+        if (!base_path) {
+            screen_->set_status(std::string("Cannot locate Proteus Editor: ") + SDL_GetError());
+            return false;
+        }
+        executable = std::filesystem::path(base_path) / "proteus-gui";
+        SDL_free(base_path);
+    }
+    if (!std::filesystem::is_regular_file(executable)) {
+        screen_->set_status("Proteus Editor executable not found: " + executable.string());
+        return false;
+    }
+
+    const std::string executable_arg = executable.string();
+    const std::string project_arg = std::filesystem::absolute(project_root).lexically_normal().string();
+    char* const arguments[] = {const_cast<char*>(executable_arg.c_str()),
+        const_cast<char*>("--project"), const_cast<char*>(project_arg.c_str()), nullptr};
+    pid_t child = 0;
+    const int result = posix_spawn(&child, executable_arg.c_str(), nullptr, nullptr,
+        arguments, environ);
+    if (result != 0) {
+        screen_->set_status("Could not start Proteus Editor (error " + std::to_string(result) + ").");
+        return false;
+    }
+    editor_started_ = true;
+    return true;
 }

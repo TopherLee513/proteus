@@ -25,11 +25,13 @@ public:
 private:
     void post_status(std::string message);
     void drain_status();
+    bool launch_editor(const std::filesystem::path& project_root);
     proteus::host::Workspace workspace_;
     std::unique_ptr<ProjectActions> actions_;
     std::unique_ptr<ProjectLibraryScreen> screen_;
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
+    bool editor_started_ = false;
     std::mutex status_mutex_;
     std::vector<std::string> pending_status_;
 };

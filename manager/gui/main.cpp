@@ -16,6 +16,7 @@
 #include <fstream>
 #include <future>
 #include <iterator>
+#include <iostream>
 #include <mutex>
 #include <sstream>
 
@@ -131,7 +132,21 @@ std::string scene_node_reference(const SceneDocument& scene,
 
 }
 
-int main() {
+int main(int argc, char** argv) {
+    fs::path requestedProject;
+    for (int index = 1; index < argc; ++index) {
+        const std::string argument = argv[index];
+        if (argument == "--help") {
+            std::cout << "Usage: proteus-gui [--project PROJECT_DIRECTORY]\n";
+            return 0;
+        }
+        if (argument == "--project" && index + 1 < argc) {
+            requestedProject = argv[++index];
+            continue;
+        }
+        std::cerr << "Unknown or incomplete argument: " << argument << '\n';
+        return 2;
+    }
     Workspace workspace;
     fs::path projectLibraryRoot = load_project_library_root(workspace.root);
     std::string projectLibraryFolder = projectLibraryRoot.string();
@@ -139,7 +154,15 @@ int main() {
     std::string projectLibraryError;
     Profile profile = workspace.load("linux");
     Project project;
-    fs::path projectRoot = fs::current_path();
+    fs::path projectRoot = requestedProject.empty() ? fs::current_path() : requestedProject;
+    if (requestedProject.empty()) projectRoot = fs::absolute(projectRoot);
+    else {
+        projectRoot = fs::absolute(projectRoot).lexically_normal();
+        if (!fs::is_directory(projectRoot)) {
+            std::cerr << "Project directory does not exist: " << projectRoot << '\n';
+            return 2;
+        }
+    }
     std::string projectFolder = projectRoot.string();
     ProjectMetadata metadata = default_project_metadata(projectRoot);
     SceneDocument activeScene;

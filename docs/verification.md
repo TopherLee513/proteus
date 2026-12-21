@@ -4266,3 +4266,16 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - The first compile revealed that `project_library_screen.cpp` left its helper anonymous namespace open around all class member definitions. Closed the namespace and included ScrollBox/GamePad viewport nodes in the project UI feature requirement scan.
 - `ctest --test-dir build/proteus-project-manager -R '^project_manager_ui_smoke$' --output-on-failure` passed 1/1. `ctest --test-dir build/proteus-project-manager -R '^project_manifest$' --output-on-failure` passed 1/1.
 - The new Project Manager still does not contain a full SDK Manager screen or hand off to a self-hosted Project Editor. Those remain roadmap work; this result verifies the current library screen only.
+
+# v0.0.23 Project Manager Editor handoff (2026-12-21)
+
+- The Project Manager now starts the sibling `proteus-gui` with the selected
+  project directory and closes its own window after spawn succeeds. Developers
+  can override the Editor executable with `PROTEUS_EDITOR_EXECUTABLE`.
+- `proteus-gui --project <directory>` selects the supplied project at startup;
+  `--help` documents the option and nonexistent directories fail with status 2.
+- `cmake --build build/proteus-project-manager --target proteus-project-manager -j2` passed.
+- `cmake --build build/proteus-gui --target proteus-gui -j2` passed.
+- The cross-process handoff was compile-verified; interactive launch from the
+  Project Manager was not exercised in this headless session. It currently
+  opens the Workbench Editor, not a self-hosted Engine/NodeUI Editor.

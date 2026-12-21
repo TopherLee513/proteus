@@ -1,8 +1,11 @@
 # NodeUI Inspector coverage
 
-The Inspector edits the same string properties stored in `*.scene.json`; saving
-the scene therefore preserves the values used by the runtime loader. Controls
-are grouped by node type rather than exposing arbitrary backend internals.
+The current Workbench Inspector edits the same string properties stored in
+`*.scene.json`; saving the scene therefore preserves the values used by the
+runtime loader. Controls are grouped by node type rather than exposing
+arbitrary backend internals. This is useful authoring coverage, but it is not
+yet the complete professionally editable NodeUI system requested for the
+Engine-backed Editor.
 
 ## Current authoring surface
 
@@ -54,9 +57,22 @@ the Engine-backed visual scene authoring surface.
   from the runtime type registry instead of another hand-maintained switch.
 - Add validation, reset-to-default affordances, searchable resource pickers,
   and undoable property edits for every listed field.
+- Make the Editor Inspector consume those descriptors, show type-specific
+  groups and field help, and distinguish editable, derived, and unsupported
+  properties. Add per-node default/reset behavior and keyboard-accessible
+  resource selection.
 - Add Sprite2D, richer containers, font/theme resources, and per-backend
   capability indicators only alongside runtime and renderer support.
 - Implement scrollbar thumb dragging and keyboard accessibility for ScrollBox.
 - Bring GX2 and RSX clipping, wrapping, and scroll behavior up to the SDL2 path.
 - Finish the Engine-rendered viewport before treating the Project Editor as a
   complete NodeUI authoring tool.
+
+## ECS architecture note
+
+Godot's scene tree is an object-oriented `Node` hierarchy, not a conventional
+entity-component-system. Proteus should keep its Godot-like scene tree and
+signals as the authoring model. Data-oriented components can remain an internal
+runtime implementation for selected systems such as physics and rendering;
+they should not replace the user-facing Node hierarchy or force every Control
+node into a generic ECS API.

@@ -24,6 +24,7 @@ public:
     void refresh();
     void select_platform(std::string platform);
     void set_status(std::string status);
+    void set_open_callback(std::function<bool(const std::filesystem::path&)> callback);
     void handle_event(const void* event);
     void render();
     bool open_selected();
@@ -67,6 +68,7 @@ private:
     std::vector<std::size_t> filtered_project_indices_;
     std::vector<proteus::Button*> platform_buttons_;
     std::function<void()> build_callback_;
+    std::function<bool(const std::filesystem::path&)> open_callback_;
     int width_ = 1120;
     int height_ = 680;
 };

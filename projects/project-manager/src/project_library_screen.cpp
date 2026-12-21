@@ -364,6 +364,11 @@ void ProjectLibraryScreen::set_status(std::string status) {
     if (status_label_) status_label_->text = std::move(status);
 }
 
+void ProjectLibraryScreen::set_open_callback(
+    std::function<bool(const std::filesystem::path&)> callback) {
+    open_callback_ = std::move(callback);
+}
+
 void ProjectLibraryScreen::handle_event(const void* event) {
     if (!event) return;
     const auto size = node_cast<NodeUI>(scene_.get_node("."))->size;
@@ -384,8 +389,13 @@ bool ProjectLibraryScreen::open_selected() {
         set_status("Select a project before opening it.");
         return false;
     }
+    if (!open_callback_) {
+        set_status("The Proteus Editor launch service is unavailable.");
+        return false;
+    }
+    if (!open_callback_(selected_project_)) return false;
     show_selected_project();
-    set_status("Project selected and ready. The dedicated Editor screen is next.");
+    set_status("Opening project in Proteus Editor…");
     return true;
 }
 
