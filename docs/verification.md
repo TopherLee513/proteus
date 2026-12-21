@@ -4116,3 +4116,23 @@ toolchain fixtures remain discovery/install-planning evidence only.
   source override even though this is intended to be the baseline profile.
 - This was a configure-only check. Optional physics builds remain separately
   selectable and were not rebuilt by this change.
+
+# LineEdit caret and selection editing (2026-12-21)
+
+- Added UTF-8 code-point cursor position and selection-anchor fields to
+  `LineEdit`, with SceneTree APIs for relative/boundary movement, select-all,
+  selection replacement, Backspace, and forward Delete. SDL routes arrows,
+  Home/End, Shift selection, Ctrl/GUI+A, and Delete. The SDL renderer places a
+  caret by measuring the prefix and paints a selection highlight.
+- `scene_input_dispatch` verifies multibyte movement and deletion, selection
+  replacement, and select-all. `scene_display_ui_routing` verifies SDL text
+  events, caret movement, shift selection, replacement, and Delete. Both pass.
+- Full Linux Engine build completed. CTest passed 37/38 in the restricted
+  sandbox because the network loopback test could not create a socket; that
+  isolated test passed when rerun with local socket permission (38/38 total).
+- Android arm64, GameCube, Wii, Wii U SceneTree/SDL/GX2 UI, and PS3
+  SceneTree/SDL/RSX UI targets compiled/linked. No target execution.
+- Original Xbox/NXDK configure was attempted and failed the C compiler link
+  probe: `nxdk-link` reports `lld: not found`. The host does not currently
+  provide `lld` or `ld.lld` on PATH. PSP/Vita and the other SDK statuses are
+  unchanged; this milestone does not resolve those toolchain blockers.

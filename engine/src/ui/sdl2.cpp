@@ -31,6 +31,16 @@ void offset_node(const Node& node, Vector2& offset) {
     else if (const auto* node2d = node_cast<Node2D>(&node)) offset = offset + node2d->position;
 }
 
+std::size_t utf8_byte_offset(const std::string& text, std::size_t character_offset) {
+    std::size_t characters = 0;
+    for (std::size_t byte_offset = 0; byte_offset < text.size(); ++byte_offset) {
+        if ((static_cast<unsigned char>(text[byte_offset]) & 0xc0u) == 0x80u) continue;
+        if (characters == character_offset) return byte_offset;
+        ++characters;
+    }
+    return text.size();
+}
+
 } // namespace
 
 Sdl2UiRenderer::Sdl2UiRenderer(void* renderer) : renderer_(renderer) {}
@@ -67,6 +77,15 @@ bool Sdl2UiRenderer::handle_event(const void* raw_event, SceneTree& scene,
     }
     if (event.type == SDL_KEYDOWN && scene.has_text_focus()) {
         if (event.key.keysym.sym == SDLK_BACKSPACE) return scene.text_backspace();
+        const bool extend = (event.key.keysym.mod & KMOD_SHIFT) != 0;
+        if (event.key.keysym.sym == SDLK_LEFT) return scene.text_move_cursor(-1, extend);
+        if (event.key.keysym.sym == SDLK_RIGHT) return scene.text_move_cursor(1, extend);
+        if (event.key.keysym.sym == SDLK_HOME) return scene.text_move_cursor_to_boundary(false, extend);
+        if (event.key.keysym.sym == SDLK_END) return scene.text_move_cursor_to_boundary(true, extend);
+        if (event.key.keysym.sym == SDLK_DELETE) return scene.text_delete_forward();
+        if (event.key.keysym.sym == SDLK_a &&
+            (event.key.keysym.mod & (KMOD_CTRL | KMOD_GUI)) != 0)
+            return scene.text_select_all();
         if (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_KP_ENTER)
             return scene.text_submit();
     }
@@ -396,21 +415,63 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                     showing_placeholder ? 150 : 255);
                 SDL_Rect text_rect{rectangle.x + 7,
                     rectangle.y + std::max(0, (rectangle.h - text_height) / 2), text_width, text_height};
+                const auto measure_text = [](const std::string& value) {
+                    if (value.empty()) return 0;
+                    ProteusImage measured{};
+                    if (proteus_ttf_render(value.c_str(), &measured) != 0) return 0;
+                    const int width = measured.width;
+                    proteus_image_free(&measured);
+                    return width;
+                };
+                if (line_edit->focused && !showing_placeholder && line_edit->selection_active) {
+                    const auto selection_start = std::min(line_edit->cursor_position,
+                                                          line_edit->selection_anchor);
+                    const auto selection_end = std::max(line_edit->cursor_position,
+                                                        line_edit->selection_anchor);
+                    const auto start_byte = utf8_byte_offset(line_edit->text, selection_start);
+                    const auto end_byte = utf8_byte_offset(line_edit->text, selection_end);
+                    const int before_width = measure_text(line_edit->text.substr(0, start_byte));
+                    const int selected_width = measure_text(line_edit->text.substr(
+                        start_byte, end_byte - start_byte));
+                    const auto selection_color = active_theme ? active_theme->focus : Color{0.72f, 0.18f, 0.20f, 1};
+                    SDL_SetRenderDrawColor(renderer, color_channel(selection_color.r),
+                        color_channel(selection_color.g), color_channel(selection_color.b), 210);
+                    SDL_Rect selected_rect{text_rect.x + before_width, text_rect.y,
+                        selected_width, text_height};
+                    SDL_RenderFillRect(renderer, &selected_rect);
+                }
                 if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(text_texture->second), nullptr,
                                    &text_rect) != 0) {
                     failure = SDL_GetError(); ok = false; return;
                 }
                 if (line_edit->focused && !showing_placeholder) {
-                    const int cursor_x = text_rect.x + text_width + 1;
+                    const auto caret_byte = utf8_byte_offset(line_edit->text, line_edit->cursor_position);
+                    const int cursor_x = text_rect.x + measure_text(line_edit->text.substr(0, caret_byte));
                     SDL_SetRenderDrawColor(renderer, color_channel(text_color.r), color_channel(text_color.g),
                         color_channel(text_color.b), color_channel(text_color.a));
                     SDL_RenderDrawLine(renderer, cursor_x, text_rect.y,
                         cursor_x, text_rect.y + text_height);
+                } else if (line_edit->focused && showing_placeholder) {
+                    const auto text_color = active_theme ? active_theme->text : Color{0.94f, 0.92f, 0.90f, 1};
+                    SDL_SetRenderDrawColor(renderer, color_channel(text_color.r), color_channel(text_color.g),
+                        color_channel(text_color.b), color_channel(text_color.a));
+                    const int cursor_x = rectangle.x + 7;
+                    SDL_RenderDrawLine(renderer, cursor_x, text_rect.y, cursor_x, text_rect.y + text_height);
                 }
 #else
                 failure = "SDL2_ttf is unavailable; LineEdit text cannot be rendered on this target";
                 ok = false; return;
 #endif
+            }
+            if (line_edit->focused && line_edit->text.empty() &&
+                line_edit->placeholder.empty() && font_size_ > 0) {
+                const auto cursor_color = active_theme ? active_theme->text : Color{0.94f, 0.92f, 0.90f, 1};
+                SDL_SetRenderDrawColor(renderer, color_channel(cursor_color.r),
+                    color_channel(cursor_color.g), color_channel(cursor_color.b),
+                    color_channel(cursor_color.a));
+                const int cursor_x = rectangle.x + 7;
+                const int cursor_y = rectangle.y + std::max(0, (rectangle.h - font_size_) / 2);
+                SDL_RenderDrawLine(renderer, cursor_x, cursor_y, cursor_x, cursor_y + font_size_);
             }
         }
         for (const auto& child : node.children()) self(self, *child, position, child_size, in_gamepad);

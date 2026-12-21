@@ -546,3 +546,10 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 
 - [x] Pin optional Box2D and Bullet adapters off in the baseline Engine presets. A stale local Box2D override can no longer break routine profile reconfiguration when physics is not requested.
 - [x] Reconfigure the existing Linux Engine preset successfully despite its stale Box2D path. This confirms configure only; it does not rebuild the preset profile or test optional physics. The fresh v0.0.13 Engine build and 38/38 CTest evidence remains in the preceding entry.
+
+## v0.0.15 — LineEdit caret, selection, and deletion (2026-12-21)
+
+- [x] Add UTF-8 code-point cursor movement, Home/End, Shift+Arrow selection, select-all, selection replacement, Backspace, and forward Delete to LineEdit and SDL keyboard handling.
+- [x] Draw a caret at the current text position and a highlight behind selected text through the SDL2 UI renderer.
+- [x] Linux SceneTree and SDL UI tests pass, and the full Engine suite passes 38/38 across the sandbox run and the permitted local-loopback test. Engine SceneTree/SDL UI targets compile/link for Android arm64, GameCube, Wii, Wii U/GX2, and PS3/RSX. The existing Xbox/NXDK profile cannot configure because `nxdk-link` cannot find host `lld`. No target runtime was run.
+- [ ] Add pointer-position caret placement, IME composition support, clipboard integration, and horizontal scrolling for long LineEdit values. Continue NodePath/signals, containers, ItemList, tabs, FileDialog, Inspector authoring, and the self-hosted Editor viewport.

@@ -281,6 +281,11 @@ public:
     std::string text;
     std::string placeholder;
     std::size_t max_length = 0; // Zero means no explicit character limit.
+    /** Caret and selection anchor are UTF-8 code-point offsets, not byte offsets. */
+    std::size_t cursor_position = 0;
+    std::size_t selection_anchor = 0;
+    bool selection_active = false;
+    bool cursor_initialized = false;
     bool editable = true;
     bool focused = false;
     std::function<void(const std::string&)> text_changed;
@@ -375,6 +380,14 @@ public:
                             bool backwards = false);
     /** Apply editing keys to the focused LineEdit. */
     bool text_backspace();
+    /** Remove the selected text, or the preceding UTF-8 code point. */
+    bool text_delete_forward();
+    /** Move the caret by code points; extend_selection preserves its anchor. */
+    bool text_move_cursor(int codepoint_delta, bool extend_selection = false);
+    /** Move to the start/end of the line, optionally extending the selection. */
+    bool text_move_cursor_to_boundary(bool end, bool extend_selection = false);
+    /** Select all text in the focused LineEdit. */
+    bool text_select_all();
     bool text_submit();
     bool has_text_focus() const;
     void update(real_t delta_seconds);

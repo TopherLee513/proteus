@@ -239,3 +239,15 @@ Current installed-SDK recheck for v0.0.11:
   preset succeeded with its stale Box2D source path still present in cache.
   This verifies CMake configuration only; the preset's build and optional
   physics variants are not newly verified.
+
+## v0.0.15 LineEdit editing (2026-12-21)
+
+- Linux Engine UI tests cover UTF-8 code-point movement, selection and
+  replacement, Home/End, Backspace, forward Delete, and SDL key routing. The
+  full suite passed 38/38 across the restricted run plus the isolated
+  loopback test with socket permission.
+- SceneTree and SDL UI libraries compiled/linked with Android NDK r30,
+  GameCube, Wii, Wii U (including GX2 UI), and PS3 (including RSX UI). These
+  are target compile/link checks only, with no device or console execution.
+- Original Xbox/NXDK configure still fails in the compiler link probe because
+  `nxdk-link` invokes a host `lld` executable that is not installed or on PATH.

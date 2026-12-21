@@ -114,6 +114,28 @@ int main() {
     require(text_tree.dispatch_input(submit, {640, 480}) && submitted == 1 && submitted_value == "A",
             "Accept action did not submit the focused LineEdit text");
 
+    auto editing_root = std::make_unique<proteus::Control>("EditingForm");
+    auto editing_field = std::make_unique<proteus::LineEdit>("EditingField");
+    editing_field->text = "A\xC3\xA9Z";
+    editing_field->max_length = 4;
+    auto* editing_field_ref = editing_field.get();
+    editing_root->add_child(std::move(editing_field));
+    proteus::SceneTree editing_tree(std::move(editing_root));
+    require(editing_tree.focus_next_text_control() && editing_field_ref->cursor_position == 3,
+            "Focusing populated LineEdit did not place the caret at the end");
+    require(editing_tree.text_move_cursor_to_boundary(false) && editing_tree.text_move_cursor(2) &&
+            editing_tree.text_move_cursor(1, true) && editing_field_ref->selection_active,
+            "UTF-8 cursor movement or shift-selection failed");
+    require(editing_tree.text_input("X") && editing_field_ref->text == "A\xC3\xA9X" &&
+            !editing_field_ref->selection_active,
+            "Text input did not replace the selected UTF-8 code point");
+    require(editing_tree.text_backspace() && editing_field_ref->text == "A\xC3\xA9" &&
+            editing_tree.text_move_cursor_to_boundary(false) && editing_tree.text_delete_forward() &&
+            editing_field_ref->text == "\xC3\xA9",
+            "Backspace/Delete did not remove the correct UTF-8 code points");
+    require(editing_tree.text_select_all() && editing_tree.text_input("ok") &&
+            editing_field_ref->text == "ok", "Select-all replacement failed");
+
     auto focus_root = std::make_unique<proteus::Control>("FocusForm");
     auto first_edit = std::make_unique<proteus::LineEdit>("First");
     auto disabled_edit = std::make_unique<proteus::LineEdit>("Disabled");

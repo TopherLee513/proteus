@@ -13,6 +13,45 @@ std::size_t utf8_length(const std::string& text) {
     return length;
 }
 
+std::size_t utf8_byte_offset(const std::string& text, std::size_t character_offset) {
+    std::size_t characters = 0;
+    for (std::size_t byte_offset = 0; byte_offset < text.size(); ++byte_offset) {
+        const auto byte = static_cast<unsigned char>(text[byte_offset]);
+        if ((byte & 0xc0u) == 0x80u) continue;
+        if (characters == character_offset) return byte_offset;
+        ++characters;
+    }
+    return text.size();
+}
+
+std::size_t utf8_previous_offset(const std::string& text, std::size_t byte_offset) {
+    if (byte_offset == 0) return 0;
+    --byte_offset;
+    while (byte_offset > 0 &&
+           (static_cast<unsigned char>(text[byte_offset]) & 0xc0u) == 0x80u) --byte_offset;
+    return byte_offset;
+}
+
+std::size_t utf8_next_offset(const std::string& text, std::size_t byte_offset) {
+    if (byte_offset >= text.size()) return text.size();
+    ++byte_offset;
+    while (byte_offset < text.size() &&
+           (static_cast<unsigned char>(text[byte_offset]) & 0xc0u) == 0x80u) ++byte_offset;
+    return byte_offset;
+}
+
+void initialize_line_edit_caret(LineEdit& edit) {
+    const auto length = utf8_length(edit.text);
+    if (!edit.cursor_initialized) {
+        edit.cursor_position = length;
+        edit.selection_anchor = length;
+        edit.cursor_initialized = true;
+    } else {
+        edit.cursor_position = std::min(edit.cursor_position, length);
+        edit.selection_anchor = std::min(edit.selection_anchor, length);
+    }
+}
+
 bool contains_node(const Node& root, const Node* target) {
     if (&root == target) return true;
     for (const auto& child : root.children())
@@ -344,6 +383,7 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDispl
         focused_line_edit_ = clicked_line_edit;
         if (focused_line_edit_) {
             focused_line_edit_display_ = display;
+            initialize_line_edit_caret(*focused_line_edit_);
             focused_line_edit_->focused = true;
             const int display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;
             std::vector<Button*> buttons;
@@ -399,6 +439,7 @@ bool SceneTree::focus_next_text_control(SceneDisplayTarget display, bool backwar
         focused_line_edit_->focused = false;
     focused_line_edit_ = edits[static_cast<size_t>(next)];
     focused_line_edit_display_ = display;
+    initialize_line_edit_caret(*focused_line_edit_);
     focused_line_edit_->focused = true;
 
     const int display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;
@@ -463,6 +504,7 @@ bool SceneTree::focus_next_control(SceneDisplayTarget display, bool backwards) {
     } else {
         focused_line_edit_ = target.line_edit;
         focused_line_edit_display_ = display;
+        initialize_line_edit_caret(*focused_line_edit_);
         focused_line_edit_->focused = true;
     }
     return true;
@@ -568,8 +610,12 @@ bool SceneTree::text_input(const char* utf8_text) {
     std::string addition(utf8_text);
     if (addition.find('\0') != std::string::npos) return false;
     auto& edit = *focused_line_edit_;
+    initialize_line_edit_caret(edit);
+    const auto selection_begin = std::min(edit.cursor_position, edit.selection_anchor);
+    const auto selection_end = std::max(edit.cursor_position, edit.selection_anchor);
+    const auto selected_count = edit.selection_active ? selection_end - selection_begin : 0;
     if (edit.max_length != 0) {
-        const auto current = utf8_length(edit.text);
+        const auto current = utf8_length(edit.text) - selected_count;
         const auto capacity = current >= edit.max_length ? 0 : edit.max_length - current;
         if (capacity == 0) return true;
         std::size_t count = 0;
@@ -582,7 +628,12 @@ bool SceneTree::text_input(const char* utf8_text) {
         addition.resize(end);
     }
     if (addition.empty()) return true;
-    edit.text += addition;
+    const auto insert_at = utf8_byte_offset(edit.text, selection_begin);
+    const auto erase_to = utf8_byte_offset(edit.text, selection_end);
+    edit.text.replace(insert_at, erase_to - insert_at, addition);
+    edit.cursor_position = selection_begin + utf8_length(addition);
+    edit.selection_anchor = edit.cursor_position;
+    edit.selection_active = false;
     const auto callback = edit.text_changed;
     const auto value = edit.text;
     if (callback) callback(value);
@@ -591,14 +642,100 @@ bool SceneTree::text_input(const char* utf8_text) {
 
 bool SceneTree::text_backspace() {
     if (!root_ || !focused_line_edit_ || !contains_node(*root_, focused_line_edit_) ||
-        !focused_line_edit_->editable || focused_line_edit_->text.empty()) return false;
-    auto& text = focused_line_edit_->text;
-    std::size_t start = text.size() - 1;
-    while (start > 0 && (static_cast<unsigned char>(text[start]) & 0xc0u) == 0x80u) --start;
-    text.erase(start);
-    const auto callback = focused_line_edit_->text_changed;
-    const auto value = text;
+        !focused_line_edit_->editable) return false;
+    auto& edit = *focused_line_edit_;
+    initialize_line_edit_caret(edit);
+    const auto length = utf8_length(edit.text);
+    edit.cursor_position = std::min(edit.cursor_position, length);
+    auto begin_character = edit.cursor_position;
+    auto end_character = edit.cursor_position;
+    if (edit.selection_active) {
+        begin_character = std::min(edit.cursor_position, edit.selection_anchor);
+        end_character = std::max(edit.cursor_position, edit.selection_anchor);
+    } else if (begin_character > 0) {
+        --begin_character;
+    } else {
+        return false;
+    }
+    const auto begin_byte = utf8_byte_offset(edit.text, begin_character);
+    const auto end_byte = utf8_byte_offset(edit.text, end_character);
+    edit.text.erase(begin_byte, end_byte - begin_byte);
+    edit.cursor_position = begin_character;
+    edit.selection_anchor = begin_character;
+    edit.selection_active = false;
+    const auto callback = edit.text_changed;
+    const auto value = edit.text;
     if (callback) callback(value);
+    return true;
+}
+
+bool SceneTree::text_delete_forward() {
+    if (!root_ || !focused_line_edit_ || !contains_node(*root_, focused_line_edit_) ||
+        !focused_line_edit_->editable) return false;
+    auto& edit = *focused_line_edit_;
+    initialize_line_edit_caret(edit);
+    const auto length = utf8_length(edit.text);
+    edit.cursor_position = std::min(edit.cursor_position, length);
+    auto begin_character = edit.cursor_position;
+    auto end_character = edit.cursor_position;
+    if (edit.selection_active) {
+        begin_character = std::min(edit.cursor_position, edit.selection_anchor);
+        end_character = std::max(edit.cursor_position, edit.selection_anchor);
+    } else if (end_character < length) {
+        ++end_character;
+    } else {
+        return false;
+    }
+    const auto begin_byte = utf8_byte_offset(edit.text, begin_character);
+    const auto end_byte = utf8_byte_offset(edit.text, end_character);
+    edit.text.erase(begin_byte, end_byte - begin_byte);
+    edit.cursor_position = begin_character;
+    edit.selection_anchor = begin_character;
+    edit.selection_active = false;
+    const auto callback = edit.text_changed;
+    const auto value = edit.text;
+    if (callback) callback(value);
+    return true;
+}
+
+bool SceneTree::text_move_cursor(int codepoint_delta, bool extend_selection) {
+    if (!root_ || !focused_line_edit_ || !contains_node(*root_, focused_line_edit_) ||
+        !focused_line_edit_->editable) return false;
+    auto& edit = *focused_line_edit_;
+    initialize_line_edit_caret(edit);
+    const auto length = utf8_length(edit.text);
+    const auto position = std::min(edit.cursor_position, length);
+    const auto next = codepoint_delta < 0
+        ? position - std::min(position, static_cast<std::size_t>(-static_cast<long long>(codepoint_delta)))
+        : std::min(length, position + static_cast<std::size_t>(codepoint_delta));
+    if (!extend_selection) edit.selection_anchor = next;
+    else if (!edit.selection_active) edit.selection_anchor = position;
+    edit.cursor_position = next;
+    edit.selection_active = edit.selection_anchor != edit.cursor_position;
+    return true;
+}
+
+bool SceneTree::text_move_cursor_to_boundary(bool end, bool extend_selection) {
+    if (!root_ || !focused_line_edit_ || !contains_node(*root_, focused_line_edit_) ||
+        !focused_line_edit_->editable) return false;
+    auto& edit = *focused_line_edit_;
+    initialize_line_edit_caret(edit);
+    const auto position = end ? utf8_length(edit.text) : 0;
+    if (!extend_selection) edit.selection_anchor = position;
+    else if (!edit.selection_active) edit.selection_anchor = edit.cursor_position;
+    edit.cursor_position = position;
+    edit.selection_active = edit.selection_anchor != edit.cursor_position;
+    return true;
+}
+
+bool SceneTree::text_select_all() {
+    if (!root_ || !focused_line_edit_ || !contains_node(*root_, focused_line_edit_) ||
+        !focused_line_edit_->editable) return false;
+    auto& edit = *focused_line_edit_;
+    edit.selection_anchor = 0;
+    edit.cursor_position = utf8_length(edit.text);
+    edit.cursor_initialized = true;
+    edit.selection_active = edit.cursor_position != 0;
     return true;
 }
 

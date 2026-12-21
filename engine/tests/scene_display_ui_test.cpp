@@ -110,6 +110,33 @@ int main() {
         require(ui.handle_event(&key, focus_tree, {64, 64}) && focus_button_ref->focused &&
                 !first_edit_ref->focused,
                 "SDL Shift+Tab did not move focus from LineEdit to Button");
+        key.key.keysym.mod = KMOD_NONE;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->focused,
+                "SDL Tab did not return focus to the first LineEdit");
+        SDL_Event text{};
+        text.type = SDL_TEXTINPUT;
+        SDL_strlcpy(text.text.text, "A\xC3\xA9" "B", sizeof(text.text.text));
+        require(ui.handle_event(&text, focus_tree, {64, 64}) && first_edit_ref->text == "A\xC3\xA9" "B",
+                "SDL text input did not populate the focused LineEdit");
+        key.key.keysym.sym = SDLK_HOME;
+        require(ui.handle_event(&key, focus_tree, {64, 64}), "SDL Home did not move the LineEdit caret");
+        key.key.keysym.sym = SDLK_RIGHT;
+        require(ui.handle_event(&key, focus_tree, {64, 64}), "SDL Right did not move the LineEdit caret");
+        key.key.keysym.sym = SDLK_RIGHT;
+        key.key.keysym.mod = KMOD_SHIFT;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->selection_active,
+                "SDL Shift+Right did not select a UTF-8 code point");
+        text = SDL_Event{};
+        text.type = SDL_TEXTINPUT;
+        SDL_strlcpy(text.text.text, "X", sizeof(text.text.text));
+        require(ui.handle_event(&text, focus_tree, {64, 64}) && first_edit_ref->text == "AXB",
+                "SDL text input did not replace selected text");
+        key.key.keysym.mod = KMOD_NONE;
+        key.key.keysym.sym = SDLK_HOME;
+        require(ui.handle_event(&key, focus_tree, {64, 64}), "SDL Home failed after text replacement");
+        key.key.keysym.sym = SDLK_DELETE;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->text == "XB",
+                "SDL Delete did not remove the code point after the caret");
 
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);

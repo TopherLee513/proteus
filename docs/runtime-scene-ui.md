@@ -41,7 +41,8 @@ mapped controller input. The SDL2 renderer highlights the focused button.
 `NodeUI` exposes logical-pixel `position`, `size`, custom minimum size,
 normalized left/top/right/bottom anchors, and pixel offsets; `Button::pressed` is
 a callback. `LineEdit` supports pointer focus, UTF-8 text entry, an optional
-character limit, backspace, and submit/text-change callbacks through
+character limit, UTF-8 code-point caret movement, shift-selection, select-all,
+Backspace/Delete, and submit/text-change callbacks through
 `SceneTree`. `SceneTree::focus_next_text_control` cycles through enabled,
 visible, editable LineEdit nodes in scene order and wraps in either direction.
 `SceneTree::focus_next_control` extends navigation to a shared tree-order chain
