@@ -231,3 +231,11 @@ Current installed-SDK recheck for v0.0.11:
   no target was executed. This version has no new hardware evidence.
 - The Engine `linux` preset in the existing build cache is blocked by a stale
   Box2D source override. A fresh Linux build directory was used for validation.
+
+## v0.0.14 Engine preset configuration (2026-12-21)
+
+- The Engine base preset now disables optional Box2D and Bullet adapters unless
+  explicitly enabled in a user profile. Reconfiguring the existing Linux
+  preset succeeded with its stale Box2D source path still present in cache.
+  This verifies CMake configuration only; the preset's build and optional
+  physics variants are not newly verified.

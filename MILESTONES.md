@@ -541,3 +541,8 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Synchronize pointer-selected Buttons with keyboard focus; ignore hidden or disabled ancestors and preserve Wii U GamePad viewport isolation.
 - [x] Add C++ tests for mixed Button/LineEdit navigation, pointer focus, accept actions, and SDL Tab/Shift+Tab traversal. A clean Linux Engine build compiled the UI and SceneTree targets; all 38 Engine CTests passed when the loopback test was rerun outside the restricted sandbox. The first clean build required `PROTEUS_ENGINE_ENABLE_GLTF=OFF` because the network-restricted environment could not fetch cgltf. The existing Engine preset also had a stale Box2D source path and could not configure as-is.
 - [ ] Continue full NodeUI authoring: typed serializable signals/NodePath, cursor selection and editing, navigation across the remaining Control types, layout containers, ItemList, tabs, FileDialog, complete Inspector authoring, and an Engine-backed Editor viewport that can support self-hosting.
+
+## v0.0.14 — Deterministic Engine baseline preset (2026-12-21)
+
+- [x] Pin optional Box2D and Bullet adapters off in the baseline Engine presets. A stale local Box2D override can no longer break routine profile reconfiguration when physics is not requested.
+- [x] Reconfigure the existing Linux Engine preset successfully despite its stale Box2D path. This confirms configure only; it does not rebuild the preset profile or test optional physics. The fresh v0.0.13 Engine build and 38/38 CTest evidence remains in the preceding entry.

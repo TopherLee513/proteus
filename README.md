@@ -2,7 +2,7 @@
 
 Proteus is an engine-independent C/C++ portability project. The Workbench manages SDK profiles and builds CMake projects. The standalone toolchain selects target SDKs and dependency roots. Proteus Engine provides a small portable C API and SDL2 support libraries for applications that opt in.
 
-**Status:** v0.0.13 development preview. Linux is the reference host. Console wrappers and SDK recipes are experimental. See the [platform status](docs/platforms/status.md), [verification record](docs/verification.md), and [alpha gates](MILESTONES.md).
+**Status:** v0.0.14 development preview. Linux is the reference host. Console wrappers and SDK recipes are experimental. See the [platform status](docs/platforms/status.md), [verification record](docs/verification.md), and [alpha gates](MILESTONES.md).
 
 Want the short version? Read [what the Proteus ecosystem offers](docs/features.md) for its advantages, verified platform highlights, future homebrew ecosystem direction, and AI contribution disclosure.
 

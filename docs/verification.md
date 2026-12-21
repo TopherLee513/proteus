@@ -4106,3 +4106,13 @@ toolchain fixtures remain discovery/install-planning evidence only.
   against this SceneTree implementation. No console or Android runtime was
   executed for this version. Self-hosted Editor, remaining Control types,
   serializable signals, cursor editing, and FileDialog remain incomplete.
+
+# Deterministic Engine baseline preset (2026-12-21)
+
+- Added explicit `PROTEUS_ENGINE_ENABLE_BOX2D=OFF` and
+  `PROTEUS_ENGINE_ENABLE_BULLET=OFF` values to the shared Engine preset base.
+  The preset configure command `cmake --preset linux -S engine` now succeeds
+  in the existing build directory, which previously rejected a stale Box2D
+  source override even though this is intended to be the baseline profile.
+- This was a configure-only check. Optional physics builds remain separately
+  selectable and were not rebuilt by this change.
