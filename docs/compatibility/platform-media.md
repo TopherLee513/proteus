@@ -26,7 +26,7 @@ Unknown or untested cells are intentionally not described as supported.
 | Linux | SDL2_ttf/FreeType is in the native Engine bundle; the sample rendered the bundled font under SDL's dummy driver. Interactive visual output is not part of that test. |
 | Android arm64 | SDL2_ttf 2.24.0 with bundled FreeType compiles/links, including an installed Engine consumer and APK-profile sample shared object. Device glyph output is unverified. |
 | GameCube / Wii / Wii U | devkitPro SDL2_ttf archives are present. Fresh GameCube and Wii Engine TTF target builds pass; Wii U TTF target is up-to-date. No independent font consumers or target glyph output were checked in this turn. |
-| PS3 | The v0.0.19 selected profile reports SDL2_ttf unavailable; RSX UI and the full sample ELF compile/link, but the UI label path cannot load text without the adapter dependency. Earlier SDL2_ttf results came from a separate workspace and are not present in the current PS3 overlay. Glyph output is unverified. |
+| PS3 | The standard v0.0.19 workspace lacks SDL2_ttf. A separate Proteus-owned PS3 TTF overlay contains SDL2_ttf 2.24.0; rebuilding the current Engine and sample against it links the TTF adapter and FreeType symbols into the sample PPU ELF. Glyph output is unverified. |
 | PSP | PSPDEV SDK contains SDL2_ttf and FreeType archives, but the host-side `psp-gcc` cannot execute on the current AMD E-300 host because it requires x86-64-v3. No font consumer build can be completed until the compiler host-ISA issue is resolved. |
 | Vita | Current `VITASDK=/opt/vitasdk` root is absent. Earlier build records are historical and cannot establish the current SDK's font package. |
 | Original Xbox / Xbox 360 | No current Proteus SDL2_ttf/FreeType consumer build is recorded. |

@@ -318,11 +318,11 @@ resource path rather than embedding image bytes.
 
 The node model compiles independently of graphics and media. SDL2 UI uses the
 target SDL2 renderer; GX2 and RSX adapters submit native backend geometry.
-Text requires SDL2_ttf. The currently selected PS3 build profile did not find
-SDL2_ttf during v0.0.19 configuration, so the GX2/RSX adapter compiles but its
-label-loading path is not complete in this profile. Earlier notes about a
-Proteus PS3 SDL2_ttf build refer to a separate prior workspace and do not
-describe the present workspace install. Textured controls require a target image decoder;
+Text requires SDL2_ttf. The standard PS3 workspace does not contain it, but
+the existing Proteus-owned PS3 TTF overlay does. Reconfiguring the Engine with
+that overlay builds the TTF adapter and RSX UI; the linked sample ELF contains
+SDL_ttf and FreeType symbols. This proves a font-capable link, not glyph output
+on a PS3. Textured controls require a target image decoder;
 PS3 now uses SDL2_image 2.8.4's stb PNG/JPEG backend, with decode/display still
 unverified and WebP unavailable.
 Audio/video methods also report a specific unavailable reason when their target
