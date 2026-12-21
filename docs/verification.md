@@ -4011,6 +4011,36 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - NodeUI remains a vertical slice. Typed/serializable signals, focus traversal, ItemList/tabs/containers/FileDialog, full Inspector authoring, and an Engine-backed Editor viewport are open; the current Editor is not yet self-hosted in Proteus Engine.
 - The Linux menu and platformer smoke commands were rerun after the cross-target refresh and exited successfully with dummy SDL video/audio drivers. Output confirms scene loading, WAV playback startup, atlas/PNG/model loading, and TTF rendering setup; it does not measure actual sound output or rendered pixels.
 - `ctest --test-dir build/proteus-cli-debug --output-on-failure` passed all 30 Workbench tests, including its nested native Engine build and test run. This includes SDK discovery, portlib planning/staging, toolchain path handling, and the TCP loopback test with local socket access.
+
+# Default scene JSON dependency and sample integration (2026-12-21)
+
+- Engine scene JSON is now enabled by default. CMake first checks the selected
+  SDK/package prefix; if JsonCpp is absent and `PROTEUS_ENGINE_FETCH_JSONCPP`
+  remains enabled, FetchContent resolves the pinned JsonCpp 1.9.6 commit
+  `89e2973c754a9c02a49974d839779b151e95afd6` under the Engine build `_deps`.
+  `PROTEUS_JSONCPP_SOURCE_DIR` remains available for offline source builds.
+  FetchContent source-override configuration was verified with the cached
+  checkout; this run did not download a fresh upstream repository.
+- The Simple Sample no longer builds a separate JsonCpp copy. It uses the
+  installed `Proteus::proteus-scene-json` target and calls
+  `load_scene_json_file` through SDL_RWops-backed scene loading. CMake stages
+  `scenes/main.scene.json` under the sample `assets/scenes` directory.
+- Rebuilt the Linux Engine and passed all 38 CTests with socket access,
+  including `scene_json_runtime_load`. Rebuilt the Linux sample; menu and
+  platformer smoke runs loaded the staged scene JSON, PNG/font, atlas and WAV
+  using dummy SDL drivers.
+- Reconfigured, rebuilt, and installed Android and PS3 Engine profiles with
+  JsonCpp 1.9.6 source in the Engine. Android's Simple Sample linked as an
+  AArch64 shared `libmain.so`; PS3's linked as a static PPU ELF. Both CMake
+  sample targets define `PROTEUS_TESTBED_HAS_SCENE_JSON=1`. Neither artifact
+  was run. APK packaging and device/emulator JSON parsing remain open.
+- Reconfigured the GameCube, Wii, and Wii U Engine profiles; each found the
+  selected devkitPro JsonCpp package. Rebuilt and linked the three samples
+  with `PROTEUS_TESTBED_HAS_SCENE_JSON=1` as big-endian PowerPC ELF32. They
+  were not run on an emulator or console.
+- Rebuilt the CLI and GUI targets, then reran the full Workbench suite with
+  local socket access: 30/30 tests passed, including the nested native Engine
+  build and test.
 - Freshly built the existing Engine `proteus-sdl2-ttf` target for GameCube and Wii; Wii U's target was already up-to-date. All three SDKs have SDL2_ttf archives. These are library compile/link checks only; no installed independent font consumer or console glyph output was exercised.
 
 # PSP and Vita toolchain refresh check (2026-12-20)

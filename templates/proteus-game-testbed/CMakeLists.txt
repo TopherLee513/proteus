@@ -38,35 +38,10 @@ else()
   set_target_properties(proteus_app PROPERTIES OUTPUT_NAME proteus_game_testbed)
 endif()
 target_compile_features(proteus_app PRIVATE cxx_std_17)
-set(PROTEUS_TESTBED_JSONCPP_SOURCE "" CACHE PATH "Reviewed jsoncpp source checkout for target JSON validation")
 set(PROTEUS_TESTBED_ASSET_DIR "" CACHE STRING "Optional explicit asset directory; defaults to assets next to the executable")
 if(PROTEUS_TESTBED_ASSET_DIR)
   target_compile_definitions(proteus_app PRIVATE
     PROTEUS_TESTBED_ASSET_DIR="${PROTEUS_TESTBED_ASSET_DIR}")
-endif()
-if(PROTEUS_TESTBED_JSONCPP_SOURCE)
-  foreach(_source src/lib_json/json_reader.cpp src/lib_json/json_value.cpp src/lib_json/json_writer.cpp)
-    if(NOT EXISTS "${PROTEUS_TESTBED_JSONCPP_SOURCE}/${_source}")
-      message(FATAL_ERROR "PROTEUS_TESTBED_JSONCPP_SOURCE must be a complete jsoncpp source checkout")
-    endif()
-  endforeach()
-  if(NOT EXISTS "${PROTEUS_TESTBED_JSONCPP_SOURCE}/include/json/json.h")
-    message(FATAL_ERROR "jsoncpp source checkout has no public headers")
-  endif()
-  set(_jsoncpp_sources
-    "${PROTEUS_TESTBED_JSONCPP_SOURCE}/src/lib_json/json_reader.cpp"
-    "${PROTEUS_TESTBED_JSONCPP_SOURCE}/src/lib_json/json_value.cpp"
-    "${PROTEUS_TESTBED_JSONCPP_SOURCE}/src/lib_json/json_writer.cpp")
-  target_sources(proteus_app PRIVATE json_check.cpp ${_jsoncpp_sources})
-  if(PROTEUS_PLATFORM STREQUAL "ps3" AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    # This SDK's libstdc++ omits std::snprintf; provide a local compatibility
-    # declaration without patching the imported jsoncpp source.
-    set_source_files_properties(${_jsoncpp_sources} PROPERTIES
-      COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/jsoncpp_ps3_compat.hpp")
-  endif()
-  target_include_directories(proteus_app PRIVATE "${PROTEUS_TESTBED_JSONCPP_SOURCE}/include")
-  target_compile_features(proteus_app PRIVATE cxx_std_17)
-  target_compile_definitions(proteus_app PRIVATE PROTEUS_TESTBED_HAS_JSON=1)
 endif()
 if(TARGET Proteus::proteus-gltf)
   target_link_libraries(proteus_app PRIVATE Proteus::proteus-gltf)
@@ -125,6 +100,8 @@ add_custom_command(TARGET proteus_app POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
     "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:proteus_app>/assets"
   COMMAND ${CMAKE_COMMAND} -E copy_directory
+    "${CMAKE_CURRENT_SOURCE_DIR}/scenes" "$<TARGET_FILE_DIR:proteus_app>/assets/scenes"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
     "${CMAKE_CURRENT_SOURCE_DIR}/scenes" "$<TARGET_FILE_DIR:proteus_app>/scenes")
 if(ANDROID)
   install(TARGETS proteus_app LIBRARY DESTINATION lib)
@@ -132,4 +109,5 @@ else()
   install(TARGETS proteus_app RUNTIME DESTINATION bin)
 endif()
 install(DIRECTORY assets/ DESTINATION bin/assets)
+install(DIRECTORY scenes/ DESTINATION bin/assets/scenes)
 install(DIRECTORY scenes/ DESTINATION bin/scenes)

@@ -517,3 +517,13 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [ ] Complete NodeUI layout and authoring: typed serializable signals, NodePath connections, focus traversal for text controls, ItemList/tab/container/FileDialog nodes, editing controls in the Inspector, and visual parity between Editor and target renderer.
 - [ ] Make the Editor viewport use Proteus Engine and NodeUI, then rebuild the Editor inside that editor. Current host Workbench remains a separate GUI; the viewport is still an authoring preview.
 - [ ] Finish clean Engine and Simple Sample build/link coverage for every installed SDK, resolve optional dependency gaps, package Android APKs, and run target artifacts in emulators/hardware. SDK discovery or archive creation does not satisfy this gate.
+
+## v0.0.11 — Cross-target scene JSON dependency (2026-12-21)
+
+- [x] Enable runtime scene JSON by default. Prefer the selected target's JsonCpp package; when absent, CMake fetches the pinned JsonCpp 1.9.6 commit into the Engine build `_deps` directory. Preserve an offline `PROTEUS_JSONCPP_SOURCE_DIR` override and the SDK-specific PS3 compatibility compile.
+- [x] Change the Simple Sample JSON probe to call Proteus `load_scene_json_file` through the installed `proteus-scene-json` target; remove the second JsonCpp build from the sample. Stage the scene document beside the sample assets and resolve resource paths from the project root.
+- [x] Rebuild the Linux Engine and pass all 38 Engine CTests, including runtime JSON loading. Linux menu and platformer smoke runs load `assets/scenes/main.scene.json`, the logo and font, and start WAV playback using dummy SDL drivers.
+- [x] Reconfigure GameCube, Wii, and Wii U Engine/sample profiles to prefer their installed devkitPro JsonCpp package, then compile/link each sample with the shared scene loader enabled. The outputs are big-endian PowerPC ELF32 and were not run.
+- [x] Compile and link Android NDK r30 Engine/sample with scene JSON enabled as AArch64 `libmain.so`, and PS3DEV PPU GCC 7.2.0 Engine/sample with scene JSON enabled as a static PPU ELF. The PS3 profile used the cached pinned source as an offline source override; neither target was run.
+- [x] Rebuild the Proteus CLI and GUI and pass all 30 Workbench CTests after the JsonCpp and sample integration changes.
+- [ ] Validate Android APK asset packaging and parse the sample scene on Android/PS3 runtime or emulator. Continue full UI authoring, Editor viewport, and per-SDK runtime coverage.

@@ -155,13 +155,14 @@ joystick button, or joystick axis event above the dead zone. The background
 color changes when an event arrives. The program returns failure if
 `--require-input` expires without an event.
 
-Enable the optional JSON probe with
-`-DPROTEUS_TESTBED_JSONCPP_SOURCE=/path/to/jsoncpp` pointing to a reviewed
-jsoncpp source checkout (the testbed builds its three parser sources for the
-selected target). glTF import is provided by the Engine dependency and is
-enabled by default; it parses, validates, imports, and submits the sample's
-mesh through the SDL geometry bridge. External resource URIs must be relative
-and cannot contain parent-directory traversal.
+The JSON probe uses the Engine's bounded scene JSON loader and loads
+`assets/scenes/main.scene.json` in the sample mode. The Engine finds a target JsonCpp
+package or fetches pinned JsonCpp 1.9.6 into its build-local `_deps` directory.
+For offline builds, set `PROTEUS_JSONCPP_SOURCE_DIR` to an existing 1.9.6 source
+checkout. glTF import is provided by the Engine dependency and is enabled by
+default; it parses, validates, imports, and submits the sample's mesh through
+the SDL geometry bridge. External resource URIs must be relative and cannot
+contain parent-directory traversal.
 
 The `--sample` switch loads the bundled fixtures while allowing finite frame
 counts for smoke runs. The bundled fixtures in `assets/` include the mascot PNG,

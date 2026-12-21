@@ -180,3 +180,28 @@ been verified. Wii and GameCube SDKs inspected here lack SDL2_net.
 - NXDK reaches sample link but its `nxdk-link` wrapper cannot find `lld`.
   PSPDEV is not present in the current environment and the configured VitaSDK
   root is absent. These targets remain unverified.
+
+## v0.0.11 scene JSON follow-up (2026-12-21)
+
+- Scene JSON is enabled by default, using the selected SDK's JsonCpp package or
+  a pinned JsonCpp 1.9.6 build under Engine `_deps`; an offline source override
+  remains available.
+- Linux Engine CTest passed 38/38. The Linux sample loaded its staged scene
+  JSON with SDL dummy drivers. GameCube, Wii, and Wii U sample links were
+  refreshed against the devkitPro JsonCpp package, each with scene JSON enabled.
+  Android and PS3 Engine/sample builds also enabled the scene JSON target and
+  linked (`libmain.so` and static PPU ELF respectively). No target was executed.
+- The 30-test Workbench suite passed after rebuilding CLI/core and the GUI.
+
+Current installed-SDK recheck for v0.0.11:
+
+- The PSPDEV SDK is present at `/home/topher/bin/pspdev` and Proteus resolves
+  its SDK CMake toolchain and compiler. CMake's compiler probe fails before
+  compilation because the bundled `psp-gcc` binary reports `CPU ISA level is
+  lower than required` on this host. No PSP Engine or sample build is claimed.
+- `VITASDK=/opt/vitasdk` is set, but that directory is absent, so a fresh Vita
+  toolchain configure is unavailable. NXDK's sample build still fails in
+  `nxdk-link` because its host `lld` dependency is not found.
+- These SDK/toolchain blockers do not affect the successful Linux,
+  GameCube/Wii/Wii U, Android, and PS3 builds listed above. Android is a shared
+  native library rather than an APK, and console artifacts were not executed.

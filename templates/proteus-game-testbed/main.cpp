@@ -554,8 +554,24 @@ static int parse_options(int argc, char **argv, Options *options) {
     return 0;
 }
 
-#if PROTEUS_TESTBED_HAS_JSON
-int proteus_testbed_json(const char *path);
+#if PROTEUS_TESTBED_HAS_SCENE_JSON
+static int proteus_testbed_json(const char *path) {
+    std::string error;
+#if defined(__ANDROID__)
+    const std::string resource_root;
+#else
+    char* base_path = SDL_GetBasePath();
+    const std::string resource_root = base_path ? base_path : "";
+    if (base_path) SDL_free(base_path);
+#endif
+    auto scene = load_scene_document(path, resource_root, error);
+    if (!scene) {
+        fprintf(stderr, "Scene JSON load failed: %s (%s)\n", path, error.c_str());
+        return 1;
+    }
+    printf("Scene JSON loaded: %s (root %s)\n", path, scene->class_name());
+    return 0;
+}
 #endif
 int main(int argc, char **argv) {
     printf("Proteus Engine %s\n", proteus_version());
@@ -662,8 +678,8 @@ int main(int argc, char **argv) {
 #endif
         default_sound_path = sample_asset("music.wav");
         if (!options.menu) options.sound = default_sound_path.c_str();
-#if PROTEUS_TESTBED_HAS_JSON
-        default_json_path = sample_asset("config.json");
+#if PROTEUS_TESTBED_HAS_SCENE_JSON
+        default_json_path = sample_asset("scenes/main.scene.json");
         options.json = default_json_path.c_str();
 #endif
 #if PROTEUS_TESTBED_HAS_GLTF_IMPORT
@@ -757,10 +773,10 @@ int main(int argc, char **argv) {
         fprintf(stderr, "Joystick subsystem unavailable: %s\n", SDL_GetError());
     }
     if (options.json) {
-#if PROTEUS_TESTBED_HAS_JSON
+#if PROTEUS_TESTBED_HAS_SCENE_JSON
         failed |= proteus_testbed_json(options.json);
 #else
-        fprintf(stderr, "JSON probe requires a jsoncpp target source checkout\n");
+        fprintf(stderr, "Scene JSON support is unavailable in this Engine profile\n");
         failed = 1;
 #endif
     }
@@ -961,7 +977,7 @@ int main(int argc, char **argv) {
         const std::string base = base_path ? base_path : "";
         if (base_path) SDL_free(base_path);
 #endif
-        const std::string scene_path = options.scene ? options.scene : base + "scenes/main.scene.json";
+        const std::string scene_path = options.scene ? options.scene : sample_asset("scenes/main.scene.json");
         const std::string resource_root = options.resource_root ? options.resource_root : base;
         std::string scene_error;
         root = load_scene_document(scene_path, resource_root, scene_error);

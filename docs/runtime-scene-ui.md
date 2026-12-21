@@ -118,11 +118,12 @@ logo->offsets = {-80, 32, 80, 192};
 root->add_child(std::move(logo));
 ```
 
-The optional `Proteus::proteus-scene-json` package target loads schema-v1
-`.scene.json` documents when an SDK JsonCpp package is available or the pinned
-JsonCpp 1.9.6 source checkout is supplied through
-`PROTEUS_JSONCPP_SOURCE_DIR`. The source checkout's version is checked and its
-license is installed with the Engine. It currently instantiates
+The `Proteus::proteus-scene-json` package target is enabled by default and
+loads schema-v1 `.scene.json` documents. It prefers an SDK JsonCpp package;
+otherwise CMake fetches pinned JsonCpp 1.9.6 into the Engine build's `_deps`
+directory. Offline builds can set `PROTEUS_JSONCPP_SOURCE_DIR` to an existing
+1.9.6 checkout. Its version is checked and its license is installed with the
+Engine. It currently instantiates
 `Node`, `Node2D`, `Node3D`, `Control`, `Panel`, `WiiUGamePadViewport`, `TextureRect`,
 `Button`, `Label`, `AudioStreamPlayer`, and `VideoStreamPlayer`; preserves unconsumed string
 properties; rejects unknown runtime node types; and limits documents to 16 MiB,
@@ -254,14 +255,14 @@ The testbed's `--menu` loads `scenes/main.scene.json` through the installed
 Engine package when that target is present. `--scene` selects another document
 and `--resource-root` overrides its resource base. Otherwise, the testbed uses
 its C++ menu fallback. Scene documents are read with SDL_RWops, allowing SDL's
-Android APK asset provider to supply packaged scenes; the Android APK sample
-has not been built here because the NDK workspace lacks an Android SDL2 port.
+Android asset provider to supply packaged scenes. The current Android target
+build links `libmain.so`; APK packaging and device execution remain open.
 
-For SDKs without a JsonCpp package (currently PS3Dev), point the Engine build
-at a reviewed JsonCpp 1.9.6 checkout with
-`-DPROTEUS_JSONCPP_SOURCE_DIR=/path/to/jsoncpp-1.9.6`. CMake compiles the
-reader, value, and writer sources into the optional Engine archive and installs
-the JsonCpp license; it does not mutate the SDK or fetch source automatically.
+For an offline build, point the Engine at a reviewed JsonCpp 1.9.6 checkout
+with `-DPROTEUS_JSONCPP_SOURCE_DIR=/path/to/jsoncpp-1.9.6`. CMake compiles the
+reader, value, and writer sources into the Engine archive and installs the
+JsonCpp license. Fetching happens during Engine configuration, never during
+toolchain evaluation, and no vendor SDK files are modified.
 
 ## Audio and video streams
 

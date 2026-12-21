@@ -2,7 +2,7 @@
 
 Proteus is an engine-independent C/C++ portability project. The Workbench manages SDK profiles and builds CMake projects. The standalone toolchain selects target SDKs and dependency roots. Proteus Engine provides a small portable C API and SDL2 support libraries for applications that opt in.
 
-**Status:** v0.0.10 development preview. Linux is the reference host. Console wrappers and SDK recipes are experimental. See the [platform status](docs/platforms/status.md), [verification record](docs/verification.md), and [alpha gates](MILESTONES.md).
+**Status:** v0.0.11 development preview. Linux is the reference host. Console wrappers and SDK recipes are experimental. See the [platform status](docs/platforms/status.md), [verification record](docs/verification.md), and [alpha gates](MILESTONES.md).
 
 Want the short version? Read [what the Proteus ecosystem offers](docs/features.md) for its advantages, verified platform highlights, future homebrew ecosystem direction, and AI contribution disclosure.
 
@@ -91,6 +91,6 @@ The Project menu includes **Export Project…** for launcher folders, platform p
 
 ProteusSDK's initial per-target build profile templates for Linux, Android, Wii U, and PS3 are in [build_profiles.json](templates/proteussdk/build_profiles.json), with their current limits and Godot export gate described in [build profiles](docs/platforms/build-profiles.md). The profile file is a template proposal; the Workbench does not consume it yet.
 
-Parser and asset dependency availability varies by SDK. The [file-format dependency plan](docs/file-format-dependencies.md) records the local JSON/XML/glTF findings, planned INI support, per-target acceptance evidence, and the post-alpha Godot source/shader investigation. It is a roadmap only. The Engine has a bounded JSON scene loader; XML, INI, and all Godot source integration remain unimplemented.
+Parser and asset dependency availability varies by SDK. The [file-format dependency plan](docs/file-format-dependencies.md) records the local JSON/XML/glTF findings, planned INI support, per-target acceptance evidence, and the post-alpha Godot source/shader investigation. Engine scene JSON now prefers a target JsonCpp package and otherwise fetches pinned JsonCpp 1.9.6 during Engine configuration into `_deps`; offline source override is supported. XML, INI, and all Godot source integration remain unimplemented.
 
 See the [platform media and rendering compatibility chart](docs/compatibility/platform-media.md) for the current evidence by platform. It distinguishes compile/link results from actual runtime decoding, playback, input, and display tests. The [Xbox 360 development paths](docs/platforms/xbox360.md) compare LibXenon, XSDK, and OXDK and track the SDL2 2.32.x investigation separately from original Xbox NXDK.
