@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(ProteusEngine VERSION 0.0.19 LANGUAGES C CXX)
+project(ProteusEngine VERSION 0.0.20 LANGUAGES C CXX)
 if(POLICY CMP0135)
   cmake_policy(SET CMP0135 NEW)
 endif()

@@ -587,3 +587,14 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Revalidate PS3 text support using the existing Proteus-owned SDL2_ttf 2.24.0 overlay and cached JsonCpp source: current Engine TTF/RSX/scene targets and the Simple Sample PPU ELF build/link; `readelf` confirms SDL_ttf and FreeType symbols are present.
 - [x] Update the Editor scene preview to distinguish CheckBox controls and show their serialized checked state and label.
 - [ ] Validate CheckBox appearance on Android and console renderers, package/run the Android APK, and continue ItemList, tabs, containers, FileDialog, and the Engine-backed Editor viewport.
+
+## v0.0.20 — platform rebuild and exact-package sample checks (2026-12-21)
+
+- [x] Bump Manager and Engine project versions to 0.0.20.
+- [x] Rebuild the Engine with the current worktree for Linux, Android arm64, GameCube, Wii, Wii U, PS3, Switch, and 3DS.
+- [x] Configure and compile/link the Simple Sample against the exact freshly staged Engine package for Linux, Android arm64, GameCube, Wii, Wii U, PS3, and Switch. Run the Linux sample with dummy SDL video/audio drivers and verify scene, image, and WAV startup paths.
+- [x] Run native Engine tests (41/41 excluding the sandbox-restricted loopback socket test) and Workbench tests (29/29 excluding the nested Engine test launcher; nested Engine configure/build pass independently).
+- [ ] Add or validate the SDL2 runtime/backend for 3DS; its current Engine package cannot build the SDL2-based Simple Sample.
+- [ ] Resolve PSPDEV compiler host ISA compatibility, restore/discover the active VitaSDK root, and provide NXDK with a compatible `lld`; retry Engine and sample builds after those toolchains are available.
+- [ ] Package and run the Android APK after Gradle and API 35 are available; validate on emulator/device. Do not mark APK export complete from `libmain.so` link evidence.
+- [ ] Complete NodeUI layout and authoring: containers, tabs, ItemList, FileDialog, theme resources, editing controls, and a viewport rendered by Proteus Engine. The current NodeUI is a useful subset, not a complete Godot Control system.
