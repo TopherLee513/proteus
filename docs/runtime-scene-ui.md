@@ -100,7 +100,9 @@ native picker can be an optional Workbench service, not a target runtime
 dependency.
 
 The Proteus Editor currently draws a host-side 640×360 scene preview for
-Control, Panel, Button, CheckBox, Label, TextureRect, and Sprite2D nodes. Clicking a
+Control, Panel, Button, CheckBox, Label, TextureRect, and Sprite2D nodes. Its
+CheckBox preview draws an outlined box, checked mark, and label from the saved
+scene properties. Clicking a
 visible node selects it in the existing Inspector; dragging a selected control
 updates its serialized position. This is an authoring
 preview only: TextureRect/Sprite2D show resource placeholders, and 3D

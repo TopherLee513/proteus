@@ -223,6 +223,7 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
             if (node.type != "Control") {
                 ImU32 fill = IM_COL32(90, 42, 45, 255);
                 if (node.type == "Panel") fill = IM_COL32(35, 27, 31, 245);
+                else if (node.type == "CheckBox") fill = IM_COL32(34, 32, 36, 225);
                 else if (node.type == "Label") fill = IM_COL32(42, 40, 43, 200);
                 else if (node.type == "LineEdit") fill = IM_COL32(28, 30, 35, 255);
                 else if (node.type == "TextureRect" || node.type == "Sprite2D") fill = IM_COL32(50, 76, 91, 255);
@@ -234,7 +235,29 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
                 else if (const auto hint = node.properties.find("placeholder"); hint != node.properties.end() && !hint->second.empty())
                     title = hint->second;
                 const float inset = 7.0f * scale;
-                draw->AddText(ImVec2(minimum.x + inset, minimum.y + inset), IM_COL32(245, 235, 230, 255), title.c_str());
+                ImVec2 text_position(minimum.x + inset, minimum.y + inset);
+                if (node.type == "CheckBox") {
+                    const float side = std::min(18.0f * scale, std::max(0.0f, size.y * scale - 2.0f * inset));
+                    const ImVec2 square_min(minimum.x + inset, minimum.y + (size.y * scale - side) * 0.5f);
+                    const ImVec2 square_max(square_min.x + side, square_min.y + side);
+                    draw->AddRectFilled(square_min, square_max, IM_COL32(20, 22, 26, 255), 2.0f * scale);
+                    draw->AddRect(square_min, square_max, IM_COL32(225, 218, 211, 255), 2.0f * scale,
+                                  0, std::max(1.0f, scale));
+                    const auto checked = node.properties.find("checked");
+                    if (checked != node.properties.end() && checked->second == "true") {
+                        const ImU32 accent = IM_COL32(235, 72, 63, 255);
+                        const float inset_mark = std::max(2.0f * scale, side * 0.22f);
+                        draw->AddLine(ImVec2(square_min.x + inset_mark, square_min.y + side * 0.55f),
+                                      ImVec2(square_min.x + side * 0.44f, square_max.y - inset_mark), accent,
+                                      std::max(1.5f, 2.0f * scale));
+                        draw->AddLine(ImVec2(square_min.x + side * 0.44f, square_max.y - inset_mark),
+                                      ImVec2(square_max.x - inset_mark, square_min.y + inset_mark), accent,
+                                      std::max(1.5f, 2.0f * scale));
+                    }
+                    text_position.x = square_max.x + 6.0f * scale;
+                    text_position.y = minimum.y + (size.y * scale - ImGui::GetTextLineHeight()) * 0.5f;
+                }
+                draw->AddText(text_position, IM_COL32(245, 235, 230, 255), title.c_str());
                 if (node.type == "TextureRect" || node.type == "Sprite2D") {
                     draw->AddLine(minimum, maximum, IM_COL32(150, 192, 206, 190), 1.0f);
                     draw->AddLine(ImVec2(minimum.x, maximum.y), ImVec2(maximum.x, minimum.y), IM_COL32(150, 192, 206, 190), 1.0f);
