@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(ProteusEngine VERSION 0.0.9 LANGUAGES C CXX)
+project(ProteusEngine VERSION 0.0.10 LANGUAGES C CXX)
 if(POLICY CMP0135)
   cmake_policy(SET CMP0135 NEW)
 endif()
@@ -445,6 +445,8 @@ if(PROTEUS_ENGINE_ENABLE_GLTF)
     endif()
     set(_proteus_cgltf_source "${FETCHCONTENT_BASE_DIR}/proteus_cgltf-src")
     ExternalProject_Add(proteus_cgltf_source
+      PREFIX "${FETCHCONTENT_BASE_DIR}/proteus_cgltf-build"
+      SOURCE_DIR "${_proteus_cgltf_source}"
       GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
       GIT_TAG 360db1a95480fe102ae9c69b27c5d101167ff5ba
       GIT_SHALLOW FALSE

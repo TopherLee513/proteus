@@ -36,13 +36,15 @@ not mean it is installed in the SDK or already works in Proteus.
 ## PS3
 
 PS3 media projects demonstrate both software FFmpeg decoding and a claimed
-`cellVdec`/SPU-assisted H.264 path. These are investigation leads, not a
-verified PSL1GHT capability for Proteus. First probe whether the chosen legal
-PSL1GHT distribution exposes a usable decoder API and whether it can be linked
-without proprietary SDK material. If not, scope a CPU/SPU software decoder to a
-small codec profile and test CPU budget, memory, and YUV-to-RSX upload costs.
-Do not copy GPL-licensed media-player code into Proteus's MIT runtime without a
-separate license decision; use external projects as technical references only.
+`cellVdec`/SPU-assisted H.264 path. The installed PS3DEV profile does expose
+`codec/vdec.h` and `libvdec.a`. Proteus has now compiled and linked a PPU probe
+calling `vdecQueryAttr`; this establishes an SDK API link path only, not a
+working decoder session, firmware availability, decoded frame delivery, audio
+sync, or RSX upload. Next implement an optional VDEC adapter and check legal
+runtime requirements, callback/thread behavior, and YUV-to-RSX costs on
+hardware. Do not copy GPL-licensed media-player code into Proteus's MIT runtime
+without a separate license decision; use external projects as technical
+references only.
 
 ## Shared asset and runtime design
 

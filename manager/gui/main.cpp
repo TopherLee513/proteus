@@ -141,6 +141,85 @@ SceneNode* scene_node_at(SceneDocument& scene, const std::vector<std::size_t>& p
     }
     return node;
 }
+
+ImVec2 scene_vec2(const SceneNode& node, const char* key, ImVec2 fallback) {
+    const auto found = node.properties.find(key);
+    if (found == node.properties.end()) return fallback;
+    ImVec2 value = fallback;
+    if (std::sscanf(found->second.c_str(), "%f,%f", &value.x, &value.y) != 2)
+        return fallback;
+    return value;
+}
+
+bool is_preview_control(const SceneNode& node) {
+    return node.type == "Control" || node.type == "Panel" || node.type == "Button" ||
+        node.type == "Label" || node.type == "LineEdit" || node.type == "TextureRect" ||
+        node.type == "Sprite2D";
+}
+
+void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_t>& selected,
+                        ImVec2 origin, float scale, ImDrawList* draw,
+                        std::vector<std::size_t>& clicked) {
+    struct Hit { std::vector<std::size_t> path; ImVec2 min; ImVec2 max; int depth; };
+    std::vector<Hit> hits;
+    auto color = [](ImU32 c) { return c; };
+    auto visit = [&](auto&& self, const SceneNode& node, std::vector<std::size_t>& path,
+                     ImVec2 parent, int depth) -> void {
+        const ImVec2 position = scene_vec2(node, "position", ImVec2(0, 0));
+        ImVec2 size = scene_vec2(node, "size", ImVec2(0, 0));
+        if (node.type == "Control") size = ImVec2(640, 360);
+        else if (size.x <= 0 || size.y <= 0) {
+            if (node.type == "Button") size = ImVec2(180, 42);
+            else if (node.type == "Label") size = ImVec2(220, 28);
+            else if (node.type == "LineEdit") size = ImVec2(240, 38);
+            else if (node.type == "TextureRect" || node.type == "Sprite2D") size = ImVec2(96, 96);
+            else size = ImVec2(76, 38);
+        }
+        const ImVec2 minimum(parent.x + position.x * scale, parent.y + position.y * scale);
+        const ImVec2 maximum(minimum.x + size.x * scale, minimum.y + size.y * scale);
+        if (is_preview_control(node)) {
+            hits.push_back({path, minimum, maximum, depth});
+            if (node.type != "Control") {
+                ImU32 fill = IM_COL32(90, 42, 45, 255);
+                if (node.type == "Panel") fill = IM_COL32(35, 27, 31, 245);
+                else if (node.type == "Label") fill = IM_COL32(42, 40, 43, 200);
+                else if (node.type == "LineEdit") fill = IM_COL32(28, 30, 35, 255);
+                else if (node.type == "TextureRect" || node.type == "Sprite2D") fill = IM_COL32(50, 76, 91, 255);
+                draw->AddRectFilled(minimum, maximum, color(fill), 3.0f * scale);
+                draw->AddRect(minimum, maximum, IM_COL32(191, 63, 68, 230), 3.0f * scale, 0, 1.0f);
+                std::string title = node.name;
+                if (const auto text = node.properties.find("text"); text != node.properties.end() && !text->second.empty())
+                    title = text->second;
+                else if (const auto hint = node.properties.find("placeholder"); hint != node.properties.end() && !hint->second.empty())
+                    title = hint->second;
+                const float inset = 7.0f * scale;
+                draw->AddText(ImVec2(minimum.x + inset, minimum.y + inset), IM_COL32(245, 235, 230, 255), title.c_str());
+                if (node.type == "TextureRect" || node.type == "Sprite2D") {
+                    draw->AddLine(minimum, maximum, IM_COL32(150, 192, 206, 190), 1.0f);
+                    draw->AddLine(ImVec2(minimum.x, maximum.y), ImVec2(maximum.x, minimum.y), IM_COL32(150, 192, 206, 190), 1.0f);
+                }
+            }
+        }
+        for (std::size_t index = 0; index < node.children.size(); ++index) {
+            path.push_back(index);
+            self(self, node.children[index], path,
+                 node.type == "Control" ? minimum : parent, depth + 1);
+            path.pop_back();
+        }
+    };
+    std::vector<std::size_t> path;
+    visit(visit, scene.root, path, origin, 0);
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    int bestDepth = -1;
+    for (const auto& hit : hits) {
+        if (mouse.x >= hit.min.x && mouse.x <= hit.max.x && mouse.y >= hit.min.y && mouse.y <= hit.max.y && hit.depth >= bestDepth) {
+            bestDepth = hit.depth;
+            clicked = hit.path;
+        }
+        if (hit.path == selected && !hit.path.empty())
+            draw->AddRect(hit.min, hit.max, IM_COL32(255, 196, 91, 255), 4.0f * scale, 0, 2.0f);
+    }
+}
 }
 
 int main() {
@@ -156,6 +235,10 @@ int main() {
     SceneHistory sceneHistory;
     fs::path sceneRecoveryFile;
     std::vector<std::size_t> selectedNodePath;
+    std::vector<std::size_t> viewportDragPath;
+    ImVec2 viewportDragOrigin{};
+    bool viewportDragging = false;
+    bool viewportDragMoved = false;
     bool manifestExists = false;
     bool projectLoaded = false;
     bool sceneHistoryPending = false;
@@ -1038,8 +1121,59 @@ int main() {
                     if (profile.platform != "linux") ImGui::TextDisabled("Console builds are exported for launch on the target device.");
                     ImGui::Separator();
                     ImGui::BeginChild("scene-preview", ImVec2(0, 0), true);
-                    ImGui::SetCursorPos(ImVec2(18, 18));
-                    ImGui::TextWrapped("Scene preview will appear here. The starter scene is scaffolding; runtime scene loading and rendering are not implemented yet.");
+                    ImGui::TextDisabled("Scene 2D · click a control to inspect it · preview 640 × 360");
+                    const ImVec2 available = ImGui::GetContentRegionAvail();
+                    const float scale = std::min(available.x / 640.0f, std::max(1.0f, available.y - 12.0f) / 360.0f);
+                    const ImVec2 canvasSize(640.0f * scale, 360.0f * scale);
+                    const float left = std::max(0.0f, (available.x - canvasSize.x) * 0.5f);
+                    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + left);
+                    const ImVec2 canvasMin = ImGui::GetCursorScreenPos();
+                    ImGui::InvisibleButton("scene-canvas", canvasSize);
+                    const bool canvasClicked = ImGui::IsItemClicked();
+                    const bool canvasHovered = ImGui::IsItemHovered();
+                    ImDrawList* canvas = ImGui::GetWindowDrawList();
+                    const ImVec2 canvasMax(canvasMin.x + canvasSize.x, canvasMin.y + canvasSize.y);
+                    canvas->AddRectFilled(canvasMin, canvasMax, IM_COL32(20, 23, 28, 255), 4.0f);
+                    canvas->PushClipRect(canvasMin, canvasMax, true);
+                    for (int x = 0; x <= 640; x += 32)
+                        canvas->AddLine(ImVec2(canvasMin.x + x * scale, canvasMin.y), ImVec2(canvasMin.x + x * scale, canvasMax.y), IM_COL32(45, 49, 56, 125));
+                    for (int y = 0; y <= 360; y += 32)
+                        canvas->AddLine(ImVec2(canvasMin.x, canvasMin.y + y * scale), ImVec2(canvasMax.x, canvasMin.y + y * scale), IM_COL32(45, 49, 56, 125));
+                    std::vector<std::size_t> clickedPath;
+                    if (projectLoaded && sceneError.empty())
+                        draw_scene_preview(activeScene, selectedNodePath, canvasMin, scale, canvas, clickedPath);
+                    else
+                        canvas->AddText(ImVec2(canvasMin.x + 16, canvasMin.y + 16), IM_COL32(190, 195, 204, 255), "Open or create a scene to start building UI.");
+                    canvas->PopClipRect();
+                    if (canvasClicked && !clickedPath.empty()) selectedNodePath = std::move(clickedPath);
+                    if (canvasHovered && ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
+                        ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f) && !selectedNodePath.empty()) {
+                        if (!viewportDragging) {
+                            viewportDragPath = selectedNodePath;
+                            if (auto* selected = scene_node_at(activeScene, viewportDragPath))
+                                viewportDragOrigin = scene_vec2(*selected, "position", ImVec2(0, 0));
+                            viewportDragging = true;
+                            viewportDragMoved = false;
+                        }
+                        if (auto* selected = scene_node_at(activeScene, viewportDragPath)) {
+                            const ImVec2 delta = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 3.0f);
+                            const float safeScale = std::max(scale, 0.001f);
+                            const float x = viewportDragOrigin.x + delta.x / safeScale;
+                            const float y = viewportDragOrigin.y + delta.y / safeScale;
+                            char position[96];
+                            std::snprintf(position, sizeof(position), "%.3f,%.3f", x, y);
+                            selected->properties["position"] = position;
+                            viewportDragMoved = true;
+                        }
+                    }
+                    if (viewportDragging && ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+                        if (viewportDragMoved) markSceneChanged();
+                        viewportDragging = false;
+                        viewportDragMoved = false;
+                        viewportDragPath.clear();
+                    }
+                    if (canvasHovered) ImGui::SetTooltip("Click a control to inspect it. Drag a selected control to reposition it.");
+                    ImGui::TextDisabled("2D control preview · drag to move · 3D mesh and lighting view in progress.");
                     ImGui::EndChild();
                 }
                 ImGui::End();
@@ -1067,7 +1201,7 @@ int main() {
                             if (edit("Name", node->name)) markSceneChanged();
                             const bool rootNode = selectedNodePath.empty();
                             const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};
-                            const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
+                            const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
                             const char* preview = node->type.c_str();
                             if (ImGui::BeginCombo("Type", preview)) {
                                 const auto count = rootNode ? 4 : static_cast<int>(std::size(childTypes));
@@ -1368,6 +1502,13 @@ int main() {
                                 editSceneFlag("Autoplay", "autoplay");
                             }
                             if (node->type == "Button") editSceneProperty("Button text", "text");
+                            if (node->type == "LineEdit") {
+                                editSceneProperty("Initial text", "text");
+                                editSceneProperty("Placeholder", "placeholder");
+                                editSceneProperty("Maximum characters (0 = unlimited)", "max_length");
+                                editSceneFlag("Editable", "editable");
+                                ImGui::TextDisabled("Runtime text entry uses SDL text input; controller keyboards are platform-specific.");
+                            }
                             if (ImGui::Button("Remove Node", ImVec2(-1, 0))) {
                                 if (selectedNodePath.empty()) status = "The scene root cannot be removed";
                                 else {

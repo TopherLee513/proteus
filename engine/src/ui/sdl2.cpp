@@ -45,6 +45,27 @@ Sdl2UiRenderer::~Sdl2UiRenderer() {
 
 bool Sdl2UiRenderer::available() const { return renderer_ != nullptr; }
 
+bool Sdl2UiRenderer::handle_event(const void* raw_event, SceneTree& scene,
+                                  Vector2 viewport_size, SceneDisplayTarget display) {
+    if (!raw_event) return false;
+    const auto& event = *static_cast<const SDL_Event*>(raw_event);
+    if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
+        const bool handled = scene.pointer_down(
+            {static_cast<real_t>(event.button.x), static_cast<real_t>(event.button.y)},
+            viewport_size, display);
+        if (scene.has_text_focus()) SDL_StartTextInput();
+        else SDL_StopTextInput();
+        return handled;
+    }
+    if (event.type == SDL_TEXTINPUT) return scene.text_input(event.text.text);
+    if (event.type == SDL_KEYDOWN && scene.has_text_focus()) {
+        if (event.key.keysym.sym == SDLK_BACKSPACE) return scene.text_backspace();
+        if (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_KP_ENTER)
+            return scene.text_submit();
+    }
+    return false;
+}
+
 bool Sdl2UiRenderer::set_font(const std::string& path, int point_size, std::string& error) {
 #if PROTEUS_UI_HAS_TTF
     for (auto& item : labels_) if (item.second) SDL_DestroyTexture(static_cast<SDL_Texture*>(item.second));
@@ -89,6 +110,9 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
     auto visit = [&](auto&& self, const Node& node, Vector2 parent_position, Vector2 parent_size,
                      bool in_gamepad) -> void {
         if (!ok || !node.visible) return;
+        const Theme* active_theme = nullptr;
+        for (const Node* owner = &node; owner && !active_theme; owner = owner->parent())
+            if (const auto* control = node_cast<NodeUI>(owner)) active_theme = control->theme.get();
         if (node_cast<WiiUGamePadViewport>(&node)) {
             if (display == SceneDisplayTarget::Primary || in_gamepad) return;
             for (const auto& child : node.children())
@@ -181,10 +205,31 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 return;
 #endif
             }
+        } else if (const auto* panel = node_cast<Panel>(&node)) {
+            SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
+                static_cast<int>(child_size.x), static_cast<int>(child_size.y)};
+            const auto background = active_theme ? active_theme->panel_background : panel->background_color;
+            const auto border = active_theme ? active_theme->panel_border : panel->border_color;
+            SDL_SetRenderDrawColor(renderer, color_channel(background.r), color_channel(background.g),
+                color_channel(background.b), color_channel(background.a));
+            if (SDL_RenderFillRect(renderer, &rectangle) != 0) {
+                failure = SDL_GetError(); ok = false; return;
+            }
+            SDL_SetRenderDrawColor(renderer, color_channel(border.r), color_channel(border.g),
+                color_channel(border.b), color_channel(border.a));
+            const auto width = active_theme ? active_theme->border_width : panel->border_width;
+            for (int edge = 0; edge < std::max(1, static_cast<int>(width)); ++edge) {
+                SDL_Rect outline{rectangle.x + edge, rectangle.y + edge,
+                    std::max(0, rectangle.w - edge * 2), std::max(0, rectangle.h - edge * 2)};
+                SDL_RenderDrawRect(renderer, &outline);
+            }
         } else if (const auto* button = node_cast<Button>(&node)) {
             SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
                 static_cast<int>(child_size.x), static_cast<int>(child_size.y)};
-            const auto color = (button->hovered || button->focused) ? button->hover_color : button->normal_color;
+            const auto color = button->focused && active_theme ? active_theme->focus :
+                (button->hovered || button->focused)
+                    ? (active_theme ? active_theme->button_hover : button->hover_color)
+                    : (active_theme ? active_theme->button_normal : button->normal_color);
             SDL_SetRenderDrawColor(renderer, color_channel(color.r), color_channel(color.g),
                 color_channel(color.b), color_channel(color.a));
             if (SDL_RenderFillRect(renderer, &rectangle) != 0) {
@@ -224,6 +269,9 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 }
                 int label_width = 0, label_height = 0;
                 SDL_QueryTexture(static_cast<SDL_Texture*>(label->second), nullptr, nullptr, &label_width, &label_height);
+                if (active_theme) SDL_SetTextureColorMod(static_cast<SDL_Texture*>(label->second),
+                    color_channel(active_theme->text.r), color_channel(active_theme->text.g),
+                    color_channel(active_theme->text.b));
                 SDL_Rect text_rect{rectangle.x + std::max(0, (rectangle.w - label_width) / 2),
                     rectangle.y + std::max(0, (rectangle.h - label_height) / 2), label_width, label_height};
                 if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(label->second), nullptr, &text_rect) != 0) {
@@ -270,6 +318,9 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 int text_width = 0, text_height = 0;
                 SDL_QueryTexture(static_cast<SDL_Texture*>(text_texture->second), nullptr, nullptr,
                                  &text_width, &text_height);
+                if (active_theme) SDL_SetTextureColorMod(static_cast<SDL_Texture*>(text_texture->second),
+                    color_channel(active_theme->text.r), color_channel(active_theme->text.g),
+                    color_channel(active_theme->text.b));
                 SDL_Rect text_rect{static_cast<int>(position.x),
                     static_cast<int>(position.y + std::max(0.f,
                         (child_size.y - static_cast<float>(text_height)) * .5f)),
@@ -284,6 +335,74 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 failure = "SDL2_ttf is unavailable; Label text cannot be rendered on this target";
                 ok = false;
                 return;
+#endif
+            }
+        } else if (const auto* line_edit = node_cast<LineEdit>(&node)) {
+            SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
+                static_cast<int>(child_size.x), static_cast<int>(child_size.y)};
+            const auto background = active_theme ? active_theme->button_normal : Color{0.12f, 0.10f, 0.11f, 1};
+            const auto border = line_edit->focused && active_theme ? active_theme->focus :
+                (active_theme ? active_theme->panel_border : Color{0.42f, 0.16f, 0.18f, 1});
+            SDL_SetRenderDrawColor(renderer, color_channel(background.r), color_channel(background.g),
+                color_channel(background.b), color_channel(background.a));
+            if (SDL_RenderFillRect(renderer, &rectangle) != 0) {
+                failure = SDL_GetError(); ok = false; return;
+            }
+            SDL_SetRenderDrawColor(renderer, color_channel(border.r), color_channel(border.g),
+                color_channel(border.b), color_channel(border.a));
+            if (SDL_RenderDrawRect(renderer, &rectangle) != 0) {
+                failure = SDL_GetError(); ok = false; return;
+            }
+            const bool showing_placeholder = line_edit->text.empty();
+            const std::string& visible_text = showing_placeholder ? line_edit->placeholder : line_edit->text;
+            if (!visible_text.empty()) {
+#if PROTEUS_UI_HAS_TTF
+                if (font_size_ <= 0) {
+                    failure = "LineEdit text requires Sdl2UiRenderer::set_font";
+                    ok = false; return;
+                }
+                auto text_texture = labels_.find(visible_text);
+                if (text_texture == labels_.end()) {
+                    ProteusImage image{};
+                    if (proteus_ttf_render(visible_text.c_str(), &image) != 0) {
+                        failure = proteus_ttf_error(); ok = false; return;
+                    }
+                    SDL_Texture* native_text = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                        SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+                    if (!native_text || SDL_UpdateTexture(native_text, nullptr, image.rgba,
+                                                          image.width * 4) != 0) {
+                        if (native_text) SDL_DestroyTexture(native_text);
+                        proteus_image_free(&image);
+                        failure = SDL_GetError(); ok = false; return;
+                    }
+                    SDL_SetTextureBlendMode(native_text, SDL_BLENDMODE_BLEND);
+                    text_texture = labels_.emplace(visible_text, native_text).first;
+                    proteus_image_free(&image);
+                }
+                int text_width = 0, text_height = 0;
+                SDL_QueryTexture(static_cast<SDL_Texture*>(text_texture->second), nullptr, nullptr,
+                                 &text_width, &text_height);
+                const auto text_color = active_theme ? active_theme->text : Color{0.94f, 0.92f, 0.90f, 1};
+                SDL_SetTextureColorMod(static_cast<SDL_Texture*>(text_texture->second),
+                    color_channel(text_color.r), color_channel(text_color.g), color_channel(text_color.b));
+                SDL_SetTextureAlphaMod(static_cast<SDL_Texture*>(text_texture->second),
+                    showing_placeholder ? 150 : 255);
+                SDL_Rect text_rect{rectangle.x + 7,
+                    rectangle.y + std::max(0, (rectangle.h - text_height) / 2), text_width, text_height};
+                if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(text_texture->second), nullptr,
+                                   &text_rect) != 0) {
+                    failure = SDL_GetError(); ok = false; return;
+                }
+                if (line_edit->focused && !showing_placeholder) {
+                    const int cursor_x = text_rect.x + text_width + 1;
+                    SDL_SetRenderDrawColor(renderer, color_channel(text_color.r), color_channel(text_color.g),
+                        color_channel(text_color.b), color_channel(text_color.a));
+                    SDL_RenderDrawLine(renderer, cursor_x, text_rect.y,
+                        cursor_x, text_rect.y + text_height);
+                }
+#else
+                failure = "SDL2_ttf is unavailable; LineEdit text cannot be rendered on this target";
+                ok = false; return;
 #endif
             }
         }

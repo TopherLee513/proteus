@@ -176,10 +176,12 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "Camera3D") return std::make_unique<Camera3D>(name);
     if (type == "DirectionalLight3D") return std::make_unique<DirectionalLight3D>(name);
     if (type == "Control") return std::make_unique<Control>(name);
+    if (type == "Panel") return std::make_unique<Panel>(name);
     if (type == "WiiUGamePadViewport") return std::make_unique<WiiUGamePadViewport>(name);
     if (type == "TextureRect") return std::make_unique<TextureRect>(name);
     if (type == "Button") return std::make_unique<Button>(name);
     if (type == "Label") return std::make_unique<Label>(name);
+    if (type == "LineEdit") return std::make_unique<LineEdit>(name);
     if (type == "AudioStreamPlayer") return std::make_unique<AudioStreamPlayer>(name);
     if (type == "VideoStreamPlayer") return std::make_unique<VideoStreamPlayer>(name);
     set_error(error, "Scene node type '" + type + "' has no runtime implementation");
@@ -313,6 +315,26 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
     }
     if (auto* button = node_cast<Button>(node.get())) if (const auto* p = property(node->properties, "text")) button->text = *p;
     if (auto* label = node_cast<Label>(node.get())) if (const auto* p = property(node->properties, "text")) label->text = *p;
+    if (auto* line_edit = node_cast<LineEdit>(node.get())) {
+        if (const auto* p = property(node->properties, "text")) line_edit->text = *p;
+        if (const auto* p = property(node->properties, "placeholder")) line_edit->placeholder = *p;
+        if (const auto* p = property(node->properties, "max_length")) {
+            std::size_t parsed = 0;
+            bool valid = !p->empty();
+            for (const char digit : *p) {
+                if (digit < '0' || digit > '9' ||
+                    parsed > (std::numeric_limits<std::size_t>::max() -
+                              static_cast<std::size_t>(digit - '0')) / 10u) {
+                    valid = false;
+                    break;
+                }
+                parsed = parsed * 10u + static_cast<std::size_t>(digit - '0');
+            }
+            if (!valid) { set_error(error, "Node '" + name + "' has an invalid max_length"); return {}; }
+            line_edit->max_length = parsed;
+        }
+        if (!property_bool(node->properties, "editable", true, name, line_edit->editable, error)) return {};
+    }
     if (auto* audio = node_cast<AudioStreamPlayer>(node.get())) {
         if (const auto* p = property(node->properties, "stream")) if (!resolve_resource(resource_root, *p, name, "stream", audio->stream.path, error)) return {};
         if (!property_bool(node->properties, "autoplay", false, name, audio->autoplay, error) || !property_bool(node->properties, "looping", false, name, audio->looping, error)) return {};

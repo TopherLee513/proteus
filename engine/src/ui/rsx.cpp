@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <sstream>
 #include <utility>
 
 namespace proteus {
@@ -186,7 +187,9 @@ RsxUiRenderer::TextureEntry* RsxUiRenderer::load_text(
     const Node* node, const std::string& text, std::string& error) {
 #if PROTEUS_RSX_UI_HAS_TTF
     if (font_size_ <= 0) { error = "RSX UI text requires set_font()"; return nullptr; }
-    const std::string text_key = font_path_ + "#" + std::to_string(font_size_) + ":" + text;
+    std::ostringstream size_key;
+    size_key << font_size_;
+    const std::string text_key = font_path_ + "#" + size_key.str() + ":" + text;
     const Key key{node, 2};
     auto found = textures_.find(key);
     if (found != textures_.end() && found->second.text && found->second.key == text_key)

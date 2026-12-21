@@ -6,6 +6,54 @@
 namespace proteus {
 
 namespace {
+std::size_t utf8_length(const std::string& text) {
+    std::size_t length = 0;
+    for (const unsigned char byte : text)
+        if ((byte & 0xc0u) != 0x80u) ++length;
+    return length;
+}
+
+bool contains_node(const Node& root, const Node* target) {
+    if (&root == target) return true;
+    for (const auto& child : root.children())
+        if (contains_node(*child, target)) return true;
+    return false;
+}
+
+LineEdit* hit_line_edit(Node& node, Vector2 point, Vector2 parent_position,
+                        Vector2 parent_size, SceneDisplayTarget display,
+                        bool in_gamepad = false, bool is_root = false) {
+    if (!node.visible) return nullptr;
+    if (node_cast<WiiUGamePadViewport>(&node)) {
+        if (display == SceneDisplayTarget::Primary || in_gamepad) return nullptr;
+        for (auto iterator = node.children().rbegin(); iterator != node.children().rend(); ++iterator)
+            if (auto* hit = hit_line_edit(**iterator, point, {}, parent_size, display, true, true)) return hit;
+        return nullptr;
+    }
+    if (display == SceneDisplayTarget::WiiUGamePad && !in_gamepad) {
+        for (auto iterator = node.children().rbegin(); iterator != node.children().rend(); ++iterator)
+            if (auto* hit = hit_line_edit(**iterator, point, parent_position, parent_size, display)) return hit;
+        return nullptr;
+    }
+    Vector2 position = parent_position;
+    Vector2 child_size = parent_size;
+    if (auto* control = node_cast<NodeUI>(&node)) {
+        const auto rectangle = resolve_control_rect(*control, parent_position, parent_size);
+        position = rectangle.position;
+        child_size = rectangle.size;
+        if (is_root && rectangle.size.x <= 0 && rectangle.size.y <= 0) child_size = parent_size;
+    } else if (auto* node2d = node_cast<Node2D>(&node)) {
+        position = position + node2d->position;
+    }
+    for (auto iterator = node.children().rbegin(); iterator != node.children().rend(); ++iterator)
+        if (auto* hit = hit_line_edit(**iterator, point, position, child_size, display, in_gamepad)) return hit;
+    if (auto* line_edit = node_cast<LineEdit>(&node); line_edit && line_edit->enabled && line_edit->editable &&
+        point.x >= position.x && point.y >= position.y &&
+        point.x < position.x + child_size.x && point.y < position.y + child_size.y)
+        return line_edit;
+    return nullptr;
+}
+
 Transform2D local_transform(const Node2D& node) {
     const real_t cosine = std::cos(node.rotation);
     const real_t sine = std::sin(node.rotation);
@@ -208,6 +256,17 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size) {
 bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDisplayTarget display) {
     if (display != SceneDisplayTarget::Primary && display != SceneDisplayTarget::WiiUGamePad)
         return false;
+    if (root_) {
+        if (focused_line_edit_ && !contains_node(*root_, focused_line_edit_))
+            focused_line_edit_ = nullptr;
+        auto* clicked_line_edit = hit_line_edit(*root_, position, {}, viewport_size, display, false, true);
+        if (focused_line_edit_) focused_line_edit_->focused = false;
+        focused_line_edit_ = clicked_line_edit;
+        if (focused_line_edit_) {
+            focused_line_edit_->focused = true;
+            return true;
+        }
+    }
     return root_ && hit_button(*root_, position, {}, viewport_size, display, false, true);
 }
 
@@ -219,6 +278,19 @@ bool SceneTree::dispatch_input_for_display(const ProteusInputEvent& event, Vecto
                                            SceneDisplayTarget display) {
     if (!root_ || (display != SceneDisplayTarget::Primary &&
                    display != SceneDisplayTarget::WiiUGamePad)) return false;
+
+    if (focused_line_edit_ && !contains_node(*root_, focused_line_edit_))
+        focused_line_edit_ = nullptr;
+    if (focused_line_edit_ && (event.type == PROTEUS_INPUT_KEY_DOWN ||
+        event.type == PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN ||
+        event.type == PROTEUS_INPUT_CONTROLLER_AXIS)) {
+        if (event.action == PROTEUS_ACTION_ACCEPT) return text_submit();
+        if (event.action == PROTEUS_ACTION_CANCEL) {
+            focused_line_edit_->focused = false;
+            focused_line_edit_ = nullptr;
+            return true;
+        }
+    }
 
     if (event.type == PROTEUS_INPUT_MOUSE_BUTTON_DOWN)
         return pointer_down({event.x, event.y}, viewport_size, display);
@@ -293,6 +365,59 @@ bool SceneTree::dispatch_input_mapped_for_display(const ProteusInputEvent& event
     ProteusInputEvent mapped = event;
     mapped.action = action;
     return dispatch_input_for_display(mapped, viewport_size, display);
+}
+
+bool SceneTree::text_input(const char* utf8_text) {
+    if (!root_ || !focused_line_edit_ || !contains_node(*root_, focused_line_edit_) ||
+        !focused_line_edit_->editable || !utf8_text || !*utf8_text) return false;
+    std::string addition(utf8_text);
+    if (addition.find('\0') != std::string::npos) return false;
+    auto& edit = *focused_line_edit_;
+    if (edit.max_length != 0) {
+        const auto current = utf8_length(edit.text);
+        const auto capacity = current >= edit.max_length ? 0 : edit.max_length - current;
+        if (capacity == 0) return true;
+        std::size_t count = 0;
+        std::size_t end = 0;
+        for (; end < addition.size(); ++end) {
+            const auto byte = static_cast<unsigned char>(addition[end]);
+            if ((byte & 0xc0u) != 0x80u && count == capacity) break;
+            if ((byte & 0xc0u) != 0x80u) ++count;
+        }
+        addition.resize(end);
+    }
+    if (addition.empty()) return true;
+    edit.text += addition;
+    const auto callback = edit.text_changed;
+    const auto value = edit.text;
+    if (callback) callback(value);
+    return true;
+}
+
+bool SceneTree::text_backspace() {
+    if (!root_ || !focused_line_edit_ || !contains_node(*root_, focused_line_edit_) ||
+        !focused_line_edit_->editable || focused_line_edit_->text.empty()) return false;
+    auto& text = focused_line_edit_->text;
+    std::size_t start = text.size() - 1;
+    while (start > 0 && (static_cast<unsigned char>(text[start]) & 0xc0u) == 0x80u) --start;
+    text.erase(start);
+    const auto callback = focused_line_edit_->text_changed;
+    const auto value = text;
+    if (callback) callback(value);
+    return true;
+}
+
+bool SceneTree::text_submit() {
+    if (!root_ || !focused_line_edit_ || !contains_node(*root_, focused_line_edit_) ||
+        !focused_line_edit_->editable) return false;
+    const auto callback = focused_line_edit_->text_submitted;
+    const auto value = focused_line_edit_->text;
+    if (callback) callback(value);
+    return true;
+}
+
+bool SceneTree::has_text_focus() const {
+    return root_ && focused_line_edit_ && contains_node(*root_, focused_line_edit_);
 }
 
 void SceneTree::update(real_t delta_seconds) {

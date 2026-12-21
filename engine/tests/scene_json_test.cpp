@@ -50,10 +50,23 @@ int main() {
         require(root != nullptr, error.c_str());
         require(root->class_name() == std::string("Control") && root->name == "MainMenu",
             "Scene root identity was not loaded");
+        auto line_edit_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"Form","children":[{"type":"LineEdit","name":"Name","text":"Ada","placeholder":"Player name","max_length":"20","editable":"true","size":"240,38"}]}})", error);
+        const auto* line_edit = line_edit_scene && !line_edit_scene->children().empty()
+            ? proteus::node_cast<proteus::LineEdit>(line_edit_scene->children()[0].get()) : nullptr;
+        require(line_edit && line_edit->text == "Ada" && line_edit->placeholder == "Player name" &&
+                line_edit->max_length == 20 && line_edit->editable,
+            "LineEdit JSON properties were not loaded");
         auto* root_ui = dynamic_cast<proteus::NodeUI*>(root.get());
         require(root_ui && root_ui->size.x == 640 && root_ui->size.y == 480,
             "Root Control geometry was not loaded");
         require(root->children().size() == 8, "Scene child count changed");
+        auto panel_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"PanelRoot","children":[{"type":"Panel","name":"ThemePanel","size":"40,30"}]}})", error, "/project");
+        require(panel_scene != nullptr, error.c_str());
+        require(panel_scene->children().size() == 1 &&
+                proteus::node_cast<proteus::Panel>(panel_scene->children().front().get()) != nullptr,
+                "Panel scene node type was not instantiated");
+        require(proteus::node_cast<proteus::NodeUI>(panel_scene->children().front().get())->size.x == 40,
+                "Panel Control geometry was not loaded");
         require(root->editor_id == "00000000-0000-4000-8000-000000000001" &&
                 root->children()[0]->editor_id == "00000000-0000-4000-8000-000000000002",
             "Stable editor node IDs were not preserved by the runtime loader");

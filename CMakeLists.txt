@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Proteus VERSION 0.0.9 LANGUAGES C CXX)
+project(Proteus VERSION 0.0.10 LANGUAGES C CXX)
 # The manager is the root project. Its release build uses the native compiler.
 # Proteus.cmake is installed for this manager to configure other projects.
 if(CMAKE_TOOLCHAIN_FILE MATCHES "(^|/)Proteus\\.cmake$")

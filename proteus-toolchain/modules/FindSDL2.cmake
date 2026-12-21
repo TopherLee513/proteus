@@ -11,7 +11,8 @@ include(FindPackageHandleStandardArgs)
 # compatibility switch removes those annotations for all consumers of its
 # imported target, matching the flags used to build the NXDK SDL2 port.
 function(_proteus_configure_sdl2_platform_target)
-  if(NOT _proteus_sdl2_platform STREQUAL "xbox")
+  if(NOT _proteus_sdl2_platform STREQUAL "xbox" AND
+     NOT _proteus_sdl2_platform STREQUAL "ps3")
     return()
   endif()
   foreach(_target SDL2::SDL2 SDL2::SDL2-static)
@@ -22,8 +23,16 @@ function(_proteus_configure_sdl2_platform_target)
       else()
         set(_property_target "${_target}")
       endif()
-      set_property(TARGET "${_property_target}" APPEND PROPERTY
-        INTERFACE_COMPILE_DEFINITIONS SDL_DISABLE_ANALYZE_MACROS)
+      if(_proteus_sdl2_platform STREQUAL "xbox")
+        set_property(TARGET "${_property_target}" APPEND PROPERTY
+          INTERFACE_COMPILE_DEFINITIONS SDL_DISABLE_ANALYZE_MACROS)
+      elseif(_proteus_sdl2_platform STREQUAL "ps3")
+        # Newer PSL1GHT SDL2 builds use pthread mutexes inside SDL_malloc.
+        # The SDK package config omits that static dependency, so consumers
+        # otherwise fail with unresolved pthread_mutex_* symbols.
+        set_property(TARGET "${_property_target}" APPEND PROPERTY
+          INTERFACE_LINK_LIBRARIES pthread)
+      endif()
     endif()
   endforeach()
 endfunction()

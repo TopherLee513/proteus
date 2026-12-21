@@ -44,6 +44,14 @@ int main() {
         logo->size = {24, 24};
         logo->texture_path = std::string(PROTEUS_TEST_ASSET_DIR) + "/icon.png";
         auto gamepad = std::make_unique<proteus::WiiUGamePadViewport>("GamePad");
+        auto panel = std::make_unique<proteus::Panel>("ThemedPanel");
+        panel->position = {32, 4};
+        panel->size = {24, 24};
+        auto theme = std::make_shared<proteus::Theme>();
+        theme->panel_background = {0, 1, 0, 1};
+        theme->panel_border = {1, 1, 0, 1};
+        theme->border_width = 2;
+        panel->theme = theme;
         auto secondary = std::make_unique<proteus::Button>("Secondary");
         secondary->position = {36, 36};
         secondary->size = {24, 24};
@@ -51,6 +59,7 @@ int main() {
         gamepad->add_child(std::move(secondary));
         root->add_child(std::move(primary));
         root->add_child(std::move(logo));
+        root->add_child(std::move(panel));
         root->add_child(std::move(gamepad));
 
         proteus::Sdl2UiRenderer ui(native);
@@ -67,6 +76,12 @@ int main() {
         auto logo_pixel = pixel_at(native, 16, 48);
         require(logo_pixel.r != 0 || logo_pixel.g != 0 || logo_pixel.b != 0,
                 "TextureRect did not render its loaded image");
+        const auto themed_panel_pixel = pixel_at(native, 42, 14);
+        const auto themed_panel_border_pixel = pixel_at(native, 32, 8);
+        require(themed_panel_pixel.g > 240 && themed_panel_pixel.r < 16,
+                "Panel did not render its inherited theme background");
+        require(themed_panel_border_pixel.r > 240 && themed_panel_border_pixel.g > 240,
+                "Panel did not render its theme border");
 
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);

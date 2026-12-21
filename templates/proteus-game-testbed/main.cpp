@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <memory>
 #include <sstream>
 #include <vector>
@@ -56,10 +57,149 @@ typedef struct Options {
     int port;
     int frames;
     int menu;
+    int platformer;
 } Options;
 
 static void usage(const char *program) {
-    printf("Usage: %s [--sample] [--menu] [--scene file] [--resource-root dir] [--no-splash] [--image png] [--sound wav|mp3] [--font ttf] [--json file] [--gltf file] [--model obj] [--connect host port] [--video file] [--frames count] [--require-input]\n", program);
+    printf("Usage: %s [--sample] [--menu] [--platformer] [--scene file] [--resource-root dir] [--no-splash] [--image png] [--sound wav|mp3] [--font ttf] [--json file] [--gltf file] [--model obj] [--connect host port] [--video file] [--frames count] [--require-input]\n", program);
+}
+
+struct PlatformerState {
+    float x = 42.0f;
+    float y = 390.0f;
+    float velocity_y = 0.0f;
+    float camera_x = 0.0f;
+    bool grounded = false;
+    bool won = false;
+    int coins = 0;
+    std::array<bool, 6> coin_taken{};
+};
+
+static constexpr SDL_Rect platformer_platforms[] = {
+    {0, 452, 340, 28}, {390, 400, 145, 24}, {590, 345, 150, 24},
+    {810, 390, 150, 24}, {1040, 330, 150, 24}, {1250, 452, 230, 28}
+};
+static constexpr SDL_Rect platformer_coins[] = {
+    {190, 410, 18, 18}, {438, 355, 18, 18}, {650, 300, 18, 18},
+    {870, 345, 18, 18}, {1095, 285, 18, 18}, {1340, 410, 18, 18}
+};
+
+static void update_platformer(PlatformerState& game, float delta_seconds,
+                              float horizontal, bool jump) {
+    if (game.won) return;
+    const float previous_bottom = game.y + 38.0f;
+    const float previous_x = game.x;
+    game.x += horizontal * 230.0f * delta_seconds;
+    if (game.x < 0.0f) game.x = 0.0f;
+    if (jump && game.grounded) {
+        game.velocity_y = -520.0f;
+        game.grounded = false;
+    }
+    game.velocity_y += 1450.0f * delta_seconds;
+    game.y += game.velocity_y * delta_seconds;
+    game.grounded = false;
+    for (const auto& platform : platformer_platforms) {
+        const bool overlaps_x = game.x + 28.0f > platform.x && game.x < platform.x + platform.w;
+        const float new_bottom = game.y + 38.0f;
+        if (overlaps_x && game.velocity_y >= 0.0f && previous_bottom <= platform.y && new_bottom >= platform.y) {
+            game.y = static_cast<float>(platform.y) - 38.0f;
+            game.velocity_y = 0.0f;
+            game.grounded = true;
+        }
+    }
+    if (game.y > 620.0f) {
+        game.x = previous_x < 1150.0f ? 42.0f : 1250.0f;
+        game.y = 370.0f;
+        game.velocity_y = 0.0f;
+    }
+    for (std::size_t i = 0; i < std::size(platformer_coins); ++i) {
+        if (game.coin_taken[i]) continue;
+        const auto& coin = platformer_coins[i];
+        if (game.x < coin.x + coin.w && game.x + 28.0f > coin.x &&
+            game.y < coin.y + coin.h && game.y + 38.0f > coin.y) {
+            game.coin_taken[i] = true;
+            ++game.coins;
+        }
+    }
+    if (game.x >= 1390.0f) game.won = true;
+    game.camera_x = std::max(0.0f, std::min(700.0f, game.x - 330.0f));
+}
+
+static void draw_platformer(SDL_Renderer* renderer, const PlatformerState& game,
+                            int width, int height, SDL_Texture* atlas,
+                            float horizontal, Uint32 ticks) {
+    SDL_SetRenderDrawColor(renderer, 22, 28, 44, 255);
+    SDL_RenderClear(renderer);
+    SDL_SetRenderDrawColor(renderer, 242, 183, 96, 255);
+    SDL_Rect sun{width - 105, 42, 46, 46};
+    SDL_RenderFillRect(renderer, &sun);
+    SDL_SetRenderDrawColor(renderer, 41, 64, 89, 255);
+    SDL_Rect hill_a{100 - static_cast<int>(game.camera_x * 0.22f), 255, 420, 200};
+    SDL_Rect hill_b{430 - static_cast<int>(game.camera_x * 0.22f), 220, 560, 240};
+    SDL_Rect hill_c{920 - static_cast<int>(game.camera_x * 0.22f), 260, 480, 190};
+    for (auto* hill : {&hill_a, &hill_b, &hill_c}) {
+        SDL_RenderFillRect(renderer, hill);
+    }
+    SDL_SetRenderDrawColor(renderer, 102, 191, 143, 255);
+    for (const auto& source : platformer_platforms) {
+        SDL_Rect platform{source.x - static_cast<int>(game.camera_x), source.y, source.w, source.h};
+        SDL_RenderFillRect(renderer, &platform);
+        SDL_SetRenderDrawColor(renderer, 180, 227, 167, 255);
+        SDL_Rect grass{platform.x, platform.y, platform.w, 5};
+        SDL_RenderFillRect(renderer, &grass);
+        SDL_SetRenderDrawColor(renderer, 102, 191, 143, 255);
+    }
+    SDL_SetRenderDrawColor(renderer, 255, 213, 87, 255);
+    for (std::size_t i = 0; i < std::size(platformer_coins); ++i) {
+        if (game.coin_taken[i]) continue;
+        const auto& source = platformer_coins[i];
+        SDL_Rect coin{source.x - static_cast<int>(game.camera_x), source.y, source.w, source.h};
+        if (atlas) {
+            const int frame = static_cast<int>((ticks / 150u) % 4u);
+            SDL_Rect atlas_coin{frame * 320, 3 * 320, 320, 320};
+            coin.w = coin.h = 28;
+            if (SDL_RenderCopy(renderer, atlas, &atlas_coin, &coin) < 0)
+                fprintf(stderr, "Coin atlas draw failed: %s\n", SDL_GetError());
+        } else {
+            SDL_RenderFillRect(renderer, &coin);
+        }
+    }
+    const SDL_Rect goal{1415 - static_cast<int>(game.camera_x), 376, 34, 76};
+    SDL_SetRenderDrawColor(renderer, game.won ? 255 : 113, game.won ? 223 : 157, 113, 255);
+    SDL_RenderFillRect(renderer, &goal);
+    SDL_Rect player{static_cast<int>(game.x - game.camera_x), static_cast<int>(game.y), 28, 38};
+    if (atlas) {
+        int row = !game.grounded ? 2 : (std::abs(horizontal) > 0.05f ? 1 : 0);
+        int frame = row == 0 ? 0 : static_cast<int>((ticks / 110u) % 4u);
+        SDL_Rect atlas_player{frame * 320, row * 320, 320, 320};
+        player.w = 48;
+        player.h = 58;
+        player.y -= 20;
+        if (SDL_RenderCopy(renderer, atlas, &atlas_player, &player) < 0)
+            fprintf(stderr, "Hero atlas draw failed: %s\n", SDL_GetError());
+    } else {
+        SDL_SetRenderDrawColor(renderer, 226, 95, 91, 255);
+        SDL_RenderFillRect(renderer, &player);
+        SDL_SetRenderDrawColor(renderer, 255, 223, 193, 255);
+        SDL_Rect eye{player.x + (game.velocity_y < 0.0f ? 17 : 18), player.y + 9, 4, 4};
+        SDL_RenderFillRect(renderer, &eye);
+    }
+    SDL_SetRenderDrawColor(renderer, 15, 20, 30, 220);
+    SDL_Rect hud{16, 16, 258, 58};
+    SDL_RenderFillRect(renderer, &hud);
+    SDL_SetRenderDrawColor(renderer, 244, 236, 223, 255);
+    SDL_Rect title_bar{28, 28, 166, 5};
+    SDL_RenderFillRect(renderer, &title_bar);
+    SDL_SetRenderDrawColor(renderer, 255, 213, 87, 255);
+    for (int i = 0; i < game.coins; ++i) {
+        SDL_Rect mark{30 + i * 27, 43, 12, 12};
+        SDL_RenderFillRect(renderer, &mark);
+    }
+    if (game.won) {
+        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+        SDL_Rect banner{width / 2 - 110, height / 2 - 24, 220, 48};
+        SDL_RenderDrawRect(renderer, &banner);
+    }
 }
 
 #if PROTEUS_TESTBED_HAS_UI
@@ -369,6 +509,10 @@ static int parse_options(int argc, char **argv, Options *options) {
             options->sample = 1;
         } else if (strcmp(argv[i], "--menu") == 0) {
             options->menu = 1;
+        } else if (strcmp(argv[i], "--platformer") == 0) {
+            options->platformer = 1;
+            options->sample = 1;
+            options->no_splash = 1;
         } else if (strcmp(argv[i], "--scene") == 0 && i + 1 < argc) {
             options->scene = argv[++i];
         } else if (strcmp(argv[i], "--resource-root") == 0 && i + 1 < argc) {
@@ -422,6 +566,7 @@ int main(int argc, char **argv) {
     SDL_Texture *gltf_texture = nullptr;
     SDL_Texture *font_texture = nullptr;
     SDL_Texture *splash_texture = nullptr;
+    SDL_Texture *hero_atlas_texture = nullptr;
     SDL_Event event;
     SDL_Joystick *joystick = nullptr;
 #if PROTEUS_TESTBED_HAS_GFX3D
@@ -436,6 +581,7 @@ int main(int argc, char **argv) {
     ProteusImage image{0, 0, nullptr};
     ProteusImage gltf_image{0, 0, nullptr};
     ProteusImage splash_image{0, 0, nullptr};
+    ProteusImage hero_atlas_image{0, 0, nullptr};
     ProteusImage rendered_text{0, 0, nullptr};
     int mixer_open = 0;
     SDL_AudioDeviceID audio_device = 0;
@@ -456,6 +602,13 @@ int main(int argc, char **argv) {
     int failed = 0;
     int running = 1;
     int frame = 0;
+    PlatformerState platformer;
+#if PROTEUS_TESTBED_HAS_UI
+    proteus::AudioStreamPlayer jump_audio;
+#endif
+    bool platformer_jump_requested = false;
+    float platformer_touch_axis = 0.0f;
+    Uint32 platformer_last_ticks = SDL_GetTicks();
     Uint32 splash_end = 0;
     std::string default_image_path, default_sound_path, default_font_path, default_model_path;
     std::string default_json_path, default_gltf_path;
@@ -507,7 +660,7 @@ int main(int argc, char **argv) {
         default_image_path = sample_asset("mascot.png");
         options.image = default_image_path.c_str();
 #endif
-        default_sound_path = sample_asset("sound.wav");
+        default_sound_path = sample_asset("music.wav");
         if (!options.menu) options.sound = default_sound_path.c_str();
 #if PROTEUS_TESTBED_HAS_JSON
         default_json_path = sample_asset("config.json");
@@ -576,6 +729,28 @@ int main(int argc, char **argv) {
         }
     }
 #endif
+    if (options.platformer) {
+#if PROTEUS_TESTBED_HAS_IMAGE
+        const std::string atlas_path = sample_asset("hero-atlas.png");
+        if (proteus_image_load(atlas_path.c_str(), &hero_atlas_image) == 0 &&
+            hero_atlas_image.width == 1280 && hero_atlas_image.height == 1280) {
+            hero_atlas_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                SDL_TEXTUREACCESS_STATIC, hero_atlas_image.width, hero_atlas_image.height);
+            if (!hero_atlas_texture || SDL_UpdateTexture(hero_atlas_texture, nullptr,
+                    hero_atlas_image.rgba, hero_atlas_image.width * 4) != 0 ||
+                SDL_SetTextureBlendMode(hero_atlas_texture, SDL_BLENDMODE_BLEND) != 0) {
+                if (hero_atlas_texture) SDL_DestroyTexture(hero_atlas_texture);
+                hero_atlas_texture = nullptr;
+                fprintf(stderr, "Platformer atlas upload failed: %s\n", SDL_GetError());
+            } else {
+                printf("Platformer 4x4 sprite atlas loaded: %s\n", atlas_path.c_str());
+            }
+        } else {
+            fprintf(stderr, "Platformer atlas unavailable or has unexpected dimensions; primitive fallback enabled (%s)\n",
+                hero_atlas_image.rgba ? "expected 1280x1280" : proteus_image_error());
+        }
+#endif
+    }
     if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) == 0) {
         if (SDL_NumJoysticks() > 0) joystick = SDL_JoystickOpen(0);
     } else {
@@ -802,18 +977,24 @@ int main(int argc, char **argv) {
         logo->size = proteus::make_vector2(140, 140);
         root->add_child(std::move(logo));
         auto audio = std::make_unique<proteus::AudioStreamPlayer>("MenuMusic");
-        audio->stream.path = options.sound ? options.sound : sample_asset("sound.wav");
+        audio->stream.path = options.sound ? options.sound : sample_asset("music.wav");
         audio->autoplay = true;
         root->add_child(std::move(audio));
         auto start = std::make_unique<proteus::Button>("StartButton");
         start->text = "Start";
-        start->position = proteus::make_vector2(280, 205);
-        start->size = proteus::make_vector2(240, 58);
+        auto name = std::make_unique<proteus::LineEdit>("PlayerName");
+        name->placeholder = "Player name";
+        name->position = proteus::make_vector2(260, 195);
+        name->size = proteus::make_vector2(280, 44);
+        name->max_length = 32;
+        root->add_child(std::move(name));
+        start->position = proteus::make_vector2(280, 252);
+        start->size = proteus::make_vector2(240, 54);
         root->add_child(std::move(start));
         auto exit = std::make_unique<proteus::Button>("ExitButton");
         exit->text = "Exit";
-        exit->position = proteus::make_vector2(280, 278);
-        exit->size = proteus::make_vector2(240, 58);
+        exit->position = proteus::make_vector2(280, 320);
+        exit->size = proteus::make_vector2(240, 54);
         root->add_child(std::move(exit));
 #endif
         proteus::Button* scene_start = root ? find_scene_node<proteus::Button>(*root, "StartButton") : nullptr;
@@ -861,19 +1042,40 @@ int main(int argc, char **argv) {
         }
     }
 #endif
+#if PROTEUS_TESTBED_HAS_UI
+    jump_audio.stream.path = sample_asset("jump.wav");
+#endif
 
     while (running) {
         while (SDL_PollEvent(&event)) {
 #if PROTEUS_TESTBED_HAS_UI
             const ProteusInputEvent scene_event = scene_input_event(event);
+            if (menu_active && ui_renderer && menu_tree) {
+                int width = 800, height = 480;
+                SDL_GetRendererOutputSize(renderer, &width, &height);
+                ui_renderer->handle_event(&event, *menu_tree,
+                    proteus::make_vector2(static_cast<float>(width), static_cast<float>(height)));
+            }
 #endif
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE))
                 running = 0;
-            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_LEFT) yaw_offset -= 0.12f;
-            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_RIGHT) yaw_offset += 0.12f;
-            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_UP) pitch_offset -= 0.12f;
-            if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_DOWN) pitch_offset += 0.12f;
+            if (!options.platformer && event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_LEFT) yaw_offset -= 0.12f;
+            if (!options.platformer && event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_RIGHT) yaw_offset += 0.12f;
+            if (!options.platformer && event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_UP) pitch_offset -= 0.12f;
+            if (!options.platformer && event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_DOWN) pitch_offset += 0.12f;
+            if (options.platformer && event.type == SDL_KEYDOWN &&
+                (event.key.keysym.sym == SDLK_SPACE || event.key.keysym.sym == SDLK_w || event.key.keysym.sym == SDLK_UP))
+                platformer_jump_requested = true;
+            if (options.platformer && event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT)
+                platformer_jump_requested = true;
+            if (options.platformer && (event.type == SDL_FINGERDOWN || event.type == SDL_FINGERMOTION)) {
+                platformer_touch_axis = event.tfinger.x < 0.34f ? -1.0f : (event.tfinger.x > 0.66f ? 1.0f : 0.0f);
+                if (event.type == SDL_FINGERDOWN && event.tfinger.y < 0.55f) platformer_jump_requested = true;
+            }
+            if (options.platformer && event.type == SDL_FINGERUP) platformer_touch_axis = 0.0f;
+            if (options.platformer && event.type == SDL_JOYBUTTONDOWN && event.jbutton.button == 0)
+                platformer_jump_requested = true;
 #if PROTEUS_TESTBED_HAS_UI
             if (menu_active && scene_event.type != PROTEUS_INPUT_NONE) {
                 int width = 800, height = 480;
@@ -895,6 +1097,42 @@ int main(int argc, char **argv) {
                 printf("Input event observed: %u\n", (unsigned)event.type);
             }
         }
+        if (options.platformer && renderer) {
+            const Uint32 now = SDL_GetTicks();
+            const float delta = std::min(0.05f, static_cast<float>(now - platformer_last_ticks) / 1000.0f);
+            platformer_last_ticks = now;
+            const Uint8* keys = SDL_GetKeyboardState(nullptr);
+            float horizontal = platformer_touch_axis;
+            if (keys[SDL_SCANCODE_RIGHT] || keys[SDL_SCANCODE_D]) horizontal = 1.0f;
+            else if (keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A]) horizontal = -1.0f;
+            if (joystick && SDL_JoystickNumAxes(joystick) > 0) {
+                const Sint16 axis = SDL_JoystickGetAxis(joystick, 0);
+                if (axis > 7000 || axis < -7000) horizontal = static_cast<float>(axis) / 32767.0f;
+            }
+            if (joystick && SDL_JoystickNumButtons(joystick) > 0 && SDL_JoystickGetButton(joystick, 0))
+                platformer_jump_requested = true;
+            const bool play_jump = platformer_jump_requested && platformer.grounded;
+            update_platformer(platformer, delta, horizontal, platformer_jump_requested);
+#if PROTEUS_TESTBED_HAS_UI
+            if (play_jump) {
+                std::string audio_error;
+                if (proteus::play_audio_stream(jump_audio, audio_error))
+                    printf("Platformer jump sound played\n");
+                else
+                    fprintf(stderr, "Platformer jump sound unavailable: %s\n", audio_error.c_str());
+            }
+#endif
+            platformer_jump_requested = false;
+            int width = 800, height = 480;
+            SDL_GetRendererOutputSize(renderer, &width, &height);
+            draw_platformer(renderer, platformer, width, height, hero_atlas_texture,
+                            horizontal, now);
+            SDL_RenderPresent(renderer);
+            ++frame;
+            if (options.frames && frame >= options.frames) running = 0;
+            SDL_Delay(8);
+            continue;
+        }
         if (renderer) {
 #if PROTEUS_TESTBED_HAS_UI
             if (menu_active && ui_renderer) {
@@ -904,15 +1142,6 @@ int main(int argc, char **argv) {
                     break;
                 }
                 std::string ui_error;
-#if PROTEUS_TESTBED_HAS_SCENE_GLTF
-                if (scene_gltf_renderer) {
-                    if (!scene_gltf_renderer->draw(*menu_tree->root(), ui_error)) {
-                        fprintf(stderr, "Main menu 3D scene render failed: %s\n", ui_error.c_str());
-                        failed = 1;
-                        break;
-                    }
-                }
-#endif
                 if (!ui_renderer->draw(*menu_tree->root(), ui_error)) {
                     fprintf(stderr, "Main menu render failed: %s\n", ui_error.c_str());
                     failed = 1;
@@ -1011,10 +1240,12 @@ int main(int argc, char **argv) {
     if (gltf_texture && gltf_texture != image_texture) SDL_DestroyTexture(gltf_texture);
     if (font_texture) SDL_DestroyTexture(font_texture);
     if (splash_texture) SDL_DestroyTexture(splash_texture);
+    if (hero_atlas_texture) SDL_DestroyTexture(hero_atlas_texture);
 #if PROTEUS_TESTBED_HAS_IMAGE
     proteus_image_free(&image);
     proteus_image_free(&gltf_image);
     proteus_image_free(&splash_image);
+    proteus_image_free(&hero_atlas_image);
 #endif
 #if PROTEUS_TESTBED_HAS_TTF
     if (ttf_open) proteus_ttf_close();

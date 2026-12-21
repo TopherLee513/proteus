@@ -17,11 +17,19 @@ elseif(TARGET JsonCpp::JsonCpp)
 else()
   message(FATAL_ERROR "Fetched jsoncpp has no static target")
 endif()
+add_library(proteus-sdk-discovery STATIC core/sdk_discovery.cpp)
+add_library(Proteus::sdk-discovery ALIAS proteus-sdk-discovery)
+target_compile_features(proteus-sdk-discovery PUBLIC cxx_std_17)
+target_include_directories(proteus-sdk-discovery PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core)
+target_link_libraries(proteus-sdk-discovery PUBLIC ${proteus_jsoncpp})
+target_compile_definitions(proteus-sdk-discovery PRIVATE
+  "PROTEUS_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
+  "PROTEUS_INSTALL_DATA_DIR=\"${CMAKE_INSTALL_FULL_DATADIR}/proteus\"")
 add_library(proteus-core STATIC core/host.cpp core/repos.cpp core/tools.cpp core/project.cpp core/export.cpp core/portlib_build.cpp core/portlib_promote.cpp core/portlib_uninstall.cpp core/content_hash.cpp)
 add_library(Proteus::manager ALIAS proteus-core)
 target_compile_features(proteus-core PUBLIC cxx_std_17)
 target_include_directories(proteus-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/core)
-target_link_libraries(proteus-core PUBLIC Threads::Threads ${proteus_jsoncpp} nlohmann_json::nlohmann_json)
+target_link_libraries(proteus-core PUBLIC Proteus::sdk-discovery Threads::Threads ${proteus_jsoncpp} nlohmann_json::nlohmann_json)
 target_compile_definitions(proteus-core PUBLIC
   "PROTEUS_JSONCPP_VERSION=\"${PROTEUS_JSONCPP_TAG}\""
   "PROTEUS_NLOHMANN_JSON_VERSION=\"${PROTEUS_NLOHMANN_JSON_TAG}\"")
@@ -31,10 +39,8 @@ target_compile_definitions(proteus-core PRIVATE
   "PROTEUS_NATIVE_CXX_COMPILER=\"${CMAKE_CXX_COMPILER}\""
   "PROTEUS_RELEASE_VERSION=\"${PROJECT_VERSION}\""
   "PROTEUS_GITHUB_REPOSITORY=\"TopherLee513/proteus\""
-  "PROTEUS_ENGINE_VERSION=\"${PROJECT_VERSION}\""
-  "PROTEUS_SOURCE_DIR=\"${CMAKE_SOURCE_DIR}\""
-  "PROTEUS_INSTALL_DATA_DIR=\"${CMAKE_INSTALL_FULL_DATADIR}/proteus\"")
-install(TARGETS proteus-core ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+  "PROTEUS_ENGINE_VERSION=\"${PROJECT_VERSION}\"")
+install(TARGETS proteus-sdk-discovery proteus-core ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(FILES core/host.hpp core/project.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/proteus)
 install(DIRECTORY
   "${CMAKE_SOURCE_DIR}/cmake"

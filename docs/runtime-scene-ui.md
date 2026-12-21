@@ -33,16 +33,61 @@ properties["size"] = proteus::make_vector2(640, 360);
 ## Scene and UI nodes
 
 `proteus/scene.hpp` adds `Node`, `Node2D`, `Node3D`, `NodeUI`, `Control`,
-`TextureRect`, `Button`, and `Label`, with owned children, parent links, arbitrary
+`Panel`, `TextureRect`, `Button`, `Label`, and `LineEdit`, with owned children, parent links, arbitrary
 `Component` attachments, and pointer/touch hit dispatch through `SceneTree`.
 `SceneTree::dispatch_input` also handles portable navigation and accept
 actions, tracks an initially focused button, and activates it from keyboard or
 mapped controller input. The SDL2 renderer highlights the focused button.
 `NodeUI` exposes logical-pixel `position`, `size`, custom minimum size,
 normalized left/top/right/bottom anchors, and pixel offsets; `Button::pressed` is
-a callback. The SDL2 UI renderer resolves anchors against its parent control or
+a callback. `LineEdit` supports pointer focus, UTF-8 text entry, an optional
+character limit, backspace, and submit/text-change callbacks through
+`SceneTree`. `Sdl2UiRenderer::handle_event` routes SDL text and editing events
+and starts/stops SDL text input for mobile keyboards. Its SDL2 renderer draws
+text and placeholders when SDL2_ttf is available. These are C++ callbacks,
+not a serializable general signal system. The SDL2 UI renderer resolves anchors against its parent control or
 the viewport and applies the custom minimum size. This is a composition-ready scene tree, not a full archetype ECS or
 the complete Godot node lifecycle.
+
+`Theme` is a shared, backend-neutral style resource attached to any `NodeUI`.
+Descendants inherit the nearest assigned theme. Its current palette covers
+panel fill/border, normal/hover Button colors, text and focus colors, plus
+border width and padding. The native SDL2 renderer draws `Panel` backgrounds
+and outlines and applies inherited palette colors to buttons, labels, and
+LineEdit; when no
+theme is attached, per-control Button/Panel colors remain in effect. Theme
+serialization, typography/font resources, `ItemList`, and tab
+containers are still pending, as are equivalent theme rendering in GX2 and
+RSX.
+
+### UI interaction and project file dialogs (planned)
+
+The current callback on `Button::pressed` is a single C++ callback, not a
+general signal system. The next UI slice should add typed, connectable signals
+for `Button::pressed`, `LineEdit::text_changed`, and `LineEdit::text_submitted`,
+with explicit disconnect/lifetime behavior and tests for callbacks that remove
+their source node. Nodes should resolve siblings and descendants through a
+scoped `NodePath` lookup; connections should be serializable in Proteus scene
+JSON. GDScript is a later runtime decision behind the Runtime and Workbench
+alpha gates. The signal and NodePath API must work from C++ before a scripting
+runtime is selected.
+
+`FileDialog` is also pending. It should be a `Control` with Open File, Open
+Folder, and Save File modes, a current-directory view, hidden-file policy,
+filters, and explicit `file_selected` / `dir_selected` callbacks. The default
+backend must browse the project's virtual filesystem and respect platform
+mounts; it cannot assume a desktop-native picker exists on consoles. A host
+native picker can be an optional Workbench service, not a target runtime
+dependency.
+
+The Proteus Editor currently draws a host-side 640×360 scene preview for
+Control, Panel, Button, Label, TextureRect, and Sprite2D nodes. Clicking a
+visible node selects it in the existing Inspector; dragging a selected control
+updates its serialized position. This is an authoring
+preview only: TextureRect/Sprite2D show resource placeholders, and 3D
+MeshInstance3D/Camera3D/DirectionalLight3D are not visualized yet. The desktop
+preview is not yet routed through `Sdl2UiRenderer`; matching appearance between
+the Editor and target runtime remains an explicit task.
 
 Components are owned by their node. `Node::add_component<T>(...)` constructs a
 component and returns a reference; `get_component<T>()` returns the first
@@ -78,7 +123,7 @@ The optional `Proteus::proteus-scene-json` package target loads schema-v1
 JsonCpp 1.9.6 source checkout is supplied through
 `PROTEUS_JSONCPP_SOURCE_DIR`. The source checkout's version is checked and its
 license is installed with the Engine. It currently instantiates
-`Node`, `Node2D`, `Node3D`, `Control`, `WiiUGamePadViewport`, `TextureRect`,
+`Node`, `Node2D`, `Node3D`, `Control`, `Panel`, `WiiUGamePadViewport`, `TextureRect`,
 `Button`, `Label`, `AudioStreamPlayer`, and `VideoStreamPlayer`; preserves unconsumed string
 properties; rejects unknown runtime node types; and limits documents to 16 MiB,
 128 nested levels, and 10,000 nodes. Resource paths must be relative and cannot
@@ -253,10 +298,11 @@ resource path rather than embedding image bytes.
 
 The node model compiles independently of graphics and media. SDL2 UI uses the
 target SDL2 renderer; GX2 and RSX adapters submit native backend geometry.
-Text requires SDL2_ttf; PS3's current SDK profile does not provide that target,
-so labels and button captions report an explicit unavailable error there.
-Textured controls require a target image decoder; PS3 currently uses the
-PNG-only libpng fallback, so JPEG/WebP are unavailable in that profile.
+Text requires SDL2_ttf. PS3 now has a Proteus workspace build of SDL2_ttf 2.24.0
+against its SDK FreeType/zlib and the Engine consumer links; target glyph
+output remains unverified. Textured controls require a target image decoder;
+PS3 now uses SDL2_image 2.8.4's stb PNG/JPEG backend, with decode/display still
+unverified and WebP unavailable.
 Audio/video methods also report a specific unavailable reason when their target
 module is absent. These adapters are compile/link verified only; console
 framebuffer output and accelerated SDL2 renderer support remain unverified.

@@ -86,6 +86,51 @@ int main() {
     require(tree.dispatch_input_mapped(event, {320, 240}, &remapped, 1) && second_presses == 3,
         "SceneTree did not dispatch a user-remapped accept action");
 
+    auto text_root = std::make_unique<proteus::Control>("TextForm");
+    auto text_entry = std::make_unique<proteus::LineEdit>("PlayerName");
+    text_entry->position = {20, 24};
+    text_entry->size = {240, 40};
+    text_entry->max_length = 2;
+    int changed = 0;
+    int submitted = 0;
+    std::string submitted_value;
+    text_entry->text_changed = [&](const std::string&) { ++changed; };
+    text_entry->text_submitted = [&](const std::string& value) {
+        ++submitted;
+        submitted_value = value;
+    };
+    auto* text_entry_ref = text_entry.get();
+    text_root->add_child(std::move(text_entry));
+    proteus::SceneTree text_tree(std::move(text_root));
+    require(text_tree.pointer_down({30, 30}, {640, 480}) && text_tree.has_text_focus() &&
+            text_entry_ref->focused, "Pointer click did not focus LineEdit");
+    require(text_tree.text_input("A\xC3\xA9Z") && text_entry_ref->text == "A\xC3\xA9" && changed == 1,
+            "LineEdit UTF-8 input or maximum character count failed");
+    require(text_tree.text_backspace() && text_entry_ref->text == "A" && changed == 2,
+            "LineEdit backspace did not remove one UTF-8 character");
+    ProteusInputEvent submit{};
+    submit.type = PROTEUS_INPUT_KEY_DOWN;
+    submit.action = PROTEUS_ACTION_ACCEPT;
+    require(text_tree.dispatch_input(submit, {640, 480}) && submitted == 1 && submitted_value == "A",
+            "Accept action did not submit the focused LineEdit text");
+
+    auto removal_root = std::make_unique<proteus::Control>("RemovalForm");
+    auto transient_edit = std::make_unique<proteus::LineEdit>("Transient");
+    transient_edit->size = {160, 36};
+    auto* removal_root_ref = removal_root.get();
+    auto* transient_edit_ref = transient_edit.get();
+    std::string callback_value;
+    transient_edit->text_changed = [&](const std::string& value) {
+        callback_value = value;
+        auto removed = removal_root_ref->remove_child(transient_edit_ref);
+        (void)removed;
+    };
+    removal_root->add_child(std::move(transient_edit));
+    proteus::SceneTree removal_tree(std::move(removal_root));
+    require(removal_tree.pointer_down({2, 2}, {320, 200}) && removal_tree.text_input("x") &&
+            callback_value == "x" && !removal_tree.has_text_focus(),
+            "LineEdit change callback could not remove its source safely");
+
     auto multi_display_root = std::make_unique<proteus::Control>("Root");
     auto main_button = std::make_unique<proteus::Button>("Main");
     auto gamepad_view = std::make_unique<proteus::WiiUGamePadViewport>("DRC");

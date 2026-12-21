@@ -36,7 +36,7 @@ private:
 /** Runtime node ancestry tags used by console compilers without RTTI. */
 enum class NodeType : uint8_t {
     Node, Node2D, Node3D, MeshInstance3D, Camera3D, DirectionalLight3D,
-    NodeUI, Control, WiiUGamePadViewport, TextureRect, Button, Label,
+    NodeUI, Control, Panel, WiiUGamePadViewport, TextureRect, Button, Label, LineEdit,
     AudioStreamPlayer, VideoStreamPlayer
 };
 
@@ -177,6 +177,18 @@ public:
     real_t energy = 1;
 };
 
+/** Shared, backend-neutral colors and spacing for the native Control tree. */
+struct Theme {
+    Color panel_background{0.10f, 0.07f, 0.08f, 1.0f};
+    Color panel_border{0.62f, 0.12f, 0.16f, 1.0f};
+    Color button_normal{0.24f, 0.08f, 0.10f, 1.0f};
+    Color button_hover{0.48f, 0.12f, 0.14f, 1.0f};
+    Color text{0.94f, 0.92f, 0.90f, 1.0f};
+    Color focus{1.0f, 0.28f, 0.20f, 1.0f};
+    real_t border_width = 1.0f;
+    real_t padding = 8.0f;
+};
+
 /** UI node data. Coordinates and sizes are in logical pixels. */
 class NodeUI : public Node {
 public:
@@ -190,6 +202,8 @@ public:
     Vector4 offsets{0, 0, 0, 0};
     Vector2 custom_minimum_size{};
     bool enabled = true;
+    /** Optional shared style resource; descendants inherit the nearest Theme. */
+    std::shared_ptr<const Theme> theme;
 };
 
 class Control : public NodeUI {
@@ -197,6 +211,17 @@ public:
     using NodeUI::NodeUI;
     const char* class_name() const override { return "Control"; }
     bool is_a(NodeType type) const override { return type == NodeType::Control || NodeUI::is_a(type); }
+};
+
+/** Themed rectangular background and outline for grouping child Controls. */
+class Panel : public NodeUI {
+public:
+    using NodeUI::NodeUI;
+    const char* class_name() const override { return "Panel"; }
+    bool is_a(NodeType type) const override { return type == NodeType::Panel || NodeUI::is_a(type); }
+    Color background_color{0.10f, 0.07f, 0.08f, 1.0f};
+    Color border_color{0.62f, 0.12f, 0.16f, 1.0f};
+    real_t border_width = 1.0f;
 };
 
 /** Wii U-only secondary display root. Its Control children are laid out in
@@ -247,6 +272,21 @@ public:
     std::string text;
 };
 
+/** Single-line editable text field. Text input is UTF-8 and routed by SceneTree. */
+class LineEdit : public NodeUI {
+public:
+    using NodeUI::NodeUI;
+    const char* class_name() const override { return "LineEdit"; }
+    bool is_a(NodeType type) const override { return type == NodeType::LineEdit || NodeUI::is_a(type); }
+    std::string text;
+    std::string placeholder;
+    std::size_t max_length = 0; // Zero means no explicit character limit.
+    bool editable = true;
+    bool focused = false;
+    std::function<void(const std::string&)> text_changed;
+    std::function<void(const std::string&)> text_submitted;
+};
+
 class AudioStreamPlayer : public Node {
 public:
     using Node::Node;
@@ -290,10 +330,12 @@ PROTEUS_NODE_CAST(Camera3D, Camera3D)
 PROTEUS_NODE_CAST(DirectionalLight3D, DirectionalLight3D)
 PROTEUS_NODE_CAST(NodeUI, NodeUI)
 PROTEUS_NODE_CAST(Control, Control)
+PROTEUS_NODE_CAST(Panel, Panel)
 PROTEUS_NODE_CAST(WiiUGamePadViewport, WiiUGamePadViewport)
 PROTEUS_NODE_CAST(TextureRect, TextureRect)
 PROTEUS_NODE_CAST(Button, Button)
 PROTEUS_NODE_CAST(Label, Label)
+PROTEUS_NODE_CAST(LineEdit, LineEdit)
 PROTEUS_NODE_CAST(AudioStreamPlayer, AudioStreamPlayer)
 PROTEUS_NODE_CAST(VideoStreamPlayer, VideoStreamPlayer)
 #undef PROTEUS_NODE_CAST
@@ -319,11 +361,18 @@ public:
                                            const ProteusInputBinding* bindings,
                                            std::size_t binding_count,
                                            SceneDisplayTarget display);
+    /** Append UTF-8 text to the focused LineEdit, enforcing its character limit. */
+    bool text_input(const char* utf8_text);
+    /** Apply editing keys to the focused LineEdit. */
+    bool text_backspace();
+    bool text_submit();
+    bool has_text_focus() const;
     void update(real_t delta_seconds);
 
 private:
     std::unique_ptr<Node> root_;
     int focused_button_index_[2] = {-1, -1};
+    LineEdit* focused_line_edit_ = nullptr;
 };
 
 } // namespace proteus
