@@ -223,7 +223,7 @@ namespace {
 bool scene_node_type(const std::string& type) {
     static const std::vector<std::string> types{
         "Node", "Node2D", "Node3D", "Control", "Sprite2D", "MeshInstance3D",
-        "Panel", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "LineEdit",
+        "Panel", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit",
         "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport", "Window"};
     return std::find(types.begin(), types.end(), type) != types.end();
 }
@@ -291,7 +291,9 @@ void validate_scene_connections(const SceneDocument& scene) {
         const auto* target = resolve_scene_node(scene.root, connection.target_path);
         if (!source || !target)
             throw std::runtime_error("Scene signal connection contains an unresolved NodePath");
-        const bool supported = (source->type == "Button" && connection.signal == "pressed") ||
+        const bool supported = (source->type == "CheckBox" &&
+            (connection.signal == "pressed" || connection.signal == "toggled")) ||
+            (source->type == "Button" && connection.signal == "pressed") ||
             (source->type == "LineEdit" && (connection.signal == "text_changed" ||
                                                connection.signal == "text_submitted"));
         if (!supported)

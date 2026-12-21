@@ -253,6 +253,32 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                         seen_meshes.insert(Key{&node,0});
                         if (!draw_quad(&node,0,image_rect,Color{1,1,1,1},texture,clip_ptr,error)) ok = false;
                     }
+                } else if (const auto* check_box = node_cast<CheckBox>(&node)) {
+                    const float side = std::min(22.0f, child_size.y);
+                    const Rect2 square{{position.x, position.y + (child_size.y - side) * 0.5f}, {side, side}};
+                    seen_meshes.insert(Key{&node, 0});
+                    if (!draw_quad(&node, 0, square, Color{0.12f, 0.13f, 0.15f, 1}, nullptr,
+                                   nullptr, error)) { ok = false; return; }
+                    if (check_box->checked && side > 8.0f) {
+                        const Rect2 mark{{square.position.x + 5, square.position.y + 5},
+                                         {side - 10, side - 10}};
+                        seen_meshes.insert(Key{&node, 1});
+                        if (!draw_quad(&node, 1, mark, Color{0.92f, 0.28f, 0.22f, 1}, nullptr,
+                                       nullptr, error)) { ok = false; return; }
+                    }
+                    if (!check_box->text.empty()) {
+                        auto* texture = load_text(&node, check_box->text, error);
+                        if (!texture) { ok = false; return; }
+                        seen_textures.insert(Key{&node, 2});
+                        const float text_height = std::min(static_cast<float>(texture->height), child_size.y);
+                        const float scale = text_height / static_cast<float>(texture->height);
+                        const Rect2 text_rect{{position.x + side + 8,
+                            position.y + (child_size.y - text_height) * 0.5f},
+                            {static_cast<float>(texture->width) * scale, text_height}};
+                        seen_meshes.insert(Key{&node, 3});
+                        if (!draw_quad(&node, 3, text_rect, Color{1, 1, 1, 1}, texture,
+                                       nullptr, error)) ok = false;
+                    }
                 } else if (const auto* button = node_cast<Button>(&node)) {
                     const Color fill = (button->hovered || button->focused) ? button->hover_color : button->normal_color;
                     seen_meshes.insert(Key{&node,0});

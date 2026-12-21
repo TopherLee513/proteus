@@ -576,3 +576,12 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Keep connection paths valid when connected subtrees are renamed, indented, or outdented; removing a subtree also removes its incoming and outgoing connections. Project model tests cover path rewrites through reparenting and rename-prefix updates.
 - [x] Build and link the Proteus GUI target. The focused `project_manifest` test passes. Full Workbench CTest passes 29/30; the nested Engine suite passes 39/40, with only loopback socket creation blocked by the sandbox. The requested elevated rerun could not be reviewed before its deadline, so this run has no fresh privileged socket result.
 - [ ] Add script method registration, runtime/editor connection target validation, keyboard-driven node selection, full Control authoring, FileDialog, and Engine-backed self-hosting.
+
+## v0.0.19 — CheckBox NodeUI vertical slice (2026-12-21)
+
+- [x] Add CheckBox as a Button-derived control with serialized checked state, `toggled(bool)`, pointer/controller activation, and named C++ signal dispatch.
+- [x] Draw CheckBox geometry in the SDL2, GX2, and RSX UI adapters. Add Inspector authoring for label text, initial checked state, and `pressed`/`toggled` signal connections.
+- [x] Linux Engine focused tests pass for pointer/controller toggle behavior, signal emission, JSON state loading, and bound callback dispatch. The GUI builds and links.
+- [x] Android arm64 scene JSON, SDL2 UI, Engine, and Simple Sample `libmain.so` compile/link with NDK r30 and the shared-SDL APK workspace. Wii U scene JSON, GX2 UI, Engine, and Simple Sample ELF compile/link; PS3 scene JSON, RSX UI, Engine, and Simple Sample ELF compile/link with the selected PPU SDK.
+- [x] Add a Music enabled CheckBox to the Simple Sample scene, bind `toggled(bool)` to stop/restart the sample music, and pass a Linux dummy-driver scene/menu smoke run with WAV startup.
+- [ ] Validate CheckBox appearance on Android and console renderers, package/run the Android APK, and continue ItemList, tabs, containers, FileDialog, and the Engine-backed Editor viewport.

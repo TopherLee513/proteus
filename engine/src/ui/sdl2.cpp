@@ -249,6 +249,61 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                     std::max(0, rectangle.w - edge * 2), std::max(0, rectangle.h - edge * 2)};
                 SDL_RenderDrawRect(renderer, &outline);
             }
+        } else if (const auto* check_box = node_cast<CheckBox>(&node)) {
+            SDL_Rect square{static_cast<int>(position.x),
+                static_cast<int>(position.y + std::max(0.0f, (child_size.y - 22.0f) * 0.5f)),
+                22, 22};
+            SDL_SetRenderDrawColor(renderer, 30, 32, 36, 255);
+            SDL_RenderFillRect(renderer, &square);
+            SDL_SetRenderDrawColor(renderer, 223, 216, 208, 255);
+            SDL_RenderDrawRect(renderer, &square);
+            if (check_box->checked) {
+                SDL_Rect mark{square.x + 5, square.y + 5, 12, 12};
+                const Color accent = active_theme ? active_theme->focus : Color{0.92f, 0.28f, 0.22f, 1};
+                SDL_SetRenderDrawColor(renderer, color_channel(accent.r), color_channel(accent.g),
+                    color_channel(accent.b), color_channel(accent.a));
+                SDL_RenderFillRect(renderer, &mark);
+            }
+            if (!check_box->text.empty()) {
+#if PROTEUS_UI_HAS_TTF
+                if (font_size_ <= 0) {
+                    failure = "CheckBox has text but Sdl2UiRenderer::set_font was not called";
+                    ok = false;
+                    return;
+                }
+                auto label = labels_.find(check_box->text);
+                if (label == labels_.end()) {
+                    ProteusImage image{};
+                    if (proteus_ttf_render(check_box->text.c_str(), &image) != 0) {
+                        failure = proteus_ttf_error(); ok = false; return;
+                    }
+                    SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                        SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+                    if (!texture || SDL_UpdateTexture(texture, nullptr, image.rgba, image.width * 4) != 0) {
+                        if (texture) SDL_DestroyTexture(texture);
+                        proteus_image_free(&image);
+                        failure = SDL_GetError(); ok = false; return;
+                    }
+                    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+                    label = labels_.emplace(check_box->text, texture).first;
+                    proteus_image_free(&image);
+                }
+                int text_width = 0, text_height = 0;
+                SDL_QueryTexture(static_cast<SDL_Texture*>(label->second), nullptr, nullptr,
+                    &text_width, &text_height);
+                if (active_theme) SDL_SetTextureColorMod(static_cast<SDL_Texture*>(label->second),
+                    color_channel(active_theme->text.r), color_channel(active_theme->text.g),
+                    color_channel(active_theme->text.b));
+                SDL_Rect text_rect{square.x + square.w + 8,
+                    square.y + (square.h - text_height) / 2, text_width, text_height};
+                if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(label->second), nullptr,
+                        &text_rect) != 0) { failure = SDL_GetError(); ok = false; return; }
+#else
+                failure = "SDL2_ttf is unavailable; CheckBox text cannot be rendered on this target";
+                ok = false;
+                return;
+#endif
+            }
         } else if (const auto* button = node_cast<Button>(&node)) {
             SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
                 static_cast<int>(child_size.x), static_cast<int>(child_size.y)};

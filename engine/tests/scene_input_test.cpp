@@ -312,6 +312,34 @@ int main() {
                 event, {854, 480}, &gamepad_remap, 1,
                 proteus::SceneDisplayTarget::WiiUGamePad) && gamepad_presses == 3,
         "Mapped input was not routed to the GamePad subtree");
+
+    auto checkbox_root = std::make_unique<proteus::Control>("Options");
+    auto checkbox = std::make_unique<proteus::CheckBox>("Music");
+    checkbox->position = {10, 10};
+    checkbox->size = {180, 32};
+    auto* checkbox_ref = checkbox.get();
+    int toggles = 0;
+    int checkbox_presses = 0;
+    bool last_checked = false;
+    checkbox_ref->toggled.connect([&](bool value) { ++toggles; last_checked = value; });
+    checkbox_ref->pressed = [&]() { ++checkbox_presses; };
+    checkbox_root->add_child(std::move(checkbox));
+    proteus::SceneTree checkbox_tree(std::move(checkbox_root));
+    event = {};
+    event.type = PROTEUS_INPUT_MOUSE_BUTTON_DOWN;
+    event.x = 18;
+    event.y = 18;
+    require(checkbox_tree.dispatch_input(event, {320, 240}) && checkbox_ref->checked &&
+            toggles == 1 && last_checked && checkbox_presses == 1,
+        "CheckBox pointer activation did not toggle and emit pressed/state signals");
+    event = {};
+    event.type = PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN;
+    event.action = PROTEUS_ACTION_ACCEPT;
+    require(checkbox_tree.dispatch_input(event, {320, 240}) && !checkbox_ref->checked &&
+            toggles == 2 && !last_checked && checkbox_presses == 2,
+        "Focused CheckBox accept action did not toggle and emit pressed/state signals");
+    checkbox_ref->set_checked(false);
+    require(toggles == 2, "Setting CheckBox to its current value emitted a duplicate toggle");
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

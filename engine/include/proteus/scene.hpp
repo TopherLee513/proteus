@@ -79,7 +79,7 @@ private:
 /** Runtime node ancestry tags used by console compilers without RTTI. */
 enum class NodeType : uint8_t {
     Node, Node2D, Node3D, MeshInstance3D, Camera3D, DirectionalLight3D,
-    NodeUI, Control, Panel, WiiUGamePadViewport, TextureRect, Button, Label, LineEdit,
+    NodeUI, Control, Panel, WiiUGamePadViewport, TextureRect, Button, CheckBox, Label, LineEdit,
     AudioStreamPlayer, VideoStreamPlayer
 };
 
@@ -317,6 +317,28 @@ public:
     bool hovered = false;
     bool focused = false;
     Signal<> pressed;
+    virtual void activate() { pressed(); }
+};
+
+/** Checkable button with a boolean `toggled` signal. */
+class CheckBox : public Button {
+public:
+    using Button::Button;
+    const char* class_name() const override { return "CheckBox"; }
+    bool is_a(NodeType type) const override {
+        return type == NodeType::CheckBox || Button::is_a(type);
+    }
+    bool checked = false;
+    Signal<bool> toggled;
+    void activate() override {
+        set_checked(!checked);
+        Button::activate();
+    }
+    void set_checked(bool value) {
+        if (checked == value) return;
+        checked = value;
+        toggled(checked);
+    }
 };
 
 /** Text-only UI control rendered with the font selected by the UI backend. */
@@ -395,6 +417,7 @@ PROTEUS_NODE_CAST(Panel, Panel)
 PROTEUS_NODE_CAST(WiiUGamePadViewport, WiiUGamePadViewport)
 PROTEUS_NODE_CAST(TextureRect, TextureRect)
 PROTEUS_NODE_CAST(Button, Button)
+PROTEUS_NODE_CAST(CheckBox, CheckBox)
 PROTEUS_NODE_CAST(Label, Label)
 PROTEUS_NODE_CAST(LineEdit, LineEdit)
 PROTEUS_NODE_CAST(AudioStreamPlayer, AudioStreamPlayer)
@@ -454,18 +477,21 @@ public:
                      std::function<void()> callback);
     bool bind_method(const NodePath& target, const std::string& method,
                      std::function<void(const std::string&)> callback);
+    bool bind_method(const NodePath& target, const std::string& method,
+                     std::function<void(bool)> callback);
     /** Connect all validated signal edges stored on the scene root. */
     bool connect_scene_signals(std::string& error);
     void update(real_t delta_seconds);
 
 private:
     void invoke_bound_method(const NodePath& target, const std::string& method,
-                             const std::string* text_value);
+                             const std::string* text_value, const bool* boolean_value = nullptr);
     std::unique_ptr<Node> root_;
     int focused_button_index_[2] = {-1, -1};
     LineEdit* focused_line_edit_ = nullptr;
     SceneDisplayTarget focused_line_edit_display_ = SceneDisplayTarget::Primary;
-    std::map<std::pair<std::string, std::string>, std::function<void(const std::string*)>> bound_methods_;
+    std::map<std::pair<std::string, std::string>,
+             std::function<void(const std::string*, const bool*)>> bound_methods_;
     std::vector<SceneSignalConnection> connected_scene_signals_;
 };
 

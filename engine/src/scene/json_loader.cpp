@@ -53,6 +53,7 @@ bool valid_method_name(const std::string& name) {
 }
 
 bool supported_signal(const Node& source, const std::string& signal) {
+    if (node_cast<CheckBox>(&source)) return signal == "pressed" || signal == "toggled";
     if (node_cast<Button>(&source)) return signal == "pressed";
     if (node_cast<LineEdit>(&source))
         return signal == "text_changed" || signal == "text_submitted";
@@ -196,6 +197,7 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "Panel") return std::make_unique<Panel>(name);
     if (type == "WiiUGamePadViewport") return std::make_unique<WiiUGamePadViewport>(name);
     if (type == "TextureRect") return std::make_unique<TextureRect>(name);
+    if (type == "CheckBox") return std::make_unique<CheckBox>(name);
     if (type == "Button") return std::make_unique<Button>(name);
     if (type == "Label") return std::make_unique<Label>(name);
     if (type == "LineEdit") return std::make_unique<LineEdit>(name);
@@ -331,6 +333,9 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         if (const auto* p = property(node->properties, "filter")) { if (*p == "nearest") texture->filter = TextureFilter::Nearest; else if (*p == "linear") texture->filter = TextureFilter::Linear; else { set_error(error, "Node '" + name + "' has an unknown texture filter: " + *p); return {}; } }
     }
     if (auto* button = node_cast<Button>(node.get())) if (const auto* p = property(node->properties, "text")) button->text = *p;
+    if (auto* check_box = node_cast<CheckBox>(node.get())) {
+        if (!property_bool(node->properties, "checked", false, name, check_box->checked, error)) return {};
+    }
     if (auto* label = node_cast<Label>(node.get())) if (const auto* p = property(node->properties, "text")) label->text = *p;
     if (auto* line_edit = node_cast<LineEdit>(node.get())) {
         if (const auto* p = property(node->properties, "text")) line_edit->text = *p;

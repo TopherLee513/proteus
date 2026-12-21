@@ -415,7 +415,7 @@ bool SceneTree::bind_method(const NodePath& target, const std::string& method,
             value == '_' || (i > 0 && value >= '0' && value <= '9');
         if (!valid) return false;
     }
-    bound_methods_[{target, method}] = [callback = std::move(callback)](const std::string*) { callback(); };
+    bound_methods_[{target, method}] = [callback = std::move(callback)](const std::string*, const bool*) { callback(); };
     return true;
 }
 
@@ -428,19 +428,34 @@ bool SceneTree::bind_method(const NodePath& target, const std::string& method,
             value == '_' || (i > 0 && value >= '0' && value <= '9');
         if (!valid) return false;
     }
-    bound_methods_[{target, method}] = [callback = std::move(callback)](const std::string* value) {
+    bound_methods_[{target, method}] = [callback = std::move(callback)](const std::string* value, const bool*) {
+        if (value) callback(*value);
+    };
+    return true;
+}
+
+bool SceneTree::bind_method(const NodePath& target, const std::string& method,
+                           std::function<void(bool)> callback) {
+    if (!root_ || !root_->get_node(target) || method.empty() || !callback) return false;
+    for (std::size_t i = 0; i < method.size(); ++i) {
+        const auto value = static_cast<unsigned char>(method[i]);
+        const bool valid = (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') ||
+            value == '_' || (i > 0 && value >= '0' && value <= '9');
+        if (!valid) return false;
+    }
+    bound_methods_[{target, method}] = [callback = std::move(callback)](const std::string*, const bool* value) {
         if (value) callback(*value);
     };
     return true;
 }
 
 void SceneTree::invoke_bound_method(const NodePath& target, const std::string& method,
-                                    const std::string* text_value) {
+                                    const std::string* text_value, const bool* boolean_value) {
     if (!root_ || !root_->get_node(target)) return;
     const auto found = bound_methods_.find({target, method});
     if (found == bound_methods_.end()) return;
     const auto callback = found->second;
-    callback(text_value);
+    callback(text_value, boolean_value);
 }
 
 bool SceneTree::connect_scene_signals(std::string& error) {
@@ -459,7 +474,13 @@ bool SceneTree::connect_scene_signals(std::string& error) {
                     existing.method == connection.method;
             });
         if (duplicate != connected_scene_signals_.end()) continue;
-        if (auto* button = node_cast<Button>(source); button && connection.signal == "pressed") {
+        if (auto* check_box = node_cast<CheckBox>(source); check_box && connection.signal == "toggled") {
+            const auto target_path = connection.target_path;
+            const auto method = connection.method;
+            check_box->toggled.connect([this, target_path, method](bool value) {
+                invoke_bound_method(target_path, method, nullptr, &value);
+            });
+        } else if (auto* button = node_cast<Button>(source); button && connection.signal == "pressed") {
             const auto target_path = connection.target_path;
             const auto method = connection.method;
             button->pressed.connect([this, target_path, method]() {
@@ -529,8 +550,7 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDispl
     const auto focused = std::find(buttons.begin(), buttons.end(), clicked_button);
     focused_button_index_[display_index] = focused == buttons.end()
         ? -1 : static_cast<int>(focused - buttons.begin());
-    const auto pressed = clicked_button->pressed;
-    if (pressed) pressed();
+    clicked_button->activate();
     return true;
 }
 
@@ -696,8 +716,7 @@ bool SceneTree::dispatch_input_for_display(const ProteusInputEvent& event, Vecto
 
     if (event.action == PROTEUS_ACTION_ACCEPT) {
         if (focused_index < 0) set_focus(0);
-        const auto pressed = buttons[static_cast<size_t>(focused_index)]->pressed;
-        if (pressed) pressed();
+        buttons[static_cast<size_t>(focused_index)]->activate();
         return true;
     }
     return false;

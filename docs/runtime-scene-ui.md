@@ -33,14 +33,17 @@ properties["size"] = proteus::make_vector2(640, 360);
 ## Scene and UI nodes
 
 `proteus/scene.hpp` adds `Node`, `Node2D`, `Node3D`, `NodeUI`, `Control`,
-`Panel`, `TextureRect`, `Button`, `Label`, and `LineEdit`, with owned children, parent links, arbitrary
+`Panel`, `TextureRect`, `Button`, `CheckBox`, `Label`, and `LineEdit`, with owned children, parent links, arbitrary
 `Component` attachments, and pointer/touch hit dispatch through `SceneTree`.
 `SceneTree::dispatch_input` also handles portable navigation and accept
 actions, tracks an initially focused button, and activates it from keyboard or
 mapped controller input. The SDL2 renderer highlights the focused button.
 `NodeUI` exposes logical-pixel `position`, `size`, custom minimum size,
-normalized left/top/right/bottom anchors, and pixel offsets; `Button::pressed` is
-a callback. `LineEdit` supports pointer focus, UTF-8 text entry, an optional
+normalized left/top/right/bottom anchors, and pixel offsets. `CheckBox` extends
+Button, toggles on pointer/controller activation, serializes its checked state,
+and emits `toggled(bool)` only when the value changes. SDL2, GX2, and RSX
+renderers draw its box and state mark; SDL2 labels require SDL2_ttf, and the
+console adapters use their existing text path. `LineEdit` supports pointer focus, UTF-8 text entry, an optional
 character limit, UTF-8 code-point caret movement, shift-selection, select-all,
 Backspace/Delete, and submit/text-change callbacks through
 `SceneTree`. `SceneTree::focus_next_text_control` cycles through enabled,
@@ -58,11 +61,11 @@ the complete Godot node lifecycle.
 
 `Signal<...>` is a typed C++ signal primitive with multiple listeners,
 connection IDs, explicit disconnect, and snapshot emission. `Button::pressed`,
-`LineEdit::text_changed`, and `LineEdit::text_submitted` use it while retaining
+`CheckBox::toggled`, `LineEdit::text_changed`, and `LineEdit::text_submitted` use it while retaining
 direct lambda assignment for existing code. `Node::get_node` and
 `SceneTree::get_node` resolve relative child paths, `.` and `..`, and absolute
 paths rooted at the scene root. Scene JSON can store validated Button
-`pressed` and LineEdit `text_changed`/`text_submitted` connections, with a
+`pressed`, CheckBox `pressed`/`toggled`, and LineEdit `text_changed`/`text_submitted` connections, with a
 target NodePath and named method. C++ callers explicitly bind those methods on
 a SceneTree and then call `connect_scene_signals`; missing paths, invalid
 method names, and unsupported source/signal pairs fail setup. This is a
@@ -83,15 +86,10 @@ RSX.
 
 ### UI interaction and project file dialogs (planned)
 
-The current callbacks on `Button::pressed` and LineEdit are C++ callbacks, not a
-general signal system. The next UI slice should add typed, connectable signals
-for `Button::pressed`, `LineEdit::text_changed`, and `LineEdit::text_submitted`,
-with explicit disconnect/lifetime behavior and tests for callbacks that remove
-their source node. Nodes should resolve siblings and descendants through a
-scoped `NodePath` lookup; connections should be serializable in Proteus scene
-JSON. GDScript is a later runtime decision behind the Runtime and Workbench
-alpha gates. The signal and NodePath API must work from C++ before a scripting
-runtime is selected.
+Signals and NodePath lookup are available to C++ and serialized scene JSON.
+Signal callbacks still require explicit C++ method binding at runtime; script
+registration and GDScript remain later work behind the Runtime and Workbench
+alpha gates.
 
 `FileDialog` is also pending. It should be a `Control` with Open File, Open
 Folder, and Save File modes, a current-directory view, hidden-file policy,
@@ -102,7 +100,7 @@ native picker can be an optional Workbench service, not a target runtime
 dependency.
 
 The Proteus Editor currently draws a host-side 640×360 scene preview for
-Control, Panel, Button, Label, TextureRect, and Sprite2D nodes. Clicking a
+Control, Panel, Button, CheckBox, Label, TextureRect, and Sprite2D nodes. Clicking a
 visible node selects it in the existing Inspector; dragging a selected control
 updates its serialized position. This is an authoring
 preview only: TextureRect/Sprite2D show resource placeholders, and 3D
@@ -320,9 +318,11 @@ resource path rather than embedding image bytes.
 
 The node model compiles independently of graphics and media. SDL2 UI uses the
 target SDL2 renderer; GX2 and RSX adapters submit native backend geometry.
-Text requires SDL2_ttf. PS3 now has a Proteus workspace build of SDL2_ttf 2.24.0
-against its SDK FreeType/zlib and the Engine consumer links; target glyph
-output remains unverified. Textured controls require a target image decoder;
+Text requires SDL2_ttf. The currently selected PS3 build profile did not find
+SDL2_ttf during v0.0.19 configuration, so the GX2/RSX adapter compiles but its
+label-loading path is not complete in this profile. Earlier notes about a
+Proteus PS3 SDL2_ttf build refer to a separate prior workspace and do not
+describe the present workspace install. Textured controls require a target image decoder;
 PS3 now uses SDL2_image 2.8.4's stb PNG/JPEG backend, with decode/display still
 unverified and WebP unavailable.
 Audio/video methods also report a specific unavailable reason when their target

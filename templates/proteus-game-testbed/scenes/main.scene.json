@@ -3,7 +3,8 @@
   "connections": [
     { "source": "StartButton", "signal": "pressed", "target": ".", "method": "start_game" },
     { "source": "ExitButton", "signal": "pressed", "target": ".", "method": "exit_game" },
-    { "source": "PlayerName", "signal": "text_submitted", "target": ".", "method": "save_player_name" }
+    { "source": "PlayerName", "signal": "text_submitted", "target": ".", "method": "save_player_name" },
+    { "source": "MusicEnabled", "signal": "toggled", "target": ".", "method": "set_music_enabled" }
   ],
   "root": {
     "type": "Control",
@@ -15,8 +16,9 @@
       { "type": "MeshInstance3D", "name": "SampleMesh", "mesh": "assets/model.gltf", "position": "-0.6,0,0" },
       { "type": "Label", "name": "PlatformAndEngine", "text": "Proteus Engine", "position": "280,160", "size": "240,32" },
       { "type": "LineEdit", "name": "PlayerName", "placeholder": "Player name", "position": "260,195", "size": "280,44", "max_length": "32" },
-      { "type": "Button", "name": "StartButton", "text": "Start", "position": "280,252", "size": "240,54" },
-      { "type": "Button", "name": "ExitButton", "text": "Exit", "position": "280,320", "size": "240,54" }
+      { "type": "CheckBox", "name": "MusicEnabled", "text": "Music enabled", "checked": "true", "position": "280,244", "size": "240,32" },
+      { "type": "Button", "name": "StartButton", "text": "Start", "position": "280,284", "size": "240,54" },
+      { "type": "Button", "name": "ExitButton", "text": "Exit", "position": "280,348", "size": "240,54" }
     ]
   }
 }

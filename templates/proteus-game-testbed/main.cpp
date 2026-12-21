@@ -1004,12 +1004,18 @@ int main(int argc, char **argv) {
         name->size = proteus::make_vector2(280, 44);
         name->max_length = 32;
         root->add_child(std::move(name));
-        start->position = proteus::make_vector2(280, 252);
+        auto music_enabled = std::make_unique<proteus::CheckBox>("MusicEnabled");
+        music_enabled->text = "Music enabled";
+        music_enabled->checked = true;
+        music_enabled->position = proteus::make_vector2(280, 244);
+        music_enabled->size = proteus::make_vector2(240, 32);
+        root->add_child(std::move(music_enabled));
+        start->position = proteus::make_vector2(280, 284);
         start->size = proteus::make_vector2(240, 54);
         root->add_child(std::move(start));
         auto exit = std::make_unique<proteus::Button>("ExitButton");
         exit->text = "Exit";
-        exit->position = proteus::make_vector2(280, 320);
+        exit->position = proteus::make_vector2(280, 348);
         exit->size = proteus::make_vector2(240, 54);
         root->add_child(std::move(exit));
 #endif
@@ -1025,12 +1031,25 @@ int main(int argc, char **argv) {
                 root->signal_connections.push_back({"StartButton", "pressed", ".", "start_game"});
                 root->signal_connections.push_back({"ExitButton", "pressed", ".", "exit_game"});
                 root->signal_connections.push_back({"PlayerName", "text_submitted", ".", "save_player_name"});
+                root->signal_connections.push_back({"MusicEnabled", "toggled", ".", "set_music_enabled"});
             }
             menu_tree = std::make_unique<proteus::SceneTree>(std::move(root));
             menu_tree->bind_method(".", "start_game", [&]() { menu_active = false; observed_input = 1; });
             menu_tree->bind_method(".", "exit_game", [&]() { running = 0; observed_input = 1; });
             menu_tree->bind_method(".", "save_player_name", [&](const std::string& player_name) {
                 printf("Player name submitted: %s\n", player_name.c_str());
+                observed_input = 1;
+            });
+            menu_tree->bind_method(".", "set_music_enabled", [&](bool enabled) {
+                std::string audio_error;
+                if (!enabled) {
+                    proteus::stop_audio_stream();
+                    printf("Sample menu music disabled\n");
+                } else if (menu_audio && proteus::play_audio_stream(*menu_audio, audio_error)) {
+                    printf("Sample menu music enabled\n");
+                } else {
+                    fprintf(stderr, "Could not enable sample menu music: %s\n", audio_error.c_str());
+                }
                 observed_input = 1;
             });
             std::string signal_error;

@@ -114,6 +114,21 @@ int main() {
                 desktopScene.connections[1].method == "phone_action",
             "Scene signal connections did not survive serialization or equality checks");
 
+        SceneDocument optionsScene;
+        optionsScene.root = SceneNode{"Control", "Options", {}, {}};
+        optionsScene.root.children.push_back(SceneNode{"CheckBox", "Music", {},
+            {{"text", "Music enabled"}, {"checked", "true"}}});
+        optionsScene.connections.push_back({"Music", "toggled", ".", "set_music_enabled"});
+        save_scene_document(projectRoot, "scenes/options.scene.json", optionsScene);
+        const auto restoredOptions = load_scene_document(projectRoot, "scenes/options.scene.json");
+        require(restoredOptions.root.children.size() == 1 &&
+                restoredOptions.root.children.front().type == "CheckBox" &&
+                restoredOptions.root.children.front().properties.at("checked") == "true" &&
+                restoredOptions.connections.size() == 1 &&
+                restoredOptions.connections.front().signal == "toggled" &&
+                restoredOptions.connections.front().method == "set_music_enabled",
+            "CheckBox state or toggled signal did not survive project scene serialization");
+
         SceneDocument physicsDocument;
         physicsDocument.root = SceneNode{"Node3D", "PhysicsWorld", {}, {}};
         physicsDocument.root.children.push_back(SceneNode{"MeshInstance3D", "Player", {},

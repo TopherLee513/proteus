@@ -193,7 +193,7 @@ ImVec2 scene_vec2(const SceneNode& node, const char* key, ImVec2 fallback) {
 }
 
 bool is_preview_control(const SceneNode& node) {
-    return node.type == "Control" || node.type == "Panel" || node.type == "Button" ||
+    return node.type == "Control" || node.type == "Panel" || node.type == "Button" || node.type == "CheckBox" ||
         node.type == "Label" || node.type == "LineEdit" || node.type == "TextureRect" ||
         node.type == "Sprite2D";
 }
@@ -210,7 +210,7 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
         ImVec2 size = scene_vec2(node, "size", ImVec2(0, 0));
         if (node.type == "Control") size = ImVec2(640, 360);
         else if (size.x <= 0 || size.y <= 0) {
-            if (node.type == "Button") size = ImVec2(180, 42);
+            if (node.type == "Button" || node.type == "CheckBox") size = ImVec2(180, 42);
             else if (node.type == "Label") size = ImVec2(220, 28);
             else if (node.type == "LineEdit") size = ImVec2(240, 38);
             else if (node.type == "TextureRect" || node.type == "Sprite2D") size = ImVec2(96, 96);
@@ -1251,7 +1251,7 @@ int main() {
                             }
                             const bool rootNode = selectedNodePath.empty();
                             const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};
-                            const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
+                            const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
                             const char* preview = node->type.c_str();
                             if (ImGui::BeginCombo("Type", preview)) {
                                 const auto count = rootNode ? 4 : static_cast<int>(std::size(childTypes));
@@ -1316,7 +1316,7 @@ int main() {
                                     markSceneChanged();
                                 }
                             };
-                            if (node->type == "Control" || node->type == "TextureRect" || node->type == "Button" || node->type == "WiiUGamePadViewport") {
+                            if (node->type == "Control" || node->type == "TextureRect" || node->type == "Button" || node->type == "CheckBox" || node->type == "WiiUGamePadViewport") {
                                 if (edit_vec2("Position (x, y)", node->properties["position"])) markSceneChanged();
                                 if (edit_vec2("Size (width, height)", node->properties["size"])) markSceneChanged();
                                 if (ImGui::TreeNode("Anchors and offsets")) {
@@ -1551,7 +1551,9 @@ int main() {
                                 editSceneProperty("Video path", "stream");
                                 editSceneFlag("Autoplay", "autoplay");
                             }
-                            if (node->type == "Button") editSceneProperty("Button text", "text");
+                            if (node->type == "Button" || node->type == "CheckBox")
+                                editSceneProperty(node->type == "CheckBox" ? "CheckBox text" : "Button text", "text");
+                            if (node->type == "CheckBox") editSceneFlag("Checked", "checked");
                             if (node->type == "LineEdit") {
                                 editSceneProperty("Initial text", "text");
                                 editSceneProperty("Placeholder", "placeholder");
@@ -1559,31 +1561,44 @@ int main() {
                                 editSceneFlag("Editable", "editable");
                                 ImGui::TextDisabled("Runtime text entry uses SDL text input; controller keyboards are platform-specific.");
                             }
-                            if (node->type == "Button" || node->type == "LineEdit") {
+                            if (node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit") {
                                 if (ImGui::TreeNode("Signals")) {
                                     const std::string sourceReference =
                                         scene_node_reference(activeScene, selectedNodePath);
-                                    const char* signalNames[] = {"pressed"};
-                                    const int signalCount = node->type == "Button" ? 1 : 2;
+                                    const char* buttonSignals[] = {"pressed"};
+                                    const char* checkBoxSignals[] = {"pressed", "toggled"};
+                                    const char** activeButtonSignals = node->type == "CheckBox"
+                                        ? checkBoxSignals : buttonSignals;
+                                    const int activeButtonSignalCount = node->type == "CheckBox" ? 2 : 1;
                                     const char* lineEditSignals[] = {"text_changed", "text_submitted"};
                                     if (node->type == "LineEdit") {
                                         const bool validSignal = newConnectionSignal == lineEditSignals[0] ||
                                             newConnectionSignal == lineEditSignals[1];
                                         if (!validSignal) newConnectionSignal = lineEditSignals[0];
-                                    } else if (newConnectionSignal != signalNames[0]) {
-                                        newConnectionSignal = signalNames[0];
+                                    } else if (newConnectionSignal != "pressed" &&
+                                               !(node->type == "CheckBox" && newConnectionSignal == "toggled")) {
+                                        newConnectionSignal = "pressed";
                                     }
-                                    if (node->type == "Button") {
-                                        ImGui::TextDisabled("Signal: pressed");
-                                    } else {
+                                    if (node->type == "LineEdit") {
                                         const int selectedSignal = newConnectionSignal == lineEditSignals[1] ? 1 : 0;
                                         if (ImGui::BeginCombo("Signal", lineEditSignals[selectedSignal])) {
-                                            for (int i = 0; i < signalCount; ++i) {
+                                            for (int i = 0; i < 2; ++i) {
                                                 if (ImGui::Selectable(lineEditSignals[i], selectedSignal == i))
                                                     newConnectionSignal = lineEditSignals[i];
                                             }
                                             ImGui::EndCombo();
                                         }
+                                    } else if (node->type == "CheckBox") {
+                                        const int selectedSignal = newConnectionSignal == "toggled" ? 1 : 0;
+                                        if (ImGui::BeginCombo("Signal", activeButtonSignals[selectedSignal])) {
+                                            for (int i = 0; i < activeButtonSignalCount; ++i) {
+                                                if (ImGui::Selectable(activeButtonSignals[i], selectedSignal == i))
+                                                    newConnectionSignal = activeButtonSignals[i];
+                                            }
+                                            ImGui::EndCombo();
+                                        }
+                                    } else {
+                                        ImGui::TextDisabled("Signal: pressed");
                                     }
 
                                     std::vector<SceneNodeChoice> choices;
