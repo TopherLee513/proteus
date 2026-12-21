@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.21)
+project(ProteusProjectManager VERSION 0.1.0 LANGUAGES CXX)
+
+find_package(ProteusEngine CONFIG REQUIRED)
+if(NOT TARGET Proteus::manager OR NOT TARGET Proteus::project-library)
+  find_package(ProteusManager CONFIG REQUIRED)
+endif()
+if(NOT TARGET SDL2::SDL2 AND NOT TARGET SDL2::SDL2-static)
+  find_package(SDL2 CONFIG REQUIRED)
+endif()
+
+add_executable(proteus-project-manager
+  src/main.cpp
+  src/project_manager_app.cpp
+  src/project_library_screen.cpp
+  src/project_actions.cpp)
+target_compile_features(proteus-project-manager PRIVATE cxx_std_17)
+target_include_directories(proteus-project-manager PRIVATE src)
+target_link_libraries(proteus-project-manager PRIVATE
+  Proteus::manager
+  Proteus::project-library
+  Proteus::proteus-engine
+  Proteus::proteus-scene-json
+  Proteus::proteus-sdl2
+  Proteus::proteus-ui-sdl2)
+if(TARGET SDL2::SDL2)
+  target_link_libraries(proteus-project-manager PRIVATE SDL2::SDL2)
+else()
+  target_link_libraries(proteus-project-manager PRIVATE SDL2::SDL2-static)
+endif()
+target_compile_definitions(proteus-project-manager PRIVATE
+  "PROTEUS_PROJECT_MANAGER_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
+
+install(TARGETS proteus-project-manager RUNTIME DESTINATION bin)
+install(DIRECTORY assets/ DESTINATION share/proteus/project-manager/assets)
+install(DIRECTORY scenes/ DESTINATION share/proteus/project-manager/scenes)
+
+if(PROTEUS_BUILD_TESTS)
+  add_test(NAME project_manager_ui_smoke
+    COMMAND $<TARGET_FILE:proteus-project-manager> --frames 4)
+  set_tests_properties(project_manager_ui_smoke PROPERTIES
+    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+endif()

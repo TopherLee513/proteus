@@ -28,6 +28,17 @@ int main() {
     SDL_Surface* surface = nullptr;
     SDL_Renderer* native = nullptr;
     try {
+        proteus::NodeUI anchored("ResponsiveControl");
+        anchored.anchors = {1, 1, 1, 1};
+        anchored.offsets = {-34, -28, -8, -8};
+        const auto compact_rect = proteus::resolve_control_rect(anchored, {}, {800, 600});
+        const auto wide_rect = proteus::resolve_control_rect(anchored, {}, {1280, 800});
+        require(compact_rect.position.x == 766 && compact_rect.position.y == 572 &&
+                compact_rect.size.x == 26 && compact_rect.size.y == 20,
+                "Bottom-right anchor did not resolve at the compact viewport size");
+        require(wide_rect.position.x == 1246 && wide_rect.position.y == 772 &&
+                wide_rect.size.x == compact_rect.size.x && wide_rect.size.y == compact_rect.size.y,
+                "Bottom-right anchor did not preserve offsets when the viewport resized");
         if (SDL_Init(SDL_INIT_VIDEO) != 0) throw std::runtime_error(SDL_GetError());
         surface = SDL_CreateRGBSurfaceWithFormat(0, 64, 64, 32, SDL_PIXELFORMAT_RGBA32);
         if (!surface) throw std::runtime_error(SDL_GetError());
@@ -44,6 +55,14 @@ int main() {
         logo->size = {24, 24};
         logo->texture_path = std::string(PROTEUS_TEST_ASSET_DIR) + "/icon.png";
         auto gamepad = std::make_unique<proteus::WiiUGamePadViewport>("GamePad");
+        auto panel = std::make_unique<proteus::Panel>("ThemedPanel");
+        panel->position = {32, 4};
+        panel->size = {24, 24};
+        auto theme = std::make_shared<proteus::Theme>();
+        theme->panel_background = {0, 1, 0, 1};
+        theme->panel_border = {1, 1, 0, 1};
+        theme->border_width = 2;
+        panel->theme = theme;
         auto secondary = std::make_unique<proteus::Button>("Secondary");
         secondary->position = {36, 36};
         secondary->size = {24, 24};
@@ -51,6 +70,7 @@ int main() {
         gamepad->add_child(std::move(secondary));
         root->add_child(std::move(primary));
         root->add_child(std::move(logo));
+        root->add_child(std::move(panel));
         root->add_child(std::move(gamepad));
 
         proteus::Sdl2UiRenderer ui(native);
@@ -67,6 +87,67 @@ int main() {
         auto logo_pixel = pixel_at(native, 16, 48);
         require(logo_pixel.r != 0 || logo_pixel.g != 0 || logo_pixel.b != 0,
                 "TextureRect did not render its loaded image");
+        const auto themed_panel_pixel = pixel_at(native, 42, 14);
+        const auto themed_panel_border_pixel = pixel_at(native, 32, 8);
+        require(themed_panel_pixel.g > 240 && themed_panel_pixel.r < 16,
+                "Panel did not render its inherited theme background");
+        require(themed_panel_border_pixel.r > 240 && themed_panel_border_pixel.g > 240,
+                "Panel did not render its theme border");
+
+        auto focus_root = std::make_unique<proteus::Control>("TextFocusRoot");
+        auto focus_button = std::make_unique<proteus::Button>("FocusButton");
+        auto first_edit = std::make_unique<proteus::LineEdit>("FirstEdit");
+        auto second_edit = std::make_unique<proteus::LineEdit>("SecondEdit");
+        auto* focus_button_ref = focus_button.get();
+        auto* first_edit_ref = first_edit.get();
+        auto* second_edit_ref = second_edit.get();
+        focus_root->add_child(std::move(focus_button));
+        focus_root->add_child(std::move(first_edit));
+        focus_root->add_child(std::move(second_edit));
+        proteus::SceneTree focus_tree(std::move(focus_root));
+        SDL_Event key{};
+        key.type = SDL_KEYDOWN;
+        key.key.keysym.sym = SDLK_TAB;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->focused,
+                "SDL Tab did not move focus from Button to the first LineEdit");
+        key.key.keysym.mod = KMOD_NONE;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && second_edit_ref->focused &&
+                !first_edit_ref->focused,
+                "SDL Tab did not move focus from the first to the second LineEdit");
+        key.key.keysym.mod = KMOD_SHIFT;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->focused &&
+                !second_edit_ref->focused,
+                "SDL Shift+Tab did not move back to the first LineEdit");
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && focus_button_ref->focused &&
+                !first_edit_ref->focused,
+                "SDL Shift+Tab did not move focus from LineEdit to Button");
+        key.key.keysym.mod = KMOD_NONE;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->focused,
+                "SDL Tab did not return focus to the first LineEdit");
+        SDL_Event text{};
+        text.type = SDL_TEXTINPUT;
+        SDL_strlcpy(text.text.text, "A\xC3\xA9" "B", sizeof(text.text.text));
+        require(ui.handle_event(&text, focus_tree, {64, 64}) && first_edit_ref->text == "A\xC3\xA9" "B",
+                "SDL text input did not populate the focused LineEdit");
+        key.key.keysym.sym = SDLK_HOME;
+        require(ui.handle_event(&key, focus_tree, {64, 64}), "SDL Home did not move the LineEdit caret");
+        key.key.keysym.sym = SDLK_RIGHT;
+        require(ui.handle_event(&key, focus_tree, {64, 64}), "SDL Right did not move the LineEdit caret");
+        key.key.keysym.sym = SDLK_RIGHT;
+        key.key.keysym.mod = KMOD_SHIFT;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->selection_active,
+                "SDL Shift+Right did not select a UTF-8 code point");
+        text = SDL_Event{};
+        text.type = SDL_TEXTINPUT;
+        SDL_strlcpy(text.text.text, "X", sizeof(text.text.text));
+        require(ui.handle_event(&text, focus_tree, {64, 64}) && first_edit_ref->text == "AXB",
+                "SDL text input did not replace selected text");
+        key.key.keysym.mod = KMOD_NONE;
+        key.key.keysym.sym = SDLK_HOME;
+        require(ui.handle_event(&key, focus_tree, {64, 64}), "SDL Home failed after text replacement");
+        key.key.keysym.sym = SDLK_DELETE;
+        require(ui.handle_event(&key, focus_tree, {64, 64}) && first_edit_ref->text == "XB",
+                "SDL Delete did not remove the code point after the caret");
 
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);

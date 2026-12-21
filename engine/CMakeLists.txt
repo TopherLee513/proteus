@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(ProteusEngine VERSION 0.0.9 LANGUAGES C CXX)
+project(ProteusEngine VERSION 0.0.23 LANGUAGES C CXX)
 if(POLICY CMP0135)
   cmake_policy(SET CMP0135 NEW)
 endif()
@@ -66,6 +66,8 @@ option(PROTEUS_ENGINE_ENABLE_LUA "Fetch and build the optional Lua scripting run
 option(PROTEUS_ENGINE_ENABLE_BOX2D "Fetch and build the optional Box2D 2D physics adapter" OFF)
 option(PROTEUS_ENGINE_ENABLE_BULLET "Fetch and build the optional Bullet 3D physics adapter" OFF)
 option(PROTEUS_ENGINE_ENABLE_GLTF "Fetch cgltf and build the glTF 2.0 importer" ON)
+option(PROTEUS_ENGINE_ENABLE_SCENE_JSON "Build bounded runtime scene JSON support" ON)
+option(PROTEUS_ENGINE_FETCH_JSONCPP "Fetch pinned JsonCpp when no selected target package exists" ON)
 option(PROTEUS_ENGINE_ENABLE_OPENGL "Build the optional native OpenGL 3.3 reference renderer" ON)
 option(PROTEUS_ENGINE_ENABLE_VULKAN "Build the optional native Vulkan offscreen reference renderer" OFF)
 option(PROTEUS_ENGINE_FORCE_LIBPNG_IMAGE "Use the PNG-only image decoder instead of SDL2_image" OFF)
@@ -73,6 +75,8 @@ set(PROTEUS_CGLTF_SOURCE_DIR "" CACHE PATH "Existing cgltf checkout (v1.15) for 
 set(PROTEUS_BOX2D_SOURCE_DIR "" CACHE PATH "Existing pinned Box2D 2.4.1 checkout for offline Engine builds")
 set(PROTEUS_BULLET_SOURCE_DIR "" CACHE PATH "Existing pinned Bullet 2.88 checkout for offline Engine builds")
 set(PROTEUS_JSONCPP_SOURCE_DIR "" CACHE PATH "Existing JsonCpp 1.9.6 checkout to build into the Engine when no SDK package exists")
+set(PROTEUS_JSONCPP_GIT_COMMIT "89e2973c754a9c02a49974d839779b151e95afd6" CACHE STRING
+  "Pinned JsonCpp 1.9.6 commit used by Engine scene JSON")
 set(PROTEUS_ENGINE_IMGUI_SOURCE "" CACHE PATH "Reviewed Dear ImGui v1.91.9b source for target-side SDL2 support")
 option(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR "Build the native GX, GX2, or RSX color-clear adapter" OFF)
 option(PROTEUS_ENGINE_BUILD_GX_2D "Build the GX fixed-function colored 2D triangle adapter" OFF)
@@ -366,40 +370,60 @@ endif()
 
 set(PROTEUS_ENGINE_HAS_SCENE_JSON OFF)
 set(PROTEUS_ENGINE_SCENE_JSON_EXTERNAL_JSONCPP OFF)
-if(NOT CMAKE_CROSSCOMPILING)
+if(PROTEUS_ENGINE_ENABLE_SCENE_JSON AND NOT CMAKE_CROSSCOMPILING)
   find_package(jsoncpp CONFIG QUIET NO_DEFAULT_PATH PATHS "${PROTEUS_NATIVE_DEPS_PREFIX}")
-else()
+elseif(PROTEUS_ENGINE_ENABLE_SCENE_JSON)
   find_package(jsoncpp CONFIG QUIET)
 endif()
-if(TARGET JsonCpp::JsonCpp)
+if(PROTEUS_ENGINE_ENABLE_SCENE_JSON AND TARGET JsonCpp::JsonCpp)
   proteus_engine_library(proteus-scene-json src/scene/json_loader.cpp)
   target_compile_features(proteus-scene-json PUBLIC cxx_std_17)
   target_link_libraries(proteus-scene-json PUBLIC proteus-scene PRIVATE JsonCpp::JsonCpp)
   set(PROTEUS_ENGINE_SCENE_JSON_EXTERNAL_JSONCPP ON)
   set(PROTEUS_ENGINE_HAS_SCENE_JSON ON)
   message(STATUS "Proteus Engine: bounded runtime scene JSON enabled with JsonCpp")
-elseif(PROTEUS_JSONCPP_SOURCE_DIR)
+elseif(PROTEUS_ENGINE_ENABLE_SCENE_JSON)
+  set(_proteus_jsoncpp_source "${PROTEUS_JSONCPP_SOURCE_DIR}")
+  if(NOT _proteus_jsoncpp_source AND PROTEUS_ENGINE_FETCH_JSONCPP)
+    include(FetchContent)
+    if(NOT FETCHCONTENT_BASE_DIR)
+      set(FETCHCONTENT_BASE_DIR "${CMAKE_BINARY_DIR}/_deps" CACHE PATH
+        "Proteus Engine dependency source/build cache")
+    endif()
+    FetchContent_Declare(proteus_jsoncpp
+      GIT_REPOSITORY https://github.com/open-source-parsers/jsoncpp.git
+      GIT_TAG "${PROTEUS_JSONCPP_GIT_COMMIT}"
+      GIT_SHALLOW FALSE)
+    FetchContent_GetProperties(proteus_jsoncpp)
+    if(NOT proteus_jsoncpp_POPULATED)
+      FetchContent_Populate(proteus_jsoncpp)
+    endif()
+    set(_proteus_jsoncpp_source "${proteus_jsoncpp_SOURCE_DIR}")
+  endif()
+  if(NOT _proteus_jsoncpp_source)
+    message(STATUS "Proteus Engine: runtime scene JSON unavailable; install target JsonCpp or enable PROTEUS_ENGINE_FETCH_JSONCPP")
+  else()
   foreach(_source src/lib_json/json_reader.cpp src/lib_json/json_value.cpp src/lib_json/json_writer.cpp)
-    if(NOT EXISTS "${PROTEUS_JSONCPP_SOURCE_DIR}/${_source}")
-      message(FATAL_ERROR "PROTEUS_JSONCPP_SOURCE_DIR must be a JsonCpp 1.9.6 source checkout")
+    if(NOT EXISTS "${_proteus_jsoncpp_source}/${_source}")
+      message(FATAL_ERROR "JsonCpp source must be a complete 1.9.6 checkout")
     endif()
   endforeach()
-  if(NOT EXISTS "${PROTEUS_JSONCPP_SOURCE_DIR}/include/json/json.h" OR
-     NOT EXISTS "${PROTEUS_JSONCPP_SOURCE_DIR}/include/json/version.h")
-    message(FATAL_ERROR "PROTEUS_JSONCPP_SOURCE_DIR has no complete JsonCpp public headers")
+  if(NOT EXISTS "${_proteus_jsoncpp_source}/include/json/json.h" OR
+     NOT EXISTS "${_proteus_jsoncpp_source}/include/json/version.h")
+    message(FATAL_ERROR "JsonCpp source has no complete public headers")
   endif()
-  file(STRINGS "${PROTEUS_JSONCPP_SOURCE_DIR}/include/json/version.h" _proteus_jsoncpp_version_line
+  file(STRINGS "${_proteus_jsoncpp_source}/include/json/version.h" _proteus_jsoncpp_version_line
     REGEX "^#define JSONCPP_VERSION_STRING \"[0-9]+\\.[0-9]+\\.[0-9]+\"")
   if(NOT _proteus_jsoncpp_version_line STREQUAL "#define JSONCPP_VERSION_STRING \"1.9.6\"")
-    message(FATAL_ERROR "PROTEUS_JSONCPP_SOURCE_DIR must be the pinned JsonCpp 1.9.6 release")
+    message(FATAL_ERROR "JsonCpp source must be the pinned 1.9.6 release")
   endif()
   proteus_engine_library(proteus-scene-json
     src/scene/json_loader.cpp
-    "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_reader.cpp"
-    "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_value.cpp"
-    "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_writer.cpp")
+    "${_proteus_jsoncpp_source}/src/lib_json/json_reader.cpp"
+    "${_proteus_jsoncpp_source}/src/lib_json/json_value.cpp"
+    "${_proteus_jsoncpp_source}/src/lib_json/json_writer.cpp")
   target_compile_features(proteus-scene-json PUBLIC cxx_std_17)
-  target_include_directories(proteus-scene-json PRIVATE "${PROTEUS_JSONCPP_SOURCE_DIR}/include")
+  target_include_directories(proteus-scene-json PRIVATE "${_proteus_jsoncpp_source}/include")
   target_link_libraries(proteus-scene-json PUBLIC proteus-scene)
   if(PROTEUS_PLATFORM STREQUAL "xbox")
     # NXDK does not ship a C++ exception runtime. JsonCpp supports an explicit
@@ -409,18 +433,17 @@ elseif(PROTEUS_JSONCPP_SOURCE_DIR)
   if(PROTEUS_PLATFORM STREQUAL "ps3")
     # PS3Dev GCC 7.2's libstdc++ omits std::snprintf; JsonCpp expects it.
     set(_proteus_jsoncpp_sources
-      "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_reader.cpp"
-      "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_value.cpp"
-      "${PROTEUS_JSONCPP_SOURCE_DIR}/src/lib_json/json_writer.cpp")
+      "${_proteus_jsoncpp_source}/src/lib_json/json_reader.cpp"
+      "${_proteus_jsoncpp_source}/src/lib_json/json_value.cpp"
+      "${_proteus_jsoncpp_source}/src/lib_json/json_writer.cpp")
     set_source_files_properties(${_proteus_jsoncpp_sources} PROPERTIES
       COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/scene/jsoncpp_ps3_compat.hpp")
   endif()
-  install(FILES "${PROTEUS_JSONCPP_SOURCE_DIR}/LICENSE"
+  install(FILES "${_proteus_jsoncpp_source}/LICENSE"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/ProteusEngine" RENAME JsonCpp-LICENSE)
   set(PROTEUS_ENGINE_HAS_SCENE_JSON ON)
-  message(STATUS "Proteus Engine: bounded runtime scene JSON enabled from supplied JsonCpp 1.9.6 sources")
-else()
-  message(STATUS "Proteus Engine: runtime scene JSON unavailable; install JsonCpp in the selected target prefix")
+  message(STATUS "Proteus Engine: bounded runtime scene JSON enabled from JsonCpp 1.9.6 at ${_proteus_jsoncpp_source}")
+  endif()
 endif()
 if(TARGET proteus-scene-json AND TARGET proteus-physics3d-scene)
   target_link_libraries(proteus-scene-json PRIVATE proteus-physics3d-scene)
@@ -445,6 +468,8 @@ if(PROTEUS_ENGINE_ENABLE_GLTF)
     endif()
     set(_proteus_cgltf_source "${FETCHCONTENT_BASE_DIR}/proteus_cgltf-src")
     ExternalProject_Add(proteus_cgltf_source
+      PREFIX "${FETCHCONTENT_BASE_DIR}/proteus_cgltf-build"
+      SOURCE_DIR "${_proteus_cgltf_source}"
       GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
       GIT_TAG 360db1a95480fe102ae9c69b27c5d101167ff5ba
       GIT_SHALLOW FALSE

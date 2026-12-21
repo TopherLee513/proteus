@@ -12,13 +12,17 @@ int main() {
     const PortlibRepo* zlib = nullptr;
     const PortlibRepo* entt = nullptr;
     const PortlibRepo* libpng = nullptr;
+    const PortlibRepo* sdl2_image = nullptr;
+    const PortlibRepo* sdl2_ttf = nullptr;
     for (const auto& repo : repos) {
         if (repo.id == "sdl2") sdl = &repo;
         if (repo.id == "zlib") zlib = &repo;
         if (repo.id == "entt") entt = &repo;
         if (repo.id == "libpng") libpng = &repo;
+        if (repo.id == "sdl2_image") sdl2_image = &repo;
+        if (repo.id == "sdl2_ttf") sdl2_ttf = &repo;
     }
-    if (!sdl || !zlib) {
+    if (!sdl || !zlib || !sdl2_image || !sdl2_ttf) {
         std::cerr << "missing manifest entries\n";
         return fail(__LINE__);
     }
@@ -118,6 +122,23 @@ int main() {
         if (port.platform == "wiiu" && port.source.package == "ppc-jsoncpp" && port.source.path == "ppc/json-cpp") wiiu_json = true;
     }
     if (!wiiu_json) return fail(__LINE__);
+    bool ps3_stb_image = false;
+    for (const auto& port : sdl2_image->ports) {
+        if (port.platform == "ps3" && port.source.package == "proteus-sdl2-image-ps3") {
+            if (port.source.revision != "4641fd73853a60a448a2f352a865633bec6140e8" ||
+                port.source.cmake_options != std::vector<std::string>{"-DBUILD_SHARED_LIBS=OFF", "-DSDL2IMAGE_VENDORED=ON", "-DSDL2IMAGE_BACKEND_STB=ON", "-DSDL2IMAGE_SAMPLES=OFF", "-DSDL2IMAGE_TESTS=OFF", "-DSDL2IMAGE_INSTALL=ON"}) return fail(__LINE__);
+            ps3_stb_image = true;
+        }
+    }
+    bool ps3_ttf = false;
+    for (const auto& port : sdl2_ttf->ports) {
+        if (port.platform == "ps3" && port.source.package == "proteus-sdl2-ttf-ps3") {
+            if (port.source.revision != "2a891473eaf05ba1707a4b7913e6c4db7de7458a" ||
+                port.source.cmake_options != std::vector<std::string>{"-DBUILD_SHARED_LIBS=OFF", "-DSDL2TTF_VENDORED=OFF", "-DSDL2TTF_HARFBUZZ=OFF", "-DSDL2TTF_SAMPLES=OFF", "-DSDL2TTF_INSTALL=ON"}) return fail(__LINE__);
+            ps3_ttf = true;
+        }
+    }
+    if (!ps3_stb_image || !ps3_ttf) return fail(__LINE__);
     if (!nlohmann || nlohmann->upstream.revision != "v3.11.3") return fail(__LINE__);
     bool rejected_unported_target = false;
     try {

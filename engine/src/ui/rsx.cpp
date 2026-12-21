@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <sstream>
 #include <utility>
 
 namespace proteus {
@@ -186,7 +187,9 @@ RsxUiRenderer::TextureEntry* RsxUiRenderer::load_text(
     const Node* node, const std::string& text, std::string& error) {
 #if PROTEUS_RSX_UI_HAS_TTF
     if (font_size_ <= 0) { error = "RSX UI text requires set_font()"; return nullptr; }
-    const std::string text_key = font_path_ + "#" + std::to_string(font_size_) + ":" + text;
+    std::ostringstream size_key;
+    size_key << font_size_;
+    const std::string text_key = font_path_ + "#" + size_key.str() + ":" + text;
     const Key key{node, 2};
     auto found = textures_.find(key);
     if (found != textures_.end() && found->second.text && found->second.key == text_key)
@@ -250,6 +253,46 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                         seen_meshes.insert(Key{&node,0});
                         if (!draw_quad(&node,0,image_rect,Color{1,1,1,1},texture,clip_ptr,error)) ok = false;
                     }
+                } else if (const auto* tabs = node_cast<TabContainer>(&node); tabs && !tabs->children().empty()) {
+                    const auto page_count = tabs->children().size();
+                    const auto count = std::min<std::size_t>(page_count, 252);
+                    const float header = std::max(0.0f, std::min(tabs->tab_bar_height, child_size.y));
+                    for (std::size_t index = 0; index < count; ++index) {
+                        const float left = position.x + child_size.x * static_cast<float>(index) / page_count;
+                        const float right = position.x + child_size.x * static_cast<float>(index + 1) / page_count;
+                        const Color color = index == tabs->current_tab
+                            ? Color{0.72f, 0.18f, 0.20f, 1} : Color{0.12f, 0.12f, 0.14f, 1};
+                        const auto part = static_cast<uint8_t>(4 + index);
+                        seen_meshes.insert(Key{&node, part});
+                        if (!draw_quad(&node, part, Rect2{{left, position.y}, {right - left, header}},
+                                       color, nullptr, nullptr, error)) { ok = false; return; }
+                    }
+                } else if (const auto* check_box = node_cast<CheckBox>(&node)) {
+                    const float side = std::min(22.0f, child_size.y);
+                    const Rect2 square{{position.x, position.y + (child_size.y - side) * 0.5f}, {side, side}};
+                    seen_meshes.insert(Key{&node, 0});
+                    if (!draw_quad(&node, 0, square, Color{0.12f, 0.13f, 0.15f, 1}, nullptr,
+                                   nullptr, error)) { ok = false; return; }
+                    if (check_box->checked && side > 8.0f) {
+                        const Rect2 mark{{square.position.x + 5, square.position.y + 5},
+                                         {side - 10, side - 10}};
+                        seen_meshes.insert(Key{&node, 1});
+                        if (!draw_quad(&node, 1, mark, Color{0.92f, 0.28f, 0.22f, 1}, nullptr,
+                                       nullptr, error)) { ok = false; return; }
+                    }
+                    if (!check_box->text.empty()) {
+                        auto* texture = load_text(&node, check_box->text, error);
+                        if (!texture) { ok = false; return; }
+                        seen_textures.insert(Key{&node, 2});
+                        const float text_height = std::min(static_cast<float>(texture->height), child_size.y);
+                        const float scale = text_height / static_cast<float>(texture->height);
+                        const Rect2 text_rect{{position.x + side + 8,
+                            position.y + (child_size.y - text_height) * 0.5f},
+                            {static_cast<float>(texture->width) * scale, text_height}};
+                        seen_meshes.insert(Key{&node, 3});
+                        if (!draw_quad(&node, 3, text_rect, Color{1, 1, 1, 1}, texture,
+                                       nullptr, error)) ok = false;
+                    }
                 } else if (const auto* button = node_cast<Button>(&node)) {
                     const Color fill = (button->hovered || button->focused) ? button->hover_color : button->normal_color;
                     seen_meshes.insert(Key{&node,0});
@@ -279,7 +322,9 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
             }
             if (is_root && child_size.x <= 0 && child_size.y <= 0) child_size = parent_size;
         } else add_node_offset(node,position);
-        for (const auto& child : node.children()) self(self,*child,position,child_size,false);
+        for (std::size_t index = 0; index < node.children().size(); ++index)
+            if (scene_child_is_active(node, index))
+                self(self,*node.children()[index],position,child_size,false);
     };
     visit(visit,root,{},Vector2{static_cast<real_t>(width_),static_cast<real_t>(height_)},true);
     if (ok) {

@@ -95,7 +95,7 @@ add_executable(project_pipeline_test project_pipeline_test.cpp)
 target_link_libraries(project_pipeline_test PRIVATE proteus-core)
 add_test(NAME external_cmake_pipeline COMMAND project_pipeline_test)
 add_executable(project_manifest_test project_manifest_test.cpp)
-target_link_libraries(project_manifest_test PRIVATE proteus-core)
+target_link_libraries(project_manifest_test PRIVATE proteus-core Proteus::project-library)
 add_test(NAME project_manifest COMMAND project_manifest_test)
 add_test(NAME ps3_cxx_compiler_override
   COMMAND ${CMAKE_COMMAND}

@@ -11,8 +11,18 @@ the Engine's common target paths on Linux, Wii, Wii U, and PS3.
 - `sound.wav` is a short original synthesized melody. It uses plain PCM so
   SDL2 audio can play it without an MP3 decoder or SDL2_mixer. When present,
   SDL2_mixer is tried first; WAV falls back to SDL2's queued audio API.
-- `DejaVuSans.ttf` is provided under the upstream license in
-  `DejaVuSans-LICENSE.txt`; it is used by SDL2_ttf when that target is present.
+- `music.wav` is an original, procedurally generated eight-second loop and
+  `jump.wav` is an original short game action cue. Both use uncompressed PCM so
+  the sample does not require an MP3 decoder.
+- `DejaVuSans.ttf` and `DejaVuSansMono.ttf` are provided under the upstream
+  license in `DejaVuSans-LICENSE.txt`; they are used by SDL2_ttf when that
+  target is present.
+- `hero-atlas.png` is a 4x4 transparent pixel-art atlas for the platformer
+  sample: idle, run, jump, and coin rows. `hero-atlas.json` records the cell
+  size and frame timing. The sample renders these regions with SDL2 when the
+  target image decoder is available and falls back to primitive graphics
+  otherwise. The atlas was generated with OpenAI image generation via Codex;
+  it is original sample art, not third-party game artwork.
 - `model.gltf` is the rendered glTF importer fixture. It embeds triangle
   geometry, references the sibling `mascot.png` as its base-color texture, and
   exercises the default scene, node/mesh/material links, UV accessor, and

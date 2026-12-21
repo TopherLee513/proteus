@@ -38,7 +38,7 @@ int main() {
               {"type":"AudioStreamPlayer","name":"Music","stream":"assets/music.wav",
                "autoplay":"true","looping":"false","output_route":"main"},
               {"type":"VideoStreamPlayer","name":"Intro","stream":"assets/intro.mp4"},
-              {"type":"Label","name":"Title","text":"Proteus Game","position":"12,300","size":"200,32"},
+              {"type":"Label","name":"Title","text":"Proteus Game","autowrap":"true","position":"12,300","size":"200,32"},
               {"type":"Node3D","name":"Transform","position":"4,5,6","scale":"2,3,4","rotation_quaternion":"0,0,0.70710678,0.70710678"},
               {"type":"MeshInstance3D","name":"Mesh","mesh":"assets/sample.glb","position":"1,2,3"},
               {"type":"Camera3D","name":"MainCamera","position":"0,0,2","field_of_view_degrees":"60","near_plane":"0.1","far_plane":"200"}
@@ -50,10 +50,65 @@ int main() {
         require(root != nullptr, error.c_str());
         require(root->class_name() == std::string("Control") && root->name == "MainMenu",
             "Scene root identity was not loaded");
+        auto line_edit_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"Form","children":[{"type":"LineEdit","name":"Name","text":"Ada","placeholder":"Player name","max_length":"20","editable":"true","size":"240,38"}]}})", error);
+        const auto* line_edit = line_edit_scene && !line_edit_scene->children().empty()
+            ? proteus::node_cast<proteus::LineEdit>(line_edit_scene->children()[0].get()) : nullptr;
+        require(line_edit && line_edit->text == "Ada" && line_edit->placeholder == "Player name" &&
+                line_edit->max_length == 20 && line_edit->editable,
+            "LineEdit JSON properties were not loaded");
+        auto connected_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"Form","size":"320,200","children":[{"type":"Button","name":"Start","text":"Start","size":"100,40"},{"type":"LineEdit","name":"Name","position":"0,50","size":"180,36"},{"type":"CheckBox","name":"Music","text":"Music enabled","checked":"true","position":"0,100","size":"180,32"}]},"connections":[{"source":"Start","signal":"pressed","target":".","method":"start_game"},{"source":"Name","signal":"text_submitted","target":".","method":"save_name"},{"source":"Music","signal":"toggled","target":".","method":"set_music_enabled"}]})", error);
+        require(connected_scene && connected_scene->signal_connections.size() == 3,
+                connected_scene ? "Scene signal connection count changed" : error.c_str());
+        proteus::SceneTree connected_tree(std::move(connected_scene));
+        int starts = 0;
+        std::string submitted_name;
+        bool music_enabled = true;
+        require(connected_tree.bind_method(".", "start_game", [&]() { ++starts; }) &&
+                connected_tree.bind_method(".", "save_name", [&](const std::string& value) {
+                    submitted_name = value;
+                }) && connected_tree.bind_method(".", "set_music_enabled", [&](bool value) {
+                    music_enabled = value;
+                }), "Scene method binding failed");
+        require(connected_tree.connect_scene_signals(error), error.c_str());
+        require(connected_tree.pointer_down({10, 10}, {320, 200}) && starts == 1,
+                "Serialized Button.pressed connection did not invoke its bound method");
+        require(connected_tree.focus_next_text_control() && connected_tree.text_input("Ada") &&
+                connected_tree.text_submit() && submitted_name == "Ada",
+                "Serialized LineEdit.text_submitted connection did not pass text to its method");
+        auto* music_checkbox = proteus::node_cast<proteus::CheckBox>(
+            connected_tree.root()->get_node("Music"));
+        require(music_checkbox && music_checkbox->checked,
+                "CheckBox JSON checked property was not loaded");
+        music_checkbox->set_checked(false);
+        require(!music_enabled, "Serialized CheckBox.toggled connection did not pass its boolean value");
+        require(!load(R"({"schema_version":1,"root":{"type":"Control","name":"Form","children":[{"type":"Button","name":"Start"}]},"connections":[{"source":"Start","signal":"text_changed","target":".","method":"bad_signal"}]})", error) &&
+                error.find("not supported") != std::string::npos,
+                "Runtime loader accepted a signal unsupported by its source node");
         auto* root_ui = dynamic_cast<proteus::NodeUI*>(root.get());
         require(root_ui && root_ui->size.x == 640 && root_ui->size.y == 480,
             "Root Control geometry was not loaded");
         require(root->children().size() == 8, "Scene child count changed");
+        auto panel_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"PanelRoot","children":[{"type":"Panel","name":"ThemePanel","size":"40,30"}]}})", error, "/project");
+        require(panel_scene != nullptr, error.c_str());
+        require(panel_scene->children().size() == 1 &&
+                proteus::node_cast<proteus::Panel>(panel_scene->children().front().get()) != nullptr,
+                "Panel scene node type was not instantiated");
+        require(proteus::node_cast<proteus::NodeUI>(panel_scene->children().front().get())->size.x == 40,
+                "Panel Control geometry was not loaded");
+        auto tab_scene = load(R"({"schema_version":1,"root":{"type":"TabContainer","name":"Pages","size":"400,240","current_tab":"1","tab_bar_height":"32","children":[{"type":"Control","name":"Home"},{"type":"Control","name":"Settings"}]}})", error);
+        auto* tabs = tab_scene ? proteus::node_cast<proteus::TabContainer>(tab_scene.get()) : nullptr;
+        require(tabs && tabs->current_tab == 1 && tabs->tab_bar_height == 32 &&
+                !proteus::scene_child_is_active(*tabs, 0) && proteus::scene_child_is_active(*tabs, 1),
+            "TabContainer JSON properties or active-page selection were not loaded");
+        auto invalid_tab_scene = load(R"({"schema_version":1,"root":{"type":"TabContainer","name":"Pages","current_tab":"2","children":[{"type":"Control","name":"Home"}]}})", error);
+        require(!invalid_tab_scene && error.find("outside") != std::string::npos,
+            "TabContainer accepted a current_tab outside its child page range");
+        auto scroll_scene = load(R"({"schema_version":1,"root":{"type":"ScrollBox","name":"Items","size":"120,48","vertical_scrolling":"true","horizontal_scrolling":"false","show_scrollbar":"false","wheel_step":"30","scroll_offset":"0,30","children":[{"type":"Control","name":"Content","position":"0,0","size":"240,160"}]}})", error);
+        auto* scroll_box = scroll_scene ? proteus::node_cast<proteus::ScrollBox>(scroll_scene.get()) : nullptr;
+        require(scroll_box && scroll_box->vertical_scrolling && !scroll_box->horizontal_scrolling &&
+                !scroll_box->show_scrollbar && scroll_box->wheel_step == 30 &&
+                scroll_box->scroll_offset.y == 30 && scroll_box->max_scroll_offset().y == 112,
+            "ScrollBox JSON properties, content bounds, or scroll offset were not loaded");
         require(root->editor_id == "00000000-0000-4000-8000-000000000001" &&
                 root->children()[0]->editor_id == "00000000-0000-4000-8000-000000000002",
             "Stable editor node IDs were not preserved by the runtime loader");
@@ -84,7 +139,7 @@ int main() {
         require(video && video->stream.path == "/project/assets/intro.mp4",
             "VideoStreamPlayer properties were not loaded");
         auto* label = dynamic_cast<proteus::Label*>(root->children()[4].get());
-        require(label && label->text == "Proteus Game" && label->position.x == 12 &&
+        require(label && label->text == "Proteus Game" && label->autowrap && label->position.x == 12 &&
                 label->size.y == 32, "Label properties were not loaded");
         auto* transformed = dynamic_cast<proteus::Node3D*>(root->children()[5].get());
         require(transformed && transformed->transform.origin.x == 4 &&

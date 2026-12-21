@@ -31,6 +31,16 @@ void offset_node(const Node& node, Vector2& offset) {
     else if (const auto* node2d = node_cast<Node2D>(&node)) offset = offset + node2d->position;
 }
 
+std::size_t utf8_byte_offset(const std::string& text, std::size_t character_offset) {
+    std::size_t characters = 0;
+    for (std::size_t byte_offset = 0; byte_offset < text.size(); ++byte_offset) {
+        if ((static_cast<unsigned char>(text[byte_offset]) & 0xc0u) == 0x80u) continue;
+        if (characters == character_offset) return byte_offset;
+        ++characters;
+    }
+    return text.size();
+}
+
 } // namespace
 
 Sdl2UiRenderer::Sdl2UiRenderer(void* renderer) : renderer_(renderer) {}
@@ -44,6 +54,51 @@ Sdl2UiRenderer::~Sdl2UiRenderer() {
 }
 
 bool Sdl2UiRenderer::available() const { return renderer_ != nullptr; }
+
+bool Sdl2UiRenderer::handle_event(const void* raw_event, SceneTree& scene,
+                                  Vector2 viewport_size, SceneDisplayTarget display) {
+    if (!raw_event) return false;
+    const auto& event = *static_cast<const SDL_Event*>(raw_event);
+    if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
+        const bool handled = scene.pointer_down(
+            {static_cast<real_t>(event.button.x), static_cast<real_t>(event.button.y)},
+            viewport_size, display);
+        if (scene.has_text_focus()) SDL_StartTextInput();
+        else SDL_StopTextInput();
+        return handled;
+    }
+    if (event.type == SDL_MOUSEWHEEL) {
+        int mouse_x = 0, mouse_y = 0;
+        SDL_GetMouseState(&mouse_x, &mouse_y);
+        const real_t direction = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
+        return scene.scroll_at({static_cast<real_t>(mouse_x), static_cast<real_t>(mouse_y)},
+            static_cast<real_t>(event.wheel.x) * direction,
+            static_cast<real_t>(event.wheel.y) * direction, viewport_size, display);
+    }
+    if (event.type == SDL_TEXTINPUT) return scene.text_input(event.text.text);
+    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_TAB) {
+        const bool backwards = (event.key.keysym.mod & KMOD_SHIFT) != 0;
+        const bool handled = scene.focus_next_control(display, backwards);
+        if (scene.has_text_focus()) SDL_StartTextInput();
+        else SDL_StopTextInput();
+        return handled;
+    }
+    if (event.type == SDL_KEYDOWN && scene.has_text_focus()) {
+        if (event.key.keysym.sym == SDLK_BACKSPACE) return scene.text_backspace();
+        const bool extend = (event.key.keysym.mod & KMOD_SHIFT) != 0;
+        if (event.key.keysym.sym == SDLK_LEFT) return scene.text_move_cursor(-1, extend);
+        if (event.key.keysym.sym == SDLK_RIGHT) return scene.text_move_cursor(1, extend);
+        if (event.key.keysym.sym == SDLK_HOME) return scene.text_move_cursor_to_boundary(false, extend);
+        if (event.key.keysym.sym == SDLK_END) return scene.text_move_cursor_to_boundary(true, extend);
+        if (event.key.keysym.sym == SDLK_DELETE) return scene.text_delete_forward();
+        if (event.key.keysym.sym == SDLK_a &&
+            (event.key.keysym.mod & (KMOD_CTRL | KMOD_GUI)) != 0)
+            return scene.text_select_all();
+        if (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_KP_ENTER)
+            return scene.text_submit();
+    }
+    return false;
+}
 
 bool Sdl2UiRenderer::set_font(const std::string& path, int point_size, std::string& error) {
 #if PROTEUS_UI_HAS_TTF
@@ -89,16 +144,21 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
     auto visit = [&](auto&& self, const Node& node, Vector2 parent_position, Vector2 parent_size,
                      bool in_gamepad) -> void {
         if (!ok || !node.visible) return;
+        const Theme* active_theme = nullptr;
+        for (const Node* owner = &node; owner && !active_theme; owner = owner->parent())
+            if (const auto* control = node_cast<NodeUI>(owner)) active_theme = control->theme.get();
         if (node_cast<WiiUGamePadViewport>(&node)) {
             if (display == SceneDisplayTarget::Primary || in_gamepad) return;
-            for (const auto& child : node.children())
-                self(self, *child, {}, Vector2{static_cast<real_t>(output_width),
+            for (std::size_t index = 0; index < node.children().size(); ++index)
+                if (scene_child_is_active(node, index))
+                    self(self, *node.children()[index], {}, Vector2{static_cast<real_t>(output_width),
                                                static_cast<real_t>(output_height)}, true);
             return;
         }
         if (display == SceneDisplayTarget::WiiUGamePad && !in_gamepad) {
-            for (const auto& child : node.children())
-                self(self, *child, parent_position, parent_size, false);
+            for (std::size_t index = 0; index < node.children().size(); ++index)
+                if (scene_child_is_active(node, index))
+                    self(self, *node.children()[index], parent_position, parent_size, false);
             return;
         }
         Vector2 position = parent_position;
@@ -181,10 +241,103 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 return;
 #endif
             }
+        } else if (const auto* panel = node_cast<Panel>(&node)) {
+            SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
+                static_cast<int>(child_size.x), static_cast<int>(child_size.y)};
+            const auto background = active_theme ? active_theme->panel_background : panel->background_color;
+            const auto border = active_theme ? active_theme->panel_border : panel->border_color;
+            SDL_SetRenderDrawColor(renderer, color_channel(background.r), color_channel(background.g),
+                color_channel(background.b), color_channel(background.a));
+            if (SDL_RenderFillRect(renderer, &rectangle) != 0) {
+                failure = SDL_GetError(); ok = false; return;
+            }
+            SDL_SetRenderDrawColor(renderer, color_channel(border.r), color_channel(border.g),
+                color_channel(border.b), color_channel(border.a));
+            const auto width = active_theme ? active_theme->border_width : panel->border_width;
+            for (int edge = 0; edge < std::max(1, static_cast<int>(width)); ++edge) {
+                SDL_Rect outline{rectangle.x + edge, rectangle.y + edge,
+                    std::max(0, rectangle.w - edge * 2), std::max(0, rectangle.h - edge * 2)};
+                SDL_RenderDrawRect(renderer, &outline);
+            }
+        } else if (const auto* tabs = node_cast<TabContainer>(&node); tabs && !tabs->children().empty()) {
+            const auto count = tabs->children().size();
+            const int header_height = static_cast<int>(std::max<real_t>(0,
+                std::min(tabs->tab_bar_height, child_size.y)));
+            for (std::size_t index = 0; index < count; ++index) {
+                const int left = static_cast<int>(position.x + child_size.x * index / count);
+                const int right = static_cast<int>(position.x + child_size.x * (index + 1) / count);
+                SDL_Rect tab{left, static_cast<int>(position.y), std::max(0, right - left), header_height};
+                const Color fill = index == tabs->current_tab
+                    ? (active_theme ? active_theme->focus : Color{0.72f, 0.18f, 0.20f, 1})
+                    : Color{0.17f, 0.175f, 0.185f, 1};
+                SDL_SetRenderDrawColor(renderer, color_channel(fill.r), color_channel(fill.g),
+                    color_channel(fill.b), color_channel(fill.a));
+                if (SDL_RenderFillRect(renderer, &tab) != 0) {
+                    failure = SDL_GetError(); ok = false; return;
+                }
+            }
+        } else if (const auto* check_box = node_cast<CheckBox>(&node)) {
+            SDL_Rect square{static_cast<int>(position.x),
+                static_cast<int>(position.y + std::max(0.0f, (child_size.y - 22.0f) * 0.5f)),
+                22, 22};
+            SDL_SetRenderDrawColor(renderer, 30, 32, 36, 255);
+            SDL_RenderFillRect(renderer, &square);
+            SDL_SetRenderDrawColor(renderer, 223, 216, 208, 255);
+            SDL_RenderDrawRect(renderer, &square);
+            if (check_box->checked) {
+                SDL_Rect mark{square.x + 5, square.y + 5, 12, 12};
+                const Color accent = active_theme ? active_theme->focus : Color{0.92f, 0.28f, 0.22f, 1};
+                SDL_SetRenderDrawColor(renderer, color_channel(accent.r), color_channel(accent.g),
+                    color_channel(accent.b), color_channel(accent.a));
+                SDL_RenderFillRect(renderer, &mark);
+            }
+            if (!check_box->text.empty()) {
+#if PROTEUS_UI_HAS_TTF
+                if (font_size_ <= 0) {
+                    failure = "CheckBox has text but Sdl2UiRenderer::set_font was not called";
+                    ok = false;
+                    return;
+                }
+                auto label = labels_.find(check_box->text);
+                if (label == labels_.end()) {
+                    ProteusImage image{};
+                    if (proteus_ttf_render(check_box->text.c_str(), &image) != 0) {
+                        failure = proteus_ttf_error(); ok = false; return;
+                    }
+                    SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                        SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+                    if (!texture || SDL_UpdateTexture(texture, nullptr, image.rgba, image.width * 4) != 0) {
+                        if (texture) SDL_DestroyTexture(texture);
+                        proteus_image_free(&image);
+                        failure = SDL_GetError(); ok = false; return;
+                    }
+                    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+                    label = labels_.emplace(check_box->text, texture).first;
+                    proteus_image_free(&image);
+                }
+                int text_width = 0, text_height = 0;
+                SDL_QueryTexture(static_cast<SDL_Texture*>(label->second), nullptr, nullptr,
+                    &text_width, &text_height);
+                if (active_theme) SDL_SetTextureColorMod(static_cast<SDL_Texture*>(label->second),
+                    color_channel(active_theme->text.r), color_channel(active_theme->text.g),
+                    color_channel(active_theme->text.b));
+                SDL_Rect text_rect{square.x + square.w + 8,
+                    square.y + (square.h - text_height) / 2, text_width, text_height};
+                if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(label->second), nullptr,
+                        &text_rect) != 0) { failure = SDL_GetError(); ok = false; return; }
+#else
+                failure = "SDL2_ttf is unavailable; CheckBox text cannot be rendered on this target";
+                ok = false;
+                return;
+#endif
+            }
         } else if (const auto* button = node_cast<Button>(&node)) {
             SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
                 static_cast<int>(child_size.x), static_cast<int>(child_size.y)};
-            const auto color = (button->hovered || button->focused) ? button->hover_color : button->normal_color;
+            const auto color = button->focused && active_theme ? active_theme->focus :
+                (button->hovered || button->focused)
+                    ? (active_theme ? active_theme->button_hover : button->hover_color)
+                    : (active_theme ? active_theme->button_normal : button->normal_color);
             SDL_SetRenderDrawColor(renderer, color_channel(color.r), color_channel(color.g),
                 color_channel(color.b), color_channel(color.a));
             if (SDL_RenderFillRect(renderer, &rectangle) != 0) {
@@ -192,7 +345,9 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 ok = false;
                 return;
             }
-            SDL_SetRenderDrawColor(renderer, 240, 225, 214, 255);
+            const Color border = active_theme ? active_theme->panel_border : Color{0.28f, 0.29f, 0.31f, 1};
+            SDL_SetRenderDrawColor(renderer, color_channel(border.r), color_channel(border.g),
+                color_channel(border.b), color_channel(border.a));
             SDL_RenderDrawRect(renderer, &rectangle);
             if (!button->text.empty()) {
 #if PROTEUS_UI_HAS_TTF
@@ -201,10 +356,14 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                     ok = false;
                     return;
                 }
-                auto label = labels_.find(button->text);
+                const int padding = std::max(0, static_cast<int>(active_theme
+                    ? active_theme->button_padding : 12.0f));
+                const auto wrap_width = static_cast<uint32_t>(std::max(1, rectangle.w - padding * 2));
+                const auto cache_key = button->text + "\x1f" "button-wrap=" + std::to_string(wrap_width);
+                auto label = labels_.find(cache_key);
                 if (label == labels_.end()) {
                     ProteusImage image{};
-                    if (proteus_ttf_render(button->text.c_str(), &image) != 0) {
+                    if (proteus_ttf_render_wrapped(button->text.c_str(), wrap_width, &image) != 0) {
                         failure = proteus_ttf_error();
                         ok = false;
                         return;
@@ -219,14 +378,26 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                         return;
                     }
                     SDL_SetTextureBlendMode(text_texture, SDL_BLENDMODE_BLEND);
-                    label = labels_.emplace(button->text, text_texture).first;
+                    label = labels_.emplace(cache_key, text_texture).first;
                     proteus_image_free(&image);
                 }
                 int label_width = 0, label_height = 0;
                 SDL_QueryTexture(static_cast<SDL_Texture*>(label->second), nullptr, nullptr, &label_width, &label_height);
+                if (active_theme) SDL_SetTextureColorMod(static_cast<SDL_Texture*>(label->second),
+                    color_channel(active_theme->text.r), color_channel(active_theme->text.g),
+                    color_channel(active_theme->text.b));
                 SDL_Rect text_rect{rectangle.x + std::max(0, (rectangle.w - label_width) / 2),
                     rectangle.y + std::max(0, (rectangle.h - label_height) / 2), label_width, label_height};
-                if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(label->second), nullptr, &text_rect) != 0) {
+                SDL_Rect content_clip{rectangle.x + padding, rectangle.y + padding,
+                    std::max(0, rectangle.w - padding * 2), std::max(0, rectangle.h - padding * 2)};
+                SDL_Rect previous_clip{};
+                const bool had_clip = SDL_RenderIsClipEnabled(renderer) == SDL_TRUE;
+                if (had_clip) SDL_RenderGetClipRect(renderer, &previous_clip);
+                SDL_RenderSetClipRect(renderer, &content_clip);
+                const int copy_result = SDL_RenderCopy(renderer,
+                    static_cast<SDL_Texture*>(label->second), nullptr, &text_rect);
+                SDL_RenderSetClipRect(renderer, had_clip ? &previous_clip : nullptr);
+                if (copy_result != 0) {
                     failure = SDL_GetError();
                     ok = false;
                     return;
@@ -245,10 +416,17 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                     ok = false;
                     return;
                 }
-                auto text_texture = labels_.find(label->text);
+                const auto cache_key = label->autowrap
+                    ? label->text + "\x1fwrap=" + std::to_string(std::max(1,
+                        static_cast<int>(child_size.x))) : label->text;
+                auto text_texture = labels_.find(cache_key);
                 if (text_texture == labels_.end()) {
                     ProteusImage image{};
-                    if (proteus_ttf_render(label->text.c_str(), &image) != 0) {
+                    const auto render_result = label->autowrap
+                        ? proteus_ttf_render_wrapped(label->text.c_str(),
+                            static_cast<uint32_t>(std::max(1, static_cast<int>(child_size.x))), &image)
+                        : proteus_ttf_render(label->text.c_str(), &image);
+                    if (render_result != 0) {
                         failure = proteus_ttf_error();
                         ok = false;
                         return;
@@ -264,12 +442,15 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                         return;
                     }
                     SDL_SetTextureBlendMode(native_text, SDL_BLENDMODE_BLEND);
-                    text_texture = labels_.emplace(label->text, native_text).first;
+                    text_texture = labels_.emplace(cache_key, native_text).first;
                     proteus_image_free(&image);
                 }
                 int text_width = 0, text_height = 0;
                 SDL_QueryTexture(static_cast<SDL_Texture*>(text_texture->second), nullptr, nullptr,
                                  &text_width, &text_height);
+                if (active_theme) SDL_SetTextureColorMod(static_cast<SDL_Texture*>(text_texture->second),
+                    color_channel(active_theme->text.r), color_channel(active_theme->text.g),
+                    color_channel(active_theme->text.b));
                 SDL_Rect text_rect{static_cast<int>(position.x),
                     static_cast<int>(position.y + std::max(0.f,
                         (child_size.y - static_cast<float>(text_height)) * .5f)),
@@ -286,8 +467,192 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 return;
 #endif
             }
+        } else if (const auto* line_edit = node_cast<LineEdit>(&node)) {
+            SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
+                static_cast<int>(child_size.x), static_cast<int>(child_size.y)};
+            const auto background = active_theme ? active_theme->button_normal : Color{0.12f, 0.10f, 0.11f, 1};
+            const auto border = line_edit->focused && active_theme ? active_theme->focus :
+                (active_theme ? active_theme->panel_border : Color{0.42f, 0.16f, 0.18f, 1});
+            SDL_SetRenderDrawColor(renderer, color_channel(background.r), color_channel(background.g),
+                color_channel(background.b), color_channel(background.a));
+            if (SDL_RenderFillRect(renderer, &rectangle) != 0) {
+                failure = SDL_GetError(); ok = false; return;
+            }
+            SDL_SetRenderDrawColor(renderer, color_channel(border.r), color_channel(border.g),
+                color_channel(border.b), color_channel(border.a));
+            if (SDL_RenderDrawRect(renderer, &rectangle) != 0) {
+                failure = SDL_GetError(); ok = false; return;
+            }
+            const bool showing_placeholder = line_edit->text.empty();
+            const std::string& visible_text = showing_placeholder ? line_edit->placeholder : line_edit->text;
+            if (!visible_text.empty()) {
+#if PROTEUS_UI_HAS_TTF
+                if (font_size_ <= 0) {
+                    failure = "LineEdit text requires Sdl2UiRenderer::set_font";
+                    ok = false; return;
+                }
+                auto text_texture = labels_.find(visible_text);
+                if (text_texture == labels_.end()) {
+                    ProteusImage image{};
+                    if (proteus_ttf_render(visible_text.c_str(), &image) != 0) {
+                        failure = proteus_ttf_error(); ok = false; return;
+                    }
+                    SDL_Texture* native_text = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                        SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+                    if (!native_text || SDL_UpdateTexture(native_text, nullptr, image.rgba,
+                                                          image.width * 4) != 0) {
+                        if (native_text) SDL_DestroyTexture(native_text);
+                        proteus_image_free(&image);
+                        failure = SDL_GetError(); ok = false; return;
+                    }
+                    SDL_SetTextureBlendMode(native_text, SDL_BLENDMODE_BLEND);
+                    text_texture = labels_.emplace(visible_text, native_text).first;
+                    proteus_image_free(&image);
+                }
+                int text_width = 0, text_height = 0;
+                SDL_QueryTexture(static_cast<SDL_Texture*>(text_texture->second), nullptr, nullptr,
+                                 &text_width, &text_height);
+                const auto text_color = active_theme ? active_theme->text : Color{0.94f, 0.92f, 0.90f, 1};
+                SDL_SetTextureColorMod(static_cast<SDL_Texture*>(text_texture->second),
+                    color_channel(text_color.r), color_channel(text_color.g), color_channel(text_color.b));
+                SDL_SetTextureAlphaMod(static_cast<SDL_Texture*>(text_texture->second),
+                    showing_placeholder ? 150 : 255);
+                SDL_Rect text_rect{rectangle.x + 7,
+                    rectangle.y + std::max(0, (rectangle.h - text_height) / 2), text_width, text_height};
+                const auto measure_text = [](const std::string& value) {
+                    if (value.empty()) return 0;
+                    ProteusImage measured{};
+                    if (proteus_ttf_render(value.c_str(), &measured) != 0) return 0;
+                    const int width = measured.width;
+                    proteus_image_free(&measured);
+                    return width;
+                };
+                if (line_edit->focused && !showing_placeholder && line_edit->selection_active) {
+                    const auto selection_start = std::min(line_edit->cursor_position,
+                                                          line_edit->selection_anchor);
+                    const auto selection_end = std::max(line_edit->cursor_position,
+                                                        line_edit->selection_anchor);
+                    const auto start_byte = utf8_byte_offset(line_edit->text, selection_start);
+                    const auto end_byte = utf8_byte_offset(line_edit->text, selection_end);
+                    const int before_width = measure_text(line_edit->text.substr(0, start_byte));
+                    const int selected_width = measure_text(line_edit->text.substr(
+                        start_byte, end_byte - start_byte));
+                    const auto selection_color = active_theme ? active_theme->focus : Color{0.72f, 0.18f, 0.20f, 1};
+                    SDL_SetRenderDrawColor(renderer, color_channel(selection_color.r),
+                        color_channel(selection_color.g), color_channel(selection_color.b), 210);
+                    SDL_Rect selected_rect{text_rect.x + before_width, text_rect.y,
+                        selected_width, text_height};
+                    SDL_RenderFillRect(renderer, &selected_rect);
+                }
+                if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(text_texture->second), nullptr,
+                                   &text_rect) != 0) {
+                    failure = SDL_GetError(); ok = false; return;
+                }
+                if (line_edit->focused && !showing_placeholder) {
+                    const auto caret_byte = utf8_byte_offset(line_edit->text, line_edit->cursor_position);
+                    const int cursor_x = text_rect.x + measure_text(line_edit->text.substr(0, caret_byte));
+                    SDL_SetRenderDrawColor(renderer, color_channel(text_color.r), color_channel(text_color.g),
+                        color_channel(text_color.b), color_channel(text_color.a));
+                    SDL_RenderDrawLine(renderer, cursor_x, text_rect.y,
+                        cursor_x, text_rect.y + text_height);
+                } else if (line_edit->focused && showing_placeholder) {
+                    const auto text_color = active_theme ? active_theme->text : Color{0.94f, 0.92f, 0.90f, 1};
+                    SDL_SetRenderDrawColor(renderer, color_channel(text_color.r), color_channel(text_color.g),
+                        color_channel(text_color.b), color_channel(text_color.a));
+                    const int cursor_x = rectangle.x + 7;
+                    SDL_RenderDrawLine(renderer, cursor_x, text_rect.y, cursor_x, text_rect.y + text_height);
+                }
+#else
+                failure = "SDL2_ttf is unavailable; LineEdit text cannot be rendered on this target";
+                ok = false; return;
+#endif
+            }
+            if (line_edit->focused && line_edit->text.empty() &&
+                line_edit->placeholder.empty() && font_size_ > 0) {
+                const auto cursor_color = active_theme ? active_theme->text : Color{0.94f, 0.92f, 0.90f, 1};
+                SDL_SetRenderDrawColor(renderer, color_channel(cursor_color.r),
+                    color_channel(cursor_color.g), color_channel(cursor_color.b),
+                    color_channel(cursor_color.a));
+                const int cursor_x = rectangle.x + 7;
+                const int cursor_y = rectangle.y + std::max(0, (rectangle.h - font_size_) / 2);
+                SDL_RenderDrawLine(renderer, cursor_x, cursor_y, cursor_x, cursor_y + font_size_);
+            }
         }
-        for (const auto& child : node.children()) self(self, *child, position, child_size, in_gamepad);
+        Vector2 child_parent_position = position;
+        Vector2 child_parent_size = child_size;
+        const auto* scroll_box = node_cast<ScrollBox>(&node);
+        SDL_Rect previous_clip{};
+        const bool had_clip = SDL_RenderIsClipEnabled(renderer) == SDL_TRUE;
+        bool pushed_scroll_clip = false;
+        if (scroll_box) {
+            const auto maximum = scroll_box->max_scroll_offset();
+            if (scroll_box->scroll_offset.x > maximum.x || scroll_box->scroll_offset.y > maximum.y)
+                (void)const_cast<ScrollBox*>(scroll_box)->set_scroll_offset(scroll_box->scroll_offset);
+            SDL_Rect viewport{static_cast<int>(position.x), static_cast<int>(position.y),
+                std::max(0, static_cast<int>(child_size.x)), std::max(0, static_cast<int>(child_size.y))};
+            if (had_clip) {
+                SDL_RenderGetClipRect(renderer, &previous_clip);
+                const int right = std::min(viewport.x + viewport.w, previous_clip.x + previous_clip.w);
+                const int bottom = std::min(viewport.y + viewport.h, previous_clip.y + previous_clip.h);
+                viewport.x = std::max(viewport.x, previous_clip.x);
+                viewport.y = std::max(viewport.y, previous_clip.y);
+                viewport.w = std::max(0, right - viewport.x);
+                viewport.h = std::max(0, bottom - viewport.y);
+            }
+            SDL_RenderSetClipRect(renderer, &viewport);
+            pushed_scroll_clip = true;
+            child_parent_position = position - scroll_box->scroll_offset;
+            child_parent_size = scroll_box->content_size();
+        }
+        for (std::size_t index = 0; index < node.children().size(); ++index)
+            if (scene_child_is_active(node, index))
+                self(self, *node.children()[index], child_parent_position, child_parent_size, in_gamepad);
+        if (pushed_scroll_clip) {
+            SDL_RenderSetClipRect(renderer, had_clip ? &previous_clip : nullptr);
+            const auto content = scroll_box->content_size();
+            if (scroll_box->show_scrollbar && content.y > child_size.y && child_size.y > 0) {
+                const float track_height = static_cast<float>(child_size.y);
+                const float thumb_height = std::max(18.0f, track_height * static_cast<float>(child_size.y) /
+                    static_cast<float>(content.y));
+                const float travel = std::max(0.0f, track_height - thumb_height);
+                const auto maximum = scroll_box->max_scroll_offset();
+                const float thumb_y = static_cast<float>(position.y) +
+                    (maximum.y > 0 ? travel * static_cast<float>(scroll_box->scroll_offset.y / maximum.y) : 0.0f);
+                const Color track = active_theme ? active_theme->panel_border : Color{0.28f, 0.29f, 0.31f, 1};
+                const Color thumb = active_theme ? active_theme->focus : Color{0.55f, 0.085f, 0.12f, 1};
+                SDL_SetRenderDrawColor(renderer, color_channel(track.r), color_channel(track.g),
+                    color_channel(track.b), color_channel(track.a));
+                SDL_Rect track_rect{static_cast<int>(position.x + child_size.x - 6),
+                    static_cast<int>(position.y), 6, static_cast<int>(child_size.y)};
+                SDL_RenderFillRect(renderer, &track_rect);
+                SDL_SetRenderDrawColor(renderer, color_channel(thumb.r), color_channel(thumb.g),
+                    color_channel(thumb.b), color_channel(thumb.a));
+                SDL_Rect thumb_rect{track_rect.x, static_cast<int>(thumb_y), 6,
+                    static_cast<int>(thumb_height)};
+                SDL_RenderFillRect(renderer, &thumb_rect);
+            }
+            if (scroll_box->show_scrollbar && content.x > child_size.x && child_size.x > 0) {
+                const float track_width = static_cast<float>(child_size.x);
+                const float thumb_width = std::max(18.0f, track_width * static_cast<float>(child_size.x) /
+                    static_cast<float>(content.x));
+                const float travel = std::max(0.0f, track_width - thumb_width);
+                const auto maximum = scroll_box->max_scroll_offset();
+                const float thumb_x = static_cast<float>(position.x) +
+                    (maximum.x > 0 ? travel * static_cast<float>(scroll_box->scroll_offset.x / maximum.x) : 0.0f);
+                const Color track = active_theme ? active_theme->panel_border : Color{0.28f, 0.29f, 0.31f, 1};
+                const Color thumb = active_theme ? active_theme->focus : Color{0.55f, 0.085f, 0.12f, 1};
+                SDL_SetRenderDrawColor(renderer, color_channel(track.r), color_channel(track.g),
+                    color_channel(track.b), color_channel(track.a));
+                SDL_Rect track_rect{static_cast<int>(position.x),
+                    static_cast<int>(position.y + child_size.y - 6), static_cast<int>(child_size.x), 6};
+                SDL_RenderFillRect(renderer, &track_rect);
+                SDL_SetRenderDrawColor(renderer, color_channel(thumb.r), color_channel(thumb.g),
+                    color_channel(thumb.b), color_channel(thumb.a));
+                SDL_Rect thumb_rect{static_cast<int>(thumb_x), track_rect.y,
+                    static_cast<int>(thumb_width), 6};
+                SDL_RenderFillRect(renderer, &thumb_rect);
+            }
+        }
     };
     visit(visit, root, {}, Vector2{static_cast<real_t>(output_width),
                                    static_cast<real_t>(output_height)}, false);

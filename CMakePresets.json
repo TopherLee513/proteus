@@ -48,6 +48,16 @@
       "inherits": "host-gui",
       "binaryDir": "${sourceDir}/build/proteus-gui-opengl",
       "cacheVariables": { "PROTEUS_GUI_RENDERER": "OpenGL3" }
+    },
+    {
+      "name": "host-project-manager",
+      "inherits": "host-base",
+      "binaryDir": "${sourceDir}/build/proteus-project-manager",
+      "cacheVariables": {
+        "PROTEUS_BUILD_GUI": false,
+        "PROTEUS_BUILD_PROJECT_MANAGER": true,
+        "ProteusEngine_DIR": "${sourceDir}/build/proteus-workspace/platforms/linux/lib/cmake/ProteusEngine"
+      }
     }
   ],
   "buildPresets": [
@@ -55,6 +65,7 @@
     { "name": "host-cli-debug", "configurePreset": "host-cli-debug", "jobs": 2 },
     { "name": "host-gui", "configurePreset": "host-gui", "jobs": 2 },
     { "name": "host-gui-sdl", "configurePreset": "host-gui-sdl", "jobs": 2 },
-    { "name": "host-gui-opengl", "configurePreset": "host-gui-opengl", "jobs": 2 }
+    { "name": "host-gui-opengl", "configurePreset": "host-gui-opengl", "jobs": 2 },
+    { "name": "host-project-manager", "configurePreset": "host-project-manager", "jobs": 2 }
   ]
 }

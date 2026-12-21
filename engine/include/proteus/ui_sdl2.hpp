@@ -17,6 +17,9 @@ public:
 
     bool set_font(const std::string& path, int point_size, std::string& error);
     bool draw(const Node& root, std::string& error);
+    /** Route SDL mouse, text, and editing-key events to a SceneTree. */
+    bool handle_event(const void* sdl_event, SceneTree& scene, Vector2 viewport_size,
+                      SceneDisplayTarget display = SceneDisplayTarget::Primary);
     /** Draw only the selected scene display. The GamePad variant draws the
      * children of WiiUGamePadViewport and omits that subtree from the primary.
      */

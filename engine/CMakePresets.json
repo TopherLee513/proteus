@@ -14,7 +14,9 @@
         "PROTEUS_ENGINE_BUILD_TESTS": false,
         "PROTEUS_ENGINE_BUILD_EXAMPLES": false,
         "PROTEUS_ENGINE_BUILD_SDL2_TESTS": false,
-        "PROTEUS_ENGINE_ENABLE_OPENGL": false
+        "PROTEUS_ENGINE_ENABLE_OPENGL": false,
+        "PROTEUS_ENGINE_ENABLE_BOX2D": false,
+        "PROTEUS_ENGINE_ENABLE_BULLET": false
       }
     },
     {

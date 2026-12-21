@@ -2780,7 +2780,7 @@ unverified.
   `engine/tests/consumer` project with `PROTEUS_CONSUMER_GX2_UI=ON`; the
   consumer object and final executable linked against the installed package.
 
-## Native PS3 RSX scene UI compile/link slice (2026-12-19)
+## Native PS3 RSX scene UI compile/link slice (2026-12-19; initial state)
 
 - Added `Proteus::proteus-ui-rsx`, which traverses the Proteus scene tree and
   submits Button fills and TextureRect quads through the existing RSX pipeline.
@@ -3980,3 +3980,282 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Patch file SHA-256 values now participate in the portlib plan/cache key, so changing a patch under the same path changes the resolved build identity. `--port-revision` disambiguates same-platform recipes such as PS3 SDL 2.0.18 and 2.32.10.
 - The native Debug Manager build completed and focused `portlib_repos` plus `portlib_manifest_patch_prepare` tests passed (2/2). The fixture verifies patch application, source preservation, an in-tree symlink, and overwrite rejection.
 - Applied the actual PS3 SDL2 2.32.10 manifest patch sequence to a workspace copy. To provide an offline source-tree check, the input was copied from the already patched SDL tree and the two tracked patches were reversed on that disposable copy before `port-prepare` applied them forward. Both patches then applied in order, and `diff -qr --no-dereference` found the prepared result identical to the existing patched tree that had already compiled and linked in the earlier PS3 probe. This exercises preparation mechanics against the exact tracked patch content, but is not a fresh upstream download or a clean SDL rebuild; those are still required for full recipe validation. No upstream source, SDK, or binary was modified by `port-prepare`.
+
+# NodeUI Theme and Editor scene viewport (2026-12-20)
+
+- Added a shared inherited `Theme` palette and `Panel` node. Native SDL2 draws panel fills and borders and uses inherited button, focus, and text colors. `proteus_scene_display_ui_test` exercises a pixel in the panel fill and its border; `scene_display_ui_routing` passed 1/1. `scene_json_runtime_load` also passed after adding a nested Panel JSON node (2/2 combined focused tests).
+- The host Editor now renders a scaled 640×360 Control canvas with a grid, previews Panel/Button/Label/TextureRect/Sprite2D nodes, selects clicked nodes in the existing Inspector and updates a selected node's serialized position when dragged. Texture nodes are placeholders; the preview does not yet use the Engine SDL2 UI renderer and has no resize handles or 3D view. The final `manager/gui/main.cpp` translation unit passed a direct C++17 syntax check against the pinned host headers.
+- Extracted SDK catalog loading, SDK path expansion, resource-root resolution, and `Workspace::discover` from `manager/core/host.cpp` into the `Proteus::sdk-discovery` static library. `proteus-core` links it as a public dependency, allowing the SDK profile service to be built and linked separately. The Debug `proteus-core` build and CLI relink completed after this target split. Focused `sdk_discovery`, `xbox_lld_environment`, `ps3_cxx_compiler_override`, and `xbox_nxdk_compiler_override` tests passed 4/4. The Workbench's broader action dispatcher still resides in `host.cpp` and is a follow-up decomposition task.
+- A subsequent portlib test link exposed `Workspace::sdk_dir` crossing the static-library boundary from SDK discovery back into `proteus-core`. Moved that method into `Proteus::sdk-discovery`, rebuilt the Debug core and `portlib_repos_test`, and reran the test successfully with the added PS3 SDL2_image/SDL2_ttf recipe assertions.
+
+# PS3 SDL2_ttf and media consumer link (2026-12-20)
+
+- At this checkpoint, the PS3DEV portlibs provided SDL2 2.0.22, SDL2_mixer 2.0.4, FreeType 2.4.3, zlib 1.2.13, MikMod, Vorbis, and Ogg, but no SDL2_ttf archive or Proteus PS3 recipe was present. The Engine therefore had no PS3 TTF target. The later bullets in this section record the Proteus workspace build that resolved this gap; the vendor SDK remains unchanged.
+- Built the cached, pinned SDL2_ttf 2.24.0 source revision `2a891473eaf05ba1707a4b7913e6c4db7de7458a` with PS3DEV PPU GCC 7.2.0. CMake used system FreeType, disabled HarfBuzz, and disabled samples. The SDL2_ttf static archive and package metadata were installed to the Proteus-owned PS3 workspace overlay; no vendor SDK files were changed.
+- Reconfigured and built the Engine with its SDL2_ttf adapter and installed the complete Engine package. The independent `engine/tests/consumer` TTF consumer compiled and linked as a PS3 PPU ELF. Its link dependencies include Proteus SDL2_ttf, FreeType, and zlib. The independent SDL2_mixer consumer also compiled and linked with the PS3 SDK's MikMod/Vorbis/Ogg archives, fixing the earlier raw SDL2_mixer unresolved-symbol failure.
+- A fresh testbed configure against that Engine package produced a link command containing SDL2_image, SDL2_ttf, FreeType, zlib, and all SDL2_mixer codec archives. A separate build completed the full testbed executable using `CMAKE_BUILD_TYPE=Release` with `CMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG'` to keep PPU compile time manageable. `file` identifies the 28 MiB output as a statically linked 64-bit big-endian PowerPC ELF V1. No PS3 executable was run; PNG/JPEG decode, font rasterization, WAV playback, and display/audio output remain unverified on hardware.
+- Added the pinned PS3 SDL2_ttf source recipe and static CMake options to `recipes/portlibs.json`. Recipe-only configure without manually supplied FreeType paths found the SDK FreeType package successfully. The Portlibs Manager fetch/prepare/build/install flow still needs an end-to-end staging test for this recipe.
+- Built SDL2_image 2.8.4 at pinned revision `4641fd73853a60a448a2f352a865633bec6140e8` for PPU GCC 7.2.0 with the stb PNG/JPEG backend, installed it to the same Proteus overlay, rebuilt the Engine's SDL2_image adapter, and installed the Engine package. `engine/tests/consumer` with `PROTEUS_CONSUMER_IMAGE=ON` compiled and linked as a PPU ELF. Decode results and PS3 display output remain untested. Added this port profile with the same source revision and CMake feature options to `recipes/portlibs.json`.
+- Inspected the PS3DEV `codec/vdec.h` and `libvdec.a`, then compiled/linked a temporary C probe calling `vdecQueryAttr` as a PPU ELF. This verifies only the SDK API link; decoder initialization, firmware behavior, callback delivery, frame conversion, audio sync, and RSX output were not exercised.
+
+# NodeUI LineEdit and cross-target Simple Sample (2026-12-21)
+
+- Added a `LineEdit` Control node with bounded UTF-8 input, backspace, pointer focus, submit/text-change callbacks, and SDL text-event routing. Callback functions and the emitted text are copied before invocation, so a callback may remove its own node without invalidating the active call. The scene input and JSON tests include the removal case.
+- Rebuilt the Linux SDL Engine and ran its 38-test CTest suite. Thirty-seven tests passed in the sandbox; `network_tcp_framing` could not bind a loopback socket under sandbox restrictions. Running that same test with local socket access passed 1/1. This is host test evidence, not console network runtime evidence.
+- Built the Proteus GUI target successfully after the SDK discovery library split. The GUI was compiled but not launched in this headless check.
+- Built and linked the Engine plus the Simple Sample for GameCube, Wii, and Wii U with glTF import, image, mixer, TTF, and NodeUI enabled. The sample outputs are ELF32 big-endian PowerPC. None was run on an emulator or console.
+- Built and installed a PS3 Engine profile using PS3DEV PPU GCC 7.2.0, Proteus SDL2 2.32.10, a workspace SDL2_ttf overlay, cgltf, and the RSX backend. The first build exposed that this toolchain's C++ library does not provide `std::to_string`; RSX UI text-key formatting now uses `std::ostringstream`, and the RSX UI static library builds. A fresh Simple Sample configure explicitly selected this Engine package after a stale `ProteusEngine_DIR` cache entry initially selected an older package. The sample compiled and linked as a static PPU ELF with glTF import, image, mixer, TTF, and UI enabled; scene JSON, video, and networking were disabled in this profile. No PS3 ELF was executed.
+- Android NDK r30 configures and builds the Engine and Simple Sample for AArch64 as `libmain.so`, with glTF, image, mixer, TTF, and UI enabled. APK packaging remains unavailable because the installed Android SDK lacks the configured platform and Gradle is absent; no Android device execution is claimed.
+- NXDK Engine/sample compilation reaches the final link stage, where `nxdk-link` fails because it cannot find `lld`. No Xbox sample executable is produced. Current shell discovery also does not find PSPDEV and the configured VitaSDK path does not exist, so those profiles remain unavailable in this environment.
+- The sample has an original 4×4 transparent sprite atlas, WAV loop/effect cues, and a DejaVu Sans Mono font with its license notice. Linux dummy video/audio smoke runs covered menu and platformer modes; they establish host sample loading, not visual/audio quality on target.
+- NodeUI remains a vertical slice. Typed/serializable signals, focus traversal, ItemList/tabs/containers/FileDialog, full Inspector authoring, and an Engine-backed Editor viewport are open; the current Editor is not yet self-hosted in Proteus Engine.
+- The Linux menu and platformer smoke commands were rerun after the cross-target refresh and exited successfully with dummy SDL video/audio drivers. Output confirms scene loading, WAV playback startup, atlas/PNG/model loading, and TTF rendering setup; it does not measure actual sound output or rendered pixels.
+- `ctest --test-dir build/proteus-cli-debug --output-on-failure` passed all 30 Workbench tests, including its nested native Engine build and test run. This includes SDK discovery, portlib planning/staging, toolchain path handling, and the TCP loopback test with local socket access.
+
+# Default scene JSON dependency and sample integration (2026-12-21)
+
+- Engine scene JSON is now enabled by default. CMake first checks the selected
+  SDK/package prefix; if JsonCpp is absent and `PROTEUS_ENGINE_FETCH_JSONCPP`
+  remains enabled, FetchContent resolves the pinned JsonCpp 1.9.6 commit
+  `89e2973c754a9c02a49974d839779b151e95afd6` under the Engine build `_deps`.
+  `PROTEUS_JSONCPP_SOURCE_DIR` remains available for offline source builds.
+  FetchContent source-override configuration was verified with the cached
+  checkout; this run did not download a fresh upstream repository.
+- The Simple Sample no longer builds a separate JsonCpp copy. It uses the
+  installed `Proteus::proteus-scene-json` target and calls
+  `load_scene_json_file` through SDL_RWops-backed scene loading. CMake stages
+  `scenes/main.scene.json` under the sample `assets/scenes` directory.
+- Rebuilt the Linux Engine and passed all 38 CTests with socket access,
+  including `scene_json_runtime_load`. Rebuilt the Linux sample; menu and
+  platformer smoke runs loaded the staged scene JSON, PNG/font, atlas and WAV
+  using dummy SDL drivers.
+- Reconfigured, rebuilt, and installed Android and PS3 Engine profiles with
+  JsonCpp 1.9.6 source in the Engine. Android's Simple Sample linked as an
+  AArch64 shared `libmain.so`; PS3's linked as a static PPU ELF. Both CMake
+  sample targets define `PROTEUS_TESTBED_HAS_SCENE_JSON=1`. Neither artifact
+  was run. APK packaging and device/emulator JSON parsing remain open.
+- Reconfigured the GameCube, Wii, and Wii U Engine profiles; each found the
+  selected devkitPro JsonCpp package. Rebuilt and linked the three samples
+  with `PROTEUS_TESTBED_HAS_SCENE_JSON=1` as big-endian PowerPC ELF32. They
+  were not run on an emulator or console.
+- Rebuilt the CLI and GUI targets, then reran the full Workbench suite with
+  local socket access: 30/30 tests passed, including the nested native Engine
+  build and test.
+- Freshly built the existing Engine `proteus-sdl2-ttf` target for GameCube and Wii; Wii U's target was already up-to-date. All three SDKs have SDL2_ttf archives. These are library compile/link checks only; no installed independent font consumer or console glyph output was exercised.
+
+# PSP and Vita toolchain refresh check (2026-12-20)
+
+- PSP discovery found `PSPDEV=/home/topher/bin/pspdev` and the SDK-provided `/home/topher/bin/pspdev/psp/share/pspdev.cmake`; Proteus selected `/home/topher/bin/pspdev/bin/psp-gcc`. CMake failed the initial compiler test with `CPU ISA level is lower than required`. `readelf -n` reports the host compiler binary requires x86-64-v3; this host is an AMD E-300 with SSE4a but without the x86-64-v2/v3 feature set. The PSP toolchain path is detected, but compilation cannot run on this host. The SDK itself was not modified.
+- The inherited environment has `VITASDK=/opt/vitasdk`, but `/opt/vitasdk` is absent and contains neither `share/vita.toolchain.cmake` nor `bin/arm-vita-eabi-gcc`. A fresh Proteus Vita configure therefore stops in toolchain discovery. Previous Vita results in this document are historical; they do not verify the current environment path.
+
+# PS3 SDL 2.32 static consumer dependency (2026-12-20)
+
+- A fresh full default Engine build against the Proteus SDL 2.32.10 PS3 fork failed while linking `proteus_sdl2_portlib_test`: the SDL archive's `SDL_malloc.c` referenced `pthread_mutex_*`, but the SDK generated SDL2 target did not propagate `libpthread.a`.
+- PS3DEV contains `ppu/lib/libpthread.a`. Proteus's `FindSDL2.cmake` now appends `pthread` to imported PS3 SDL2 targets, leaving the SDK installation and portlib source untouched.
+- Reconfiguring and rebuilding `proteus_sdl2_portlib_test` linked successfully against the same PS3 SDL 2.32.10 prefix. The follow-up full Engine build then completed, including SDL UI/image/mixer targets, the PS3 networking probe, and all configured Engine targets. This build uses SDL 2.32.10 but does not include SDL2_ttf because that separate configured overlay was not selected; the earlier TTF evidence remains from the other PS3 workspace profile.
+- Upstream VitaSDK setup documentation uses `$VITASDK/share/vita.toolchain.cmake` as the CMake entry point ([VitaSDK getting started](https://vitasdk.org/), [official vita-toolchain file](https://github.com/vitasdk/vita-toolchain/blob/master/cmake_toolchain/vita.toolchain.cmake)). The next check needs the actual current SDK root. No SDK repository was altered.
+
+# NodeUI keyboard focus traversal (2026-12-21)
+
+- Added display-scoped `SceneTree::focus_next_text_control`, which traverses
+  visible, enabled, editable LineEdits in tree order, wraps forward/backward,
+  and clears focus from controls skipped by the traversal. SDL maps `Tab` and
+  `Shift+Tab` into this API and enables/disables SDL text input accordingly.
+- `scene_input_dispatch` covers first selection, hidden/disabled skipping,
+  wraparound in both directions, and primary/GamePad display scoping.
+  `scene_display_ui_routing` sends synthetic
+  SDL keyboard events through `Sdl2UiRenderer::handle_event` for Tab and
+  Shift+Tab. Both focused tests passed 2/2; the complete Engine suite passed
+  38/38 after the SceneTree implementation was built.
+- Engine and sample rebuilt on Linux; the installed Linux Engine 0.0.12 was
+  consumed by the sample, whose dummy-driver menu smoke loaded scene JSON,
+  image, font, and WAV. Android NDK r30 rebuilt and installed Engine 0.0.12,
+  then linked the sample as AArch64 `libmain.so`.
+- Scene and SDL UI libraries rebuilt for GameCube and Wii; Wii U also rebuilt
+  its GX2 UI library. PS3 rebuilt SceneTree, SDL UI, and RSX UI targets with
+  PPU GCC 7.2.0. No target binary was run. The C++ focus API is available to
+  platform input adapters, but real keyboard/remote focus behavior is not
+  demonstrated on console hardware.
+- This does not complete NodeUI. General focus navigation across all Control
+  types, editable cursor/selection, serializable signals/NodePath, layout
+  containers, ItemList/tabs/FileDialog, complete Inspector authoring, and a
+  self-hosted Engine-backed Editor remain open.
+
+# NodeUI mixed Button and LineEdit focus (2026-12-21)
+
+- Added `SceneTree::focus_next_control` and wired controller directions and SDL
+  Tab/Shift+Tab to move through Buttons and LineEdits in scene order. Pointer
+  activation now selects a Button as the shared focus target; accept activates
+  Buttons or submits LineEdits. Disabled/hidden ancestors and the Wii U
+  GamePad display boundary are respected.
+- Fresh configure: `cmake -S engine -B build/engine/linux-v013 -G Ninja
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/Proteus.cmake
+  -DPROTEUS_PLATFORM=linux -DPROTEUS_WORKSPACE=$PWD/build/proteus-workspace
+  -DPROTEUS_ENGINE_BUILD_TESTS=ON -DPROTEUS_ENGINE_BUILD_EXAMPLES=ON
+  -DPROTEUS_ENGINE_ENABLE_BOX2D=OFF -DPROTEUS_ENGINE_ENABLE_BULLET=OFF
+  -DPROTEUS_ENGINE_ENABLE_OPENGL=OFF -DPROTEUS_ENGINE_ENABLE_GLTF=OFF`.
+  Build passed. Full CTest reported 37/38 in the restricted sandbox because
+  `network_tcp_framing` could not bind loopback; the isolated test passed when
+  rerun with permission for a local socket. Therefore the suite passed 38/38
+  across the two runs.
+- The initial build with cgltf enabled could not fetch its pinned source because
+  network access is restricted. This validation therefore does not include a
+  fresh glTF-enabled build. The checked-in Linux Engine preset also failed
+  configuration due to an old `PROTEUS_BOX2D_SOURCE_DIR` cache value.
+- Android, GameCube, Wii, Wii U, and PS3 compile/link checks were run earlier
+  against this SceneTree implementation. No console or Android runtime was
+  executed for this version. Self-hosted Editor, remaining Control types,
+  serializable signals, cursor editing, and FileDialog remain incomplete.
+
+# Deterministic Engine baseline preset (2026-12-21)
+
+- Added explicit `PROTEUS_ENGINE_ENABLE_BOX2D=OFF` and
+  `PROTEUS_ENGINE_ENABLE_BULLET=OFF` values to the shared Engine preset base.
+  The preset configure command `cmake --preset linux -S engine` now succeeds
+  in the existing build directory, which previously rejected a stale Box2D
+  source override even though this is intended to be the baseline profile.
+- This was a configure-only check. Optional physics builds remain separately
+  selectable and were not rebuilt by this change.
+
+# LineEdit caret and selection editing (2026-12-21)
+
+- Added UTF-8 code-point cursor position and selection-anchor fields to
+  `LineEdit`, with SceneTree APIs for relative/boundary movement, select-all,
+  selection replacement, Backspace, and forward Delete. SDL routes arrows,
+  Home/End, Shift selection, Ctrl/GUI+A, and Delete. The SDL renderer places a
+  caret by measuring the prefix and paints a selection highlight.
+- `scene_input_dispatch` verifies multibyte movement and deletion, selection
+  replacement, and select-all. `scene_display_ui_routing` verifies SDL text
+  events, caret movement, shift selection, replacement, and Delete. Both pass.
+- Full Linux Engine build completed. CTest passed 37/38 in the restricted
+  sandbox because the network loopback test could not create a socket; that
+  isolated test passed when rerun with local socket permission (38/38 total).
+- Android arm64, GameCube, Wii, Wii U SceneTree/SDL/GX2 UI, and PS3
+  SceneTree/SDL/RSX UI targets compiled/linked. No target execution.
+- Original Xbox/NXDK configure was attempted and failed the C compiler link
+  probe: `nxdk-link` reports `lld: not found`. The host does not currently
+  provide `lld` or `ld.lld` on PATH. PSP/Vita and the other SDK statuses are
+  unchanged; this milestone does not resolve those toolchain blockers.
+
+# Typed UI signals and NodePath lookup (2026-12-21)
+
+- `Signal<...>` now supports multiple typed listeners, connection IDs,
+  disconnect, lambda assignment, and a copied listener snapshot during emit.
+  Button and LineEdit use this primitive. Existing callback removal tests still
+  pass because SceneTree snapshots the signal before invocation.
+- `Node::get_node` and `SceneTree::get_node` resolve child paths, parent
+  traversal, and absolute paths rooted at the scene tree. Tests check a nested
+  target and a missing target.
+- Focused Linux `scene_input_dispatch` and `scene_display_ui_routing` tests
+  pass. Full Engine CTest passed 37/38 in the restricted sandbox; the isolated
+  loopback test passed with socket permission. Android arm64, GameCube, Wii,
+  Wii U/GX2, and PS3/RSX SceneTree/UI targets compiled/linked. No target was
+  executed.
+- Scene JSON does not serialize signal connections and the Editor has no
+  connection inspector or script-method registry. Those remain required for
+  Godot-style scene signals; this is only the runtime C++ foundation.
+
+# Serialized NodeUI signal connections and sample integration (2026-12-21)
+
+- Scene JSON now validates and stores source node/signal, target NodePath, and
+  named method connections for Button `pressed` and LineEdit `text_changed` /
+  `text_submitted`. SceneTree binds C++ callbacks explicitly and dispatches
+  loaded connections. Tests cover valid activation/submission and rejection of
+  unsupported signal/source combinations.
+- Host project scene documents validate connections, preserve them through
+  JSON save/load, and prune links whose endpoints disappear during platform
+  filtering. `ctest --test-dir build/proteus-cli-v013 -R '^project_manifest$'`
+  passed.
+- `cmake --build build/engine/linux-v013 --parallel 2` completed. Full Linux
+  CTest passed 37/38 in the sandbox; `network_tcp_framing` passed separately
+  with local socket permission, completing 38/38. Android arm64, Wii U/GX2,
+  and PS3/RSX scene JSON targets compiled/linked; GameCube/Wii UI targets had
+  compiled/linked earlier in this sequence. Target binaries were not run.
+- Installed the rebuilt Engine into the local Linux workspace, rebuilt
+  `templates/proteus-game-testbed`, and ran
+  `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/testbed-linux-v010/proteus_game_testbed --menu --frames 4`.
+  It loaded the scene document, rendered the menu under the dummy driver, and
+  started the sample WAV. This is a host smoke check, not Android/console
+  runtime evidence.
+- The first sample build attempt used a stale Engine install and failed because
+  the installed headers lacked the newly added connection API. Reinstalling
+  current Engine and explicitly setting `ProteusEngine_DIR` resolved the
+  mismatch. The Editor still lacks signal connection authoring and script
+  method registration.
+
+
+# Editor signal connection authoring (2026-12-21)
+
+- Added a Node Inspector Signals section for Button `pressed` and LineEdit
+  `text_changed`/`text_submitted`. It chooses a target node from scene paths,
+  suggests a C++ callback method, validates edited method identifiers, and
+  removes stored connections.
+- Scene model operations rewrite connection NodePaths across subtree moves;
+  the Inspector applies the same prefix rewrite on rename, and deleting a
+  subtree removes connections that refer to it. The project manifest test
+  covers indent/outdent path stability and explicit rename-prefix rewriting.
+- `cmake --build build/proteus-gui --target proteus-gui --parallel 2` built and
+  linked. The direct C++17 syntax check passed. The full Workbench build
+  completed, then CTest passed 29/30. Its nested Engine suite passed 39/40;
+  `network_tcp_framing` could not bind a socket in the sandbox. The elevated
+  isolated rerun was attempted twice, but automatic permission review timed
+  out before approving either command.
+- `project_manifest` passed. No GUI interaction automation is registered, so
+  visual authoring and connection invocation from a compiled GUI-authored
+  sample remain manual verification work. No platform target or hardware was
+  rerun for this Workbench-only change.
+
+# CheckBox NodeUI (2026-12-21)
+
+- `ninja -C build/proteus-gui proteus-gui` built and linked the Workbench after adding Inspector label, checked-state, and signal authoring.
+- `ninja -C build/engine/linux-v013 proteus_scene_input_test proteus_scene_json_test proteus-ui-sdl2 proteus-engine` built. CTest `scene_input_dispatch`, `scene_display_ui_routing`, and `scene_json_runtime_load` passed 3/3. Coverage includes pointer/controller toggling, no duplicate signal on same-state assignment, JSON checked-state loading, and `toggled(bool)` method dispatch.
+- The full Linux Engine suite passed 37/38 after reconfiguring the build directory for Engine 0.0.19. `engine_core` now passes with the bumped version; only `network_tcp_framing` fails because the sandbox cannot create a loopback socket. The prior elevated retry was declined by the permission review and was not repeated.
+- Installed the rebuilt Linux Engine to the workspace overlay, configured and built `build/testbed-linux-v019`, and ran `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/testbed-linux-v019/proteus_game_testbed --menu --frames 4`. It loaded the scene JSON, showed the sample menu startup path, and started WAV audio. The smoke run did not click/toggle the CheckBox.
+- Android arm64 NDK r30 built `proteus-scene-json`, `proteus-ui-sdl2`, and `proteus-engine`. An initial sample configure correctly rejected the static-SDL workspace for APK use. Reusing the existing workspace with shared `libSDL2.so`, rebuilding the Engine there, and configuring a fresh directory produced a linked `libmain.so` sample. Wii U built `proteus-scene-json`, `proteus-ui-gx2`, `proteus-engine`, and `proteus_game_testbed.elf`. PS3 built `proteus-scene-json`, `proteus-ui-rsx`, `proteus-engine`, and `proteus_game_testbed` with PPU GCC 7.2.0.
+- Non-Linux evidence is compile/link only. Android APK packaging, emulator/device execution, and console visual output were not tested. CMake reported no SDL2_ttf package in the PS3 profile; glyph rendering was not exercised.
+- After replacing the CheckBox's internal signal listener with virtual activation (so callback assignment cannot erase toggle behavior), rebuilt and re-linked the Simple Sample for Linux, Android arm64, GameCube, Wii, Wii U, and PS3. Linux reran the dummy-driver menu smoke; it started WAV playback but did not dispatch a synthetic CheckBox click. The focused SceneTree tests passed again with both `pressed` and `toggled` callbacks asserted.
+- Fresh PSP configure with the detected PSPDEV toolchain failed its compiler probe: `/home/topher/bin/pspdev/bin/psp-gcc: CPU ISA level is lower than required`. Vita configure failed because `/opt/vitasdk` is absent (the environment points there). Fresh original Xbox configure failed because `/home/topher/bin/nxdk/bin/nxdk-link` invokes missing host `lld`. No tool was installed and no SDK repository was changed.
+- Full Workbench CTest finished 29/30; `engine-native-test` was 39/40 because its nested `network_tcp_framing` test cannot create a loopback socket in the sandbox. The 37/38 standalone Linux Engine run had the same sole socket failure. Android APK packaging was not attempted because `gradle` is not on PATH.
+
+# PS3 TTF overlay and Android APK availability follow-up (2026-12-21)
+
+- The standard PS3 workspace overlay does not have SDL2_ttf, but `build/proteus-workspace-ps3-sdl2-ttf/platforms/ps3` contains the earlier Proteus-built SDL2_ttf 2.24.0 package and Engine adapter. Configured current Engine source in `build/engine/ps3-ttf-v019` against that workspace and the cached JsonCpp 1.9.6 source (`build/_deps/host-deps-build/jsoncpp-prefix/src/jsoncpp`), with `PROTEUS_ENGINE_BUILD_RSX_RENDERER=ON` and `PROTEUS_ENGINE_BUILD_NATIVE_CLEAR=ON`.
+- The complete Engine build passed in that profile. It installed to the TTF workspace; the current Simple Sample configured and linked in `build/testbed-ps3-v019-ttf`. `readelf -Ws` on the PPU ELF showed `TTF_OpenFont`, `TTF_RenderUTF8_*`, and `FT_Init_FreeType` symbols. This establishes linked font support only; no PS3 glyph output was run.
+- Android SDK build tools (aapt/aapt2, d8, apksigner) and API 33 are present under `/home/topher/bin/android-sdk`; API 35 and Gradle are absent. SDL2 2.32.0 Java activity sources are available in the existing `build/_deps/host-deps-build/sdl2/android-project`, but the template still cannot run its Gradle packaging task with the current local toolset. The shared-SDL `libmain.so` build remains verified.
+- The Editor scene preview now draws the CheckBox outline, checked mark, and label from the serialized `checked` and `text` properties. `ninja -C build/proteus-gui proteus-gui` built/linked and `ctest --test-dir build/proteus-gui -R '^project_manifest$' --output-on-failure` passed 1/1.
+
+# Full platform rebuild and exact-package Simple Sample checks (2026-12-21)
+
+- Bumped the Manager and Engine project versions to 0.0.20 before this run.
+- Reconfigured and built the Engine from this worktree for Linux, Android arm64, GameCube, Wii, Wii U, PS3, Switch, and 3DS. SDK and vendor portlib roots remained unchanged. Offline configurations used the cached pinned JsonCpp 1.9.6 and cgltf 1.15 sources explicitly.
+- Staged Engine installs under `/tmp/proteus-engine-install-v020/<platform>` and set `ProteusEngine_DIR` explicitly for each sample configure. This avoids the toolchain's normal preference for the persistent workspace package and ties each consumer result to the Engine artifacts produced in this run.
+- The Simple Sample compiled and linked for Linux, Android arm64 (`libmain.so`), GameCube, Wii, Wii U, PS3, and Switch. Linux `--menu --frames 4` with SDL dummy drivers loaded scene JSON and the icon PNG and started the WAV audio path. No non-Linux target binary was executed.
+- 3DS Engine compile/link passed, but the Simple Sample configure failed because the 3DS Engine package did not export `Proteus::proteus-sdl2`; the template requires SDL2. This is an Engine/sample integration gap, not a successful 3DS game build.
+- PSP configure with explicit `PSPDEV=/home/topher/bin/pspdev` failed during the C compiler probe: `/home/topher/bin/pspdev/bin/psp-gcc: CPU ISA level is lower than required`. No PSP Engine or sample build followed.
+- Vita configure still cannot resolve `/opt/vitasdk`; no `vita.toolchain.cmake` or `arm-vita-eabi-gcc` was found under `/opt` or `/home/topher/bin`. No Vita Engine or sample build is claimed.
+- NXDK configure selected `/home/topher/bin/nxdk/bin/nxdk-cc`, but the C compiler link probe failed at `/home/topher/bin/nxdk/bin/nxdk-link: 7: lld: not found`. The local `nxdk-lib` tool exists; no Xbox Engine or sample build followed. SDK files were not modified.
+- Native Engine CTest passed 41/41 with `network_tcp_framing` excluded. Workbench CTest passed 29/29 with `engine-native-test` excluded; `engine-native-configure` and `engine-native-build` passed. The loopback test remains unverified in this sandbox because local socket creation is restricted.
+- Android SDK platform 35 and Gradle remain absent. The cached SDL Android project contains `SDLActivity.java`, but APK packaging, emulator execution, and device execution remain unverified. No Android tools were installed.
+- NodeUI coverage includes SceneTree controls, pointer/controller activation, focus traversal, LineEdit editing, typed signals, JSON signal connections, CheckBox state/rendering paths, and Editor Inspector authoring. `ItemList`, tab/container layout, FileDialog, script method registration, and the Engine-backed Editor viewport remain unfinished; NodeUI is not complete.
+
+# v0.0.21 tabs, Project Library, and refreshed SDK environment (2026-12-21)
+
+- Added a runtime `TabContainer` with current-page selection and hidden-page input/focus filtering. Focused Linux scene input, UI routing, and JSON tests passed 3/3. Wii U/GX2 and PS3/RSX Engine configure/build checks passed for the tab changes earlier in this work session; these are compile/link checks only.
+- Added the reusable `Proteus::project-library` host service. It scans direct child project folders, skips hidden folders, validates `proteus.project`, sorts entries, and persists the selected root. `ctest --test-dir build/proteus-gui --output-on-failure -R '^project_manifest$'` passed 1/1.
+- Sourcing `~/.bashrc` exposed devkitPro, PS3DEV, NXDK, and Android NDK/SDK paths. CLI discovery selected the Wii U, PS3, and Android CMake toolchains documented in `docs/platforms/status.md`. `PSPDEV` was unset and the configured Vita SDK directory did not exist.
+- The Workbench GUI target completed a fresh incremental build and link after the extracted scene-preview tab-rendering edit. The `project_manifest` CTest passed again (1/1).
+- GitHub CLI could not reach `api.github.com` from the restricted shell. GitHub connector reads succeeded, but no remote branch or repository content was changed during this checkpoint.
+
+# v0.0.22 Project Manager staged install and package consumer (2026-12-21)
+
+- Configured `cmake --preset host-project-manager` and built the complete preset, including the CLI, Project Manager, and test executables.
+- `ctest --test-dir build/proteus-project-manager -R 'project_manager_ui_smoke|project_manifest' --output-on-failure` passed 2/2. The standalone UI was also launched for four frames with SDL dummy video/audio drivers.
+- Installed into the disposable build-tree prefix `build/staged-proteus-prefix`; launched its `bin/proteus-project-manager --frames 4` with dummy SDL drivers. The app resolved its scene and font resources from the install-relative `share/proteus/project-manager` directory.
+- Configured, built, and ran a separate CMake consumer of `Proteus::project-library` from the staged `ProteusManager` package, supplying the separately built pinned host dependency prefix. This validates the exported include path and package targets; dependencies are not bundled into the manager prefix.
+- This is host-only evidence. No Android APK, emulator, or device test was performed. The current Project Manager still links POSIX host project/build services and is not an Android frontend.
+
+# v0.0.23 ScrollBox and Inspector authoring (2026-12-21)
+
+- Rebuilt the Linux Engine scene, JSON, and SDL2 UI targets with the new ScrollBox runtime type. `scene_input_dispatch`, `scene_display_ui_routing`, and `scene_json_runtime_load` passed 3/3. Tests cover clipped pointer input, wheel scrolling and clamping, signal emission, horizontal/vertical axis settings, and serialized content bounds.
+- The Workbench GUI target built and linked before the final Inspector additions. The final incremental GUI rebuild was started, but the sandbox command session stalled before emitting compiler output; it was interrupted and is not recorded as a pass. The latest Inspector source therefore still needs a fresh successful compile.
+- No GX2/RSX ScrollBox rendering or hardware behavior is claimed. Their equivalent clipping, scrollbar interaction, and text wrapping remain unfinished.

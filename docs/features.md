@@ -101,3 +101,7 @@ hardware validation, or human decisions about releases and redistribution.
 Proteus's original code is licensed under the [MIT License](../LICENSE).
 Fetched or incorporated third-party components retain their own licenses and
 notices.
+
+The boot-splash concept in [`resources/branding`](../resources/branding/) was
+generated with AI assistance from the existing Simple Sample mascot; runtime
+splash display and native binary icon embedding remain unfinished.

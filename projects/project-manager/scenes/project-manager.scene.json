@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "root": {
+    "type": "Control",
+    "name": "ProjectManager",
+    "position": "0,0",
+    "size": "1120,680",
+    "children": [
+      { "type": "Panel", "name": "Header", "position": "0,0", "size": "1120,64" },
+      { "type": "Panel", "name": "LibraryPanel", "position": "16,84", "size": "340,536", "children": [
+        { "type": "ScrollBox", "name": "ProjectList", "position": "16,96", "size": "292,418", "vertical_scrolling": "true", "horizontal_scrolling": "false", "show_scrollbar": "true" }
+      ] },
+      { "type": "Panel", "name": "ProjectDetails", "position": "320,72", "size": "784,560" },
+      { "type": "Panel", "name": "StatusBar", "position": "0,648", "size": "1120,32" }
+    ]
+  }
+}

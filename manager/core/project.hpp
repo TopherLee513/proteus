@@ -25,6 +25,14 @@ struct ProjectMetadata {
     std::vector<std::string> asset_roots = {"assets"};
 };
 
+/** A direct child project discovered in a user-selected Proteus project library. */
+struct ProjectLibraryEntry {
+    fs::path root;
+    ProjectMetadata metadata;
+    std::string error;
+    bool valid() const noexcept { return error.empty(); }
+};
+
 /** A Proteus-owned scene node. Node types are serialized by name, not C++ ABI. */
 struct SceneNode {
     std::string type = "Node";
@@ -35,10 +43,19 @@ struct SceneNode {
     std::string id;
 };
 
+/** Serializable NodePath-to-method edge for the supported UI signal subset. */
+struct SceneSignalConnection {
+    std::string source_path;
+    std::string signal;
+    std::string target_path;
+    std::string method;
+};
+
 /** Versioned editor scene document. This is a host-side document model only. */
 struct SceneDocument {
     int schema_version = 1;
     SceneNode root;
+    std::vector<SceneSignalConnection> connections;
     /** True when a legacy loaded document received generated node IDs. */
     bool requires_save = false;
 };
@@ -66,6 +83,10 @@ enum class SceneNodeMove { Up, Down, IntoPreviousSibling, OutToGrandparent };
 bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
                      SceneNodeMove operation);
 
+/** Rewrite serialized connection NodePaths below a renamed or reparented scene subtree. */
+void rewrite_scene_node_path_prefix(SceneDocument& scene, const std::string& old_prefix,
+                                    const std::string& new_prefix);
+
 /** Assign UUIDs to nodes lacking IDs, preserving existing IDs and rejecting duplicates. */
 bool ensure_scene_node_ids(SceneDocument& scene);
 
@@ -74,6 +95,15 @@ bool scene_documents_equal(const SceneDocument& left, const SceneDocument& right
 
 /** Create default metadata using the directory name as the initial title. */
 ProjectMetadata default_project_metadata(const fs::path& project_root);
+
+/** Return valid or invalid direct-child projects, sorted by folder name; hidden folders are ignored. */
+std::vector<ProjectLibraryEntry> scan_project_library(const fs::path& library_root);
+
+/** Load a workspace's configured project library, defaulting to ~/dev/ProteusProjects. */
+fs::path load_project_library_root(const fs::path& workspace_root);
+
+/** Persist the selected project library path in the Proteus workspace. */
+void save_project_library_root(const fs::path& workspace_root, const fs::path& library_root);
 
 /** Read and validate `<project_root>/proteus.project`; throw with a useful diagnostic on failure. */
 ProjectMetadata load_project_metadata(const fs::path& project_root);

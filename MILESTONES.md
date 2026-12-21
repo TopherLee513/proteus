@@ -59,6 +59,9 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Build pinned SDL2_image 2.8.4 with the stb PNG/JPEG backend for Android arm64 and link an independent installed Engine image consumer; decoding on device remains unverified.
 - [x] Build pinned SDL2_mixer 2.8.0 with streaming WAV and minimp3 for Android arm64, include minimp3's CC0 notice, and link an independent installed Engine mixer consumer; playback remains unverified.
 - [x] Build pinned SDL2_ttf 2.24.0 with bundled FreeType for Android arm64, include FreeType's FTL notice, and link an independent installed Engine TTF consumer; glyph output remains unverified.
+- [x] Build pinned SDL2_ttf 2.24.0 for PS3 PPU against the SDK's FreeType 2.4.3 and zlib, integrate the Engine adapter, install the Engine package in a workspace overlay, and link an independent `Proteus::proteus-sdl2-ttf` consumer. The PS3 mixer consumer also links with the SDK's MikMod/Vorbis archives. Fresh GameCube/Wii Engine TTF target builds pass and Wii U is up-to-date. No text/audio output was run on console; PSP, Vita, and Xbox font profiles still need independent build evidence or a resolved SDK/compiler.
+- [x] Build pinned SDL2_image 2.8.4 for PS3 PPU with stb PNG/JPEG decoding, install it to the Proteus-owned PS3 overlay, rebuild/install the Engine image adapter, and link an independent installed image consumer. PNG/JPEG decode results and output remain unverified on PS3 hardware.
+- [x] Configure and link the full PS3 game testbed against Engine SDL2_image, SDL2_mixer, and SDL2_ttf support as a static PPU ELF; use `-O0` for the testbed translation unit after the default optimized compile exceeded the verification window. No console execution or media output has been checked.
 - [x] Build a separate Android APK-native profile with shared SDL2 and static image/mixer/TTF companions; install the Engine and link the sample as `libmain.so` for AArch64/API 24, with `DT_NEEDED` on `libSDL2.so`. Gradle APK packaging and device execution remain unverified.
 - [ ] Attempt console builds; validate linked samples and subsystem support, not just archive creation.
 - [ ] Test dependency invalidation, conflicting packages, failed builds, wrong ABI and reproducibility.
@@ -85,11 +88,14 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Exercise heterogeneous `Array`, `Dictionary`, and `Variant` value semantics in the host test and compile/link the same type probe for Wii U and PS3. This validates the current Proteus type implementation, not Godot ABI or serialization compatibility.
 - [x] Defer components and child nodes added during `Node::process` until the next update, avoiding invalidated vector iterators; reject child removal during processing; host lifecycle test passes and the linked probe builds for Wii U/PS3.
 - [x] Add a Linux SDL dummy-driver integration test for PNG-backed `TextureRect`, primary/GamePad `Button` routing, WAV playback, unsupported controller-speaker routing, and the disabled-video diagnostic. `scene_display_ui_routing` passes.
-- [x] Compile/link UI+image consumers for Wii, Wii U, and PS3. PS3 uses the libpng fallback and its installed Engine package resolves the fallback plus SDL2_mixer codec dependencies. These are compile/link checks only; PS3 lacks TTF, and no console UI/audio was run.
+- [x] Compile/link UI+image consumers for Wii, Wii U, and PS3. The initial PS3 profile used the libpng fallback. A later Proteus-owned SDL2_image/SDL2_ttf profile adds stb PNG/JPEG and font support; the image, font, mixer, and full testbed consumers link. No console UI/audio output was run.
 - [ ] Validate actual UI rendering/audio on emulators or hardware; verify optional MP3 decoder availability per SDK.
 - [x] Add SDL keyboard and mapped controller action dispatch to SceneTree; focus and activate UI buttons, and use the path in the sample menu (host behavior tested; console hardware input remains unverified).
 - [x] Add a portable VPAD-sample-to-SceneTree router with default A/B/D-pad actions, user binding overrides, selectable primary/GamePad targets, and calibrated GamePad touch; synthetic host samples pass, and the router compiles for Wii, Wii U, and PS3. Hardware input remains unverified.
 - [x] Compile and link the sample menu through the installed Engine package for Linux, Wii, Wii U, and PS3; target execution and console packaging remain open.
+- [x] Add `LineEdit` with JSON properties, focus, UTF-8 text entry, max-character limit, backspace, submit/change callbacks, SDL text-input routing, and SDL2_ttf drawing. Linux scene input/UI/JSON tests pass 3/3. Android keyboard/device behavior and GX2/RSX equivalents remain unverified.
+- [x] Add an original generated 4×4 sprite atlas with idle/run/jump/coin rows and frame metadata to the Simple Sample; the platformer uses animated SDL texture regions with primitive fallback when image decoding is unavailable. Cross-target compile and Linux runtime results are pending this milestone pass.
+- [ ] Continue NodeUI toward complete Editor-authored interfaces: typed serializable signals/NodePath, editable focus/cursor navigation, layout containers, ItemList, tab containers, FileDialog, and an Engine-backed live Editor viewport. The current viewport is still a preview; the Editor cannot yet rebuild itself inside itself.
 - [x] Add bounded schema-v1 runtime scene JSON loading for supported runtime nodes; host unit tests and Linux/Wii/Wii U/PS3 installed-consumer compile/link pass. Add a cross-build scene JSON consumer probe and verify it links for Android arm64, GameCube, Wii, Wii U, PS3, and Vita; PS3 and Android build pinned JsonCpp 1.9.6 sources while devkitPro and Vita profiles use SDK packages. Target binaries remain unexecuted; Android APK packaging is also open.
 - [x] Read testbed scene documents through SDL_RWops so Android APK scenes can use SDL's asset layer; Linux dummy-driver load verified and Android sample `libmain.so` now cross-links against the shared SDL2 APK profile. APK packaging and device execution remain unverified.
 - [x] Load and render the project's bounded main scene from generated SDL2 app sources when scene JSON, UI, image, and font targets are installed; Linux generated-project smoke run passes. Android/console app execution remains unverified.
@@ -148,7 +154,8 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add opt-in Wii U build-time CafeGLSL generation for four color/textured clip-space/MVP shader pairs with compiler/source fingerprints and installable `.gsh` output; CMake command wiring passes a local fixture compiler, while actual CafeGLSL compilation and GX2 loading remain unverified.
 - [x] Catalog the CafeGLSL v1.0.0-rc1 Linux x86_64 host compiler with its published release URL and SHA-256, separate from the Wii U runtime library. This is a pre-release, catalog-only entry; it has not been downloaded or executed and does not change the authentic-shader validation gate.
 - [x] Add engine-local CMake presets for Linux, Android arm64, GameCube, Wii, Wii U, PS3, original Xbox (nxdk), and Xbox 360 libxenon. They dispatch through the public Proteus toolchain and isolate each target build/workspace. Fresh SDK-enabled builds remain individually gated by installed SDK packages and dependency sources.
-- [x] Fix SDK-generated PS3 SDL2 config relocation in the Proteus `FindSDL2` module; `$PS3DEV` compiler selection was verified and the RSX renderer plus PS3 link probe compile/link with the current local SDK. Media companion coverage remains incomplete because this installation lacks SDL2_image, SDL2_ttf, and SDL2_net.
+- [x] Fix SDK-generated PS3 SDL2 config relocation in the Proteus `FindSDL2` module; `$PS3DEV` compiler selection was verified and the RSX renderer plus PS3 link probe compile/link with the current local SDK. At that checkpoint the installation lacked SDL2_image and SDL2_ttf; later PS3 workspace recipes now build both. SDL2_net remains unavailable in the inspected SDK.
+- [x] Propagate the PS3 SDK's `pthread` library through Proteus's imported SDL2 target; a missing static dependency broke `proteus_sdl2_portlib_test` against the PS3 SDL 2.32.10 workspace port. The smoke executable and all configured targets in that PS3 Engine build now compile/link; it uses a separate overlay from the SDL2_ttf testbed profile. No PS3 runtime output was tested.
 - [x] Add an experimental WUT GX2 indexed clip-space colored/textured-triangle adapter consuming caller-loaded `WHBGfxShaderGroup`, with GX2R-managed meshes, RGBA8 textures, and allocation-size reporting; Wii U compile/link probes pass, with runtime rendering and GPU lifetime unverified.
 - [x] Add opt-in GX2 viewport/scissor, full-Z clip convention, depth test/write, and source-alpha blend state setup for color target 0; WUT compile/link probe passes, state behavior remains unverified on target.
 - [x] Normalize GX2 display and offscreen clear-color handling to reject non-finite channels and clamp finite RGBA channels to [0,1], matching RSX semantics; host state test passes and Wii U GX2 renderer plus consumer rebuild/link pass. No target output was run.
@@ -160,7 +167,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add an experimental PS3 RSX indexed colored/textured mesh path with SDK `cgcomp` Cg assets, clip-space and column-major MVP shaders, RSX-memory resources, viewport/scissor/depth/blend setup, and an installed package consumer link probe. Target rendering, authentic redistributable shader workflow, and state restoration remain unverified; pipeline, mesh, texture, and target destruction now wait on the associated context's `rsxFinish` fence.
 - [x] Add owned PS3 RSX A8R8G8B8 plus Z24S8 offscreen targets with a borrowed texture view, context bind/end calls, explicit clear-on-begin, texture cache invalidation, and memory accounting; PS3 shader generation and installed target consumer link probe pass. Host CTest covers shared RGBA-to-ARGB packing. Target rendering and hardware fence behavior remain unverified.
 - [x] Reject PS3 RSX draws that sample the currently active offscreen target, matching the GX2 feedback-loop guard; a focused host predicate test and PS3 RSX source/consumer compile-link pass. Target feedback behavior remains unverified on hardware.
-- [x] Add a PS3 RSX scene UI adapter for Button backgrounds, TextureRect aspect modes, and optional SDL2_ttf Label/Button text; the PS3DEV source/link probe and an independent consumer against the installed Engine package build. The local PS3 SDK lacks SDL2_ttf, and no native output has been run or visually validated.
+- [x] Add a PS3 RSX scene UI adapter for Button backgrounds, TextureRect aspect modes, and optional SDL2_ttf Label/Button text; the PS3DEV source/link probe and an independent consumer against the installed Engine package build. SDL2_ttf 2.24.0 is now built in a Proteus workspace overlay and its consumer links, but native text output has not been run or visually validated.
 
 ## M7 — Graphics compatibility
 - [ ] Implement documented OpenGL/GLES subset with explicit unsupported operations.
@@ -212,8 +219,9 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Implement GUI project browser and create/open workflows without mixing SDK Manager operations into project settings.
 - [ ] Define a versioned scene document with lifecycle, ownership, transforms, resource references, and serialization rules.
 - [ ] Load and save an empty `Node` scene, then add `Node2D`, `Node3D`, and `Control` roots.
-- [ ] Add sprite/texture and audio node/resource vertical slices with portable samples and per-target evidence.
+- [ ] Add sprite/texture and audio node/resource vertical slices with portable samples and per-target evidence. Current scene controls include TextureRect/Button/Label; a shared inherited Theme and Panel now render through the native SDL2 UI backend, with a software-render pixel test. Theme serialization, text entry, ItemList, tab controls, and GX2/RSX theme rendering remain open.
 - [ ] Add hierarchy/inspector editing, resource preview, undo/redo, and save/reopen tests.
+- [ ] Make the Editor viewport an interactive scene authoring canvas. Current slice renders a scaled 640×360 Control preview with a grid and click-to-select/drag-to-move for Panel, Button, Label, TextureRect, and Sprite2D; the existing Inspector edits selected nodes. Texture decoding, resize handles, theme editor, and 3D preview remain open.
 
 ## M12 — ProteusSDK v1.0 release candidate
 - [ ] Pass both M10 alpha gates and M11 project/scene acceptance checks.
@@ -501,3 +509,161 @@ Reference: [SDL2 geometry API compatibility](docs/compatibility/graphics.md) and
 
 See [verification notes](docs/verification.md) for the commands and scope of these checks. The runtime and Workbench alpha gates remain open.
 - [x] Remove C++ RTTI dependencies from built-in scene node dispatch, `Variant` value access, and exact-type `Node::get_component<T>()` lookup; native scene component lifecycle test passes and NXDK component, scene JSON, Variant, and SDL threading probes link as PE32/COFF. No Xbox execution is claimed. Queries for custom component base classes beyond `Component` still need explicit no-RTTI type relationship metadata; see `docs/verification.md`.
+
+## v0.0.10 — NodeUI input and sample media (2026-12-20)
+
+- [x] Add the initial `LineEdit` vertical slice: scene JSON properties, pointer focus, UTF-8 append/backspace, character limit, submit/text-change callbacks, SDL text input, and a visible cursor when TTF is present. Linux CTest covers scene input and JSON; Linux sample scene rendering and Android arm64 sample linking exercise the integration.
+- [x] Expand the Simple Sample with an original transparent 4×4 player/coin atlas, PCM music and jump cues, a second DejaVu font variant, and a menu player-name field. Linux dummy SDL video/audio smoke passes; Android arm64 compiles the sample as `libmain.so`.
+- [ ] Complete NodeUI layout and authoring: typed serializable signals, NodePath connections, focus traversal for text controls, ItemList/tab/container/FileDialog nodes, editing controls in the Inspector, and visual parity between Editor and target renderer.
+- [ ] Make the Editor viewport use Proteus Engine and NodeUI, then rebuild the Editor inside that editor. Current host Workbench remains a separate GUI; the viewport is still an authoring preview.
+- [ ] Finish clean Engine and Simple Sample build/link coverage for every installed SDK, resolve optional dependency gaps, package Android APKs, and run target artifacts in emulators/hardware. SDK discovery or archive creation does not satisfy this gate.
+
+## v0.0.11 — Cross-target scene JSON dependency (2026-12-21)
+
+- [x] Enable runtime scene JSON by default. Prefer the selected target's JsonCpp package; when absent, CMake fetches the pinned JsonCpp 1.9.6 commit into the Engine build `_deps` directory. Preserve an offline `PROTEUS_JSONCPP_SOURCE_DIR` override and the SDK-specific PS3 compatibility compile.
+- [x] Change the Simple Sample JSON probe to call Proteus `load_scene_json_file` through the installed `proteus-scene-json` target; remove the second JsonCpp build from the sample. Stage the scene document beside the sample assets and resolve resource paths from the project root.
+- [x] Rebuild the Linux Engine and pass all 38 Engine CTests, including runtime JSON loading. Linux menu and platformer smoke runs load `assets/scenes/main.scene.json`, the logo and font, and start WAV playback using dummy SDL drivers.
+- [x] Reconfigure GameCube, Wii, and Wii U Engine/sample profiles to prefer their installed devkitPro JsonCpp package, then compile/link each sample with the shared scene loader enabled. The outputs are big-endian PowerPC ELF32 and were not run.
+- [x] Compile and link Android NDK r30 Engine/sample with scene JSON enabled as AArch64 `libmain.so`, and PS3DEV PPU GCC 7.2.0 Engine/sample with scene JSON enabled as a static PPU ELF. The PS3 profile used the cached pinned source as an offline source override; neither target was run.
+- [x] Rebuild the Proteus CLI and GUI and pass all 30 Workbench CTests after the JsonCpp and sample integration changes.
+- [ ] Validate Android APK asset packaging and parse the sample scene on Android/PS3 runtime or emulator. Continue full UI authoring, Editor viewport, and per-SDK runtime coverage.
+
+## v0.0.12 — Keyboard focus traversal for LineEdit (2026-12-21)
+
+- [x] Add display-scoped `SceneTree::focus_next_text_control` traversal. It skips hidden, disabled, and non-editable LineEdit nodes, wraps forward/backward, and clears button focus on the active display when text focus changes.
+- [x] Route SDL `Tab` and `Shift+Tab` into the shared SceneTree focus API and update SDL text-input activation when focus moves.
+- [x] Add host tests for first focus, traversal past hidden/disabled controls, forward/backward wrap, and Wii U GamePad display scoping. Console behavior remains limited to platform event adapters that call the shared API; target keyboard behavior and hardware execution are unverified.
+- [ ] Continue full NodeUI authoring: typed serializable signals/NodePath, cursor selection and editing, general focus navigation across all Controls, layout containers, ItemList, tab containers, FileDialog, Inspector authoring, and an Engine-backed Editor viewport.
+
+## v0.0.13 — Unified Button and LineEdit focus (2026-12-21)
+
+- [x] Extend SceneTree keyboard/controller navigation to a shared tree-order chain of enabled Buttons and editable LineEdits, with wraparound and per-display focus. Accept activates the focused Button or submits the focused LineEdit.
+- [x] Synchronize pointer-selected Buttons with keyboard focus; ignore hidden or disabled ancestors and preserve Wii U GamePad viewport isolation.
+- [x] Add C++ tests for mixed Button/LineEdit navigation, pointer focus, accept actions, and SDL Tab/Shift+Tab traversal. A clean Linux Engine build compiled the UI and SceneTree targets; all 38 Engine CTests passed when the loopback test was rerun outside the restricted sandbox. The first clean build required `PROTEUS_ENGINE_ENABLE_GLTF=OFF` because the network-restricted environment could not fetch cgltf. The existing Engine preset also had a stale Box2D source path and could not configure as-is.
+- [ ] Continue full NodeUI authoring: typed serializable signals/NodePath, cursor selection and editing, navigation across the remaining Control types, layout containers, ItemList, tabs, FileDialog, complete Inspector authoring, and an Engine-backed Editor viewport that can support self-hosting.
+
+## v0.0.14 — Deterministic Engine baseline preset (2026-12-21)
+
+- [x] Pin optional Box2D and Bullet adapters off in the baseline Engine presets. A stale local Box2D override can no longer break routine profile reconfiguration when physics is not requested.
+- [x] Reconfigure the existing Linux Engine preset successfully despite its stale Box2D path. This confirms configure only; it does not rebuild the preset profile or test optional physics. The fresh v0.0.13 Engine build and 38/38 CTest evidence remains in the preceding entry.
+
+## v0.0.15 — LineEdit caret, selection, and deletion (2026-12-21)
+
+- [x] Add UTF-8 code-point cursor movement, Home/End, Shift+Arrow selection, select-all, selection replacement, Backspace, and forward Delete to LineEdit and SDL keyboard handling.
+- [x] Draw a caret at the current text position and a highlight behind selected text through the SDL2 UI renderer.
+- [x] Linux SceneTree and SDL UI tests pass, and the full Engine suite passes 38/38 across the sandbox run and the permitted local-loopback test. Engine SceneTree/SDL UI targets compile/link for Android arm64, GameCube, Wii, Wii U/GX2, and PS3/RSX. The existing Xbox/NXDK profile cannot configure because `nxdk-link` cannot find host `lld`. No target runtime was run.
+- [ ] Add pointer-position caret placement, IME composition support, clipboard integration, and horizontal scrolling for long LineEdit values. Continue NodePath/signals, containers, ItemList, tabs, FileDialog, Inspector authoring, and the self-hosted Editor viewport.
+
+## v0.0.16 — Typed UI signals and NodePath lookup (2026-12-21)
+
+- [x] Replace single-callback Button and LineEdit fields with a typed signal primitive supporting multiple connections, connection IDs, disconnect, and snapshot emission while preserving lambda assignment.
+- [x] Add `Node::get_node` and `SceneTree::get_node` lookup for relative child paths, `.`/`..`, and absolute paths from the scene root.
+- [x] Test signal snapshot/disconnect behavior and relative, parent-relative, absolute, and missing node paths. Linux focused UI tests pass; the full 38-test suite passes when the loopback test is rerun with socket permission. Android, GameCube, Wii, Wii U/GX2, and PS3/RSX Engine UI libraries compile/link.
+- [ ] Scene JSON connection serialization and validated dispatch landed in v0.0.17; Editor authoring landed in v0.0.18. Add script method binding; the Inspector connection workflow is tracked in v0.0.18.
+
+## v0.0.17 — Serialized NodeUI signal connections (2026-12-21)
+
+- [x] Extend scene JSON with validated source signal, target NodePath, and method records for Button `pressed` and LineEdit `text_changed`/`text_submitted`; reject malformed or unsupported connections.
+- [x] Add SceneTree named C++ method binding and connection dispatch. Tests load and invoke Button and LineEdit connections, and the Simple Sample exercises Start, Exit, and player-name submission through the serialized scene path.
+- [x] Host scene documents preserve connections through save/load and remove links whose nodes are filtered out for a target platform. The `project_manifest` test passes.
+- [x] Linux Engine builds and all 38 CTests pass when the sandbox-restricted loopback test is rerun with socket permission. The Linux Simple Sample builds against the freshly installed Engine and its dummy-driver menu loads scene JSON and starts WAV audio. Android, Wii U, and PS3 scene JSON targets compile/link; prior v0.0.16 checks cover GameCube/Wii UI libraries. No target runtime or Android APK package is verified.
+- [ ] Add script method registration, FileDialog, remaining Godot-like Control nodes, and the self-hosted Editor viewport. The Inspector supports serialized C++ method connections; script methods are not available.
+
+
+## v0.0.18 — Editor signal connection authoring (2026-12-21)
+
+- [x] Add a Signals section to the Node Inspector for Button and LineEdit nodes. It selects the supported signal, chooses a target node by scene path, suggests an `on_<node>_<signal>` C++ method, and supports method editing and connection removal.
+- [x] Keep connection paths valid when connected subtrees are renamed, indented, or outdented; removing a subtree also removes its incoming and outgoing connections. Project model tests cover path rewrites through reparenting and rename-prefix updates.
+- [x] Build and link the Proteus GUI target. The focused `project_manifest` test passes. Full Workbench CTest passes 29/30; the nested Engine suite passes 39/40, with only loopback socket creation blocked by the sandbox. The requested elevated rerun could not be reviewed before its deadline, so this run has no fresh privileged socket result.
+- [ ] Add script method registration, runtime/editor connection target validation, keyboard-driven node selection, full Control authoring, FileDialog, and Engine-backed self-hosting.
+
+## v0.0.19 — CheckBox NodeUI vertical slice (2026-12-21)
+
+- [x] Add CheckBox as a Button-derived control with serialized checked state, `toggled(bool)`, pointer/controller activation, and named C++ signal dispatch.
+- [x] Draw CheckBox geometry in the SDL2, GX2, and RSX UI adapters. Add Inspector authoring for label text, initial checked state, and `pressed`/`toggled` signal connections.
+- [x] Linux Engine focused tests pass for pointer/controller toggle behavior, signal emission, JSON state loading, and bound callback dispatch. The GUI builds and links.
+- [x] Android arm64 scene JSON, SDL2 UI, Engine, and Simple Sample `libmain.so` compile/link with NDK r30 and the shared-SDL APK workspace. Wii U scene JSON, GX2 UI, Engine, and Simple Sample ELF compile/link; PS3 scene JSON, RSX UI, Engine, and Simple Sample ELF compile/link with the selected PPU SDK.
+- [x] Add a Music enabled CheckBox to the Simple Sample scene, bind `toggled(bool)` to stop/restart the sample music, and pass a Linux dummy-driver scene/menu smoke run with WAV startup.
+- [x] Revalidate PS3 text support using the existing Proteus-owned SDL2_ttf 2.24.0 overlay and cached JsonCpp source: current Engine TTF/RSX/scene targets and the Simple Sample PPU ELF build/link; `readelf` confirms SDL_ttf and FreeType symbols are present.
+- [x] Update the Editor scene preview to distinguish CheckBox controls and show their serialized checked state and label.
+- [ ] Validate CheckBox appearance on Android and console renderers, package/run the Android APK, and continue ItemList, tabs, containers, FileDialog, and the Engine-backed Editor viewport.
+
+## v0.0.20 — platform rebuild and exact-package sample checks (2026-12-21)
+
+- [x] Bump Manager and Engine project versions to 0.0.20.
+- [x] Rebuild the Engine with the current worktree for Linux, Android arm64, GameCube, Wii, Wii U, PS3, Switch, and 3DS.
+- [x] Configure and compile/link the Simple Sample against the exact freshly staged Engine package for Linux, Android arm64, GameCube, Wii, Wii U, PS3, and Switch. Run the Linux sample with dummy SDL video/audio drivers and verify scene, image, and WAV startup paths.
+- [x] Run native Engine tests (41/41 excluding the sandbox-restricted loopback socket test) and Workbench tests (29/29 excluding the nested Engine test launcher; nested Engine configure/build pass independently).
+- [ ] Add or validate the SDL2 runtime/backend for 3DS; its current Engine package cannot build the SDL2-based Simple Sample.
+- [ ] Resolve PSPDEV compiler host ISA compatibility, restore/discover the active VitaSDK root, and provide NXDK with a compatible `lld`; retry Engine and sample builds after those toolchains are available.
+- [ ] Package and run the Android APK after Gradle and API 35 are available; validate on emulator/device. Do not mark APK export complete from `libmain.so` link evidence.
+- [ ] Complete NodeUI layout and authoring: containers, tabs, ItemList, FileDialog, theme resources, editing controls, and a viewport rendered by Proteus Engine. The current NodeUI is a useful subset, not a complete Godot Control system.
+
+## v0.0.21 — tabbed NodeUI and reusable Project Library (2026-12-21)
+
+- [x] Add `TabContainer` to runtime scene types and JSON. Direct children are pages; only the selected page processes, renders, accepts pointer input, and participates in keyboard focus. Clicking a tab-header segment changes pages and clears stale hidden-page focus.
+- [x] Draw selected tab header segments in SDL2, GX2, and RSX UI backends. Add the current tab and header height to the Workbench Inspector and show the active page in the editor preview.
+- [x] Add tests for selected-page focus/input, JSON settings, invalid page indexes, and display routing. Linux `scene_input_dispatch`, `scene_json_runtime_load`, and `scene_display_ui_routing` pass.
+- [x] Reconfigure and compile the Wii U Engine including GX2 UI and the PS3 Engine including RSX UI with the current SDK presets.
+- [x] Add reusable `Proteus::project-library` host service: scan direct child project folders, ignore hidden folders, validate `proteus.project`, retain invalid entries with diagnostics, sort names, and persist the selected library root. Default location is `~/dev/ProteusProjects`.
+- [x] Add the current Workbench Project Library window and extract the scene viewport preview into its own ImGui-specific source module. The Project Library service has no ImGui or SDL dependency and is installed separately from the Workbench executable.
+- [x] Add the first monochrome white PNG/SVG icon set for project, scene, node, control, texture, audio, video, mesh, camera, and settings.
+- [ ] Make the Project Library a standalone first screen backed by an installed relocatable `ProteusManager` package. SDK Manager and Godot-style Editor remain later applications built on reusable host libraries.
+- [ ] Split the 2,200-line Workbench screen into functional UI modules beyond the scene preview; keep those modules ImGui-specific until the new Project Manager GUI is working.
+- [ ] Add a project component manifest and per-project link plan so unused image/audio/video/physics/3D dependencies are excluded. Existing Engine modules are separate CMake targets, but several UI translation units still pull their optional media dependencies together.
+- [ ] Add optional SVG rasterization for runtime projects and validate it on console SDKs. The current SVG files are source assets only; console-safe SVG decoding is not yet implemented. PNG icons are the fallback.
+- [ ] Continue NodeUI: tab labels/keyboard switching, layout containers, ItemList, FileDialog, theme resources, and an Engine-backed Editor viewport. NodeUI and the Workbench preview remain incomplete.
+
+## v0.0.22 — Engine-backed Project Manager and installation architecture (2026-12-21)
+
+- [x] Add an optional native `proteus-project-manager` Proteus Project target,
+  backed by the Engine NodeUI SDL2 renderer and the project-library service.
+  Its scene document defines the main library/details/status areas; runtime code
+  adds project entries, metadata, target selection, and build actions.
+- [x] Add a finite `--frames` mode and a dummy-driver CTest smoke entry so the
+  standalone Project Manager can be exercised without leaving a window open.
+- [x] Document the proposed `/opt/proteus` system layout, configurable SDK
+  root, user-writable state/cache paths, read-only vendor SDK boundary, and
+  staged migration. `/opt` installation and SDK acquisition are not performed
+  by this change.
+- [x] Record Android Project Manager/Editor direction: share portable project
+  and NodeUI code, omit SDK Manager and host build services, and require APK
+  packaging plus emulator/device evidence before claiming Android app support.
+- [x] Build the complete native preset, pass the Project Manager dummy-driver
+  CTest, stage-install the Manager and Project Manager under the build tree,
+  launch the installed app for four frames, and compile/run an independent
+  consumer against the installed `Proteus::project-library` package (with its
+  pinned host dependency prefix supplied).
+- [ ] Separate project document/model APIs from `proteus-core` host services
+  before attempting Android frontend compilation; current Project Manager
+  remains host-only.
+- [x] Create and switch to the local versioned `dev-v0.0.22-alpha` feature
+  branch. Remote push and branch pruning are still pending; no remote branch
+  or pruning is claimed.
+
+## v0.0.23 — ScrollBox and Inspector authoring (2026-12-21)
+
+- [x] Add ScrollBox as a runtime NodeUI type with independently enabled scroll
+  axes, clamped offsets, wheel step, `scrolled` signal, clipped hit testing,
+  and automatic SDL2 scrollbar drawing.
+- [x] Load ScrollBox settings from scene JSON and accept ScrollBox as a scene
+  root. Tests cover axis settings, content bounds, offset clamping, clipped
+  pointer input, wheel scrolling, and signal emission.
+- [x] Add ScrollBox settings and `tab_changed`/`scrolled` signal options to the
+  existing Inspector. Expose common visibility/enabled properties, Label text
+  and wrapping, TextureRect filter, and MeshInstance3D resource selection.
+- [x] Remove Sprite2D from the node picker and project validator until the
+  runtime loader and renderer implement it; TextureRect remains the supported
+  image node.
+- [x] Document the current Inspector surface and the UI consolidation plan in
+  `docs/ui-node-inspector.md`.
+- [x] Add a wide mascot-based boot-splash artwork concept and disclose its AI
+  assistance. Runtime display and executable icon embedding remain unclaimed.
+- [ ] Complete the incremental Workbench GUI build after the latest Inspector
+  edits; initial UI target build passed before those edits, but the latest
+  rebuild is still running in this workspace.
+- [ ] Add schema-driven property descriptors, undoable Inspector edits, thumb
+  dragging, and equivalent GX2/RSX clipping and text wrapping.
+- [ ] Rebuild the Project Manager around the shared charcoal/red UI system,
+  expose SDK Manager as a separate manager page/window, and make opening a
+  project transfer control to the Editor and close the Manager.

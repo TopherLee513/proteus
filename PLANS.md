@@ -227,3 +227,26 @@ links with devkitPPC 16.2.0, installs as part of the Engine package, and an
 independent C consumer links the installed target. No Wii U/emulator rendering
 or input behavior is confirmed yet. PS3 RSX has the parallel backend, but its
 complete installed-consumer check remains open.
+
+## Project Manager and installation layout (v0.0.22 direction)
+
+The standalone Engine-backed Project Manager is the first application built as
+an ordinary Proteus Project. Its first native slice uses NodeUI and the
+project-library host service for discovery, metadata, target selection, and
+build requests. It still depends on host Workbench services, so this slice is
+not Android-ready. Next, separate portable project/scene models from host-only
+POSIX, Git, SDK, and process services, then share UI components between Project
+Manager, SDK Manager, and Editor.
+
+The proposed Linux machine-wide root is `/opt/proteus`, with binaries and
+shared resources, `toolchain/`, `engine/<platform>/<abi>/`,
+`portlibs/<platform>/<abi>/`, and Proteus-managed SDKs under `sdks/`. Vendor
+SDKs remain read-only external trees; devkitPro can stay at `/opt/devkitpro`
+and is referenced by SDK profiles. Mutable config, state, and caches remain in
+XDG user directories. The default prefix changes only after relocation,
+permissions, ownership, and migration tests exist. See
+[installation layout](docs/architecture/install-layout.md).
+
+Android Project Manager and Editor builds are planned without SDK Manager or
+host build services. Android app support requires a portable frontend/model,
+Android application packaging, and separate APK, emulator, and device evidence.

@@ -305,7 +305,7 @@
           "revision": "efbc3a495099647939c1f939331d528c6687d918",
           "package": "proteus-sdl2-psl1ght",
           "patches": ["recipes/patches/sdl2-2.0.13-psl1ght-rsxinit.patch"],
-          "compatibility": "PSL1GHT SDL2 2.0.13 source baseline is pinned. The rsxInit compatibility patch builds and installs the static archive; an independent window/renderer C consumer links as PPU ELF. SDL_RenderGeometry backport and target execution are not implemented."
+          "compatibility": "PSL1GHT SDL2 v2.0.13 source baseline is pinned. The rsxInit compatibility patch builds and installs the static archive; an independent window/renderer C consumer links as PPU ELF. SDL_RenderGeometry backport and target execution are not implemented."
         },
         {
           "platform": "ps3",
@@ -458,7 +458,7 @@
       "id": "sdl2_image",
       "name": "SDL2_image",
       "license": "Zlib",
-      "summary": "Image loading on top of SDL2. Android arm64 SDL2_image 2.8.4 was built with stb-backed PNG/JPEG support and linked from an installed Engine consumer.",
+      "summary": "Image loading on top of SDL2. Android arm64 and PS3 PPU SDL2_image 2.8.4 builds use stb-backed PNG/JPEG support; installed Engine consumer links are recorded.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -476,6 +476,17 @@
           "revision": "4641fd73853a60a448a2f352a865633bec6140e8",
           "package": "proteus-sdl2-image-android",
           "compatibility": "Android arm64 build uses SDL2IMAGE_BACKEND_STB=ON and SDL2IMAGE_VENDORED=ON; installed image adapter consumer links. Runtime image decoding on device remains unverified."
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "libsdl",
+          "url": "https://github.com/libsdl-org/SDL_image.git",
+          "revision": "4641fd73853a60a448a2f352a865633bec6140e8",
+          "package": "proteus-sdl2-image-ps3",
+          "cmake_options": ["-DBUILD_SHARED_LIBS=OFF", "-DSDL2IMAGE_VENDORED=ON", "-DSDL2IMAGE_BACKEND_STB=ON", "-DSDL2IMAGE_SAMPLES=OFF", "-DSDL2IMAGE_TESTS=OFF", "-DSDL2IMAGE_INSTALL=ON"],
+          "compatibility": "PS3 PPU uses SDL2_image 2.8.4's built-in stb backend for PNG/JPEG without additional decoder archives; linked consumer and target decode remain separate checks."
         },
         {
           "platform": "gamecube",
@@ -615,7 +626,7 @@
       "id": "sdl2_ttf",
       "name": "SDL2_ttf",
       "license": "Zlib",
-      "summary": "TrueType text on top of SDL2.",
+      "summary": "TrueType text on top of SDL2. Android arm64 and PS3 PPU SDL2_ttf 2.24.0 builds use FreeType with HarfBuzz disabled; installed Engine consumer links are recorded.",
       "upstream": {
         "role": "upstream",
         "kind": "git",
@@ -636,6 +647,17 @@
             { "name": "FreeType", "license": "FTL", "license_path": "external/freetype/docs/FTL.TXT" }
           ],
           "compatibility": "Android arm64 static build uses vendored FreeType with HarfBuzz disabled. Install FreeType FTL notice alongside SDL2_ttf's Zlib license; glyph rendering on device remains unverified."
+        },
+        {
+          "platform": "ps3",
+          "role": "recipe",
+          "kind": "git",
+          "provider": "libsdl",
+          "url": "https://github.com/libsdl-org/SDL_ttf.git",
+          "revision": "2a891473eaf05ba1707a4b7913e6c4db7de7458a",
+          "package": "proteus-sdl2-ttf-ps3",
+          "cmake_options": ["-DBUILD_SHARED_LIBS=OFF", "-DSDL2TTF_VENDORED=OFF", "-DSDL2TTF_HARFBUZZ=OFF", "-DSDL2TTF_SAMPLES=OFF", "-DSDL2TTF_INSTALL=ON"],
+          "compatibility": "PS3 PPU build uses the existing SDK SDL2 and FreeType 2.4.3 archives; zlib is a static transitive dependency. The SDL2_ttf archive, Engine adapter, independent installed consumer, and testbed ELF link are verified; glyph output remains unverified on hardware."
         },
         {
           "platform": "gamecube",

@@ -276,12 +276,14 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
         if (node_cast<WiiUGamePadViewport>(&node)) {
             if (display == SceneDisplayTarget::Primary || in_gamepad) return;
             const Vector2 viewport{static_cast<real_t>(width), static_cast<real_t>(height)};
-            for (const auto& child : node.children()) self(self, *child, {}, viewport, true, false);
+            for (std::size_t index = 0; index < node.children().size(); ++index)
+                if (scene_child_is_active(node, index)) self(self, *node.children()[index], {}, viewport, true, false);
             return;
         }
         if (display == SceneDisplayTarget::WiiUGamePad && !in_gamepad) {
-            for (const auto& child : node.children())
-                self(self, *child, parent_position, parent_size, false, false);
+            for (std::size_t index = 0; index < node.children().size(); ++index)
+                if (scene_child_is_active(node, index))
+                    self(self, *node.children()[index], parent_position, parent_size, false, false);
             return;
         }
 
@@ -322,6 +324,48 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                         if (!draw_quad(&node, 0, image_rect, Color{1, 1, 1, 1}, texture,
                                        clip, width, height, display, error)) ok = false;
                     }
+                } else if (const auto* tabs = node_cast<TabContainer>(&node); tabs && !tabs->children().empty()) {
+                    const auto count = std::min<std::size_t>(tabs->children().size(), 252);
+                    const float header = std::max(0.0f, std::min(tabs->tab_bar_height, child_size.y));
+                    for (std::size_t index = 0; index < count; ++index) {
+                        const auto page_count = tabs->children().size();
+                        const float left = position.x + child_size.x * static_cast<float>(index) / page_count;
+                        const float right = position.x + child_size.x * static_cast<float>(index + 1) / page_count;
+                        const Color color = index == tabs->current_tab
+                            ? Color{0.72f, 0.18f, 0.20f, 1} : Color{0.12f, 0.12f, 0.14f, 1};
+                        const auto part = static_cast<std::uint8_t>(4 + index);
+                        seen_meshes.insert(MeshKey{&node, part, display});
+                        if (!draw_quad(&node, part, Rect2{{left, position.y}, {right - left, header}},
+                                       color, nullptr, nullptr, width, height, display, error)) {
+                            ok = false; return;
+                        }
+                    }
+                } else if (const auto* check_box = node_cast<CheckBox>(&node)) {
+                    const float side = std::min(22.0f, child_size.y);
+                    const Rect2 square{{position.x, position.y + (child_size.y - side) * 0.5f}, {side, side}};
+                    seen_meshes.insert(MeshKey{&node, 0, display});
+                    if (!draw_quad(&node, 0, square, Color{0.12f, 0.13f, 0.15f, 1}, nullptr,
+                                   nullptr, width, height, display, error)) { ok = false; return; }
+                    if (check_box->checked && side > 8.0f) {
+                        const Rect2 mark{{square.position.x + 5, square.position.y + 5},
+                                         {side - 10, side - 10}};
+                        seen_meshes.insert(MeshKey{&node, 1, display});
+                        if (!draw_quad(&node, 1, mark, Color{0.92f, 0.28f, 0.22f, 1}, nullptr,
+                                       nullptr, width, height, display, error)) { ok = false; return; }
+                    }
+                    if (!check_box->text.empty()) {
+                        auto* texture = load_text(&node, check_box->text, display, error);
+                        if (!texture) { ok = false; return; }
+                        seen_textures.insert(MeshKey{&node, 2, display});
+                        const float text_height = std::min(static_cast<float>(texture->height), child_size.y);
+                        const float scale = text_height / static_cast<float>(texture->height);
+                        const Rect2 text_rect{{position.x + side + 8,
+                            position.y + (child_size.y - text_height) * 0.5f},
+                            {static_cast<float>(texture->width) * scale, text_height}};
+                        seen_meshes.insert(MeshKey{&node, 3, display});
+                        if (!draw_quad(&node, 3, text_rect, Color{1, 1, 1, 1}, texture,
+                                       nullptr, width, height, display, error)) ok = false;
+                    }
                 } else if (const auto* button = node_cast<Button>(&node)) {
                     const Color color = (button->hovered || button->focused)
                         ? button->hover_color : button->normal_color;
@@ -360,7 +404,9 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
             }
         } else add_node_offset(node, position);
 
-        for (const auto& child : node.children()) self(self, *child, position, child_size, in_gamepad, false);
+        for (std::size_t index = 0; index < node.children().size(); ++index)
+            if (scene_child_is_active(node, index))
+                self(self, *node.children()[index], position, child_size, in_gamepad, false);
     };
 
     const Vector2 viewport{static_cast<real_t>(width), static_cast<real_t>(height)};

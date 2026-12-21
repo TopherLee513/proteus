@@ -25,6 +25,24 @@ int main() {
         initialize_project(root / "new project", metadata);
 
         const auto projectRoot = root / "new project";
+        fs::create_directories(root / "library" / "Beta");
+        save_project_metadata(root / "library" / "Beta", default_project_metadata(root / "library" / "Beta"));
+        fs::create_directories(root / "library" / "alpha");
+        save_project_metadata(root / "library" / "alpha", default_project_metadata(root / "library" / "alpha"));
+        fs::create_directories(root / "library" / ".hidden");
+        save_project_metadata(root / "library" / ".hidden", default_project_metadata(root / "library" / ".hidden"));
+        fs::create_directories(root / "library" / "Nested" / "Ignored");
+        save_project_metadata(root / "library" / "Nested" / "Ignored",
+                              default_project_metadata(root / "library" / "Nested" / "Ignored"));
+        fs::create_directories(root / "library" / "Broken");
+        std::ofstream(root / "library" / "Broken" / "proteus.project") << "{ broken";
+        const auto libraryEntries = scan_project_library(root / "library");
+        require(libraryEntries.size() == 3 && libraryEntries[0].root.filename() == "alpha" &&
+                libraryEntries[1].root.filename() == "Beta" && !libraryEntries[2].valid(),
+            "Project library scan did not sort direct children, skip hidden/nested folders, or preserve invalid entries");
+        save_project_library_root(root / "workspace", root / "library");
+        require(load_project_library_root(root / "workspace") == fs::absolute(root / "library").lexically_normal(),
+            "Project library selection did not persist in the workspace");
         for (const auto& relative : {"proteus.project", "CMakeLists.txt", "src/main.cpp",
                                      "assets", "scenes/main.scene.json"})
             require(fs::exists(projectRoot / relative), "Missing generated project file: " + std::string(relative));
@@ -97,15 +115,37 @@ int main() {
         gamepad.children.push_back(SceneNode{"Button", "UseItem", {}, {}});
         SceneNode androidOnly{"Control", "PhoneOverlay", {}, {{"requires_platform", "android"}}};
         androidOnly.children.push_back(SceneNode{"Label", "TouchHint", {}, {}});
+        androidOnly.children.push_back(SceneNode{"Button", "TouchButton", {}, {}});
         multiDisplay.root.children.push_back(gamepad);
         multiDisplay.root.children.push_back(androidOnly);
         multiDisplay.root.children.push_back(SceneNode{"Button", "Pause", {}, {}});
+        multiDisplay.connections.push_back({"InventoryDisplay/UseItem", "pressed", ".", "use_item"});
+        multiDisplay.connections.push_back({"PhoneOverlay/TouchButton", "pressed", ".", "phone_action"});
         save_scene_document(projectRoot, "scenes/multidisplay.scene.json", multiDisplay);
         auto desktopScene = load_scene_document(projectRoot, "scenes/multidisplay.scene.json");
         require(desktopScene.root.id.size() == 36 && desktopScene.root.children[0].id.size() == 36 &&
                 desktopScene.root.children[0].children[0].id.size() == 36 &&
                 desktopScene.root.children[0].id != desktopScene.root.children[0].children[0].id,
             "Scene save did not assign unique stable UUIDs to every node");
+        require(desktopScene.connections.size() == 2 &&
+                desktopScene.connections[0].source_path == "InventoryDisplay/UseItem" &&
+                desktopScene.connections[1].method == "phone_action",
+            "Scene signal connections did not survive serialization or equality checks");
+
+        SceneDocument optionsScene;
+        optionsScene.root = SceneNode{"Control", "Options", {}, {}};
+        optionsScene.root.children.push_back(SceneNode{"CheckBox", "Music", {},
+            {{"text", "Music enabled"}, {"checked", "true"}}});
+        optionsScene.connections.push_back({"Music", "toggled", ".", "set_music_enabled"});
+        save_scene_document(projectRoot, "scenes/options.scene.json", optionsScene);
+        const auto restoredOptions = load_scene_document(projectRoot, "scenes/options.scene.json");
+        require(restoredOptions.root.children.size() == 1 &&
+                restoredOptions.root.children.front().type == "CheckBox" &&
+                restoredOptions.root.children.front().properties.at("checked") == "true" &&
+                restoredOptions.connections.size() == 1 &&
+                restoredOptions.connections.front().signal == "toggled" &&
+                restoredOptions.connections.front().method == "set_music_enabled",
+            "CheckBox state or toggled signal did not survive project scene serialization");
 
         SceneDocument physicsDocument;
         physicsDocument.root = SceneNode{"Node3D", "PhysicsWorld", {}, {}};
@@ -120,11 +160,13 @@ int main() {
                 restoredPhysics.root.children[0].properties.at("physics_enabled") == "true",
             "Physics collider Inspector properties did not survive scene save/load");
         const auto persistedRootId = desktopScene.root.id;
-        require(filter_scene_for_platform(desktopScene, "linux") == 4 &&
-                desktopScene.root.children.size() == 1 && desktopScene.root.children[0].name == "Pause",
+        require(filter_scene_for_platform(desktopScene, "linux") == 5 &&
+                desktopScene.root.children.size() == 1 && desktopScene.root.children[0].name == "Pause" &&
+                desktopScene.connections.empty(),
             "Non-Wii U scene filtering did not remove platform-only subtrees");
         auto wiiuScene = load_scene_document(projectRoot, "scenes/multidisplay.scene.json");
-        require(wiiuScene.root.id == persistedRootId,
+        require(wiiuScene.root.id == persistedRootId && scene_documents_equal(wiiuScene,
+                load_scene_document(projectRoot, "scenes/multidisplay.scene.json")),
             "Scene node UUID changed across save/reload");
         const auto recoveryFile = scene_recovery_file(root / "state", projectRoot,
             "scenes/multidisplay.scene.json");
@@ -143,8 +185,9 @@ int main() {
         clear_scene_recovery(recoveryFile);
         require(!load_scene_recovery(recoveryFile).has_value(),
             "Cleared scene recovery snapshot remained available");
-        require(filter_scene_for_platform(wiiuScene, "wiiu") == 2 &&
-                wiiuScene.root.children.size() == 2 && wiiuScene.root.children[0].type == "WiiUGamePadViewport",
+        require(filter_scene_for_platform(wiiuScene, "wiiu") == 3 &&
+                wiiuScene.root.children.size() == 2 && wiiuScene.root.children[0].type == "WiiUGamePadViewport" &&
+                wiiuScene.connections.size() == 1 && wiiuScene.connections[0].method == "use_item",
             "Wii U scene filtering did not preserve the GamePad viewport subtree");
 
         fs::create_directories(projectRoot / "scenes");
@@ -190,17 +233,28 @@ int main() {
         hierarchy.root.children.push_back(SceneNode{"Node2D", "First", {}, {}});
         hierarchy.root.children.push_back(SceneNode{"Node2D", "Second", {}, {}});
         hierarchy.root.children.push_back(SceneNode{"Node2D", "Third", {}, {}});
+        hierarchy.root.children[2].children.push_back(SceneNode{"Node2D", "Leaf", {}, {}});
+        hierarchy.connections.push_back({"Third", "pressed", "Third/Leaf", "on_leaf"});
         std::vector<std::size_t> movingPath{2};
         require(move_scene_node(hierarchy, movingPath, SceneNodeMove::Up) && movingPath == std::vector<std::size_t>{1} &&
                 hierarchy.root.children[1].name == "Third",
             "Scene node move-up did not preserve the selected node");
         require(move_scene_node(hierarchy, movingPath, SceneNodeMove::IntoPreviousSibling) &&
                 movingPath == std::vector<std::size_t>({0, 0}) &&
-                hierarchy.root.children[0].children[0].name == "Third",
-            "Scene node indent did not reparent under the previous sibling");
+                hierarchy.root.children[0].children[0].name == "Third" &&
+                hierarchy.connections[0].source_path == "First/Third" &&
+                hierarchy.connections[0].target_path == "First/Third/Leaf",
+            "Scene node indent did not reparent the subtree and signal NodePaths");
         require(move_scene_node(hierarchy, movingPath, SceneNodeMove::OutToGrandparent) &&
                 movingPath == std::vector<std::size_t>{1} && hierarchy.root.children[1].name == "Third",
             "Scene node outdent did not place the node after its previous parent");
+        require(hierarchy.connections[0].source_path == "Third" &&
+                hierarchy.connections[0].target_path == "Third/Leaf",
+            "Scene node outdent did not restore the serialized signal NodePaths");
+        rewrite_scene_node_path_prefix(hierarchy, "Third", "Renamed");
+        require(hierarchy.connections[0].source_path == "Renamed" &&
+                hierarchy.connections[0].target_path == "Renamed/Leaf",
+            "Scene node rename did not update serialized signal NodePaths");
         std::vector<std::size_t> rootPath;
         require(!move_scene_node(hierarchy, rootPath, SceneNodeMove::Down),
             "Scene root was allowed to move");

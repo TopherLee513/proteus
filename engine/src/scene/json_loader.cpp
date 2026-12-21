@@ -42,6 +42,26 @@ bool valid_property_name(const std::string& name) {
     return true;
 }
 
+bool valid_method_name(const std::string& name) {
+    if (name.empty()) return false;
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        const auto value = static_cast<unsigned char>(name[i]);
+        if (!((value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') ||
+              value == '_' || (i > 0 && value >= '0' && value <= '9'))) return false;
+    }
+    return true;
+}
+
+bool supported_signal(const Node& source, const std::string& signal) {
+    if (node_cast<CheckBox>(&source)) return signal == "pressed" || signal == "toggled";
+    if (node_cast<Button>(&source)) return signal == "pressed";
+    if (node_cast<LineEdit>(&source))
+        return signal == "text_changed" || signal == "text_submitted";
+    if (node_cast<TabContainer>(&source)) return signal == "tab_changed";
+    if (node_cast<ScrollBox>(&source)) return signal == "scrolled";
+    return false;
+}
+
 bool valid_editor_id(const std::string& id) {
     if (id.size() != 36) return false;
     for (std::size_t i = 0; i < id.size(); ++i) {
@@ -176,10 +196,15 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "Camera3D") return std::make_unique<Camera3D>(name);
     if (type == "DirectionalLight3D") return std::make_unique<DirectionalLight3D>(name);
     if (type == "Control") return std::make_unique<Control>(name);
+    if (type == "Panel") return std::make_unique<Panel>(name);
+    if (type == "TabContainer") return std::make_unique<TabContainer>(name);
+    if (type == "ScrollBox") return std::make_unique<ScrollBox>(name);
     if (type == "WiiUGamePadViewport") return std::make_unique<WiiUGamePadViewport>(name);
     if (type == "TextureRect") return std::make_unique<TextureRect>(name);
+    if (type == "CheckBox") return std::make_unique<CheckBox>(name);
     if (type == "Button") return std::make_unique<Button>(name);
     if (type == "Label") return std::make_unique<Label>(name);
+    if (type == "LineEdit") return std::make_unique<LineEdit>(name);
     if (type == "AudioStreamPlayer") return std::make_unique<AudioStreamPlayer>(name);
     if (type == "VideoStreamPlayer") return std::make_unique<VideoStreamPlayer>(name);
     set_error(error, "Scene node type '" + type + "' has no runtime implementation");
@@ -306,13 +331,70 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         ui->position = {position[0], position[1]}; ui->size = {size[0], size[1]}; ui->anchors = {anchors[0], anchors[1], anchors[2], anchors[3]}; ui->offsets = {offsets[0], offsets[1], offsets[2], offsets[3]}; ui->custom_minimum_size = {minimum[0], minimum[1]};
         if (!property_bool(node->properties, "enabled", true, name, ui->enabled, error)) return {};
     }
+    if (auto* tabs = node_cast<TabContainer>(node.get())) {
+        float current[1]{}, bar_height[1]{tabs->tab_bar_height};
+        if (!load_vector(node->properties, "current_tab", current, name, error) ||
+            !load_vector(node->properties, "tab_bar_height", bar_height, name, error)) return {};
+        if (current[0] < 0 || std::floor(current[0]) != current[0] ||
+            static_cast<double>(current[0]) > static_cast<double>(std::numeric_limits<std::size_t>::max()) ||
+            bar_height[0] < 0) {
+            set_error(error, "Node '" + name + "' has invalid tab settings");
+            return {};
+        }
+        tabs->current_tab = static_cast<std::size_t>(current[0]);
+        tabs->tab_bar_height = bar_height[0];
+    }
+    if (auto* scroll = node_cast<ScrollBox>(node.get())) {
+        float offset[2]{};
+        if (!property_bool(node->properties, "vertical_scrolling", true, name,
+                           scroll->vertical_scrolling, error) ||
+            !property_bool(node->properties, "horizontal_scrolling", false, name,
+                           scroll->horizontal_scrolling, error) ||
+            !property_bool(node->properties, "show_scrollbar", true, name,
+                           scroll->show_scrollbar, error) ||
+            !load_vector(node->properties, "scroll_offset", offset, name, error)) return {};
+        scroll->scroll_offset = {offset[0], offset[1]};
+        float wheel_step[1]{scroll->wheel_step};
+        if (!load_vector(node->properties, "wheel_step", wheel_step, name, error) ||
+            wheel_step[0] <= 0) {
+            set_error(error, "Node '" + name + "' has an invalid scroll wheel step");
+            return {};
+        }
+        scroll->wheel_step = wheel_step[0];
+    }
     if (auto* texture = node_cast<TextureRect>(node.get())) {
         if (const auto* p = property(node->properties, "texture")) if (!resolve_resource(resource_root, *p, name, "texture", texture->texture_path, error)) return {};
         if (const auto* p = property(node->properties, "aspect_mode")) { if (*p == "ignore") texture->aspect_mode = TextureRect::AspectMode::Ignore; else if (*p == "keep") texture->aspect_mode = TextureRect::AspectMode::Keep; else if (*p == "centered") texture->aspect_mode = TextureRect::AspectMode::KeepCentered; else if (*p == "covered") texture->aspect_mode = TextureRect::AspectMode::Cover; else { set_error(error, "Node '" + name + "' has an unknown aspect_mode: " + *p); return {}; } }
         if (const auto* p = property(node->properties, "filter")) { if (*p == "nearest") texture->filter = TextureFilter::Nearest; else if (*p == "linear") texture->filter = TextureFilter::Linear; else { set_error(error, "Node '" + name + "' has an unknown texture filter: " + *p); return {}; } }
     }
     if (auto* button = node_cast<Button>(node.get())) if (const auto* p = property(node->properties, "text")) button->text = *p;
-    if (auto* label = node_cast<Label>(node.get())) if (const auto* p = property(node->properties, "text")) label->text = *p;
+    if (auto* check_box = node_cast<CheckBox>(node.get())) {
+        if (!property_bool(node->properties, "checked", false, name, check_box->checked, error)) return {};
+    }
+    if (auto* label = node_cast<Label>(node.get())) {
+        if (const auto* p = property(node->properties, "text")) label->text = *p;
+        if (!property_bool(node->properties, "autowrap", false, name, label->autowrap, error)) return {};
+    }
+    if (auto* line_edit = node_cast<LineEdit>(node.get())) {
+        if (const auto* p = property(node->properties, "text")) line_edit->text = *p;
+        if (const auto* p = property(node->properties, "placeholder")) line_edit->placeholder = *p;
+        if (const auto* p = property(node->properties, "max_length")) {
+            std::size_t parsed = 0;
+            bool valid = !p->empty();
+            for (const char digit : *p) {
+                if (digit < '0' || digit > '9' ||
+                    parsed > (std::numeric_limits<std::size_t>::max() -
+                              static_cast<std::size_t>(digit - '0')) / 10u) {
+                    valid = false;
+                    break;
+                }
+                parsed = parsed * 10u + static_cast<std::size_t>(digit - '0');
+            }
+            if (!valid) { set_error(error, "Node '" + name + "' has an invalid max_length"); return {}; }
+            line_edit->max_length = parsed;
+        }
+        if (!property_bool(node->properties, "editable", true, name, line_edit->editable, error)) return {};
+    }
     if (auto* audio = node_cast<AudioStreamPlayer>(node.get())) {
         if (const auto* p = property(node->properties, "stream")) if (!resolve_resource(resource_root, *p, name, "stream", audio->stream.path, error)) return {};
         if (!property_bool(node->properties, "autoplay", false, name, audio->autoplay, error) || !property_bool(node->properties, "looping", false, name, audio->looping, error)) return {};
@@ -328,6 +410,13 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         if (!child) return {};
         if (!node->add_child(std::move(child))) { set_error(error, "Could not attach a child node to '" + name + "'"); return {}; }
     }
+    if (auto* tabs = node_cast<TabContainer>(node.get()); tabs &&
+        !tabs->children().empty() && tabs->current_tab >= tabs->children().size()) {
+        set_error(error, "Node '" + name + "' current_tab is outside its child page range");
+        return {};
+    }
+    if (auto* scroll = node_cast<ScrollBox>(node.get()))
+        (void)scroll->set_scroll_offset(scroll->scroll_offset);
     return node;
 }
 
@@ -355,17 +444,66 @@ std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& erro
     auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
     if (!reader->parse(json.data(), json.data() + json.size(), &document, &parse_error)) { set_error(error, "Invalid scene JSON: " + parse_error); return {}; }
     if (!document.isObject() || !document["schema_version"].isInt() || document["schema_version"].asInt() != 1 || !document["root"].isObject()) { set_error(error, "Scene document requires schema_version 1 and an object root"); return {}; }
-    for (const auto& key : document.getMemberNames()) if (key != "schema_version" && key != "root") { set_error(error, "Unknown scene document field: " + key); return {}; }
+    for (const auto& key : document.getMemberNames())
+        if (key != "schema_version" && key != "root" && key != "connections") {
+            set_error(error, "Unknown scene document field: " + key); return {};
+        }
     std::size_t count = 0; std::set<std::string> editor_ids;
     auto root = node_from_json(document["root"], 1, count, resource_root, editor_ids, error);
     if (!root) return {};
+    if (document.isMember("connections")) {
+        const auto& connections = document["connections"];
+        if (!connections.isArray() || connections.size() > max_scene_nodes) {
+            set_error(error, "Scene connections must be an array with at most 10000 entries");
+            return {};
+        }
+        for (Json::ArrayIndex index = 0; index < connections.size(); ++index) {
+            const auto& value = connections[index];
+            if (!value.isObject() || !value["source"].isString() ||
+                !value["signal"].isString() || !value["target"].isString() ||
+                !value["method"].isString()) {
+                set_error(error, "Scene connection requires string source, signal, target, and method fields");
+                return {};
+            }
+            for (const auto& key : value.getMemberNames())
+                if (key != "source" && key != "signal" && key != "target" && key != "method") {
+                    set_error(error, "Unknown scene connection field: " + key);
+                    return {};
+                }
+            SceneSignalConnection connection{value["source"].asString(), value["signal"].asString(),
+                value["target"].asString(), value["method"].asString()};
+            const Node* source = root->get_node(connection.source_path);
+            const Node* target = root->get_node(connection.target_path);
+            if (!source || !target) {
+                set_error(error, "Scene connection source or target NodePath does not resolve");
+                return {};
+            }
+            if (!supported_signal(*source, connection.signal)) {
+                set_error(error, "Scene connection signal is not supported by its source node");
+                return {};
+            }
+            if (!valid_method_name(connection.method)) {
+                set_error(error, "Scene connection method must be an identifier");
+                return {};
+            }
+            for (const auto& existing : root->signal_connections)
+                if (existing.source_path == connection.source_path && existing.signal == connection.signal &&
+                    existing.target_path == connection.target_path && existing.method == connection.method) {
+                    set_error(error, "Duplicate scene signal connection");
+                    return {};
+                }
+            root->signal_connections.push_back(std::move(connection));
+        }
+    }
 #if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
     if (!validate_physics_joint_references(*root, *root, error)) return {};
 #endif
     if (root->class_name() != std::string("Node") && root->class_name() != std::string("Node2D") &&
         root->class_name() != std::string("Node3D") && root->class_name() != std::string("Control") &&
+        root->class_name() != std::string("Panel") && root->class_name() != std::string("TabContainer") &&
+        root->class_name() != std::string("ScrollBox") &&
         root->class_name() != std::string("WiiUGamePadViewport")) {
-        set_error(error, "Scene root type must be Node, Node2D, Node3D, Control, or WiiUGamePadViewport");
+        set_error(error, "Scene root type must be Node, Node2D, Node3D, Control, Panel, TabContainer, ScrollBox, or WiiUGamePadViewport");
         return {};
     }
     error.clear(); return root;

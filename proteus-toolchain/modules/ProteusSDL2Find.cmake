@@ -30,9 +30,10 @@ function(proteus_find_sdl2_component package target header library)
     if(NOT _ttf_links)
       set(_ttf_links)
     endif()
-    if(_platform STREQUAL "wii" OR _platform STREQUAL "wiiu")
-      # devkitPro's shared PPC FreeType archive uses Brotli, but the Wii and
-      # Wii U generated SDL2_ttf configs omit these private static dependencies.
+    if(_platform STREQUAL "gamecube" OR _platform STREQUAL "wii" OR _platform STREQUAL "wiiu")
+      # devkitPro's shared PPC FreeType archive uses Brotli, but the
+      # GameCube, Wii and Wii U generated SDL2_ttf configs omit these
+      # private static dependencies.
       set(_freetype_roots)
       foreach(_portlib_root IN LISTS _roots)
         list(APPEND _freetype_roots "${_portlib_root}/../ppc/lib")

@@ -16,6 +16,11 @@ target shared libraries. The template stages all `.so` files from the Engine
 prefix into the APK. Keep each ABI in an isolated Engine prefix; do not reuse a prefix
 between `arm64-v8a`, `x86_64`, or other ABIs.
 
+For this checkout, the SDL2 2.32.0 Java project is available in the Engine's
+FetchContent cache at `build/_deps/host-deps-build/sdl2/android-project` after
+that host dependency has been prepared. This cache is a local build artifact;
+users should point `-Psdl2AndroidProject` at their own pinned SDL2 source tree.
+
 From this directory, run:
 
 ```sh

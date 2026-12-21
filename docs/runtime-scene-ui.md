@@ -33,16 +33,92 @@ properties["size"] = proteus::make_vector2(640, 360);
 ## Scene and UI nodes
 
 `proteus/scene.hpp` adds `Node`, `Node2D`, `Node3D`, `NodeUI`, `Control`,
-`TextureRect`, `Button`, and `Label`, with owned children, parent links, arbitrary
+`Panel`, `TabContainer`, `TextureRect`, `Button`, `CheckBox`, `Label`, and `LineEdit`, with owned children, parent links, arbitrary
 `Component` attachments, and pointer/touch hit dispatch through `SceneTree`.
 `SceneTree::dispatch_input` also handles portable navigation and accept
 actions, tracks an initially focused button, and activates it from keyboard or
 mapped controller input. The SDL2 renderer highlights the focused button.
 `NodeUI` exposes logical-pixel `position`, `size`, custom minimum size,
-normalized left/top/right/bottom anchors, and pixel offsets; `Button::pressed` is
-a callback. The SDL2 UI renderer resolves anchors against its parent control or
+normalized left/top/right/bottom anchors, and pixel offsets. `CheckBox` extends
+Button, toggles on pointer/controller activation, serializes its checked state,
+and emits `toggled(bool)` only when the value changes. SDL2, GX2, and RSX
+renderers draw its box and state mark; SDL2 labels require SDL2_ttf, and the
+console adapters use their existing text path. `LineEdit` supports pointer focus, UTF-8 text entry, an optional
+character limit, UTF-8 code-point caret movement, shift-selection, select-all,
+Backspace/Delete, and submit/text-change callbacks through
+`SceneTree`. `SceneTree::focus_next_text_control` cycles through enabled,
+visible, editable LineEdit nodes in scene order and wraps in either direction.
+`SceneTree::focus_next_control` extends navigation to a shared tree-order chain
+of enabled Buttons and editable LineEdits. Initial focus, pointer-selected
+Buttons, controller traversal, accept activation/submission, visibility and
+disabled-parent filtering, and Wii U display scoping use the same SceneTree
+state. The SDL2 UI renderer maps `Tab` and `Shift+Tab` to that mixed traversal,
+routes SDL
+text/editing events, and starts/stops SDL text input for mobile keyboards. Its SDL2 renderer draws
+text and placeholders when SDL2_ttf is available. The SDL2 UI renderer resolves anchors against its parent control or
 the viewport and applies the custom minimum size. This is a composition-ready scene tree, not a full archetype ECS or
 the complete Godot node lifecycle.
+
+`Signal<...>` is a typed C++ signal primitive with multiple listeners,
+connection IDs, explicit disconnect, and snapshot emission. `Button::pressed`,
+`CheckBox::toggled`, `LineEdit::text_changed`, and `LineEdit::text_submitted` use it while retaining
+direct lambda assignment for existing code. `Node::get_node` and
+`SceneTree::get_node` resolve relative child paths, `.` and `..`, and absolute
+paths rooted at the scene root. Scene JSON can store validated Button
+`pressed`, CheckBox `pressed`/`toggled`, and LineEdit `text_changed`/`text_submitted` connections, with a
+target NodePath and named method. C++ callers explicitly bind those methods on
+a SceneTree and then call `connect_scene_signals`; missing paths, invalid
+method names, and unsupported source/signal pairs fail setup. This is a
+serialized C++ callback bridge, not a script-method registry. The Node Inspector
+can author and inspect the supported connections, but it cannot register or
+execute script methods.
+
+`Theme` is a shared, backend-neutral style resource attached to any `NodeUI`.
+Descendants inherit the nearest assigned theme. Its current palette covers
+panel fill/border, normal/hover Button colors, text and focus colors, plus
+border width and padding. The default palette is charcoal and graphite with
+white text and a restrained dark-red focus accent. The native SDL2 renderer draws `Panel` backgrounds
+and outlines and applies inherited palette colors to buttons, labels, and
+LineEdit; when no
+theme is attached, per-control Button/Panel colors remain in effect. Theme
+serialization, typography/font resources, and `ItemList` are still pending, as
+are equivalent theme rendering in GX2 and RSX. The Project Manager currently
+uses the default palette. User-editable theme resources and a theme editor are
+planned, not implemented.
+
+`TabContainer` treats each direct child as a page. `current_tab` selects the
+visible page, and `tab_bar_height` controls its header. Inactive pages are
+excluded from processing, rendering, pointer hit testing, and keyboard focus.
+Clicking a header segment switches pages and clears focus from controls that
+became hidden. Scene JSON stores both properties and rejects a selected index
+outside the child range. SDL2, GX2, and RSX draw the selected segment using the
+accent color; tab labels and keyboard shortcuts remain pending.
+
+### UI interaction and project file dialogs (planned)
+
+Signals and NodePath lookup are available to C++ and serialized scene JSON.
+Signal callbacks still require explicit C++ method binding at runtime; script
+registration and GDScript remain later work behind the Runtime and Workbench
+alpha gates.
+
+`FileDialog` is also pending. It should be a `Control` with Open File, Open
+Folder, and Save File modes, a current-directory view, hidden-file policy,
+filters, and explicit `file_selected` / `dir_selected` callbacks. The default
+backend must browse the project's virtual filesystem and respect platform
+mounts; it cannot assume a desktop-native picker exists on consoles. A host
+native picker can be an optional Workbench service, not a target runtime
+dependency.
+
+The Proteus Editor currently draws a host-side 640×360 scene preview for
+Control, Panel, Button, CheckBox, Label, TextureRect, and Sprite2D nodes. Its
+CheckBox preview draws an outlined box, checked mark, and label from the saved
+scene properties. Clicking a
+visible node selects it in the existing Inspector; dragging a selected control
+updates its serialized position. This is an authoring
+preview only: TextureRect/Sprite2D show resource placeholders, and 3D
+MeshInstance3D/Camera3D/DirectionalLight3D are not visualized yet. The desktop
+preview is not yet routed through `Sdl2UiRenderer`; matching appearance between
+the Editor and target runtime remains an explicit task.
 
 Components are owned by their node. `Node::add_component<T>(...)` constructs a
 component and returns a reference; `get_component<T>()` returns the first
@@ -73,12 +149,13 @@ logo->offsets = {-80, 32, 80, 192};
 root->add_child(std::move(logo));
 ```
 
-The optional `Proteus::proteus-scene-json` package target loads schema-v1
-`.scene.json` documents when an SDK JsonCpp package is available or the pinned
-JsonCpp 1.9.6 source checkout is supplied through
-`PROTEUS_JSONCPP_SOURCE_DIR`. The source checkout's version is checked and its
-license is installed with the Engine. It currently instantiates
-`Node`, `Node2D`, `Node3D`, `Control`, `WiiUGamePadViewport`, `TextureRect`,
+The `Proteus::proteus-scene-json` package target is enabled by default and
+loads schema-v1 `.scene.json` documents. It prefers an SDK JsonCpp package;
+otherwise CMake fetches pinned JsonCpp 1.9.6 into the Engine build's `_deps`
+directory. Offline builds can set `PROTEUS_JSONCPP_SOURCE_DIR` to an existing
+1.9.6 checkout. Its version is checked and its license is installed with the
+Engine. It currently instantiates
+`Node`, `Node2D`, `Node3D`, `Control`, `Panel`, `WiiUGamePadViewport`, `TextureRect`,
 `Button`, `Label`, `AudioStreamPlayer`, and `VideoStreamPlayer`; preserves unconsumed string
 properties; rejects unknown runtime node types; and limits documents to 16 MiB,
 128 nested levels, and 10,000 nodes. Resource paths must be relative and cannot
@@ -209,14 +286,14 @@ The testbed's `--menu` loads `scenes/main.scene.json` through the installed
 Engine package when that target is present. `--scene` selects another document
 and `--resource-root` overrides its resource base. Otherwise, the testbed uses
 its C++ menu fallback. Scene documents are read with SDL_RWops, allowing SDL's
-Android APK asset provider to supply packaged scenes; the Android APK sample
-has not been built here because the NDK workspace lacks an Android SDL2 port.
+Android asset provider to supply packaged scenes. The current Android target
+build links `libmain.so`; APK packaging and device execution remain open.
 
-For SDKs without a JsonCpp package (currently PS3Dev), point the Engine build
-at a reviewed JsonCpp 1.9.6 checkout with
-`-DPROTEUS_JSONCPP_SOURCE_DIR=/path/to/jsoncpp-1.9.6`. CMake compiles the
-reader, value, and writer sources into the optional Engine archive and installs
-the JsonCpp license; it does not mutate the SDK or fetch source automatically.
+For an offline build, point the Engine at a reviewed JsonCpp 1.9.6 checkout
+with `-DPROTEUS_JSONCPP_SOURCE_DIR=/path/to/jsoncpp-1.9.6`. CMake compiles the
+reader, value, and writer sources into the Engine archive and installs the
+JsonCpp license. Fetching happens during Engine configuration, never during
+toolchain evaluation, and no vendor SDK files are modified.
 
 ## Audio and video streams
 
@@ -253,10 +330,13 @@ resource path rather than embedding image bytes.
 
 The node model compiles independently of graphics and media. SDL2 UI uses the
 target SDL2 renderer; GX2 and RSX adapters submit native backend geometry.
-Text requires SDL2_ttf; PS3's current SDK profile does not provide that target,
-so labels and button captions report an explicit unavailable error there.
-Textured controls require a target image decoder; PS3 currently uses the
-PNG-only libpng fallback, so JPEG/WebP are unavailable in that profile.
+Text requires SDL2_ttf. The standard PS3 workspace does not contain it, but
+the existing Proteus-owned PS3 TTF overlay does. Reconfiguring the Engine with
+that overlay builds the TTF adapter and RSX UI; the linked sample ELF contains
+SDL_ttf and FreeType symbols. This proves a font-capable link, not glyph output
+on a PS3. Textured controls require a target image decoder;
+PS3 now uses SDL2_image 2.8.4's stb PNG/JPEG backend, with decode/display still
+unverified and WebP unavailable.
 Audio/video methods also report a specific unavailable reason when their target
 module is absent. These adapters are compile/link verified only; console
 framebuffer output and accelerated SDL2 renderer support remain unverified.

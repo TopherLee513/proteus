@@ -1,5 +1,39 @@
 # ProteusSDK Editor and component roadmap
 
+## Project Manager as the first Engine-built frontend
+
+The Project Manager is the first standalone Proteus Project intended to use
+Proteus Engine and NodeUI. Its initial vertical slice loads a scene document,
+lists projects, shows project metadata, selects a build target, and submits a
+build request to the existing host Workbench services. It is a prototype and
+still uses host-only project/build APIs; it is not yet an Android application.
+The host SDK Manager remains a separate Workbench tool and is intentionally
+excluded from any future Android Project Manager or Editor build.
+
+Implementation order:
+
+1. Finish and test the native Engine-backed Project Manager against installed,
+   relocatable Engine and Manager packages.
+2. Extract portable project metadata, scene document, selection, and UI model
+   code from POSIX filesystem/process services. Keep Git, SDK discovery,
+   package installation, and target build execution in host-only adapters.
+3. Split reusable frontend libraries from each application shell so the
+   Project Manager, SDK Manager, and Editor share project browsing, scene tree,
+   inspector, dialogs, theme, and build-status components without linking the
+   Workbench GUI or SDK Manager into runtime applications.
+4. Add an Android application shell using the Android NDK and Engine Android
+   profile. Provide project browsing/import through Android's document APIs;
+   omit SDK Manager operations. The first Android milestone is UI and scene
+   editing with local project data, followed by preview workflows. Building
+   console targets stays on a supported host until a separate remote-build
+   design is implemented.
+5. Build the Proteus Editor on the same portable UI/project libraries and
+   Engine renderer, then add 2D and 3D authoring iteratively.
+
+Android UI status must distinguish source/configure, compile/link, APK package,
+emulator, and physical-device evidence. A native Android Engine library alone
+does not count as a shipped Project Manager or Editor APK.
+
 This roadmap tracks the early ProteusSDK Editor shell and the product layers it
 connects. `feature/editor-screen` implemented project metadata/bootstrap and
 the initial Editor UI. `feature/editor-workspace-ux` makes the Project Editor

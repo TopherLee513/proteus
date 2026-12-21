@@ -1,6 +1,7 @@
 #include "host.hpp"
 #include "project.hpp"
 #include "backend.hpp"
+#include "scene_preview.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 
@@ -141,10 +142,57 @@ SceneNode* scene_node_at(SceneDocument& scene, const std::vector<std::size_t>& p
     }
     return node;
 }
+
+std::string scene_node_reference(const SceneDocument& scene,
+                                 const std::vector<std::size_t>& path) {
+    if (path.empty()) return ".";
+    const SceneNode* node = &scene.root;
+    std::string reference;
+    for (const auto index : path) {
+        if (index >= node->children.size()) return {};
+        node = &node->children[index];
+        if (!reference.empty()) reference.push_back('/');
+        reference += node->name;
+    }
+    return reference;
+}
+
+struct SceneNodeChoice {
+    std::string reference;
+    std::string label;
+};
+
+void collect_scene_node_choices(const SceneNode& node, const std::string& parentReference,
+                                std::vector<SceneNodeChoice>& choices) {
+    const std::string reference = parentReference.empty() ? node.name :
+        parentReference == "." ? node.name : parentReference + "/" + node.name;
+    choices.push_back({parentReference.empty() ? "." : reference,
+                       node.name + "  [" + node.type + "]"});
+    for (const auto& child : node.children)
+        collect_scene_node_choices(child, parentReference.empty() ? "." : reference, choices);
+}
+
+std::string default_connection_method(const std::string& nodeName,
+                                      const std::string& signal) {
+    std::string method = "on_";
+    for (const unsigned char value : nodeName) {
+        if (std::isalnum(value) || value == '_') method.push_back(static_cast<char>(value));
+        else if (method.back() != '_') method.push_back('_');
+    }
+    if (method.back() != '_') method.push_back('_');
+    method += signal;
+    return method;
+}
+
+
 }
 
 int main() {
     Workspace workspace;
+    fs::path projectLibraryRoot = load_project_library_root(workspace.root);
+    std::string projectLibraryFolder = projectLibraryRoot.string();
+    std::vector<ProjectLibraryEntry> projectLibraryEntries;
+    std::string projectLibraryError;
     Profile profile = workspace.load("linux");
     Project project;
     fs::path projectRoot = fs::current_path();
@@ -156,6 +204,12 @@ int main() {
     SceneHistory sceneHistory;
     fs::path sceneRecoveryFile;
     std::vector<std::size_t> selectedNodePath;
+    std::string newConnectionTargetPath = ".";
+    std::string newConnectionSignal;
+    std::vector<std::size_t> viewportDragPath;
+    ImVec2 viewportDragOrigin{};
+    bool viewportDragging = false;
+    bool viewportDragMoved = false;
     bool manifestExists = false;
     bool projectLoaded = false;
     bool sceneHistoryPending = false;
@@ -186,6 +240,7 @@ int main() {
     bool showInspector = true;
     bool showOutput = true;
     bool showProjectSettings = false;
+    bool showProjectLibrary = false;
     bool showBuildSettings = false;
     bool showBuildExportPopup = false;
     bool includeLuaRuntime = false;
@@ -285,7 +340,19 @@ int main() {
             projectError = error.what();
         }
     };
+    auto refreshProjectLibrary = [&]() {
+        try {
+            projectLibraryRoot = fs::absolute(projectLibraryFolder).lexically_normal();
+            projectLibraryEntries = scan_project_library(projectLibraryRoot);
+            projectLibraryError.clear();
+            save_project_library_root(workspace.root, projectLibraryRoot);
+        } catch (const std::exception& error) {
+            projectLibraryError = error.what();
+        }
+    };
     openProject(projectRoot);
+    showProjectLibrary = !manifestExists;
+    refreshProjectLibrary();
     try { portlibCatalog = load_portlib_repos(portlib_manifest_path()); }
     catch (const std::exception& error) { portlibCatalogError = error.what(); }
     auto undoScene = [&]() {
@@ -431,6 +498,11 @@ int main() {
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Project")) {
+                if (ImGui::MenuItem("Project Library…", nullptr, showProjectLibrary)) {
+                    showProjectLibrary = true;
+                    refreshProjectLibrary();
+                }
+                ImGui::Separator();
                 if (ImGui::MenuItem("Project Editor")) requestMainTab("Editor");
                 if (ImGui::MenuItem("Project Settings…", nullptr, showProjectSettings, projectLoaded)) showProjectSettings = true;
                 if (ImGui::MenuItem("Build Settings…", nullptr, showBuildSettings, projectLoaded)) showBuildSettings = true;
@@ -539,6 +611,60 @@ int main() {
             ImGui::SameLine(ImGui::GetWindowWidth() - 300);
             ImGui::TextDisabled("%s | %s", projectLoaded ? metadata.title.c_str() : "New Project", status.c_str());
             ImGui::EndMainMenuBar();
+        }
+
+        if (showProjectLibrary) {
+            ImGui::SetNextWindowSize(ImVec2(720, 520), ImGuiCond_FirstUseEver);
+            if (ImGui::Begin("Project Library", &showProjectLibrary)) {
+                ImGui::Text("Proteus Projects");
+                ImGui::TextDisabled("Project folders are direct children of this library and contain proteus.project.");
+                if (edit("Projects folder", projectLibraryFolder)) {
+                    projectLibraryError.clear();
+                }
+                if (ImGui::Button("Choose Folder…")) {
+                    browseTarget = &projectLibraryFolder;
+                    folder = true;
+                    browse = projectLibraryFolder;
+                    browsePopupRequested = true;
+                    browsePopupOpen = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Scan Projects")) refreshProjectLibrary();
+                if (!projectLibraryError.empty())
+                    ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.42f, 1.0f), "%s", projectLibraryError.c_str());
+                ImGui::Separator();
+                if (ImGui::BeginChild("project-library-list", ImVec2(0, 0), true)) {
+                    if (projectLibraryEntries.empty()) {
+                        ImGui::TextDisabled("No Proteus Projects found. Create one in the selected folder or choose another library.");
+                    }
+                    for (const auto& entry : projectLibraryEntries) {
+                        ImGui::PushID(entry.root.string().c_str());
+                        ImGui::BeginGroup();
+                        if (entry.valid()) {
+                            ImGui::Text("%s", entry.metadata.title.c_str());
+                            ImGui::TextDisabled("%s · v%s · %s", entry.root.filename().string().c_str(),
+                                entry.metadata.version.c_str(), entry.root.string().c_str());
+                        } else {
+                            ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.42f, 1.0f), "%s · invalid project",
+                                entry.root.filename().string().c_str());
+                            ImGui::TextWrapped("%s", entry.error.c_str());
+                        }
+                        ImGui::EndGroup();
+                        ImGui::SameLine(ImGui::GetContentRegionAvail().x - 64.0f);
+                        ImGui::BeginDisabled(!entry.valid() || taskBusy);
+                        if (ImGui::Button("Open")) {
+                            openProject(entry.root);
+                            showProjectLibrary = false;
+                            status = "Opened " + metadata.title;
+                        }
+                        ImGui::EndDisabled();
+                        ImGui::Separator();
+                        ImGui::PopID();
+                    }
+                }
+                ImGui::EndChild();
+            }
+            ImGui::End();
         }
 
         if (sceneRecoveryPromptPending) {
@@ -1038,8 +1164,59 @@ int main() {
                     if (profile.platform != "linux") ImGui::TextDisabled("Console builds are exported for launch on the target device.");
                     ImGui::Separator();
                     ImGui::BeginChild("scene-preview", ImVec2(0, 0), true);
-                    ImGui::SetCursorPos(ImVec2(18, 18));
-                    ImGui::TextWrapped("Scene preview will appear here. The starter scene is scaffolding; runtime scene loading and rendering are not implemented yet.");
+                    ImGui::TextDisabled("Scene 2D · click a control to inspect it · preview 640 × 360");
+                    const ImVec2 available = ImGui::GetContentRegionAvail();
+                    const float scale = std::min(available.x / 640.0f, std::max(1.0f, available.y - 12.0f) / 360.0f);
+                    const ImVec2 canvasSize(640.0f * scale, 360.0f * scale);
+                    const float left = std::max(0.0f, (available.x - canvasSize.x) * 0.5f);
+                    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + left);
+                    const ImVec2 canvasMin = ImGui::GetCursorScreenPos();
+                    ImGui::InvisibleButton("scene-canvas", canvasSize);
+                    const bool canvasClicked = ImGui::IsItemClicked();
+                    const bool canvasHovered = ImGui::IsItemHovered();
+                    ImDrawList* canvas = ImGui::GetWindowDrawList();
+                    const ImVec2 canvasMax(canvasMin.x + canvasSize.x, canvasMin.y + canvasSize.y);
+                    canvas->AddRectFilled(canvasMin, canvasMax, IM_COL32(20, 23, 28, 255), 4.0f);
+                    canvas->PushClipRect(canvasMin, canvasMax, true);
+                    for (int x = 0; x <= 640; x += 32)
+                        canvas->AddLine(ImVec2(canvasMin.x + x * scale, canvasMin.y), ImVec2(canvasMin.x + x * scale, canvasMax.y), IM_COL32(45, 49, 56, 125));
+                    for (int y = 0; y <= 360; y += 32)
+                        canvas->AddLine(ImVec2(canvasMin.x, canvasMin.y + y * scale), ImVec2(canvasMax.x, canvasMin.y + y * scale), IM_COL32(45, 49, 56, 125));
+                    std::vector<std::size_t> clickedPath;
+                    if (projectLoaded && sceneError.empty())
+                        proteus::gui::draw_scene_preview(activeScene, selectedNodePath, canvasMin, scale, canvas, clickedPath);
+                    else
+                        canvas->AddText(ImVec2(canvasMin.x + 16, canvasMin.y + 16), IM_COL32(190, 195, 204, 255), "Open or create a scene to start building UI.");
+                    canvas->PopClipRect();
+                    if (canvasClicked && !clickedPath.empty()) selectedNodePath = std::move(clickedPath);
+                    if (canvasHovered && ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
+                        ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f) && !selectedNodePath.empty()) {
+                        if (!viewportDragging) {
+                            viewportDragPath = selectedNodePath;
+                            if (auto* selected = scene_node_at(activeScene, viewportDragPath))
+                                viewportDragOrigin = proteus::gui::scene_vec2(*selected, "position", ImVec2(0, 0));
+                            viewportDragging = true;
+                            viewportDragMoved = false;
+                        }
+                        if (auto* selected = scene_node_at(activeScene, viewportDragPath)) {
+                            const ImVec2 delta = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 3.0f);
+                            const float safeScale = std::max(scale, 0.001f);
+                            const float x = viewportDragOrigin.x + delta.x / safeScale;
+                            const float y = viewportDragOrigin.y + delta.y / safeScale;
+                            char position[96];
+                            std::snprintf(position, sizeof(position), "%.3f,%.3f", x, y);
+                            selected->properties["position"] = position;
+                            viewportDragMoved = true;
+                        }
+                    }
+                    if (viewportDragging && ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+                        if (viewportDragMoved) markSceneChanged();
+                        viewportDragging = false;
+                        viewportDragMoved = false;
+                        viewportDragPath.clear();
+                    }
+                    if (canvasHovered) ImGui::SetTooltip("Click a control to inspect it. Drag a selected control to reposition it.");
+                    ImGui::TextDisabled("2D control preview · drag to move · 3D mesh and lighting view in progress.");
                     ImGui::EndChild();
                 }
                 ImGui::End();
@@ -1051,23 +1228,30 @@ int main() {
                         if (node) {
                             ImGui::TextUnformatted("Node Properties");
                             ImGui::BeginDisabled(selectedNodePath.empty());
-                            if (ImGui::SmallButton("Up") &&
-                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::Up)) markSceneChanged();
+                            auto moveSelectedNode = [&](SceneNodeMove operation) {
+                                const std::string oldReference = scene_node_reference(activeScene, selectedNodePath);
+                                if (!move_scene_node(activeScene, selectedNodePath, operation)) return false;
+                                markSceneChanged();
+                                return true;
+                            };
+                            if (ImGui::SmallButton("Up")) moveSelectedNode(SceneNodeMove::Up);
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("Down") &&
-                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::Down)) markSceneChanged();
+                            if (ImGui::SmallButton("Down")) moveSelectedNode(SceneNodeMove::Down);
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("Indent") &&
-                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::IntoPreviousSibling)) markSceneChanged();
+                            if (ImGui::SmallButton("Indent")) moveSelectedNode(SceneNodeMove::IntoPreviousSibling);
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("Outdent") &&
-                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::OutToGrandparent)) markSceneChanged();
+                            if (ImGui::SmallButton("Outdent")) moveSelectedNode(SceneNodeMove::OutToGrandparent);
                             ImGui::EndDisabled();
                             node = scene_node_at(activeScene, selectedNodePath);
-                            if (edit("Name", node->name)) markSceneChanged();
+                            const std::string oldNodeReference = scene_node_reference(activeScene, selectedNodePath);
+                            if (edit("Name", node->name)) {
+                                rewrite_scene_node_path_prefix(activeScene, oldNodeReference,
+                                    scene_node_reference(activeScene, selectedNodePath));
+                                markSceneChanged();
+                            }
                             const bool rootNode = selectedNodePath.empty();
                             const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};
-                            const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
+            const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Panel", "TabContainer", "ScrollBox", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
                             const char* preview = node->type.c_str();
                             if (ImGui::BeginCombo("Type", preview)) {
                                 const auto count = rootNode ? 4 : static_cast<int>(std::size(childTypes));
@@ -1085,12 +1269,26 @@ int main() {
                                 if (edit(label, value)) markSceneChanged();
                             };
                             auto editSceneFlag = [&](const char* label, const char* key) {
-                                bool value = node->properties[key] == "true";
+                                const auto found = node->properties.find(key);
+                                const bool defaultValue = std::string(key) == "visible" ||
+                                    std::string(key) == "enabled" ||
+                                    std::string(key) == "editable" ||
+                                    std::string(key) == "vertical_scrolling" ||
+                                    std::string(key) == "show_scrollbar";
+                                bool value = found == node->properties.end()
+                                    ? defaultValue : found->second == "true";
                                 if (ImGui::Checkbox(label, &value)) {
                                     node->properties[key] = value ? "true" : "false";
                                     markSceneChanged();
                                 }
                             };
+                            editSceneFlag("Visible", "visible");
+                            if (node->type == "Control" || node->type == "Panel" ||
+                                node->type == "TabContainer" || node->type == "ScrollBox" ||
+                                node->type == "TextureRect" || node->type == "Button" ||
+                                node->type == "CheckBox" || node->type == "LineEdit" ||
+                                node->type == "WiiUGamePadViewport")
+                                editSceneFlag("Enabled", "enabled");
                             auto editSceneFloat = [&](const char* label, const char* key, float fallback) {
                                 float value = fallback;
                                 const auto found = node->properties.find(key);
@@ -1132,7 +1330,7 @@ int main() {
                                     markSceneChanged();
                                 }
                             };
-                            if (node->type == "Control" || node->type == "TextureRect" || node->type == "Button" || node->type == "WiiUGamePadViewport") {
+                            if (node->type == "Control" || node->type == "Panel" || node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "TextureRect" || node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "Label" || node->type == "WiiUGamePadViewport") {
                                 if (edit_vec2("Position (x, y)", node->properties["position"])) markSceneChanged();
                                 if (edit_vec2("Size (width, height)", node->properties["size"])) markSceneChanged();
                                 if (ImGui::TreeNode("Anchors and offsets")) {
@@ -1142,6 +1340,18 @@ int main() {
                                     ImGui::TextDisabled("Anchors are normalized to the parent control; offsets use pixels.");
                                     ImGui::TreePop();
                                 }
+                            }
+                            if (node->type == "TabContainer") {
+                                editSceneBitfield("Current tab", "current_tab", 0, 0);
+                                editSceneFloatRange("Tab bar height", "tab_bar_height", 28.0f, 0.0f, 256.0f);
+                                ImGui::TextDisabled("Each direct child is a page; click a tab in the viewport to switch pages.");
+                            }
+                            if (node->type == "ScrollBox") {
+                                editSceneFlag("Vertical scrolling", "vertical_scrolling");
+                                editSceneFlag("Horizontal scrolling", "horizontal_scrolling");
+                                editSceneFlag("Show scrollbars", "show_scrollbar");
+                                editSceneFloatRange("Wheel step", "wheel_step", 42.0f, 1.0f, 1000.0f);
+                                ImGui::TextDisabled("ScrollBox clips its children and creates scrollbars when content exceeds its viewport.");
                             }
                             if (node->type == "Node2D") {
                                 if (edit_vec2("Position", node->properties["position"])) markSceneChanged();
@@ -1345,7 +1555,27 @@ int main() {
                                     node->properties["aspect_mode"] = aspectMode == 1 ? "keep" : aspectMode == 2 ? "centered" : aspectMode == 3 ? "covered" : "ignore";
                                     markSceneChanged();
                                 }
-                                ImGui::TextDisabled("Image resources are project-relative; PackedByteArray is used for decoded pixel data.");
+                                const char* filters[] = {"Linear", "Nearest"};
+                                int filter = node->properties["filter"] == "nearest" ? 1 : 0;
+                                if (ImGui::Combo("Texture filter", &filter, filters, 2)) {
+                                    node->properties["filter"] = filter == 1 ? "nearest" : "linear";
+                                    markSceneChanged();
+                                }
+                                ImGui::TextDisabled("Image resources are project-relative and loaded by the Engine image module.");
+                            }
+                            if (node->type == "MeshInstance3D") {
+                                editSceneProperty("Mesh resource", "mesh");
+                                ImGui::SameLine();
+                                if (ImGui::Button("Choose mesh…")) {
+                                    browseTarget = &node->properties["mesh"];
+                                    browseStoreProjectRelative = true;
+                                    folder = false;
+                                    const auto current = projectRoot / node->properties["mesh"];
+                                    browse = fs::is_directory(current.parent_path()) ? current.parent_path().string() : (projectRoot / "assets").string();
+                                    browsePopupRequested = true;
+                                    browsePopupOpen = true;
+                                }
+                                ImGui::TextDisabled("Mesh resources accept supported glTF/GLB models.");
                             }
                             if (node->type == "AudioStreamPlayer") {
                                 editSceneProperty("Audio path", "stream");
@@ -1367,15 +1597,145 @@ int main() {
                                 editSceneProperty("Video path", "stream");
                                 editSceneFlag("Autoplay", "autoplay");
                             }
-                            if (node->type == "Button") editSceneProperty("Button text", "text");
+                            if (node->type == "Button" || node->type == "CheckBox")
+                                editSceneProperty(node->type == "CheckBox" ? "CheckBox text" : "Button text", "text");
+                            if (node->type == "CheckBox") editSceneFlag("Checked", "checked");
+                            if (node->type == "LineEdit") {
+                                editSceneProperty("Initial text", "text");
+                                editSceneProperty("Placeholder", "placeholder");
+                                editSceneProperty("Maximum characters (0 = unlimited)", "max_length");
+                                editSceneFlag("Editable", "editable");
+                                ImGui::TextDisabled("Runtime text entry uses SDL text input; controller keyboards are platform-specific.");
+                            }
+                            if (node->type == "Label") {
+                                editSceneProperty("Text", "text");
+                                editSceneFlag("Wrap text", "autowrap");
+                            }
+                            if (node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "TabContainer" || node->type == "ScrollBox") {
+                                if (ImGui::TreeNode("Signals")) {
+                                    const std::string sourceReference =
+                                        scene_node_reference(activeScene, selectedNodePath);
+                                    std::vector<const char*> signalChoices;
+                                    if (node->type == "Button") signalChoices = {"pressed"};
+                                    else if (node->type == "CheckBox") signalChoices = {"pressed", "toggled"};
+                                    else if (node->type == "LineEdit") signalChoices = {"text_changed", "text_submitted"};
+                                    else if (node->type == "TabContainer") signalChoices = {"tab_changed"};
+                                    else if (node->type == "ScrollBox") signalChoices = {"scrolled"};
+                                    if (std::find_if(signalChoices.begin(), signalChoices.end(), [&](const char* choice) {
+                                            return newConnectionSignal == choice;
+                                        }) == signalChoices.end())
+                                        newConnectionSignal = signalChoices.front();
+                                    if (signalChoices.size() == 1) {
+                                        ImGui::Text("Signal: %s", signalChoices.front());
+                                    } else if (ImGui::BeginCombo("Signal", newConnectionSignal.c_str())) {
+                                        for (const char* choice : signalChoices) {
+                                            if (ImGui::Selectable(choice, newConnectionSignal == choice))
+                                                newConnectionSignal = choice;
+                                        }
+                                        ImGui::EndCombo();
+                                    }
+
+                                    std::vector<SceneNodeChoice> choices;
+                                    collect_scene_node_choices(activeScene.root, "", choices);
+                                    const auto selectedTarget = std::find_if(choices.begin(), choices.end(),
+                                        [&](const SceneNodeChoice& choice) {
+                                            return choice.reference == newConnectionTargetPath;
+                                        });
+                                    if (selectedTarget == choices.end()) newConnectionTargetPath = ".";
+                                    const auto targetChoice = std::find_if(choices.begin(), choices.end(),
+                                        [&](const SceneNodeChoice& choice) {
+                                            return choice.reference == newConnectionTargetPath;
+                                        });
+                                    const std::string targetLabel = targetChoice == choices.end()
+                                        ? "Choose target node" : targetChoice->label + "  (" + targetChoice->reference + ")";
+                                    if (ImGui::BeginCombo("Target node", targetLabel.c_str())) {
+                                        for (const auto& choice : choices) {
+                                            const std::string label = choice.label + "  (" + choice.reference + ")";
+                                            if (ImGui::Selectable(label.c_str(),
+                                                    choice.reference == newConnectionTargetPath))
+                                                newConnectionTargetPath = choice.reference;
+                                        }
+                                        ImGui::EndCombo();
+                                    }
+                                    const std::string defaultMethod = default_connection_method(
+                                        node->name, newConnectionSignal);
+                                    if (ImGui::Button("Connect signal", ImVec2(-1, 0))) {
+                                        const auto duplicate = std::find_if(activeScene.connections.begin(),
+                                            activeScene.connections.end(), [&](const SceneSignalConnection& item) {
+                                                return item.source_path == sourceReference &&
+                                                    item.signal == newConnectionSignal &&
+                                                    item.target_path == newConnectionTargetPath &&
+                                                    item.method == defaultMethod;
+                                            });
+                                        if (duplicate != activeScene.connections.end()) {
+                                            status = "That signal connection already exists";
+                                        } else {
+                                            activeScene.connections.push_back({sourceReference,
+                                                newConnectionSignal, newConnectionTargetPath, defaultMethod});
+                                            markSceneChanged();
+                                        }
+                                    }
+                                    ImGui::TextDisabled("Connections call an explicitly bound C++ method at runtime.");
+
+                                    bool removeConnection = false;
+                                    std::size_t connectionIndex = 0;
+                                    for (auto& connection : activeScene.connections) {
+                                        if (connection.source_path == sourceReference) {
+                                            ImGui::PushID(static_cast<int>(connectionIndex));
+                                            ImGui::Separator();
+                                            ImGui::Text("%s → %s", connection.signal.c_str(),
+                                                connection.target_path.c_str());
+                                            std::string previousMethod = connection.method;
+                                            if (edit("Method", connection.method)) {
+                                                bool valid = !connection.method.empty();
+                                                for (std::size_t i = 0; valid && i < connection.method.size(); ++i) {
+                                                    const auto value = static_cast<unsigned char>(connection.method[i]);
+                                                    valid = std::isalpha(value) || value == '_' ||
+                                                        (i > 0 && std::isdigit(value));
+                                                }
+                                                if (!valid) {
+                                                    connection.method = std::move(previousMethod);
+                                                    status = "Method must be a valid C++ identifier";
+                                                } else {
+                                                    markSceneChanged();
+                                                }
+                                            }
+                                            if (ImGui::SmallButton("Remove connection")) removeConnection = true;
+                                            ImGui::PopID();
+                                            if (removeConnection) break;
+                                        }
+                                        ++connectionIndex;
+                                    }
+                                    if (removeConnection && connectionIndex < activeScene.connections.size()) {
+                                        activeScene.connections.erase(activeScene.connections.begin() +
+                                            static_cast<std::ptrdiff_t>(connectionIndex));
+                                        markSceneChanged();
+                                    }
+                                    ImGui::TreePop();
+                                }
+                            }
                             if (ImGui::Button("Remove Node", ImVec2(-1, 0))) {
                                 if (selectedNodePath.empty()) status = "The scene root cannot be removed";
                                 else {
+                                    const std::string removedReference =
+                                        scene_node_reference(activeScene, selectedNodePath);
                                     auto parentPath = selectedNodePath;
                                     const auto childIndex = parentPath.back();
                                     parentPath.pop_back();
                                     if (auto* parent = scene_node_at(activeScene, parentPath); parent && childIndex < parent->children.size()) {
                                         parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(childIndex));
+                                        const auto underRemoved = [&](const std::string& reference) {
+                                            return reference == removedReference ||
+                                                (reference.size() > removedReference.size() &&
+                                                 reference.compare(0, removedReference.size(), removedReference) == 0 &&
+                                                 reference[removedReference.size()] == '/');
+                                        };
+                                        activeScene.connections.erase(std::remove_if(
+                                            activeScene.connections.begin(), activeScene.connections.end(),
+                                            [&](const SceneSignalConnection& connection) {
+                                                return underRemoved(connection.source_path) ||
+                                                    underRemoved(connection.target_path);
+                                            }), activeScene.connections.end());
                                         selectedNodePath = std::move(parentPath);
                                         markSceneChanged();
                                     }

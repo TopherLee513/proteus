@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "project": {
+    "title": "Proteus Project Manager",
+    "description": "The first Proteus Engine and NodeUI based host application.",
+    "version": "0.1.0",
+    "author": "Proteus contributors",
+    "license": "MIT",
+    "type": "application",
+    "engine": "ProteusEngine",
+    "engine_version": "0.0.23",
+    "application_id": "P00000021",
+    "language": "C++17",
+    "entry_point": "src/main.cpp",
+    "main_scene": "scenes/project-manager.scene.json"
+  },
+  "assets": { "roots": ["assets"] },
+  "build": { "system": "CMake", "target": "proteus-project-manager", "default_configuration": "Release" }
+}

@@ -67,6 +67,12 @@ int main(void) {
             expect(proteus_ttf_render("Proteus", &glyph) == 0, proteus_ttf_error());
             expect(glyph.width > 0 && glyph.rgba, "glyph raster");
             proteus_image_free(&glyph);
+            expect(proteus_ttf_render_wrapped(
+                "A longer label that should wrap to multiple lines", 92, &glyph) == 0,
+                proteus_ttf_error());
+            expect(glyph.width <= 92 && glyph.height > 16 && glyph.rgba,
+                   "wrapped font renderer did not constrain width and increase line height");
+            proteus_image_free(&glyph);
             proteus_ttf_close();
         }
     }

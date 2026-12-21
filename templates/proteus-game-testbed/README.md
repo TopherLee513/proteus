@@ -42,7 +42,7 @@ configure and omitted from this testbed.
 
 Run the executable without arguments for the bundled sample scene: an SDL2
 window, a brief Proteus Engine mascot startup splash, input events, the mascot
-PNG, sample WAV audio, and platform / Engine text when the selected Engine
+PNG, sample PCM music, and platform / Engine text when the selected Engine
 build has SDL2_image and SDL2_ttf. Pass `--no-splash` to skip the startup
 screen. Audio
 uses SDL2_mixer when present and falls back to SDL2 queued WAV playback, so the
@@ -50,14 +50,22 @@ WAV probe does not require an MP3 decoder. Build output and installation carry
 `assets/` and `scenes/` beside the executable.
 
 Use `--menu` to run the C++ main-menu sample built from Proteus `Node`,
-`TextureRect`, `AudioStreamPlayer`, and `Button` nodes. It draws the mascot and
-Start/Exit controls, accepts mouse/touch, keyboard, and generic joystick button
-input, plays the bundled WAV through SDL queued audio, and enters the existing
-engine test scene on Start. When the scene JSON target is built, `--menu` loads
+`TextureRect`, `AudioStreamPlayer`, `Label`, `LineEdit`, and `Button` nodes. It
+draws the mascot, editable player-name field, and Start/Exit controls; accepts
+mouse/touch, keyboard, and generic joystick button input; forwards SDL text,
+Backspace, and Return events to `LineEdit`; plays the bundled WAV through SDL
+queued audio; and enters the existing engine test scene on Start. The
+platformer uses the separate `jump.wav` cue when a grounded jump is requested.
+When the scene JSON target is built, `--menu` loads
 `scenes/main.scene.json` (or the path given to `--scene`). Without that target
 it builds the same menu from C++ nodes. Console ports must
 still be checked on their emulator or hardware, and controller mappings vary
 by SDL2 fork.
+
+The scene document binds Start and Exit button signals and player-name submit
+to named C++ methods through `SceneTree`. Projects can author those supported
+connections in JSON, but the Editor does not yet provide a signal connection
+panel or script methods.
 
 With the Engine's default `PROTEUS_ENGINE_ENABLE_GLTF=ON` build, the sample
 imports `assets/model.gltf` through `Proteus::proteus-gltf` and renders its
@@ -112,6 +120,27 @@ emulator, or hardware to verify windowing, media, audio, and networking there.
 
 ## Media and input probes
 
+## Simple platformer sample
+
+Run the bundled game slice with:
+
+```sh
+./proteus_game_testbed --platformer
+```
+
+This mode uses a bounded-timestep 2D platform loop with running, jumping,
+platform collisions, coins, a camera, and a finish gate. It uses a generated
+4x4 transparent sprite atlas for idle/run/jump/coin frames when the target image
+decoder is present, with primitive fallback otherwise. It uses Proteus's SDL2
+window/renderer bridge and the bundled WAV, logo, font, JSON, and glTF probes;
+the game view draws portable SDL2 geometry so it does not require the newer
+`SDL_RenderGeometry` API. Move with A/D or the arrow keys, jump with Space/W/Up,
+the primary mouse button, or controller button 0. On touch screens, the left
+and right screen thirds move and the upper area jumps. Controller input uses
+SDL's joystick layer; native GameCube/Wii/Wii U/PS3 adapters still need target
+hardware validation. The optional network probe remains a separate TCP
+connect test and is not online play or LAN discovery.
+
 The testbed reports the selected SDL renderer. It tries accelerated rendering
 with vsync, accelerated rendering, and then SDL software rendering. A frame
 clear or texture draw error makes the probe fail.
@@ -131,19 +160,22 @@ joystick button, or joystick axis event above the dead zone. The background
 color changes when an event arrives. The program returns failure if
 `--require-input` expires without an event.
 
-Enable the optional JSON probe with
-`-DPROTEUS_TESTBED_JSONCPP_SOURCE=/path/to/jsoncpp` pointing to a reviewed
-jsoncpp source checkout (the testbed builds its three parser sources for the
-selected target). glTF import is provided by the Engine dependency and is
-enabled by default; it parses, validates, imports, and submits the sample's
-mesh through the SDL geometry bridge. External resource URIs must be relative
-and cannot contain parent-directory traversal.
+The JSON probe uses the Engine's bounded scene JSON loader and loads
+`assets/scenes/main.scene.json` in the sample mode. The Engine finds a target JsonCpp
+package or fetches pinned JsonCpp 1.9.6 into its build-local `_deps` directory.
+For offline builds, set `PROTEUS_JSONCPP_SOURCE_DIR` to an existing 1.9.6 source
+checkout. glTF import is provided by the Engine dependency and is enabled by
+default; it parses, validates, imports, and submits the sample's mesh through
+the SDL geometry bridge. External resource URIs must be relative and cannot
+contain parent-directory traversal.
 
 The `--sample` switch loads the bundled fixtures while allowing finite frame
-counts for smoke runs. The bundled fixtures in `assets/` include the mascot PNG, original PCM WAV
-melody, DejaVu Sans font and license, sample JSON, and a textured glTF 2.0
+counts for smoke runs. The bundled fixtures in `assets/` include the mascot PNG,
+PCM music and effect cues, DejaVu Sans and Sans Mono fonts plus their license,
+sample JSON, and a textured glTF 2.0
 triangle with embedded geometry data and a sibling PNG. The editable logo
 wordmark is in `assets/brand/`. `scenes/main.scene.json` lists the sample node
-resources; Engine scene instantiation and a general Node runtime are not
-implemented yet. To use a different target data
+resources. Proteus loads a bounded `.scene.json` subset, but does not implement
+general Godot scene compatibility, serializable signal connections, or a full
+Node runtime. To use a different target data
 directory, configure `-DPROTEUS_TESTBED_ASSET_DIR=/target/path/to/fixtures`.

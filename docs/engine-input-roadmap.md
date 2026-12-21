@@ -204,8 +204,21 @@ callers choose whether buttons go to TV or GamePad UI. Calibrated touch defaults
 to GamePad UI and generates one down event per contact. A typical loop polls
 `proteus_wiiu_input_poll()` and passes successful samples to
 `WiiUSceneInputRouter::dispatch()` with the TV and DRC viewport sizes. The GX2
-adapter exposes WHBGfx TV/DRC display passes, but a native GX2 scene UI renderer
-and GamePad audio route are still missing.
+adapter exposes WHBGfx TV/DRC display passes and the native UI renderer draws
+the selected subtree into either pass. Wii U homebrew should use WUT VPAD/KPAD
+and the console's own DRC framebuffer/audio path; it does not need to spoof a
+different Wii U title. GamePad speaker routing and physical output validation
+remain open.
+
+Using the GamePad as a remote display/input device for a PC is a different
+feature. The `libdrc` project reports video/audio streaming to the GamePad and
+input delivery from it, plus a mode that simulates a GamePad communicating with
+a Wii U. Its documented host support is Linux and requires a paired GamePad,
+special Wi-Fi/AP setup and kernel/driver support. This should be a separate
+opt-in host transport/service, not linked into console runtime builds and not
+treated as proof that Proteus can impersonate a Wii U. Its reverse-engineered
+network protocol and device requirements need independent review before an
+adapter is planned.
 
 Mark the node and subtree with a `requires_platform: ["wiiu"]` constraint.
 Wii U builds compile the concrete viewport/audio adapter; other platform

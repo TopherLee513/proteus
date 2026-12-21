@@ -5,15 +5,17 @@
 | Linux | Reference host. Native Workbench and Engine builds, both Workbench renderers, independent Engine consumer, and dummy-driver sample execution. Prior sample run loaded PNG/WAV/TTF and rendered a textured 12-triangle OBJ mesh. The cgltf 1.15 importer and testbed integration compile/link; refreshed mascot splash compiles/links but has not been visually checked. `proteus-ui-sdl2` and the testbed menu compile/link; JSON scene loader passes CTest and the installed-package menu loaded `main.scene.json`, rendered five dummy-driver frames, and started WAV playback. Optional GL 3.3 `Proteus::proteus-gfx-opengl` built, installed, linked through an independent consumer, and passed Mesa offscreen pixel checks for colored 2D, textured 2D, and MVP 3D triangles. Optional Vulkan offscreen renderer built and installed; CTest verified clear and colored-triangle pixels on Mesa llvmpipe (LLVM 20.1.2), and an independent consumer linked the installed target. The versioned portable SDL2 graphics facade passes software-renderer pixel checks and an independent installed consumer link. No Vulkan window presentation, texture draw, depth, or runtime glTF load/render check has been performed. |
 | Wii U | devkitPPC GCC 16.2.0 and SDL2 2.32.10. Current Engine and testbed compile/link; a fresh cross build also linked the SDL2 portlib check, SDL UI/image consumer, and GX2 geometry probe. The bounded JSON scene loader finds JsonCpp in shared `/opt/devkitpro/portlibs/ppc`, and the menu sample links as 32-bit big-endian PowerPC ELF. Native WUT VPAD input adapter and C ABI link probe compile/link, covering GamePad buttons, sticks, calibrated touch, motion, rumble, battery code, and headphone state; device behavior remains unverified. The portable graphics facade and installed independent consumer compile/link as PowerPC ELF. No target execution. WUT did not emit RPX, so no WUHB. GX2 clear adapter and experimental indexed clip-space and MVP colored/textured mesh paths compile/link. It owns GX2R mesh buffers and CPU-loaded RGBA8 textures with allocation-size queries; an opt-in viewport/scissor, full-Z clipping, depth, and alpha-blend setter is included. The independent installed consumer links. Native `Proteus::proteus-imgui-gx2` now compiles/links with the official ImGui SDL2 platform backend, and a separate consumer links against its installed Engine package. Font-atlas upload, indexed texture ranges, clip rectangles, and alpha blend code are present, but target pixels and VPAD input are unverified. Mesh, owned texture, and offscreen target destruction synchronously drains queued draws before releasing GPU-visible memory; deferred retirement remains open. The opt-in CafeGLSL shader packaging command and install path compile-tested with a fixture executable; authentic `.gsh` generation/loading, MVP uniform behavior, state behavior, and GX2 pixels remain unverified. Lua source archive and consumers compile/link. SDK SDL2_image/SDL2_net configs warn shared targets are converted to static. |
 | Wii | devkitPPC GCC 16.2.0; installed SDK SDL2 2.28.5. Current Engine and testbed compile/link; bounded JSON scene loading finds JsonCpp in shared `/opt/devkitpro/portlibs/ppc`, and the menu sample links as 32-bit big-endian PowerPC ELF. Native libogc PAD and WPAD input adapters, including C ABI probes, compile/link; no device input or sensor behavior tested. The portable graphics facade and installed independent consumer compile/link as PowerPC ELF. GX fixed-function colored/textured 2D triangles (textured path uses source-alpha blending) and caller-matrix colored/textured 3D triangle adapters plus C/C++ link probes build as 32-bit big-endian PowerPC ELFs; host CTest covers RGBA8 tiling and padded rows. No target execution or rendered output. No WAD. Lua source archive and consumers compile/link. An isolated upstream SDL2 2.32.10 OGC port build and independent `SDL_RenderGeometry` C consumer link also pass; this did not update the installed SDK. SDK SDL2_image config warns its shared target is converted to static. |
-| PS3 | PS3Dev PPU GCC 7.2.0 and SDL2 2.0.13 headers in the currently inspected SDK profile. Engine, testbed, native `io/pad.h` input adapter plus C ABI probe compile/link as 64-bit big-endian PowerPC ELF. cellPad reports mapped buttons, normalized sticks, raw pressure/SIXAXIS values, device capabilities, mode controls, and capability-checked rumble; all controller behavior remains unverified. The portable graphics facade and installed independent consumer compile/link as 64-bit big-endian PowerPC ELF. The optional runtime scene JSON target builds pinned JsonCpp 1.9.6 with a local GCC 7.2 `snprintf` compatibility include; its installed consumer links. Experimental RSX indexed clip-space color and RGBA8-textured mesh adapter, four SDK-compiled Cg shader assets, texture upload path, and independent installed-package consumer compile/link. Resource destruction synchronously fences the owning context; cross-context use is rejected. No target rendering, execution, or PKG build. PNG image loading uses a libpng fallback because SDL2_image is absent; the fallback and installed consumer compile/link, but rendering is unverified and JPEG/WebP are unsupported. The SDL2 portlib check, Proteus image consumer, and SDL UI/media consumer also compile/link as PPU ELFs; target-only pkg-config links MikMod/Vorbis mixer dependencies and relocates SDL2_mixer's stale CI prefix. A pinned upstream PSL1GHT SDL2 2.0.13 baseline was patched for the current four-argument PS3DEV `rsxInit` API; its static archive builds and an independent SDL window/renderer C consumer links. An experimental upstream SDL2 2.0.18 + PSL1GHT patch compiles/installs in the workspace and implements a geometry queue through SDL's software triangle rasterizer for flat and textured calls; viewport state persists between flushed commands, and an independent clip-set/geometry/reset consumer links as a big-endian PPU ELF. PS3 geometry pixels and runtime remain unverified, and the SDK-installed SDL remains 2.0.13. ImGui's native RSX renderer and PS3 source/link probes are now available; installed-consumer and visual validation remain open. SDLRenderer2 ImGui is skipped for the installed SDL2 2.0.13 SDK package because it lacks `SDL_RenderGeometryRaw` (requires SDL 2.0.18+). The prebuilt SDK Lua 5.4.5 archive still fails linking due duplicate object definitions. SDK SDL2 config warns its shared target is converted to static. |
+| PS3 | PS3Dev PPU GCC 7.2.0 and SDL2 2.0.13 headers in the currently inspected SDK profile. Engine, testbed, native `io/pad.h` input adapter plus C ABI probe compile/link as 64-bit big-endian PowerPC ELF. cellPad reports mapped buttons, normalized sticks, raw pressure/SIXAXIS values, device capabilities, mode controls, and capability-checked rumble; all controller behavior remains unverified. The portable graphics facade and installed independent consumer compile/link as 64-bit big-endian PowerPC ELF. The optional runtime scene JSON target builds pinned JsonCpp 1.9.6 with a local GCC 7.2 `snprintf` compatibility include; its installed consumer links. Experimental RSX indexed clip-space color and RGBA8-textured mesh adapter, four SDK-compiled Cg shader assets, texture upload path, and independent installed-package consumer compile/link. Resource destruction synchronously fences the owning context; cross-context use is rejected. No target rendering, execution, or PKG build. Proteus SDL2_image 2.8.4 now builds with stb PNG/JPEG support; the Engine image adapter and independent installed image consumer compile/link. Decode/render output remains unverified; WebP unavailable. The SDL2 portlib check, Proteus image consumer, and SDL UI/media consumer also compile/link as PPU ELFs; target-only pkg-config links MikMod/Vorbis mixer dependencies and relocates SDL2_mixer's stale CI prefix. The standard v0.0.19 workspace lacks SDL2_ttf, but the alternate Proteus-owned PS3 TTF overlay contains SDL2_ttf 2.24.0. Rebuilding the current Engine and sample against that overlay links TTF and FreeType symbols into the sample PPU ELF; rendered glyphs remain unverified. A pinned upstream PSL1GHT SDL2 2.0.13 baseline was patched for the current four-argument PS3DEV `rsxInit` API; its static archive builds and an independent SDL window/renderer C consumer links. An experimental upstream SDL2 2.0.18 + PSL1GHT patch compiles/installs in the workspace and implements a geometry queue through SDL's software triangle rasterizer for flat and textured calls; viewport state persists between flushed commands, and an independent clip-set/geometry/reset consumer links as a big-endian PPU ELF. A Proteus integration fix now propagates `pthread` for static PS3 SDL 2.32.10 consumers; its SDL portlib smoke executable links. PS3 geometry pixels and runtime remain unverified, and the SDK-installed SDL remains 2.0.13. ImGui's native RSX renderer and PS3 source/link probes are now available; installed-consumer and visual validation remain open. SDLRenderer2 ImGui is skipped for the installed SDL2 2.0.13 SDK package because it lacks `SDL_RenderGeometryRaw` (requires SDL 2.0.18+). The prebuilt SDK Lua 5.4.5 archive still fails linking due duplicate object definitions. SDK SDL2 config warns its shared target is converted to static. |
 | GameCube | devkitPPC GCC 16.2.0. Native libogc PAD adapter and C ABI probe compile/link as a 32-bit big-endian PowerPC ELF. GX native clear adapter, fixed-function colored/textured 2D triangles (textured path uses source-alpha blending) and caller-matrix colored/textured 3D triangle adapters and linked consumer probes, SDL2 geometry bridge, and independent consumers compile/link as 32-bit big-endian PowerPC ELFs. Host CTest covers GX RGBA8 tiling and padded rows. Proteus-built Lua 5.4.9 archive and independent C++ consumer compile/link. An isolated upstream SDL2 2.32.10 OGC port build and independent `SDL_RenderGeometry` C consumer link also pass; the installed SDK has not been updated. Game runtime, controller behavior, GX rendered output, packaging, and hardware execution remain unverified. |
 | Xbox (nxdk) | Proteus-dispatched C and C++ executable probes link with local NXDK wrappers using workspace-provided LLD 18.1.3 and a workspace C++ runtime overlay; no global SDK install changed. The complete default Engine target set builds against the experimental SDL2 2.32.10 NXDK port: SDL lifecycle, filesystem/threading, SDL geometry renderer, C ABI graphics facade, UI and raylib SDL bridge compile. `proteus_sdl2_portlib_test` exercises capability query, RGBA8 upload, colored/textured geometry, mesh lifecycle and present, opens an SDL audio device and queues PCM, then links as PE32. Linux dummy-driver execution passes these operations, but is not NXDK output evidence. The core hello sample also links as PE32; it is not a rendered SDL sample and no Xbox binary ran. NXDK's no-SAL define is propagated by the imported SDL target; the Engine graphics facade/renderer compile with exceptions disabled. An independent video/audio/joystick/geometry consumer also links as PE32 with NXDK USB. Image-file decoding, controller discovery/input/rumble, audible output, display pixels and packaging remain unverified. No SDL2_image, mixer, ttf or net dependency was available to the Engine build. See [NXDK integration](nxdk.md) and the [verification record](../verification.md). |
 | Xbox One | No Proteus toolchain or build preset. The original Xbox nxdk profile does not target Xbox One. See [Xbox One feasibility](xbox-one.md); only a Windows-hosted Developer Mode/GDK workflow is a possible next investigation, and no Xbox One build or test has been performed. |
-| Android | NDK r30 / Clang 21.0.0 configured arm64-v8a/API 24. SDL2 2.32.0, SDL2_image 2.8.4 (stb PNG/JPEG), SDL2_mixer 2.8.0 (WAV/minimp3), and SDL2_ttf 2.24.0 (bundled FreeType) were built static for the normal Engine profile. In a separate APK profile, shared SDL2 plus static media archives built; Engine and sample `libmain.so` linked as AArch64 ELF with `DT_NEEDED` on `libSDL2.so`. The optional Engine ImGui wrapper and installed SDL renderer consumer also link as AArch64 `libmain.so`. Independent C-only threading, image, mixer, and TTF consumers also link. Gradle/APK packaging is still unverified: the local SDK has only API 33, Gradle is absent, and SDL's Android Java project is unavailable. Device execution, media decode/playback, glyph output, and sensor delivery remain open. |
-| PSP | PSPDEV is actively maintained; latest checked release is `v20261203` and its preceding `v20261202` notes report a textured SDL_RenderGeometry fix. Upstream package catalog provides SDL2 2.32.10-3 and SDL2 image/mixer/net/ttf companion packages. No PSPDEV compiler or SDK is installed locally, and Proteus has not built or linked a PSP target. Discovery/install guidance exists. |
-| Vita | `/opt/vitasdk` is detected, but it is a legacy March 2023 installation; current upstream release is 2026.08 with signed `vdpm` channels. The Proteus Engine builds with the local SDK, and its hello, SDL2 portlib, image, SDL UI, and scene JSON consumer link as static ARM EABI5 ELFs. The scene JSON target resolves the SDK JsonCpp package; no Vita JSON probe was executed. Target-only pkg-config dependencies now satisfy SDL2_image codecs; Proteus also supplies Vita's omitted SDL2_mixer libmodplug/C++ link dependencies and relocates stale `/usr/local/vitasdk` metadata to the selected SDK root. SDL2 2.32.10 also built independently with native Vita/Piglet sources after a tracked HID report compatibility patch. No VPK packaging, emulator run, or hardware run. |
+| Android | NDK r30 / Clang 21.0.0 configured arm64-v8a/API 24. SDL2 2.32.0, SDL2_image 2.8.4 (stb PNG/JPEG), SDL2_mixer 2.8.0 (WAV/minimp3), and SDL2_ttf 2.24.0 (bundled FreeType) were built static for the normal Engine profile. In a separate APK profile, shared SDL2 plus static media archives built; Engine and the Simple Sample `libmain.so` linked as AArch64 ELF with `DT_NEEDED` on `libSDL2.so`, including a fresh exact-package consumer check. The optional Engine ImGui wrapper and installed SDL renderer consumer also link as AArch64 `libmain.so`. Independent C-only threading, image, mixer, and TTF consumers also link. APK packaging is still unverified: the local SDK has API 33 but not API 35, Gradle is absent, and no APK was produced. The cached SDL Android project does include `SDLActivity.java`; this source presence is not packaging evidence. Device execution, media decode/playback, glyph output, and sensor delivery remain open. |
+| PSP | `PSPDEV=/home/topher/bin/pspdev` and the SDK's `pspdev.cmake` are detected. CMake selects `psp-gcc`, but the host compiler executable requires x86-64-v3 while this AMD E-300 host lacks those ISA features; compiler identification and the initial C try-compile fail before Engine configure. No PSP Engine build is claimed. The SDK compiler must be rebuilt for this host baseline or run on a compatible host. |
+| Vita | The current process has `VITASDK=/opt/vitasdk`, but that directory and its `vita.toolchain.cmake`/`arm-vita-eabi-gcc` are absent, so a fresh Proteus configure fails at toolchain discovery. Earlier Vita compile/link results recorded below were made against a previous local SDK state; they do not verify the currently configured path. No current Vita Engine build is claimed until the active VITASDK root is restored or corrected. |
 | Xbox 360 | Proteus has separate LibXenon and XSDK profiles. A local LibXenon source checkout exists at commit `6be28d9`, but no Xenon compiler was found and the managed prefix contains metadata only; no LibXenon compile/link is verified. Its upstream bootstrap was not run because it downloads without hashes, may use sudo, deletes a build directory, and assumes `/opt/local`. XSDK is not installed; synthetic CTest fixtures cover separate-root and bundled layouts, and its pinned source recipe has not been executed. The Engine hello XEX integration is unbuilt against real SDK files. `Wolf3s/SDL2x360` headers identify SDL 2.32.10, but its repo has no root license and its RXDK-360 migration remains TODO. A separate MIT RXDK-360 `xbox-360-port-enablers` project reports D3D9, audio, input, and network hardware tests; Proteus has not run it, and its filesystem/shader limitations are noted. OXDK is a Linux/macOS user-XDK route; RXDK-360 currently targets Windows/Visual Studio. No Xbox 360 SDL2 build or Proteus runtime test is established. See [Xbox 360 development paths](xbox360.md). |
-| Switch, 3DS, PS2, PS4, Dreamcast, Windows | Experimental wrappers. Target compilation and linking are unverified in the publication audit. |
+| Switch | Experimental devkitPro wrapper. A fresh Engine build and install passed with cached pinned JsonCpp/cgltf sources, and the Simple Sample linked against that exact package. This is compile/link evidence only; no Switch runtime, packaging, or hardware test was performed. |
+| 3DS | Experimental devkitPro wrapper. Engine core and scene JSON targets compile/link, but the installed package has no SDL2 support target. The SDL2-based Simple Sample therefore stops at configure with `ProteusEngine was installed without the SDL2 support target`; no 3DS application is currently buildable through this sample path. |
+| PS2, PS4, Dreamcast, Windows | Experimental wrappers. Target compilation and linking were not attempted in this audit because no matching SDK/toolchain was resolved. |
 
 The reusable SDL2 consumer now runs the stable C graphics facade's
 capability query, embedded BMP decode, RGBA8 texture create/update, colored and
@@ -30,11 +32,12 @@ static big-endian PPU ELFs. It used the SDK portlib prefix, whose profile still
 lacks JsonCpp, SDL2_ttf, and raylib. This remains compile/link evidence; no PS3
 binary or rendered output was tested. See the [verification record](../verification.md#ps3-rsx-enabled-engine-rebuild-2026-12-20).
 
-The PS3 `Proteus::proteus-ui-rsx` scene adapter now compiles and links with the
+The PS3 `Proteus::proteus-ui-rsx` scene adapter compiles and links with the
 PS3DEV toolchain, and a separate project links it through the installed Engine
 package. It submits Button fills and TextureRect meshes through the existing
-RSX shader pipeline; text controls are explicitly unavailable because this
-SDK profile has no SDL2_ttf. Target output remains unverified.
+RSX shader pipeline. At the time of that earlier probe, text controls were
+unavailable because the SDK profile had no SDL2_ttf. A newer Proteus-owned
+workspace port now links through the SDL UI adapter; output remains unverified.
 
 ## Optional OpenSceneGraph evaluation
 
@@ -161,3 +164,151 @@ format. The host loopback test passes; Wii U's SDL2_net backend and PS3's
 PSL1GHT `libnet` backend both compile and link. PS3 accepts numeric IPv4 only.
 No target network code has run on hardware, and no Wii U-to-PS3 exchange has
 been verified. Wii and GameCube SDKs inspected here lack SDL2_net.
+
+## v0.0.10 build snapshot (2026-12-21)
+
+- Linux Engine CTest: 37/38 passed under the sandbox; the loopback TCP test
+  passed in a separate run with local socket access. The Proteus GUI target
+  compiled and linked; it was not launched in this check.
+- GameCube, Wii, and Wii U Engine plus Simple Sample compile/link probes passed
+  with the v0.0.10 scene and media integration. Outputs are big-endian
+  PowerPC ELF32 and were not run.
+- PS3 Engine and Simple Sample compiled/linked against PS3DEV PPU GCC 7.2.0,
+  Proteus SDL2 2.32.10, SDL2_ttf, cgltf, and the RSX backend. The sample uses
+  static PPU ELF output; scene JSON, video, and networking are disabled in
+  this profile. No PS3 target run was performed.
+- Android NDK r30 compiled/linked the Engine and sample as AArch64 `libmain.so`.
+  APK packaging and device execution remain unavailable in this environment.
+- NXDK reaches sample link but its `nxdk-link` wrapper cannot find `lld`.
+  PSPDEV is not present in the current environment and the configured VitaSDK
+  root is absent. These targets remain unverified.
+
+## v0.0.11 scene JSON follow-up (2026-12-21)
+
+- Scene JSON is enabled by default, using the selected SDK's JsonCpp package or
+  a pinned JsonCpp 1.9.6 build under Engine `_deps`; an offline source override
+  remains available.
+- Linux Engine CTest passed 38/38. The Linux sample loaded its staged scene
+  JSON with SDL dummy drivers. GameCube, Wii, and Wii U sample links were
+  refreshed against the devkitPro JsonCpp package, each with scene JSON enabled.
+  Android and PS3 Engine/sample builds also enabled the scene JSON target and
+  linked (`libmain.so` and static PPU ELF respectively). No target was executed.
+- The 30-test Workbench suite passed after rebuilding CLI/core and the GUI.
+
+Current installed-SDK recheck for v0.0.11:
+
+- The PSPDEV SDK is present at `/home/topher/bin/pspdev` and Proteus resolves
+  its SDK CMake toolchain and compiler. CMake's compiler probe fails before
+  compilation because the bundled `psp-gcc` binary reports `CPU ISA level is
+  lower than required` on this host. No PSP Engine or sample build is claimed.
+- `VITASDK=/opt/vitasdk` is set, but that directory is absent, so a fresh Vita
+  toolchain configure is unavailable. NXDK's sample build still fails in
+  `nxdk-link` because its host `lld` dependency is not found.
+- These SDK/toolchain blockers do not affect the successful Linux,
+  GameCube/Wii/Wii U, Android, and PS3 builds listed above. Android is a shared
+  native library rather than an APK, and console artifacts were not executed.
+
+## v0.0.12 LineEdit keyboard traversal (2026-12-21)
+
+- Linux Engine rebuilt and all 38 CTests passed. The focused scene input and
+  SDL display/UI tests also passed 2/2 after adding synthetic Tab and
+  Shift+Tab events. The Linux Simple Sample was reinstalled/relinked against
+  Engine 0.0.12 and its menu smoke run loaded scene JSON, image, font, and WAV.
+- Android NDK r30 rebuilt the Engine, installed the Engine 0.0.12 package into
+  the Proteus workspace overlay, and relinked the sample as AArch64
+  `libmain.so`. No APK or device run is claimed.
+- Scene/UI targets rebuilt for GameCube, Wii, and Wii U, including Wii U GX2;
+  the PS3 SceneTree, SDL UI, and RSX UI targets also compiled/linked with PPU
+  GCC 7.2.0. These are compile/link checks only; target keyboard behavior and
+  UI rendering were not run on hardware.
+
+## v0.0.13 Unified NodeUI focus (2026-12-21)
+
+- The Linux Engine rebuilt with unified Button/LineEdit focus and mixed-control
+  traversal tests. All 38 Engine CTests passed after rerunning the TCP loopback
+  test with local bind permission. The clean build disabled optional cgltf
+  fetching because network access is restricted in this environment.
+- GameCube, Wii, Wii U, PS3, and Android compile/link checks were performed
+  before this focus-only test extension on the same SceneTree implementation;
+  no target was executed. This version has no new hardware evidence.
+- The Engine `linux` preset in the existing build cache is blocked by a stale
+  Box2D source override. A fresh Linux build directory was used for validation.
+
+## v0.0.14 Engine preset configuration (2026-12-21)
+
+- The Engine base preset now disables optional Box2D and Bullet adapters unless
+  explicitly enabled in a user profile. Reconfiguring the existing Linux
+  preset succeeded with its stale Box2D source path still present in cache.
+  This verifies CMake configuration only; the preset's build and optional
+  physics variants are not newly verified.
+
+## v0.0.15 LineEdit editing (2026-12-21)
+
+- Linux Engine UI tests cover UTF-8 code-point movement, selection and
+  replacement, Home/End, Backspace, forward Delete, and SDL key routing. The
+  full suite passed 38/38 across the restricted run plus the isolated
+  loopback test with socket permission.
+- SceneTree and SDL UI libraries compiled/linked with Android NDK r30,
+  GameCube, Wii, Wii U (including GX2 UI), and PS3 (including RSX UI). These
+  are target compile/link checks only, with no device or console execution.
+- Original Xbox/NXDK configure still fails in the compiler link probe because
+  `nxdk-link` invokes a host `lld` executable that is not installed or on PATH.
+
+## v0.0.16 typed signals and NodePath lookup (2026-12-21)
+
+- Linux tests validate multiple typed signal callbacks, disconnect during
+  emission, relative and absolute scene paths, and missing-path handling.
+- SceneTree/SDL UI targets compile/link with Android NDK r30, GameCube, Wii,
+  Wii U/GX2, and PS3/RSX. No target execution is claimed.
+
+## v0.0.17 serialized NodeUI connections (2026-12-21)
+
+- Scene JSON validates and stores Button `pressed` and LineEdit
+  `text_changed`/`text_submitted` connections with source paths, target paths,
+  and named methods. SceneTree dispatches them after C++ explicitly binds the
+  method. The Simple Sample uses this path for Start, Exit, and name submit.
+- Linux Engine CTest passed 37/38 in the sandbox; the loopback networking test
+  passed when rerun with local socket permission (38/38 total). The updated
+  Linux sample rebuilt against the freshly installed Engine and its dummy SDL
+  menu smoke run loaded JSON and started WAV audio. Android arm64, PS3/RSX,
+  and Wii U/GX2 scene JSON targets compiled/linked; earlier v0.0.16 evidence
+  covers GameCube and Wii UI libraries. No target runtime or APK is claimed.
+- The host `project_manifest` round-trip test passes. Editor connection
+  authoring, script method registration, and Android APK packaging remain open.
+
+## v0.0.18 Editor signal connection authoring (2026-12-21)
+
+- The Node Inspector can author Button and LineEdit signal connections, choose
+  target nodes, edit valid C++ method identifiers, and remove connections.
+  Scene model operations update connection paths when a subtree is moved or
+  renamed, and delete links to removed nodes.
+- GUI target built and linked; `project_manifest` passed. Full Workbench CTest
+  passed 29/30, with the nested Engine suite at 39/40. The sole failure is
+  loopback socket creation inside the restricted sandbox. The automatic review
+  did not finish on the requested elevated rerun. No additional platform SDK
+  or device runtime was tested for this Editor-only change.
+
+## v0.0.19 CheckBox NodeUI (2026-12-21)
+
+- Added `CheckBox` with checked-state scene serialization, inherited Button focus/input, a boolean `toggled` signal, and runtime C++ method dispatch. The Editor Inspector can edit its label and initial state and author `pressed`/`toggled` connections.
+- Linux Engine tests pass for pointer and controller toggles, no-op state writes, JSON loading, and boolean signal dispatch. The Proteus GUI target built and linked. The Linux Simple Sample now contains a Music enabled checkbox; its dummy-driver menu smoke run loaded the scene and started WAV playback.
+- Android arm64 NDK r30 compiled/linked Engine, SDL2 UI, scene JSON, and the Simple Sample as `libmain.so` against the shared-SDL APK workspace. Wii U compiled/linked Engine, GX2 UI, scene JSON, and the Simple Sample ELF. PS3 compiled/linked Engine, RSX UI, scene JSON, and the Simple Sample PPU ELF.
+- These are compile/link results only for non-Linux targets; no Android APK, emulator, or console runtime was tested. CheckBox appearance and text remain to be visually validated on each backend.
+- PSP configure was attempted with `PSPDEV=/home/topher/bin/pspdev`; its `psp-gcc` compiler probe exits with `CPU ISA level is lower than required`. Vita configure was attempted with `VITASDK=/opt/vitasdk`; the configured directory is absent, so the wrapper finds no toolchain.
+- Original Xbox configure reaches the local NXDK compiler wrapper, but `nxdk-link` exits because host `lld` is not installed. No SDK files were modified. Android APK packaging remains blocked because Gradle is not installed; the sample's shared-SDL `libmain.so` compile/link did pass.
+
+## v0.0.20 platform rebuild and sample consumer verification (2026-12-21)
+
+- Fresh Engine configure/build passed for Linux, Android arm64, GameCube, Wii, Wii U, PS3, Switch, and 3DS. Cached pinned JsonCpp 1.9.6 and cgltf 1.15 sources were supplied where network FetchContent was unavailable.
+- The Simple Sample compiled and linked against the exact freshly staged Engine package for Linux, Android arm64, GameCube, Wii, Wii U, PS3, and Switch. Android output is an AArch64 `libmain.so`, not an APK. The Linux sample also passed a four-frame dummy SDL video/audio `--menu` smoke run, loading scene JSON and the icon PNG and starting the WAV path.
+- 3DS Engine compile/link passed, but the Simple Sample cannot configure because the 3DS package exports no SDL2 support target. PSP configure is blocked before Engine configuration because its installed `psp-gcc` requires x86-64-v3, unsupported by this host. Vita is unresolved: the active `VITASDK=/opt/vitasdk` directory and toolchain are absent. NXDK compiler identification passes, but its link probe fails because `/home/topher/bin/nxdk/bin/nxdk-link` cannot find `lld`.
+- Native Engine CTest passed 41/41 with only `network_tcp_framing` excluded because this sandbox cannot create a loopback socket. Workbench CTest passed 29/29 with its nested Engine CTest launcher excluded; the nested Engine configure and build tests passed independently. No target hardware/emulator execution is claimed.
+- Android APK packaging remains blocked by absent Gradle and Android SDK platform 35. No tool or SDK installation was performed during this verification.
+
+## v0.0.21 refreshed SDK environment and Project Library (2026-12-21)
+
+- Sourced `~/.bashrc` and confirmed the current SDK environment: `DEVKITPRO=/opt/devkitpro`, `DEVKITPPC=/opt/devkitpro/devkitPPC`, `PS3DEV=/home/topher/bin/ps3dev`, `NXDK=/home/topher/bin/nxdk`, `ANDROID_NDK_ROOT=/home/topher/bin/android-ndk-r30`, and `ANDROID_SDK_ROOT=/home/topher/bin/android-sdk`.
+- CLI SDK discovery resolves Wii U to `/opt/devkitpro/cmake/WiiU.cmake`, PS3 to `/home/topher/bin/ps3dev/ps3.toolchain.cmake`, and Android to `/home/topher/bin/android-ndk-r30/build/cmake/android.toolchain.cmake`. The PS3 compiler wrappers are present under `$PS3DEV/ppu/bin`.
+- `PSPDEV` remains unset in the sourced shell; `VITASDK` is set to `/opt/vitasdk`, but that directory is absent. These SDKs are not newly detected or buildable based on the refreshed environment.
+- The reusable `Proteus::project-library` service and its `project_manifest` CTest passed. The final Workbench GUI target then rebuilt and linked successfully, including the extracted tab-aware `scene_preview.cpp`; the `project_manifest` CTest passed again (1/1).
+- Local `gh api user` could not reach `api.github.com` from the sandbox. GitHub connector access was available, but no repository ref or file was mutated in this checkpoint.
