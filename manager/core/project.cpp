@@ -222,7 +222,9 @@ void save_project_metadata(const fs::path& project_root, const ProjectMetadata& 
 namespace {
 bool scene_node_type(const std::string& type) {
     static const std::vector<std::string> types{
-        "Node", "Node2D", "Node3D", "Control", "MeshInstance3D",
+        // Keep legacy document types in the host model so open/save does not
+        // erase them; the runtime Inspector picker exposes only implemented nodes.
+        "Node", "Node2D", "Node3D", "Control", "Sprite2D", "MeshInstance3D",
         "Panel", "TabContainer", "ScrollBox", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit",
         "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport", "Window"};
     return std::find(types.begin(), types.end(), type) != types.end();

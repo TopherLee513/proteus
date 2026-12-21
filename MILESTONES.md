@@ -652,17 +652,16 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Add ScrollBox settings and `tab_changed`/`scrolled` signal options to the
   existing Inspector. Expose common visibility/enabled properties, Label text
   and wrapping, TextureRect filter, and MeshInstance3D resource selection.
-- [x] Remove Sprite2D from the node picker and project validator until the
-  runtime loader and renderer implement it; TextureRect remains the supported
-  image node.
+- [x] Remove Sprite2D from the node picker until its runtime renderer exists,
+  while preserving it in the host project document model so legacy scenes are
+  not rejected during migration. TextureRect remains the supported image node.
 - [x] Document the current Inspector surface and the UI consolidation plan in
   `docs/ui-node-inspector.md`.
 - [x] Add a wide mascot-based boot-splash artwork concept and disclose its AI
   assistance. Runtime display and executable icon embedding remain unclaimed.
-- [ ] Complete the incremental Workbench GUI build after the latest Inspector
-  edits; initial UI target build passed before those edits, but the latest
-  rebuild compiled the Manager core and stalled in the large GUI translation
-  unit without diagnostics, so it was interrupted and remains unverified.
+- [x] Extract the Inspector into `scene_inspector.cpp`, then build and link the
+  v0.0.23 Workbench GUI. Rebuild and pass `project_manifest` after restoring
+  legacy Sprite2D document compatibility.
 - [ ] Add schema-driven property descriptors, undoable Inspector edits, thumb
   dragging, and equivalent GX2/RSX clipping and text wrapping.
 - [ ] Rebuild the Project Manager around the shared charcoal/red UI system,
