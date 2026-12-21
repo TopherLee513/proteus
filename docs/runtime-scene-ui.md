@@ -57,6 +57,14 @@ not a serializable general signal system. The SDL2 UI renderer resolves anchors 
 the viewport and applies the custom minimum size. This is a composition-ready scene tree, not a full archetype ECS or
 the complete Godot node lifecycle.
 
+`Signal<...>` is a typed C++ signal primitive with multiple listeners,
+connection IDs, explicit disconnect, and snapshot emission. `Button::pressed`,
+`LineEdit::text_changed`, and `LineEdit::text_submitted` use it while retaining
+direct lambda assignment for existing code. `Node::get_node` and
+`SceneTree::get_node` resolve relative child paths, `.` and `..`, and absolute
+paths rooted at the scene root. These APIs are runtime-only today: scene JSON
+does not serialize signal connections, and there is no script-method registry.
+
 `Theme` is a shared, backend-neutral style resource attached to any `NodeUI`.
 Descendants inherit the nearest assigned theme. Its current palette covers
 panel fill/border, normal/hover Button colors, text and focus colors, plus

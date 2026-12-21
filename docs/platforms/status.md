@@ -251,3 +251,11 @@ Current installed-SDK recheck for v0.0.11:
   are target compile/link checks only, with no device or console execution.
 - Original Xbox/NXDK configure still fails in the compiler link probe because
   `nxdk-link` invokes a host `lld` executable that is not installed or on PATH.
+
+## v0.0.16 typed signals and NodePath lookup (2026-12-21)
+
+- Linux tests validate multiple typed signal callbacks, disconnect during
+  emission, relative and absolute scene paths, and missing-path handling.
+- SceneTree/SDL UI targets compile/link with Android NDK r30, GameCube, Wii,
+  Wii U/GX2, and PS3/RSX. No target execution is claimed. Signals and paths
+  are not serialized into scene JSON yet.

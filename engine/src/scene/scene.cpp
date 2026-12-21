@@ -176,6 +176,50 @@ const Node* Node::find_by_editor_id(const std::string& id) const {
     return nullptr;
 }
 
+Node* Node::get_node(const NodePath& path) {
+    if (path.empty()) return nullptr;
+    Node* current = this;
+    const bool absolute = path.front() == '/';
+    if (absolute) while (current->parent_) current = current->parent_;
+    std::size_t offset = absolute ? 1u : 0u;
+    bool first_segment = true;
+    while (offset <= path.size()) {
+        const auto separator = path.find('/', offset);
+        const auto end = separator == std::string::npos ? path.size() : separator;
+        const auto segment = path.substr(offset, end - offset);
+        offset = end + 1;
+        if (segment.empty() || segment == ".") {
+            if (separator == std::string::npos) break;
+            continue;
+        }
+        if (absolute && first_segment && segment == "root") {
+            if (separator == std::string::npos) break;
+            continue;
+        }
+        if (absolute && first_segment && segment == current->name) {
+            first_segment = false;
+            if (separator == std::string::npos) break;
+            continue;
+        }
+        first_segment = false;
+        if (segment == "..") {
+            current = current->parent_;
+            if (!current) return nullptr;
+        } else {
+            const auto found = std::find_if(current->children_.begin(), current->children_.end(),
+                [&segment](const std::unique_ptr<Node>& child) { return child->name == segment; });
+            if (found == current->children_.end()) return nullptr;
+            current = found->get();
+        }
+        if (separator == std::string::npos) break;
+    }
+    return current;
+}
+
+const Node* Node::get_node(const NodePath& path) const {
+    return const_cast<Node*>(this)->get_node(path);
+}
+
 void Node::process(real_t delta_seconds) {
     if (processing_) return;
     struct ProcessingGuard {

@@ -553,3 +553,10 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Draw a caret at the current text position and a highlight behind selected text through the SDL2 UI renderer.
 - [x] Linux SceneTree and SDL UI tests pass, and the full Engine suite passes 38/38 across the sandbox run and the permitted local-loopback test. Engine SceneTree/SDL UI targets compile/link for Android arm64, GameCube, Wii, Wii U/GX2, and PS3/RSX. The existing Xbox/NXDK profile cannot configure because `nxdk-link` cannot find host `lld`. No target runtime was run.
 - [ ] Add pointer-position caret placement, IME composition support, clipboard integration, and horizontal scrolling for long LineEdit values. Continue NodePath/signals, containers, ItemList, tabs, FileDialog, Inspector authoring, and the self-hosted Editor viewport.
+
+## v0.0.16 — Typed UI signals and NodePath lookup (2026-12-21)
+
+- [x] Replace single-callback Button and LineEdit fields with a typed signal primitive supporting multiple connections, connection IDs, disconnect, and snapshot emission while preserving lambda assignment.
+- [x] Add `Node::get_node` and `SceneTree::get_node` lookup for relative child paths, `.`/`..`, and absolute paths from the scene root.
+- [x] Test signal snapshot/disconnect behavior and relative, parent-relative, absolute, and missing node paths. Linux focused UI tests pass; the full 38-test suite passes when the loopback test is rerun with socket permission. Android, GameCube, Wii, Wii U/GX2, and PS3/RSX Engine UI libraries compile/link.
+- [ ] Scene JSON still does not save signal connections; implement serialized source signal, target NodePath, and method references with validated dispatch. Add script method binding and Editor connection tooling before claiming Godot-style signals.

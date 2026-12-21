@@ -12,6 +12,37 @@ void require(bool condition, const char* message) {
 
 int main() {
   try {
+    proteus::Signal<int> test_signal;
+    int first_signal_calls = 0;
+    int second_signal_calls = 0;
+    proteus::Signal<int>::Connection second_connection = 0;
+    test_signal.connect([&](int value) {
+        first_signal_calls += value;
+        test_signal.disconnect(second_connection);
+    });
+    second_connection = test_signal.connect([&](int value) { second_signal_calls += value; });
+    test_signal.emit(1);
+    test_signal.emit(1);
+    require(first_signal_calls == 2 && second_signal_calls == 1 &&
+            !test_signal.disconnect(second_connection),
+            "Typed Signal did not snapshot dispatch or disconnect by connection ID");
+
+    auto path_root = std::make_unique<proteus::Node>("Main");
+    auto left_branch = std::make_unique<proteus::Node>("Left");
+    auto right_branch = std::make_unique<proteus::Node>("Right");
+    auto path_leaf = std::make_unique<proteus::Node>("Leaf");
+    auto* left_branch_ref = left_branch.get();
+    auto* path_leaf_ref = path_leaf.get();
+    right_branch->add_child(std::move(path_leaf));
+    path_root->add_child(std::move(left_branch));
+    path_root->add_child(std::move(right_branch));
+    proteus::SceneTree path_tree(std::move(path_root));
+    require(path_tree.get_node(proteus::NodePath("Right/Leaf")) == path_leaf_ref &&
+            left_branch_ref->get_node(proteus::NodePath("../Right/Leaf")) == path_leaf_ref &&
+            path_tree.get_node(proteus::NodePath("/root/Main/Right/Leaf")) == path_leaf_ref &&
+            !path_tree.get_node(proteus::NodePath("Missing")),
+            "Scene NodePath lookup failed for relative, parent-relative, absolute, or missing paths");
+
     auto root = std::make_unique<proteus::Control>("Menu");
     auto first = std::make_unique<proteus::Button>("Play");
     auto second = std::make_unique<proteus::Button>("Quit");

@@ -3,6 +3,7 @@
 #include <proteus/types.hpp>
 #include <proteus/input.h>
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <memory>
@@ -12,6 +13,48 @@
 #include <vector>
 
 namespace proteus {
+
+/**
+ * Small typed scene signal. Emission snapshots the current callbacks so a
+ * callback may disconnect or destroy its source node without invalidating the
+ * dispatch loop. Connections are explicit and can be disconnected by ID.
+ */
+template<class... Args>
+class Signal {
+public:
+    using Connection = std::size_t;
+    using Callback = std::function<void(Args...)>;
+
+    Connection connect(Callback callback) {
+        if (!callback) return 0;
+        const auto connection = next_connection_++;
+        callbacks_.emplace_back(connection, std::move(callback));
+        return connection;
+    }
+    bool disconnect(Connection connection) {
+        const auto found = std::find_if(callbacks_.begin(), callbacks_.end(),
+            [connection](const auto& entry) { return entry.first == connection; });
+        if (found == callbacks_.end()) return false;
+        callbacks_.erase(found);
+        return true;
+    }
+    void clear() { callbacks_.clear(); }
+    void emit(Args... args) const {
+        const auto callbacks = callbacks_;
+        for (const auto& entry : callbacks) entry.second(args...);
+    }
+    Signal& operator=(Callback callback) {
+        clear();
+        if (callback) connect(std::move(callback));
+        return *this;
+    }
+    explicit operator bool() const noexcept { return !callbacks_.empty(); }
+    void operator()(Args... args) const { emit(args...); }
+
+private:
+    Connection next_connection_ = 1;
+    std::vector<std::pair<Connection, Callback>> callbacks_;
+};
 
 namespace detail {
 template<class T>
@@ -55,6 +98,9 @@ public:
      */
     Node* find_by_editor_id(const std::string& id);
     const Node* find_by_editor_id(const std::string& id) const;
+    /** Resolve `.`/`..`, direct child names, or an absolute root path. */
+    Node* get_node(const NodePath& path);
+    const Node* get_node(const NodePath& path) const;
     Node* parent() const { return parent_; }
     const std::vector<std::unique_ptr<Node>>& children() const { return children_; }
     /** Read-only view of owned components for engine subsystems that traverse scenes. */
@@ -260,7 +306,7 @@ public:
     Color hover_color{0.48f, 0.12f, 0.14f, 1};
     bool hovered = false;
     bool focused = false;
-    std::function<void()> pressed;
+    Signal<> pressed;
 };
 
 /** Text-only UI control rendered with the font selected by the UI backend. */
@@ -288,8 +334,8 @@ public:
     bool cursor_initialized = false;
     bool editable = true;
     bool focused = false;
-    std::function<void(const std::string&)> text_changed;
-    std::function<void(const std::string&)> text_submitted;
+    Signal<const std::string&> text_changed;
+    Signal<const std::string&> text_submitted;
 };
 
 class AudioStreamPlayer : public Node {
@@ -390,6 +436,9 @@ public:
     bool text_select_all();
     bool text_submit();
     bool has_text_focus() const;
+    /** Resolve a node path from the scene root. */
+    Node* get_node(const NodePath& path) { return root_ ? root_->get_node(path) : nullptr; }
+    const Node* get_node(const NodePath& path) const { return root_ ? root_->get_node(path) : nullptr; }
     void update(real_t delta_seconds);
 
 private:

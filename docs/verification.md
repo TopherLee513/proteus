@@ -4136,3 +4136,21 @@ toolchain fixtures remain discovery/install-planning evidence only.
   probe: `nxdk-link` reports `lld: not found`. The host does not currently
   provide `lld` or `ld.lld` on PATH. PSP/Vita and the other SDK statuses are
   unchanged; this milestone does not resolve those toolchain blockers.
+
+# Typed UI signals and NodePath lookup (2026-12-21)
+
+- `Signal<...>` now supports multiple typed listeners, connection IDs,
+  disconnect, lambda assignment, and a copied listener snapshot during emit.
+  Button and LineEdit use this primitive. Existing callback removal tests still
+  pass because SceneTree snapshots the signal before invocation.
+- `Node::get_node` and `SceneTree::get_node` resolve child paths, parent
+  traversal, and absolute paths rooted at the scene tree. Tests check a nested
+  target and a missing target.
+- Focused Linux `scene_input_dispatch` and `scene_display_ui_routing` tests
+  pass. Full Engine CTest passed 37/38 in the restricted sandbox; the isolated
+  loopback test passed with socket permission. Android arm64, GameCube, Wii,
+  Wii U/GX2, and PS3/RSX SceneTree/UI targets compiled/linked. No target was
+  executed.
+- Scene JSON does not serialize signal connections and the Editor has no
+  connection inspector or script-method registry. Those remain required for
+  Godot-style scene signals; this is only the runtime C++ foundation.
