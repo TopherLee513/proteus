@@ -15,6 +15,7 @@
 #include <set>
 #include <sstream>
 #include <stdexcept>
+#include <tuple>
 
 namespace proteus::host {
 namespace {
@@ -222,7 +223,7 @@ namespace {
 bool scene_node_type(const std::string& type) {
     static const std::vector<std::string> types{
         "Node", "Node2D", "Node3D", "Control", "Sprite2D", "MeshInstance3D",
-        "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button",
+        "Panel", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "LineEdit",
         "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport", "Window"};
     return std::find(types.begin(), types.end(), type) != types.end();
 }
@@ -244,6 +245,68 @@ void validate_scene_node(const SceneNode& node, std::size_t depth, std::size_t& 
             throw std::runtime_error("Scene property uses a reserved field name: " + property.first);
     }
     for (const auto& child : node.children) validate_scene_node(child, depth + 1, count);
+}
+
+const SceneNode* resolve_scene_node(const SceneNode& root, const std::string& path) {
+    if (path.empty()) return nullptr;
+    const bool absolute = path.front() == '/';
+    const SceneNode* current = &root;
+    std::size_t offset = absolute ? 1u : 0u;
+    bool first_segment = true;
+    while (offset <= path.size()) {
+        const auto separator = path.find('/', offset);
+        const auto end = separator == std::string::npos ? path.size() : separator;
+        const auto segment = path.substr(offset, end - offset);
+        offset = end + 1;
+        if (segment.empty() || segment == ".") {
+            if (separator == std::string::npos) break;
+            continue;
+        }
+        if (absolute && first_segment && segment == "root") {
+            if (separator == std::string::npos) break;
+            continue;
+        }
+        if (absolute && first_segment && segment == root.name) {
+            first_segment = false;
+            if (separator == std::string::npos) break;
+            continue;
+        }
+        first_segment = false;
+        if (segment == "..") return nullptr; // SceneDocument paths start at the root.
+        const auto found = std::find_if(current->children.begin(), current->children.end(),
+            [&segment](const SceneNode& child) { return child.name == segment; });
+        if (found == current->children.end()) return nullptr;
+        current = &*found;
+        if (separator == std::string::npos) break;
+    }
+    return current;
+}
+
+void validate_scene_connections(const SceneDocument& scene) {
+    if (scene.connections.size() > 10000)
+        throw std::runtime_error("Scene exceeds the 10000-connection document limit");
+    std::set<std::tuple<std::string, std::string, std::string, std::string>> unique;
+    for (const auto& connection : scene.connections) {
+        const auto* source = resolve_scene_node(scene.root, connection.source_path);
+        const auto* target = resolve_scene_node(scene.root, connection.target_path);
+        if (!source || !target)
+            throw std::runtime_error("Scene signal connection contains an unresolved NodePath");
+        const bool supported = (source->type == "Button" && connection.signal == "pressed") ||
+            (source->type == "LineEdit" && (connection.signal == "text_changed" ||
+                                               connection.signal == "text_submitted"));
+        if (!supported)
+            throw std::runtime_error("Unsupported signal '" + connection.signal +
+                                     "' for scene node type '" + source->type + "'");
+        if (connection.method.empty()) throw std::runtime_error("Scene signal method cannot be empty");
+        for (std::size_t i = 0; i < connection.method.size(); ++i) {
+            const auto c = static_cast<unsigned char>(connection.method[i]);
+            const bool valid = std::isalpha(c) || c == '_' || (i > 0 && std::isdigit(c));
+            if (!valid) throw std::runtime_error("Scene signal method must be an identifier");
+        }
+        if (!unique.emplace(connection.source_path, connection.signal,
+                            connection.target_path, connection.method).second)
+            throw std::runtime_error("Duplicate scene signal connection");
+    }
 }
 
 SceneNode scene_node_from_json(const Json::Value& value, std::size_t depth, std::size_t& count) {
@@ -363,7 +426,15 @@ bool SceneHistory::can_undo() const noexcept { return !snapshots_.empty() && cur
 bool SceneHistory::can_redo() const noexcept { return !snapshots_.empty() && cursor_ + 1 < snapshots_.size(); }
 
 bool scene_documents_equal(const SceneDocument& left, const SceneDocument& right) {
-    return left.schema_version == right.schema_version && scene_node_equal(left.root, right.root);
+    if (left.schema_version != right.schema_version || !scene_node_equal(left.root, right.root) ||
+        left.connections.size() != right.connections.size()) return false;
+    for (std::size_t i = 0; i < left.connections.size(); ++i) {
+        const auto& a = left.connections[i];
+        const auto& b = right.connections[i];
+        if (a.source_path != b.source_path || a.signal != b.signal ||
+            a.target_path != b.target_path || a.method != b.method) return false;
+    }
+    return true;
 }
 
 bool ensure_scene_node_ids(SceneDocument& scene) {
@@ -443,9 +514,25 @@ SceneDocument load_scene_document(const fs::path& project_root, const std::strin
     SceneDocument scene;
     std::size_t count = 0;
     scene.root = scene_node_from_json(value["root"], 1, count);
+    if (value.isMember("connections")) {
+        const auto& connections = value["connections"];
+        if (!connections.isArray() || connections.size() > 10000)
+            throw std::runtime_error("Scene connections must be an array with at most 10000 entries");
+        for (const auto& item : connections) {
+            if (!item.isObject() || !item["source"].isString() || !item["signal"].isString() ||
+                !item["target"].isString() || !item["method"].isString())
+                throw std::runtime_error("Scene connection requires string source, signal, target, and method fields");
+            for (const auto& key : item.getMemberNames())
+                if (key != "source" && key != "signal" && key != "target" && key != "method")
+                    throw std::runtime_error("Unknown scene connection field: " + key);
+            scene.connections.push_back({item["source"].asString(), item["signal"].asString(),
+                item["target"].asString(), item["method"].asString()});
+        }
+    }
     ensure_scene_node_ids(scene);
     std::size_t validationCount = 0;
     validate_scene_node(scene.root, 1, validationCount);
+    validate_scene_connections(scene);
     if (scene.root.type != "Node" && scene.root.type != "Node2D" &&
         scene.root.type != "Node3D" && scene.root.type != "Control")
         throw std::runtime_error("Scene root type must be Node, Node2D, Node3D, or Control");
@@ -459,6 +546,7 @@ void save_scene_document(const fs::path& project_root, const std::string& relati
     ensure_scene_node_ids(normalized);
     std::size_t count = 0;
     validate_scene_node(normalized.root, 1, count);
+    validate_scene_connections(normalized);
     if (normalized.root.type != "Node" && normalized.root.type != "Node2D" &&
         normalized.root.type != "Node3D" && normalized.root.type != "Control")
         throw std::runtime_error("Scene root type must be Node, Node2D, Node3D, or Control");
@@ -468,6 +556,18 @@ void save_scene_document(const fs::path& project_root, const std::string& relati
     Json::Value value(Json::objectValue);
     value["schema_version"] = scene.schema_version;
     value["root"] = scene_node_to_json(normalized.root);
+    if (!normalized.connections.empty()) {
+        Json::Value connections(Json::arrayValue);
+        for (const auto& connection : normalized.connections) {
+            Json::Value item(Json::objectValue);
+            item["source"] = connection.source_path;
+            item["signal"] = connection.signal;
+            item["target"] = connection.target_path;
+            item["method"] = connection.method;
+            connections.append(std::move(item));
+        }
+        value["connections"] = std::move(connections);
+    }
     Json::StreamWriterBuilder builder;
     builder["indentation"] = "  ";
     {
@@ -572,7 +672,13 @@ std::size_t filter_scene_for_platform(SceneDocument& scene, const std::string& p
         (scene.root.properties.count("requires_platform") &&
          scene.root.properties.at("requires_platform") != platform))
         throw std::runtime_error("Scene root requires a different platform and cannot be omitted");
-    return filter_scene_children(scene.root, platform);
+    const auto removed = filter_scene_children(scene.root, platform);
+    scene.connections.erase(std::remove_if(scene.connections.begin(), scene.connections.end(),
+        [&scene](const SceneSignalConnection& connection) {
+            return !resolve_scene_node(scene.root, connection.source_path) ||
+                   !resolve_scene_node(scene.root, connection.target_path);
+        }), scene.connections.end());
+    return removed;
 }
 
 void initialize_project(const fs::path& input_root, const ProjectMetadata& metadata) {

@@ -4154,3 +4154,31 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Scene JSON does not serialize signal connections and the Editor has no
   connection inspector or script-method registry. Those remain required for
   Godot-style scene signals; this is only the runtime C++ foundation.
+
+# Serialized NodeUI signal connections and sample integration (2026-12-21)
+
+- Scene JSON now validates and stores source node/signal, target NodePath, and
+  named method connections for Button `pressed` and LineEdit `text_changed` /
+  `text_submitted`. SceneTree binds C++ callbacks explicitly and dispatches
+  loaded connections. Tests cover valid activation/submission and rejection of
+  unsupported signal/source combinations.
+- Host project scene documents validate connections, preserve them through
+  JSON save/load, and prune links whose endpoints disappear during platform
+  filtering. `ctest --test-dir build/proteus-cli-v013 -R '^project_manifest$'`
+  passed.
+- `cmake --build build/engine/linux-v013 --parallel 2` completed. Full Linux
+  CTest passed 37/38 in the sandbox; `network_tcp_framing` passed separately
+  with local socket permission, completing 38/38. Android arm64, Wii U/GX2,
+  and PS3/RSX scene JSON targets compiled/linked; GameCube/Wii UI targets had
+  compiled/linked earlier in this sequence. Target binaries were not run.
+- Installed the rebuilt Engine into the local Linux workspace, rebuilt
+  `templates/proteus-game-testbed`, and ran
+  `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy build/testbed-linux-v010/proteus_game_testbed --menu --frames 4`.
+  It loaded the scene document, rendered the menu under the dummy driver, and
+  started the sample WAV. This is a host smoke check, not Android/console
+  runtime evidence.
+- The first sample build attempt used a stale Engine install and failed because
+  the installed headers lacked the newly added connection API. Reinstalling
+  current Engine and explicitly setting `ProteusEngine_DIR` resolved the
+  mismatch. The Editor still lacks signal connection authoring and script
+  method registration.

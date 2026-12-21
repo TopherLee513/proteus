@@ -257,5 +257,34 @@ Current installed-SDK recheck for v0.0.11:
 - Linux tests validate multiple typed signal callbacks, disconnect during
   emission, relative and absolute scene paths, and missing-path handling.
 - SceneTree/SDL UI targets compile/link with Android NDK r30, GameCube, Wii,
-  Wii U/GX2, and PS3/RSX. No target execution is claimed. Signals and paths
-  are not serialized into scene JSON yet.
+  Wii U/GX2, and PS3/RSX. No target execution is claimed.
+
+## v0.0.17 serialized NodeUI connections (2026-12-21)
+
+- Scene JSON validates and stores Button `pressed` and LineEdit
+  `text_changed`/`text_submitted` connections with source paths, target paths,
+  and named methods. SceneTree dispatches them after C++ explicitly binds the
+  method. The Simple Sample uses this path for Start, Exit, and name submit.
+- Linux Engine CTest passed 37/38 in the sandbox; the loopback networking test
+  passed when rerun with local socket permission (38/38 total). The updated
+  Linux sample rebuilt against the freshly installed Engine and its dummy SDL
+  menu smoke run loaded JSON and started WAV audio. Android arm64, PS3/RSX,
+  and Wii U/GX2 scene JSON targets compiled/linked; earlier v0.0.16 evidence
+  covers GameCube and Wii UI libraries. No target runtime or APK is claimed.
+- The host `project_manifest` round-trip test passes. Editor connection
+  authoring, script method registration, and Android APK packaging remain open.
+
+## v0.0.17 serialized NodeUI connections (2026-12-21)
+
+- Scene JSON validates and stores Button `pressed` and LineEdit
+  `text_changed`/`text_submitted` connections with source paths, target paths,
+  and named methods. SceneTree dispatches them after C++ explicitly binds the
+  method. The Simple Sample uses this path for Start, Exit, and name submit.
+- Linux Engine CTest passed 37/38 in the sandbox; the loopback networking test
+  passed when rerun with local socket permission (38/38 total). The updated
+  Linux sample rebuilt against the freshly installed Engine and its dummy SDL
+  menu smoke run loaded JSON and started WAV audio. Android arm64, PS3/RSX,
+  and Wii U/GX2 scene JSON targets compiled/linked; earlier v0.0.16 evidence
+  covers GameCube and Wii UI libraries. No target runtime or APK is claimed.
+- The host `project_manifest` round-trip test passes. Editor connection
+  authoring, script method registration, and Android APK packaging remain open.

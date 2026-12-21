@@ -1021,10 +1021,25 @@ int main(int argc, char **argv) {
             failed = 1;
         } else {
             if (options.sound && menu_audio) menu_audio->stream.path = options.sound;
-            scene_start->focused = true;
-            scene_start->pressed = [&]() { menu_active = false; observed_input = 1; };
-            scene_exit->pressed = [&]() { running = 0; observed_input = 1; };
+            if (root->signal_connections.empty()) {
+                root->signal_connections.push_back({"StartButton", "pressed", ".", "start_game"});
+                root->signal_connections.push_back({"ExitButton", "pressed", ".", "exit_game"});
+                root->signal_connections.push_back({"PlayerName", "text_submitted", ".", "save_player_name"});
+            }
             menu_tree = std::make_unique<proteus::SceneTree>(std::move(root));
+            menu_tree->bind_method(".", "start_game", [&]() { menu_active = false; observed_input = 1; });
+            menu_tree->bind_method(".", "exit_game", [&]() { running = 0; observed_input = 1; });
+            menu_tree->bind_method(".", "save_player_name", [&](const std::string& player_name) {
+                printf("Player name submitted: %s\n", player_name.c_str());
+                observed_input = 1;
+            });
+            std::string signal_error;
+            if (!menu_tree->connect_scene_signals(signal_error)) {
+                fprintf(stderr, "Main menu signal setup failed: %s\n", signal_error.c_str());
+                failed = 1;
+            }
+            scene_start = find_scene_node<proteus::Button>(*menu_tree->root(), "StartButton");
+            if (scene_start) scene_start->focused = true;
             ui_renderer = std::make_unique<proteus::Sdl2UiRenderer>(renderer);
 #if PROTEUS_TESTBED_HAS_SCENE_GLTF
             if (find_scene_node<proteus::MeshInstance3D>(*menu_tree->root(), "SampleMesh")) {

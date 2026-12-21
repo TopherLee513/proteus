@@ -83,6 +83,14 @@ enum class NodeType : uint8_t {
     AudioStreamPlayer, VideoStreamPlayer
 };
 
+/** Scene-authored typed signal edge. Paths resolve from the scene root. */
+struct SceneSignalConnection {
+    NodePath source_path;
+    std::string signal;
+    NodePath target_path;
+    std::string method;
+};
+
 /** Godot-inspired parent/child scene node with opt-in component composition. */
 class Node {
 public:
@@ -156,6 +164,8 @@ public:
     bool visible = true;
     /** String properties preserved from scene documents for tools and extensions. */
     std::map<std::string, std::string> properties;
+    /** Connections belong on the scene root and are loaded from schema-v1 JSON. */
+    std::vector<SceneSignalConnection> signal_connections;
 
 private:
     Node* parent_ = nullptr;
@@ -439,13 +449,24 @@ public:
     /** Resolve a node path from the scene root. */
     Node* get_node(const NodePath& path) { return root_ ? root_->get_node(path) : nullptr; }
     const Node* get_node(const NodePath& path) const { return root_ ? root_->get_node(path) : nullptr; }
+    /** Register a named target callback. Bind before `connect_scene_signals`. */
+    bool bind_method(const NodePath& target, const std::string& method,
+                     std::function<void()> callback);
+    bool bind_method(const NodePath& target, const std::string& method,
+                     std::function<void(const std::string&)> callback);
+    /** Connect all validated signal edges stored on the scene root. */
+    bool connect_scene_signals(std::string& error);
     void update(real_t delta_seconds);
 
 private:
+    void invoke_bound_method(const NodePath& target, const std::string& method,
+                             const std::string* text_value);
     std::unique_ptr<Node> root_;
     int focused_button_index_[2] = {-1, -1};
     LineEdit* focused_line_edit_ = nullptr;
     SceneDisplayTarget focused_line_edit_display_ = SceneDisplayTarget::Primary;
+    std::map<std::pair<std::string, std::string>, std::function<void(const std::string*)>> bound_methods_;
+    std::vector<SceneSignalConnection> connected_scene_signals_;
 };
 
 } // namespace proteus

@@ -62,6 +62,11 @@ it builds the same menu from C++ nodes. Console ports must
 still be checked on their emulator or hardware, and controller mappings vary
 by SDL2 fork.
 
+The scene document binds Start and Exit button signals and player-name submit
+to named C++ methods through `SceneTree`. Projects can author those supported
+connections in JSON, but the Editor does not yet provide a signal connection
+panel or script methods.
+
 With the Engine's default `PROTEUS_ENGINE_ENABLE_GLTF=ON` build, the sample
 imports `assets/model.gltf` through `Proteus::proteus-gltf` and renders its
 textured triangle through `Proteus::proteus-gfx-sdl2`; arrow keys rotate it.

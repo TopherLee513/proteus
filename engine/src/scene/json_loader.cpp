@@ -42,6 +42,23 @@ bool valid_property_name(const std::string& name) {
     return true;
 }
 
+bool valid_method_name(const std::string& name) {
+    if (name.empty()) return false;
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        const auto value = static_cast<unsigned char>(name[i]);
+        if (!((value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') ||
+              value == '_' || (i > 0 && value >= '0' && value <= '9'))) return false;
+    }
+    return true;
+}
+
+bool supported_signal(const Node& source, const std::string& signal) {
+    if (node_cast<Button>(&source)) return signal == "pressed";
+    if (node_cast<LineEdit>(&source))
+        return signal == "text_changed" || signal == "text_submitted";
+    return false;
+}
+
 bool valid_editor_id(const std::string& id) {
     if (id.size() != 36) return false;
     for (std::size_t i = 0; i < id.size(); ++i) {
@@ -377,10 +394,57 @@ std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& erro
     auto reader = std::unique_ptr<Json::CharReader>(builder.newCharReader());
     if (!reader->parse(json.data(), json.data() + json.size(), &document, &parse_error)) { set_error(error, "Invalid scene JSON: " + parse_error); return {}; }
     if (!document.isObject() || !document["schema_version"].isInt() || document["schema_version"].asInt() != 1 || !document["root"].isObject()) { set_error(error, "Scene document requires schema_version 1 and an object root"); return {}; }
-    for (const auto& key : document.getMemberNames()) if (key != "schema_version" && key != "root") { set_error(error, "Unknown scene document field: " + key); return {}; }
+    for (const auto& key : document.getMemberNames())
+        if (key != "schema_version" && key != "root" && key != "connections") {
+            set_error(error, "Unknown scene document field: " + key); return {};
+        }
     std::size_t count = 0; std::set<std::string> editor_ids;
     auto root = node_from_json(document["root"], 1, count, resource_root, editor_ids, error);
     if (!root) return {};
+    if (document.isMember("connections")) {
+        const auto& connections = document["connections"];
+        if (!connections.isArray() || connections.size() > max_scene_nodes) {
+            set_error(error, "Scene connections must be an array with at most 10000 entries");
+            return {};
+        }
+        for (Json::ArrayIndex index = 0; index < connections.size(); ++index) {
+            const auto& value = connections[index];
+            if (!value.isObject() || !value["source"].isString() ||
+                !value["signal"].isString() || !value["target"].isString() ||
+                !value["method"].isString()) {
+                set_error(error, "Scene connection requires string source, signal, target, and method fields");
+                return {};
+            }
+            for (const auto& key : value.getMemberNames())
+                if (key != "source" && key != "signal" && key != "target" && key != "method") {
+                    set_error(error, "Unknown scene connection field: " + key);
+                    return {};
+                }
+            SceneSignalConnection connection{value["source"].asString(), value["signal"].asString(),
+                value["target"].asString(), value["method"].asString()};
+            const Node* source = root->get_node(connection.source_path);
+            const Node* target = root->get_node(connection.target_path);
+            if (!source || !target) {
+                set_error(error, "Scene connection source or target NodePath does not resolve");
+                return {};
+            }
+            if (!supported_signal(*source, connection.signal)) {
+                set_error(error, "Scene connection signal is not supported by its source node");
+                return {};
+            }
+            if (!valid_method_name(connection.method)) {
+                set_error(error, "Scene connection method must be an identifier");
+                return {};
+            }
+            for (const auto& existing : root->signal_connections)
+                if (existing.source_path == connection.source_path && existing.signal == connection.signal &&
+                    existing.target_path == connection.target_path && existing.method == connection.method) {
+                    set_error(error, "Duplicate scene signal connection");
+                    return {};
+                }
+            root->signal_connections.push_back(std::move(connection));
+        }
+    }
 #if defined(PROTEUS_SCENE_JSON_HAS_PHYSICS3D)
     if (!validate_physics_joint_references(*root, *root, error)) return {};
 #endif

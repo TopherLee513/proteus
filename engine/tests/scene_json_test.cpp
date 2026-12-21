@@ -56,6 +56,25 @@ int main() {
         require(line_edit && line_edit->text == "Ada" && line_edit->placeholder == "Player name" &&
                 line_edit->max_length == 20 && line_edit->editable,
             "LineEdit JSON properties were not loaded");
+        auto connected_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"Form","size":"320,200","children":[{"type":"Button","name":"Start","text":"Start","size":"100,40"},{"type":"LineEdit","name":"Name","position":"0,50","size":"180,36"}]},"connections":[{"source":"Start","signal":"pressed","target":".","method":"start_game"},{"source":"Name","signal":"text_submitted","target":".","method":"save_name"}]})", error);
+        require(connected_scene && connected_scene->signal_connections.size() == 2,
+                connected_scene ? "Scene signal connection count changed" : error.c_str());
+        proteus::SceneTree connected_tree(std::move(connected_scene));
+        int starts = 0;
+        std::string submitted_name;
+        require(connected_tree.bind_method(".", "start_game", [&]() { ++starts; }) &&
+                connected_tree.bind_method(".", "save_name", [&](const std::string& value) {
+                    submitted_name = value;
+                }), "Scene method binding failed");
+        require(connected_tree.connect_scene_signals(error), error.c_str());
+        require(connected_tree.pointer_down({10, 10}, {320, 200}) && starts == 1,
+                "Serialized Button.pressed connection did not invoke its bound method");
+        require(connected_tree.focus_next_text_control() && connected_tree.text_input("Ada") &&
+                connected_tree.text_submit() && submitted_name == "Ada",
+                "Serialized LineEdit.text_submitted connection did not pass text to its method");
+        require(!load(R"({"schema_version":1,"root":{"type":"Control","name":"Form","children":[{"type":"Button","name":"Start"}]},"connections":[{"source":"Start","signal":"text_changed","target":".","method":"bad_signal"}]})", error) &&
+                error.find("not supported") != std::string::npos,
+                "Runtime loader accepted a signal unsupported by its source node");
         auto* root_ui = dynamic_cast<proteus::NodeUI*>(root.get());
         require(root_ui && root_ui->size.x == 640 && root_ui->size.y == 480,
             "Root Control geometry was not loaded");

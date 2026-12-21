@@ -52,8 +52,7 @@ disabled-parent filtering, and Wii U display scoping use the same SceneTree
 state. The SDL2 UI renderer maps `Tab` and `Shift+Tab` to that mixed traversal,
 routes SDL
 text/editing events, and starts/stops SDL text input for mobile keyboards. Its SDL2 renderer draws
-text and placeholders when SDL2_ttf is available. These are C++ callbacks,
-not a serializable general signal system. The SDL2 UI renderer resolves anchors against its parent control or
+text and placeholders when SDL2_ttf is available. The SDL2 UI renderer resolves anchors against its parent control or
 the viewport and applies the custom minimum size. This is a composition-ready scene tree, not a full archetype ECS or
 the complete Godot node lifecycle.
 
@@ -62,8 +61,13 @@ connection IDs, explicit disconnect, and snapshot emission. `Button::pressed`,
 `LineEdit::text_changed`, and `LineEdit::text_submitted` use it while retaining
 direct lambda assignment for existing code. `Node::get_node` and
 `SceneTree::get_node` resolve relative child paths, `.` and `..`, and absolute
-paths rooted at the scene root. These APIs are runtime-only today: scene JSON
-does not serialize signal connections, and there is no script-method registry.
+paths rooted at the scene root. Scene JSON can store validated Button
+`pressed` and LineEdit `text_changed`/`text_submitted` connections, with a
+target NodePath and named method. C++ callers explicitly bind those methods on
+a SceneTree and then call `connect_scene_signals`; missing paths, invalid
+method names, and unsupported source/signal pairs fail setup. This is a
+serialized C++ callback bridge, not a script-method registry, and the Editor
+does not yet author or inspect connections.
 
 `Theme` is a shared, backend-neutral style resource attached to any `NodeUI`.
 Descendants inherit the nearest assigned theme. Its current palette covers

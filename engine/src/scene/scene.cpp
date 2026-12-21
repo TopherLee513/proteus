@@ -406,6 +406,85 @@ SceneTree::SceneTree(std::unique_ptr<Node> root) : root_(std::move(root)) {
     }
 }
 
+bool SceneTree::bind_method(const NodePath& target, const std::string& method,
+                           std::function<void()> callback) {
+    if (!root_ || !root_->get_node(target) || method.empty() || !callback) return false;
+    for (std::size_t i = 0; i < method.size(); ++i) {
+        const auto value = static_cast<unsigned char>(method[i]);
+        const bool valid = (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') ||
+            value == '_' || (i > 0 && value >= '0' && value <= '9');
+        if (!valid) return false;
+    }
+    bound_methods_[{target, method}] = [callback = std::move(callback)](const std::string*) { callback(); };
+    return true;
+}
+
+bool SceneTree::bind_method(const NodePath& target, const std::string& method,
+                           std::function<void(const std::string&)> callback) {
+    if (!root_ || !root_->get_node(target) || method.empty() || !callback) return false;
+    for (std::size_t i = 0; i < method.size(); ++i) {
+        const auto value = static_cast<unsigned char>(method[i]);
+        const bool valid = (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') ||
+            value == '_' || (i > 0 && value >= '0' && value <= '9');
+        if (!valid) return false;
+    }
+    bound_methods_[{target, method}] = [callback = std::move(callback)](const std::string* value) {
+        if (value) callback(*value);
+    };
+    return true;
+}
+
+void SceneTree::invoke_bound_method(const NodePath& target, const std::string& method,
+                                    const std::string* text_value) {
+    if (!root_ || !root_->get_node(target)) return;
+    const auto found = bound_methods_.find({target, method});
+    if (found == bound_methods_.end()) return;
+    const auto callback = found->second;
+    callback(text_value);
+}
+
+bool SceneTree::connect_scene_signals(std::string& error) {
+    if (!root_) { error = "Cannot connect signals without a scene root"; return false; }
+    for (const auto& connection : root_->signal_connections) {
+        Node* source = root_->get_node(connection.source_path);
+        Node* target = root_->get_node(connection.target_path);
+        if (!source || !target || connection.method.empty()) {
+            error = "Scene signal connection has an unresolved source, target, or method";
+            return false;
+        }
+        const auto duplicate = std::find_if(connected_scene_signals_.begin(),
+            connected_scene_signals_.end(), [&connection](const SceneSignalConnection& existing) {
+                return existing.source_path == connection.source_path &&
+                    existing.signal == connection.signal && existing.target_path == connection.target_path &&
+                    existing.method == connection.method;
+            });
+        if (duplicate != connected_scene_signals_.end()) continue;
+        if (auto* button = node_cast<Button>(source); button && connection.signal == "pressed") {
+            const auto target_path = connection.target_path;
+            const auto method = connection.method;
+            button->pressed.connect([this, target_path, method]() {
+                invoke_bound_method(target_path, method, nullptr);
+            });
+        } else if (auto* edit = node_cast<LineEdit>(source);
+                   edit && (connection.signal == "text_changed" || connection.signal == "text_submitted")) {
+            const auto target_path = connection.target_path;
+            const auto method = connection.method;
+            auto callback = [this, target_path, method](const std::string& value) {
+                invoke_bound_method(target_path, method, &value);
+            };
+            if (connection.signal == "text_changed") edit->text_changed.connect(callback);
+            else edit->text_submitted.connect(callback);
+        } else {
+            error = "Scene signal '" + connection.signal + "' is not supported by source node '" +
+                source->name + "'";
+            return false;
+        }
+        connected_scene_signals_.push_back(connection);
+    }
+    error.clear();
+    return true;
+}
+
 bool SceneTree::pointer_down(Vector2 position) {
     Vector2 size{};
     if (const auto* ui = root_ ? node_cast<NodeUI>(root_.get()) : nullptr) size = ui->size;

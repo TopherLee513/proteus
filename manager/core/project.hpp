@@ -35,10 +35,19 @@ struct SceneNode {
     std::string id;
 };
 
+/** Serializable NodePath-to-method edge for the supported UI signal subset. */
+struct SceneSignalConnection {
+    std::string source_path;
+    std::string signal;
+    std::string target_path;
+    std::string method;
+};
+
 /** Versioned editor scene document. This is a host-side document model only. */
 struct SceneDocument {
     int schema_version = 1;
     SceneNode root;
+    std::vector<SceneSignalConnection> connections;
     /** True when a legacy loaded document received generated node IDs. */
     bool requires_save = false;
 };
