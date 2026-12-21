@@ -142,6 +142,47 @@ SceneNode* scene_node_at(SceneDocument& scene, const std::vector<std::size_t>& p
     return node;
 }
 
+std::string scene_node_reference(const SceneDocument& scene,
+                                 const std::vector<std::size_t>& path) {
+    if (path.empty()) return ".";
+    const SceneNode* node = &scene.root;
+    std::string reference;
+    for (const auto index : path) {
+        if (index >= node->children.size()) return {};
+        node = &node->children[index];
+        if (!reference.empty()) reference.push_back('/');
+        reference += node->name;
+    }
+    return reference;
+}
+
+struct SceneNodeChoice {
+    std::string reference;
+    std::string label;
+};
+
+void collect_scene_node_choices(const SceneNode& node, const std::string& parentReference,
+                                std::vector<SceneNodeChoice>& choices) {
+    const std::string reference = parentReference.empty() ? node.name :
+        parentReference == "." ? node.name : parentReference + "/" + node.name;
+    choices.push_back({parentReference.empty() ? "." : reference,
+                       node.name + "  [" + node.type + "]"});
+    for (const auto& child : node.children)
+        collect_scene_node_choices(child, parentReference.empty() ? "." : reference, choices);
+}
+
+std::string default_connection_method(const std::string& nodeName,
+                                      const std::string& signal) {
+    std::string method = "on_";
+    for (const unsigned char value : nodeName) {
+        if (std::isalnum(value) || value == '_') method.push_back(static_cast<char>(value));
+        else if (method.back() != '_') method.push_back('_');
+    }
+    if (method.back() != '_') method.push_back('_');
+    method += signal;
+    return method;
+}
+
 ImVec2 scene_vec2(const SceneNode& node, const char* key, ImVec2 fallback) {
     const auto found = node.properties.find(key);
     if (found == node.properties.end()) return fallback;
@@ -235,6 +276,8 @@ int main() {
     SceneHistory sceneHistory;
     fs::path sceneRecoveryFile;
     std::vector<std::size_t> selectedNodePath;
+    std::string newConnectionTargetPath = ".";
+    std::string newConnectionSignal;
     std::vector<std::size_t> viewportDragPath;
     ImVec2 viewportDragOrigin{};
     bool viewportDragging = false;
@@ -1185,20 +1228,27 @@ int main() {
                         if (node) {
                             ImGui::TextUnformatted("Node Properties");
                             ImGui::BeginDisabled(selectedNodePath.empty());
-                            if (ImGui::SmallButton("Up") &&
-                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::Up)) markSceneChanged();
+                            auto moveSelectedNode = [&](SceneNodeMove operation) {
+                                const std::string oldReference = scene_node_reference(activeScene, selectedNodePath);
+                                if (!move_scene_node(activeScene, selectedNodePath, operation)) return false;
+                                markSceneChanged();
+                                return true;
+                            };
+                            if (ImGui::SmallButton("Up")) moveSelectedNode(SceneNodeMove::Up);
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("Down") &&
-                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::Down)) markSceneChanged();
+                            if (ImGui::SmallButton("Down")) moveSelectedNode(SceneNodeMove::Down);
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("Indent") &&
-                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::IntoPreviousSibling)) markSceneChanged();
+                            if (ImGui::SmallButton("Indent")) moveSelectedNode(SceneNodeMove::IntoPreviousSibling);
                             ImGui::SameLine();
-                            if (ImGui::SmallButton("Outdent") &&
-                                move_scene_node(activeScene, selectedNodePath, SceneNodeMove::OutToGrandparent)) markSceneChanged();
+                            if (ImGui::SmallButton("Outdent")) moveSelectedNode(SceneNodeMove::OutToGrandparent);
                             ImGui::EndDisabled();
                             node = scene_node_at(activeScene, selectedNodePath);
-                            if (edit("Name", node->name)) markSceneChanged();
+                            const std::string oldNodeReference = scene_node_reference(activeScene, selectedNodePath);
+                            if (edit("Name", node->name)) {
+                                rewrite_scene_node_path_prefix(activeScene, oldNodeReference,
+                                    scene_node_reference(activeScene, selectedNodePath));
+                                markSceneChanged();
+                            }
                             const bool rootNode = selectedNodePath.empty();
                             const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};
                             const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Sprite2D", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
@@ -1509,14 +1559,134 @@ int main() {
                                 editSceneFlag("Editable", "editable");
                                 ImGui::TextDisabled("Runtime text entry uses SDL text input; controller keyboards are platform-specific.");
                             }
+                            if (node->type == "Button" || node->type == "LineEdit") {
+                                if (ImGui::TreeNode("Signals")) {
+                                    const std::string sourceReference =
+                                        scene_node_reference(activeScene, selectedNodePath);
+                                    const char* signalNames[] = {"pressed"};
+                                    const int signalCount = node->type == "Button" ? 1 : 2;
+                                    const char* lineEditSignals[] = {"text_changed", "text_submitted"};
+                                    if (node->type == "LineEdit") {
+                                        const bool validSignal = newConnectionSignal == lineEditSignals[0] ||
+                                            newConnectionSignal == lineEditSignals[1];
+                                        if (!validSignal) newConnectionSignal = lineEditSignals[0];
+                                    } else if (newConnectionSignal != signalNames[0]) {
+                                        newConnectionSignal = signalNames[0];
+                                    }
+                                    if (node->type == "Button") {
+                                        ImGui::TextDisabled("Signal: pressed");
+                                    } else {
+                                        const int selectedSignal = newConnectionSignal == lineEditSignals[1] ? 1 : 0;
+                                        if (ImGui::BeginCombo("Signal", lineEditSignals[selectedSignal])) {
+                                            for (int i = 0; i < signalCount; ++i) {
+                                                if (ImGui::Selectable(lineEditSignals[i], selectedSignal == i))
+                                                    newConnectionSignal = lineEditSignals[i];
+                                            }
+                                            ImGui::EndCombo();
+                                        }
+                                    }
+
+                                    std::vector<SceneNodeChoice> choices;
+                                    collect_scene_node_choices(activeScene.root, "", choices);
+                                    const auto selectedTarget = std::find_if(choices.begin(), choices.end(),
+                                        [&](const SceneNodeChoice& choice) {
+                                            return choice.reference == newConnectionTargetPath;
+                                        });
+                                    if (selectedTarget == choices.end()) newConnectionTargetPath = ".";
+                                    const auto targetChoice = std::find_if(choices.begin(), choices.end(),
+                                        [&](const SceneNodeChoice& choice) {
+                                            return choice.reference == newConnectionTargetPath;
+                                        });
+                                    const std::string targetLabel = targetChoice == choices.end()
+                                        ? "Choose target node" : targetChoice->label + "  (" + targetChoice->reference + ")";
+                                    if (ImGui::BeginCombo("Target node", targetLabel.c_str())) {
+                                        for (const auto& choice : choices) {
+                                            const std::string label = choice.label + "  (" + choice.reference + ")";
+                                            if (ImGui::Selectable(label.c_str(),
+                                                    choice.reference == newConnectionTargetPath))
+                                                newConnectionTargetPath = choice.reference;
+                                        }
+                                        ImGui::EndCombo();
+                                    }
+                                    const std::string defaultMethod = default_connection_method(
+                                        node->name, newConnectionSignal);
+                                    if (ImGui::Button("Connect signal", ImVec2(-1, 0))) {
+                                        const auto duplicate = std::find_if(activeScene.connections.begin(),
+                                            activeScene.connections.end(), [&](const SceneSignalConnection& item) {
+                                                return item.source_path == sourceReference &&
+                                                    item.signal == newConnectionSignal &&
+                                                    item.target_path == newConnectionTargetPath &&
+                                                    item.method == defaultMethod;
+                                            });
+                                        if (duplicate != activeScene.connections.end()) {
+                                            status = "That signal connection already exists";
+                                        } else {
+                                            activeScene.connections.push_back({sourceReference,
+                                                newConnectionSignal, newConnectionTargetPath, defaultMethod});
+                                            markSceneChanged();
+                                        }
+                                    }
+                                    ImGui::TextDisabled("Connections call an explicitly bound C++ method at runtime.");
+
+                                    bool removeConnection = false;
+                                    std::size_t connectionIndex = 0;
+                                    for (auto& connection : activeScene.connections) {
+                                        if (connection.source_path == sourceReference) {
+                                            ImGui::PushID(static_cast<int>(connectionIndex));
+                                            ImGui::Separator();
+                                            ImGui::Text("%s → %s", connection.signal.c_str(),
+                                                connection.target_path.c_str());
+                                            std::string previousMethod = connection.method;
+                                            if (edit("Method", connection.method)) {
+                                                bool valid = !connection.method.empty();
+                                                for (std::size_t i = 0; valid && i < connection.method.size(); ++i) {
+                                                    const auto value = static_cast<unsigned char>(connection.method[i]);
+                                                    valid = std::isalpha(value) || value == '_' ||
+                                                        (i > 0 && std::isdigit(value));
+                                                }
+                                                if (!valid) {
+                                                    connection.method = std::move(previousMethod);
+                                                    status = "Method must be a valid C++ identifier";
+                                                } else {
+                                                    markSceneChanged();
+                                                }
+                                            }
+                                            if (ImGui::SmallButton("Remove connection")) removeConnection = true;
+                                            ImGui::PopID();
+                                            if (removeConnection) break;
+                                        }
+                                        ++connectionIndex;
+                                    }
+                                    if (removeConnection && connectionIndex < activeScene.connections.size()) {
+                                        activeScene.connections.erase(activeScene.connections.begin() +
+                                            static_cast<std::ptrdiff_t>(connectionIndex));
+                                        markSceneChanged();
+                                    }
+                                    ImGui::TreePop();
+                                }
+                            }
                             if (ImGui::Button("Remove Node", ImVec2(-1, 0))) {
                                 if (selectedNodePath.empty()) status = "The scene root cannot be removed";
                                 else {
+                                    const std::string removedReference =
+                                        scene_node_reference(activeScene, selectedNodePath);
                                     auto parentPath = selectedNodePath;
                                     const auto childIndex = parentPath.back();
                                     parentPath.pop_back();
                                     if (auto* parent = scene_node_at(activeScene, parentPath); parent && childIndex < parent->children.size()) {
                                         parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(childIndex));
+                                        const auto underRemoved = [&](const std::string& reference) {
+                                            return reference == removedReference ||
+                                                (reference.size() > removedReference.size() &&
+                                                 reference.compare(0, removedReference.size(), removedReference) == 0 &&
+                                                 reference[removedReference.size()] == '/');
+                                        };
+                                        activeScene.connections.erase(std::remove_if(
+                                            activeScene.connections.begin(), activeScene.connections.end(),
+                                            [&](const SceneSignalConnection& connection) {
+                                                return underRemoved(connection.source_path) ||
+                                                    underRemoved(connection.target_path);
+                                            }), activeScene.connections.end());
                                         selectedNodePath = std::move(parentPath);
                                         markSceneChanged();
                                     }

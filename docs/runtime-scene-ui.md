@@ -66,8 +66,9 @@ paths rooted at the scene root. Scene JSON can store validated Button
 target NodePath and named method. C++ callers explicitly bind those methods on
 a SceneTree and then call `connect_scene_signals`; missing paths, invalid
 method names, and unsupported source/signal pairs fail setup. This is a
-serialized C++ callback bridge, not a script-method registry, and the Editor
-does not yet author or inspect connections.
+serialized C++ callback bridge, not a script-method registry. The Node Inspector
+can author and inspect the supported connections, but it cannot register or
+execute script methods.
 
 `Theme` is a shared, backend-neutral style resource attached to any `NodeUI`.
 Descendants inherit the nearest assigned theme. Its current palette covers

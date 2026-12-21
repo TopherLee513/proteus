@@ -369,6 +369,20 @@ SceneNode* scene_node_at_path(SceneDocument& scene, const std::vector<std::size_
     return node;
 }
 
+std::string scene_node_reference_at(const SceneDocument& scene,
+                                    const std::vector<std::size_t>& path) {
+    if (path.empty()) return ".";
+    const SceneNode* node = &scene.root;
+    std::string reference;
+    for (const auto index : path) {
+        if (index >= node->children.size()) return {};
+        node = &node->children[index];
+        if (!reference.empty()) reference.push_back('/');
+        reference += node->name;
+    }
+    return reference;
+}
+
 fs::path scene_file_path(const fs::path& project_root, const std::string& relative_path) {
     validate_relative_path(relative_path, "scene path");
     std::error_code error;
@@ -385,6 +399,24 @@ fs::path scene_file_path(const fs::path& project_root, const std::string& relati
     if (rootPart != root.end()) throw std::runtime_error("Scene path resolves outside the project root");
     return candidate;
 }
+}
+
+void rewrite_scene_node_path_prefix(SceneDocument& scene, const std::string& old_prefix,
+                                    const std::string& new_prefix) {
+    if (old_prefix.empty() || old_prefix == new_prefix) return;
+    const auto rewrite = [&](std::string& reference) {
+        if (reference == old_prefix) {
+            reference = new_prefix;
+        } else if (reference.size() > old_prefix.size() &&
+                   reference.compare(0, old_prefix.size(), old_prefix) == 0 &&
+                   reference[old_prefix.size()] == '/') {
+            reference = new_prefix + reference.substr(old_prefix.size());
+        }
+    };
+    for (auto& connection : scene.connections) {
+        rewrite(connection.source_path);
+        rewrite(connection.target_path);
+    }
 }
 
 SceneHistory::SceneHistory(std::size_t limit) : limit_(std::max<std::size_t>(1, limit)) {}
@@ -448,6 +480,11 @@ bool ensure_scene_node_ids(SceneDocument& scene) {
 bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
                      SceneNodeMove operation) {
     if (node_path.empty() || !scene_node_at_path(scene, node_path)) return false;
+    const std::string old_reference = scene_node_reference_at(scene, node_path);
+    const auto update_references = [&]() {
+        rewrite_scene_node_path_prefix(scene, old_reference,
+                                       scene_node_reference_at(scene, node_path));
+    };
     auto parent_path = node_path;
     const std::size_t index = parent_path.back();
     parent_path.pop_back();
@@ -461,6 +498,7 @@ bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
             return false;
         std::swap(parent->children[index], parent->children[target]);
         node_path.back() = target;
+        update_references();
         return true;
     }
 
@@ -475,6 +513,7 @@ bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
         node_path = parent_path;
         node_path.push_back(new_parent_index);
         node_path.push_back(child_index);
+        update_references();
         return true;
     }
 
@@ -492,6 +531,7 @@ bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
             static_cast<std::ptrdiff_t>(new_index), std::move(moving));
         node_path = std::move(grandparent_path);
         node_path.push_back(new_index);
+        update_references();
         return true;
     }
     return false;

@@ -274,17 +274,14 @@ Current installed-SDK recheck for v0.0.11:
 - The host `project_manifest` round-trip test passes. Editor connection
   authoring, script method registration, and Android APK packaging remain open.
 
-## v0.0.17 serialized NodeUI connections (2026-12-21)
+## v0.0.18 Editor signal connection authoring (2026-12-21)
 
-- Scene JSON validates and stores Button `pressed` and LineEdit
-  `text_changed`/`text_submitted` connections with source paths, target paths,
-  and named methods. SceneTree dispatches them after C++ explicitly binds the
-  method. The Simple Sample uses this path for Start, Exit, and name submit.
-- Linux Engine CTest passed 37/38 in the sandbox; the loopback networking test
-  passed when rerun with local socket permission (38/38 total). The updated
-  Linux sample rebuilt against the freshly installed Engine and its dummy SDL
-  menu smoke run loaded JSON and started WAV audio. Android arm64, PS3/RSX,
-  and Wii U/GX2 scene JSON targets compiled/linked; earlier v0.0.16 evidence
-  covers GameCube and Wii UI libraries. No target runtime or APK is claimed.
-- The host `project_manifest` round-trip test passes. Editor connection
-  authoring, script method registration, and Android APK packaging remain open.
+- The Node Inspector can author Button and LineEdit signal connections, choose
+  target nodes, edit valid C++ method identifiers, and remove connections.
+  Scene model operations update connection paths when a subtree is moved or
+  renamed, and delete links to removed nodes.
+- GUI target built and linked; `project_manifest` passed. Full Workbench CTest
+  passed 29/30, with the nested Engine suite at 39/40. The sole failure is
+  loopback socket creation inside the restricted sandbox. The automatic review
+  did not finish on the requested elevated rerun. No additional platform SDK
+  or device runtime was tested for this Editor-only change.

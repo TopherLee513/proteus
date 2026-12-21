@@ -200,17 +200,28 @@ int main() {
         hierarchy.root.children.push_back(SceneNode{"Node2D", "First", {}, {}});
         hierarchy.root.children.push_back(SceneNode{"Node2D", "Second", {}, {}});
         hierarchy.root.children.push_back(SceneNode{"Node2D", "Third", {}, {}});
+        hierarchy.root.children[2].children.push_back(SceneNode{"Node2D", "Leaf", {}, {}});
+        hierarchy.connections.push_back({"Third", "pressed", "Third/Leaf", "on_leaf"});
         std::vector<std::size_t> movingPath{2};
         require(move_scene_node(hierarchy, movingPath, SceneNodeMove::Up) && movingPath == std::vector<std::size_t>{1} &&
                 hierarchy.root.children[1].name == "Third",
             "Scene node move-up did not preserve the selected node");
         require(move_scene_node(hierarchy, movingPath, SceneNodeMove::IntoPreviousSibling) &&
                 movingPath == std::vector<std::size_t>({0, 0}) &&
-                hierarchy.root.children[0].children[0].name == "Third",
-            "Scene node indent did not reparent under the previous sibling");
+                hierarchy.root.children[0].children[0].name == "Third" &&
+                hierarchy.connections[0].source_path == "First/Third" &&
+                hierarchy.connections[0].target_path == "First/Third/Leaf",
+            "Scene node indent did not reparent the subtree and signal NodePaths");
         require(move_scene_node(hierarchy, movingPath, SceneNodeMove::OutToGrandparent) &&
                 movingPath == std::vector<std::size_t>{1} && hierarchy.root.children[1].name == "Third",
             "Scene node outdent did not place the node after its previous parent");
+        require(hierarchy.connections[0].source_path == "Third" &&
+                hierarchy.connections[0].target_path == "Third/Leaf",
+            "Scene node outdent did not restore the serialized signal NodePaths");
+        rewrite_scene_node_path_prefix(hierarchy, "Third", "Renamed");
+        require(hierarchy.connections[0].source_path == "Renamed" &&
+                hierarchy.connections[0].target_path == "Renamed/Leaf",
+            "Scene node rename did not update serialized signal NodePaths");
         std::vector<std::size_t> rootPath;
         require(!move_scene_node(hierarchy, rootPath, SceneNodeMove::Down),
             "Scene root was allowed to move");

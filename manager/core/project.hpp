@@ -75,6 +75,10 @@ enum class SceneNodeMove { Up, Down, IntoPreviousSibling, OutToGrandparent };
 bool move_scene_node(SceneDocument& scene, std::vector<std::size_t>& node_path,
                      SceneNodeMove operation);
 
+/** Rewrite serialized connection NodePaths below a renamed or reparented scene subtree. */
+void rewrite_scene_node_path_prefix(SceneDocument& scene, const std::string& old_prefix,
+                                    const std::string& new_prefix);
+
 /** Assign UUIDs to nodes lacking IDs, preserving existing IDs and rejecting duplicates. */
 bool ensure_scene_node_ids(SceneDocument& scene);
 

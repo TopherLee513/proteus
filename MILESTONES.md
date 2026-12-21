@@ -559,7 +559,7 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Replace single-callback Button and LineEdit fields with a typed signal primitive supporting multiple connections, connection IDs, disconnect, and snapshot emission while preserving lambda assignment.
 - [x] Add `Node::get_node` and `SceneTree::get_node` lookup for relative child paths, `.`/`..`, and absolute paths from the scene root.
 - [x] Test signal snapshot/disconnect behavior and relative, parent-relative, absolute, and missing node paths. Linux focused UI tests pass; the full 38-test suite passes when the loopback test is rerun with socket permission. Android, GameCube, Wii, Wii U/GX2, and PS3/RSX Engine UI libraries compile/link.
-- [ ] Scene JSON still does not save signal connections; implement serialized source signal, target NodePath, and method references with validated dispatch. Add script method binding and Editor connection tooling before claiming Godot-style signals.
+- [ ] Scene JSON connection serialization and validated dispatch landed in v0.0.17; Editor authoring landed in v0.0.18. Add script method binding; the Inspector connection workflow is tracked in v0.0.18.
 
 ## v0.0.17 — Serialized NodeUI signal connections (2026-12-21)
 
@@ -567,4 +567,12 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Add SceneTree named C++ method binding and connection dispatch. Tests load and invoke Button and LineEdit connections, and the Simple Sample exercises Start, Exit, and player-name submission through the serialized scene path.
 - [x] Host scene documents preserve connections through save/load and remove links whose nodes are filtered out for a target platform. The `project_manifest` test passes.
 - [x] Linux Engine builds and all 38 CTests pass when the sandbox-restricted loopback test is rerun with socket permission. The Linux Simple Sample builds against the freshly installed Engine and its dummy-driver menu loads scene JSON and starts WAV audio. Android, Wii U, and PS3 scene JSON targets compile/link; prior v0.0.16 checks cover GameCube/Wii UI libraries. No target runtime or Android APK package is verified.
-- [ ] Add Editor connection authoring, script method registry, FileDialog, remaining Godot-like Control nodes, and the self-hosted Editor viewport. These are still outside this vertical slice.
+- [ ] Add script method registration, FileDialog, remaining Godot-like Control nodes, and the self-hosted Editor viewport. The Inspector supports serialized C++ method connections; script methods are not available.
+
+
+## v0.0.18 — Editor signal connection authoring (2026-12-21)
+
+- [x] Add a Signals section to the Node Inspector for Button and LineEdit nodes. It selects the supported signal, chooses a target node by scene path, suggests an `on_<node>_<signal>` C++ method, and supports method editing and connection removal.
+- [x] Keep connection paths valid when connected subtrees are renamed, indented, or outdented; removing a subtree also removes its incoming and outgoing connections. Project model tests cover path rewrites through reparenting and rename-prefix updates.
+- [x] Build and link the Proteus GUI target. The focused `project_manifest` test passes. Full Workbench CTest passes 29/30; the nested Engine suite passes 39/40, with only loopback socket creation blocked by the sandbox. The requested elevated rerun could not be reviewed before its deadline, so this run has no fresh privileged socket result.
+- [ ] Add script method registration, runtime/editor connection target validation, keyboard-driven node selection, full Control authoring, FileDialog, and Engine-backed self-hosting.

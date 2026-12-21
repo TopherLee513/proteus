@@ -4182,3 +4182,25 @@ toolchain fixtures remain discovery/install-planning evidence only.
   current Engine and explicitly setting `ProteusEngine_DIR` resolved the
   mismatch. The Editor still lacks signal connection authoring and script
   method registration.
+
+
+# Editor signal connection authoring (2026-12-21)
+
+- Added a Node Inspector Signals section for Button `pressed` and LineEdit
+  `text_changed`/`text_submitted`. It chooses a target node from scene paths,
+  suggests a C++ callback method, validates edited method identifiers, and
+  removes stored connections.
+- Scene model operations rewrite connection NodePaths across subtree moves;
+  the Inspector applies the same prefix rewrite on rename, and deleting a
+  subtree removes connections that refer to it. The project manifest test
+  covers indent/outdent path stability and explicit rename-prefix rewriting.
+- `cmake --build build/proteus-gui --target proteus-gui --parallel 2` built and
+  linked. The direct C++17 syntax check passed. The full Workbench build
+  completed, then CTest passed 29/30. Its nested Engine suite passed 39/40;
+  `network_tcp_framing` could not bind a socket in the sandbox. The elevated
+  isolated rerun was attempted twice, but automatic permission review timed
+  out before approving either command.
+- `project_manifest` passed. No GUI interaction automation is registered, so
+  visual authoring and connection invocation from a compiled GUI-authored
+  sample remain manual verification work. No platform target or hardware was
+  rerun for this Workbench-only change.
