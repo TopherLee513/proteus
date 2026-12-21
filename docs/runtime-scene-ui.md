@@ -44,7 +44,12 @@ a callback. `LineEdit` supports pointer focus, UTF-8 text entry, an optional
 character limit, backspace, and submit/text-change callbacks through
 `SceneTree`. `SceneTree::focus_next_text_control` cycles through enabled,
 visible, editable LineEdit nodes in scene order and wraps in either direction.
-The SDL2 UI renderer maps `Tab` and `Shift+Tab` to that traversal, routes SDL
+`SceneTree::focus_next_control` extends navigation to a shared tree-order chain
+of enabled Buttons and editable LineEdits. Initial focus, pointer-selected
+Buttons, controller traversal, accept activation/submission, visibility and
+disabled-parent filtering, and Wii U display scoping use the same SceneTree
+state. The SDL2 UI renderer maps `Tab` and `Shift+Tab` to that mixed traversal,
+routes SDL
 text/editing events, and starts/stops SDL text input for mobile keyboards. Its SDL2 renderer draws
 text and placeholders when SDL2_ttf is available. These are C++ callbacks,
 not a serializable general signal system. The SDL2 UI renderer resolves anchors against its parent control or

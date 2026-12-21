@@ -368,6 +368,11 @@ public:
      */
     bool focus_next_text_control(SceneDisplayTarget display = SceneDisplayTarget::Primary,
                                  bool backwards = false);
+    /** Move keyboard/controller focus through enabled Buttons and LineEdits in
+     * scene order. Traversal wraps and remains within the selected display.
+     */
+    bool focus_next_control(SceneDisplayTarget display = SceneDisplayTarget::Primary,
+                            bool backwards = false);
     /** Apply editing keys to the focused LineEdit. */
     bool text_backspace();
     bool text_submit();

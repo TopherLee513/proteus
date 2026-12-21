@@ -219,3 +219,15 @@ Current installed-SDK recheck for v0.0.11:
   the PS3 SceneTree, SDL UI, and RSX UI targets also compiled/linked with PPU
   GCC 7.2.0. These are compile/link checks only; target keyboard behavior and
   UI rendering were not run on hardware.
+
+## v0.0.13 Unified NodeUI focus (2026-12-21)
+
+- The Linux Engine rebuilt with unified Button/LineEdit focus and mixed-control
+  traversal tests. All 38 Engine CTests passed after rerunning the TCP loopback
+  test with local bind permission. The clean build disabled optional cgltf
+  fetching because network access is restricted in this environment.
+- GameCube, Wii, Wii U, PS3, and Android compile/link checks were performed
+  before this focus-only test extension on the same SceneTree implementation;
+  no target was executed. This version has no new hardware evidence.
+- The Engine `linux` preset in the existing build cache is blocked by a stale
+  Box2D source override. A fresh Linux build directory was used for validation.

@@ -4080,3 +4080,29 @@ toolchain fixtures remain discovery/install-planning evidence only.
   types, editable cursor/selection, serializable signals/NodePath, layout
   containers, ItemList/tabs/FileDialog, complete Inspector authoring, and a
   self-hosted Engine-backed Editor remain open.
+
+# NodeUI mixed Button and LineEdit focus (2026-12-21)
+
+- Added `SceneTree::focus_next_control` and wired controller directions and SDL
+  Tab/Shift+Tab to move through Buttons and LineEdits in scene order. Pointer
+  activation now selects a Button as the shared focus target; accept activates
+  Buttons or submits LineEdits. Disabled/hidden ancestors and the Wii U
+  GamePad display boundary are respected.
+- Fresh configure: `cmake -S engine -B build/engine/linux-v013 -G Ninja
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/toolchains/Proteus.cmake
+  -DPROTEUS_PLATFORM=linux -DPROTEUS_WORKSPACE=$PWD/build/proteus-workspace
+  -DPROTEUS_ENGINE_BUILD_TESTS=ON -DPROTEUS_ENGINE_BUILD_EXAMPLES=ON
+  -DPROTEUS_ENGINE_ENABLE_BOX2D=OFF -DPROTEUS_ENGINE_ENABLE_BULLET=OFF
+  -DPROTEUS_ENGINE_ENABLE_OPENGL=OFF -DPROTEUS_ENGINE_ENABLE_GLTF=OFF`.
+  Build passed. Full CTest reported 37/38 in the restricted sandbox because
+  `network_tcp_framing` could not bind loopback; the isolated test passed when
+  rerun with permission for a local socket. Therefore the suite passed 38/38
+  across the two runs.
+- The initial build with cgltf enabled could not fetch its pinned source because
+  network access is restricted. This validation therefore does not include a
+  fresh glTF-enabled build. The checked-in Linux Engine preset also failed
+  configuration due to an old `PROTEUS_BOX2D_SOURCE_DIR` cache value.
+- Android, GameCube, Wii, Wii U, and PS3 compile/link checks were run earlier
+  against this SceneTree implementation. No console or Android runtime was
+  executed for this version. Self-hosted Editor, remaining Control types,
+  serializable signals, cursor editing, and FileDialog remain incomplete.

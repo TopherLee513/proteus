@@ -146,6 +146,52 @@ int main() {
             gamepad_edit_ref->focused && !last_edit_ref->focused,
             "GamePad focus traversal selected a primary-display control");
 
+    auto mixed_root = std::make_unique<proteus::Control>("MixedFocusForm");
+    auto play_button = std::make_unique<proteus::Button>("Play");
+    auto name_edit = std::make_unique<proteus::LineEdit>("PlayerName");
+    auto quit_button = std::make_unique<proteus::Button>("Quit");
+    play_button->position = {0, 0};
+    play_button->size = {80, 30};
+    name_edit->position = {0, 40};
+    name_edit->size = {180, 30};
+    quit_button->position = {0, 80};
+    quit_button->size = {80, 30};
+    int quit_presses = 0;
+    int name_submissions = 0;
+    quit_button->pressed = [&]() { ++quit_presses; };
+    name_edit->text_submitted = [&](const std::string&) { ++name_submissions; };
+    auto* play_button_ref = play_button.get();
+    auto* name_edit_ref = name_edit.get();
+    auto* quit_button_ref = quit_button.get();
+    mixed_root->add_child(std::move(play_button));
+    mixed_root->add_child(std::move(name_edit));
+    mixed_root->add_child(std::move(quit_button));
+    proteus::SceneTree mixed_tree(std::move(mixed_root));
+    require(play_button_ref->focused, "Mixed form did not focus its first button");
+    ProteusInputEvent mixed_event{};
+    mixed_event.type = PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN;
+    mixed_event.action = PROTEUS_ACTION_DOWN;
+    require(mixed_tree.dispatch_input(mixed_event, {640, 480}) && name_edit_ref->focused &&
+            !play_button_ref->focused,
+            "Controller navigation did not move from Button to LineEdit");
+    mixed_event.action = PROTEUS_ACTION_ACCEPT;
+    require(mixed_tree.dispatch_input(mixed_event, {640, 480}) && name_submissions == 1,
+            "Controller accept did not submit the focused LineEdit");
+    mixed_event.action = PROTEUS_ACTION_DOWN;
+    require(mixed_tree.dispatch_input(mixed_event, {640, 480}) && quit_button_ref->focused &&
+            !name_edit_ref->focused,
+            "Controller navigation did not move from LineEdit to Button");
+    mixed_event.action = PROTEUS_ACTION_ACCEPT;
+    require(mixed_tree.dispatch_input(mixed_event, {640, 480}) && quit_presses == 1,
+            "Controller accept did not activate the focused Button");
+    require(mixed_tree.pointer_down({10, 10}, {640, 480}) && play_button_ref->focused &&
+            !quit_button_ref->focused,
+            "Pointer activation did not move keyboard focus to the clicked Button");
+    mixed_event.action = PROTEUS_ACTION_DOWN;
+    require(mixed_tree.dispatch_input(mixed_event, {640, 480}) && name_edit_ref->focused &&
+            !play_button_ref->focused,
+            "Controller traversal did not continue from pointer-selected Button to LineEdit");
+
     auto removal_root = std::make_unique<proteus::Control>("RemovalForm");
     auto transient_edit = std::make_unique<proteus::LineEdit>("Transient");
     transient_edit->size = {160, 36};

@@ -534,3 +534,10 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Route SDL `Tab` and `Shift+Tab` into the shared SceneTree focus API and update SDL text-input activation when focus moves.
 - [x] Add host tests for first focus, traversal past hidden/disabled controls, forward/backward wrap, and Wii U GamePad display scoping. Console behavior remains limited to platform event adapters that call the shared API; target keyboard behavior and hardware execution are unverified.
 - [ ] Continue full NodeUI authoring: typed serializable signals/NodePath, cursor selection and editing, general focus navigation across all Controls, layout containers, ItemList, tab containers, FileDialog, Inspector authoring, and an Engine-backed Editor viewport.
+
+## v0.0.13 — Unified Button and LineEdit focus (2026-12-21)
+
+- [x] Extend SceneTree keyboard/controller navigation to a shared tree-order chain of enabled Buttons and editable LineEdits, with wraparound and per-display focus. Accept activates the focused Button or submits the focused LineEdit.
+- [x] Synchronize pointer-selected Buttons with keyboard focus; ignore hidden or disabled ancestors and preserve Wii U GamePad viewport isolation.
+- [x] Add C++ tests for mixed Button/LineEdit navigation, pointer focus, accept actions, and SDL Tab/Shift+Tab traversal. A clean Linux Engine build compiled the UI and SceneTree targets; all 38 Engine CTests passed when the loopback test was rerun outside the restricted sandbox. The first clean build required `PROTEUS_ENGINE_ENABLE_GLTF=OFF` because the network-restricted environment could not fetch cgltf. The existing Engine preset also had a stale Box2D source path and could not configure as-is.
+- [ ] Continue full NodeUI authoring: typed serializable signals/NodePath, cursor selection and editing, navigation across the remaining Control types, layout containers, ItemList, tabs, FileDialog, complete Inspector authoring, and an Engine-backed Editor viewport that can support self-hosting.
