@@ -661,7 +661,8 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   assistance. Runtime display and executable icon embedding remain unclaimed.
 - [ ] Complete the incremental Workbench GUI build after the latest Inspector
   edits; initial UI target build passed before those edits, but the latest
-  rebuild is still running in this workspace.
+  rebuild compiled the Manager core and stalled in the large GUI translation
+  unit without diagnostics, so it was interrupted and remains unverified.
 - [ ] Add schema-driven property descriptors, undoable Inspector edits, thumb
   dragging, and equivalent GX2/RSX clipping and text wrapping.
 - [ ] Rebuild the Project Manager around the shared charcoal/red UI system,
