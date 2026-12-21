@@ -667,3 +667,7 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [ ] Rebuild the Project Manager around the shared charcoal/red UI system,
   expose SDK Manager as a separate manager page/window, and make opening a
   project transfer control to the Editor and close the Manager.
+- [x] Repair the Project Manager library screen's anonymous namespace and
+  classify ScrollBox/GamePad viewport nodes as UI requirements. Build the
+  `proteus-project-manager` target against the freshly installed Linux Engine;
+  `project_manager_ui_smoke` and `project_manifest` pass 2/2.

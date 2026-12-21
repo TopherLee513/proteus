@@ -77,6 +77,7 @@ void collect_project_features(const proteus::host::SceneNode& node,
                               std::set<std::string>& features) {
     const auto& type = node.type;
     if (type == "Control" || type == "Panel" || type == "TabContainer" ||
+        type == "ScrollBox" || type == "WiiUGamePadViewport" ||
         type == "TextureRect" || type == "Button" || type == "CheckBox" ||
         type == "Label" || type == "LineEdit") features.insert("proteus-ui");
     if (type == "Button" || type == "CheckBox" || type == "LineEdit" ||
@@ -113,6 +114,8 @@ std::string ascii_lower(std::string value) {
     });
     return value;
 }
+
+} // namespace
 
 ProjectLibraryScreen::ProjectLibraryScreen(proteus::host::Workspace& workspace,
                                            void* sdl_renderer)

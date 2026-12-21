@@ -4259,3 +4259,10 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Rebuilt the Linux Engine scene, JSON, and SDL2 UI targets with the new ScrollBox runtime type. `scene_input_dispatch`, `scene_display_ui_routing`, and `scene_json_runtime_load` passed 3/3. Tests cover clipped pointer input, wheel scrolling and clamping, signal emission, horizontal/vertical axis settings, and serialized content bounds.
 - The full native Workbench build completed after extracting the Inspector from `manager/gui/main.cpp` into `manager/gui/scene_inspector.cpp`; the GUI linked successfully. The complete CTest run passed tests 1–19 and 21–28, then the execution session was lost during `engine-native-build`. `project_manifest` initially caught removal of legacy Sprite2D model compatibility. Restoring that host-model type and rebuilding the test produced a 1/1 pass. The nested Engine build test remains incomplete.
 - No GX2/RSX ScrollBox rendering or hardware behavior is claimed. Their equivalent clipping, scrollbar interaction, and text wrapping remain unfinished.
+
+# v0.0.23 Project Manager rebuild follow-up (2026-12-21)
+
+- Installed the freshly built Linux Engine into the disposable Proteus workspace prefix, reconfigured `host-project-manager`, and built the `proteus-project-manager` target.
+- The first compile revealed that `project_library_screen.cpp` left its helper anonymous namespace open around all class member definitions. Closed the namespace and included ScrollBox/GamePad viewport nodes in the project UI feature requirement scan.
+- `ctest --test-dir build/proteus-project-manager -R '^project_manager_ui_smoke$' --output-on-failure` passed 1/1. `ctest --test-dir build/proteus-project-manager -R '^project_manifest$' --output-on-failure` passed 1/1.
+- The new Project Manager still does not contain a full SDK Manager screen or hand off to a self-hosted Project Editor. Those remain roadmap work; this result verifies the current library screen only.
