@@ -97,6 +97,17 @@ ProteusNetSocket *proteus_net_listen(int port) {
     if (SDLNet_ResolveHost(&address, nullptr, static_cast<Uint16>(port)) != 0) { set_sdl_error(); return nullptr; }
     return wrap_socket(SDLNet_TCP_Open(&address), true);
 }
+ProteusNetSocket *proteus_net_listen_on(const char *bind_host, int port) {
+    last_error.clear();
+    if (!bind_host || !bind_host[0] || port < 1 || port > 65535) {
+        set_error("listener bind address and port are required"); return nullptr;
+    }
+    if (std::strcmp(bind_host, "0.0.0.0") == 0) {
+        return proteus_net_listen(port);
+    }
+    set_error("SDL_net cannot bind a server to a specific local address");
+    return nullptr;
+}
 ProteusNetSocket *proteus_net_accept(ProteusNetSocket *listener) {
     last_error.clear();
     if (!listener || !listener->socket || !listener->listener) { set_error("a TCP listener endpoint is required"); return nullptr; }

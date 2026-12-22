@@ -15,7 +15,7 @@ int main() {
     ProteusNetSocket *listener = nullptr;
     int port = 0;
     for (int candidate = 49100; candidate < 49200 && !listener; ++candidate) {
-        listener = proteus_net_listen(candidate);
+        listener = proteus_net_listen_on("127.0.0.1", candidate);
         if (listener) port = candidate;
     }
     if (!listener) {

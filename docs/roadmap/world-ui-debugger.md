@@ -118,7 +118,9 @@ Protocol milestones:
 - **D1 (partial):** target TCP client and host accepted-session APIs now
   negotiate HELLO/WELCOME and exchange validated log/performance frames. Linux
   loopback covers acceptance and token refusal; Wii U/PS3 compile/link probes
-  pass. Listener scheduling, timeouts, reconnect, and GUI remain open.
+  pass. A native single-peer console monitor binds to loopback by default.
+  Workbench integration, listener scheduling, timeouts, and reconnect remain
+  open.
 - **D2:** UI status, scene tree snapshot, live frame timing and memory counters;
   console SDK transports added only after TCP/API probes. The current log and
   performance structures are codecs only; they are not sampled or streamed by

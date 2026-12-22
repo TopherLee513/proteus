@@ -58,6 +58,13 @@ typedef struct ProteusDebugHello {
     char pairing_token[129];
 } ProteusDebugHello;
 
+/** Peer identity exposed to the host after negotiation. Pairing token omitted. */
+typedef struct ProteusDebugIdentity {
+    char platform[32];
+    char build_id[128];
+    char sdk_id[64];
+} ProteusDebugIdentity;
+
 /** Host response. A valid refusal is encoded with accepted=0 and a reason. */
 typedef struct ProteusDebugWelcome {
     uint8_t accepted;
@@ -160,6 +167,9 @@ ProteusDebugProtocolResult proteus_debug_session_accept(
  */
 ProteusDebugProtocolResult proteus_debug_session_receive(
     ProteusDebugSession *session, ProteusDebugTelemetryMessage *message);
+/** Copy the validated peer identity from an active session. */
+ProteusDebugProtocolResult proteus_debug_session_get_identity(
+    const ProteusDebugSession *session, ProteusDebugIdentity *identity);
 /** Close the accepted socket and release the host session. Safe with NULL. */
 void proteus_debug_session_close(ProteusDebugSession *session);
 

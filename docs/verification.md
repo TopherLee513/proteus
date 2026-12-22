@@ -4448,6 +4448,16 @@ verify runtime rendering or console behavior.
 - Added target-side client and host accepted-session APIs. Host session accept
   consumes socket ownership, negotiates HELLO/WELCOME, and validates ordered
   log/performance frames; it rejects a mismatched token.
+- Added `proteus_net_listen_on` for explicit address binding while preserving
+  wildcard behavior in the legacy listener API. The loopback test now binds to
+  `127.0.0.1`; Linux uses POSIX sockets. Wii U SDL2_net and PS3 libnet link
+  probes include the API. SDL_net specific-address binding is explicitly
+  unavailable because its API interprets a specific host as a remote connect.
+- Added the native `proteus-debug-server` example with loopback default,
+  environment-supplied token, single-peer telemetry output, and an explicit
+  `--bind` option for another interface. Configured the Linux Engine with
+  examples enabled and built the server. A one-second local startup smoke test
+  reached the timeout rather than failing during bind or initialization.
 - Linux schema tests pass, covering HELLO round trips, bounded output buffers,
   accepted and rejected protocol/token negotiation, log and performance
   round-trips, invalid severity and memory-budget checks, unknown JSON keys,
@@ -4458,6 +4468,6 @@ verify runtime rendering or console behavior.
   passed. These are cross-link results only; no target was executed and no
   device-to-device networking was tested.
 - Pairing tokens are transmitted as plaintext over TCP. This slice has no TLS,
-  cryptographic peer authentication, host listener/scheduler, timeout
-  handling, reconnect, or debugger UI. The target-side client sends the defined
+  cryptographic peer authentication, listener scheduler, timeout handling,
+  reconnect, or debugger UI. The target-side client sends the defined
   telemetry messages synchronously; it does not sample Engine state itself.

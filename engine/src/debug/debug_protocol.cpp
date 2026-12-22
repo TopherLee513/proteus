@@ -20,6 +20,7 @@ struct ProteusDebugSession {
     ProteusNetSocket* socket = nullptr;
     uint32_t next_sequence = 2;
     bool active = false;
+    ProteusDebugIdentity identity{};
 };
 
 namespace {
@@ -493,6 +494,9 @@ ProteusDebugProtocolResult proteus_debug_session_accept(
     }
     result->socket = socket;
     result->active = true;
+    std::memcpy(result->identity.platform, hello.platform, sizeof(result->identity.platform));
+    std::memcpy(result->identity.build_id, hello.build_id, sizeof(result->identity.build_id));
+    std::memcpy(result->identity.sdk_id, hello.sdk_id, sizeof(result->identity.sdk_id));
     *session = result;
     return PROTEUS_DEBUG_PROTOCOL_OK;
 }
@@ -537,6 +541,14 @@ ProteusDebugProtocolResult proteus_debug_session_receive(
     }
     ++session->next_sequence;
     *message = decoded;
+    return PROTEUS_DEBUG_PROTOCOL_OK;
+}
+
+ProteusDebugProtocolResult proteus_debug_session_get_identity(
+    const ProteusDebugSession* session, ProteusDebugIdentity* identity) {
+    if (!session || !identity) return PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT;
+    if (!session->active) return PROTEUS_DEBUG_PROTOCOL_INVALID_STATE;
+    *identity = session->identity;
     return PROTEUS_DEBUG_PROTOCOL_OK;
 }
 

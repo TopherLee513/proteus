@@ -119,6 +119,23 @@ ProteusNetSocket *proteus_net_listen(int port) {
     }
     return wrap_socket(fd, true);
 }
+ProteusNetSocket *proteus_net_listen_on(const char *bind_host, int port) {
+    last_error.clear();
+    in_addr_t ip = 0;
+    if (!parse_ipv4(bind_host, ip) || port < 1 || port > 65535) {
+        if (last_error.empty()) set_error("invalid listener port");
+        return nullptr;
+    }
+    const int fd = netSocket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) { set_net_error("netSocket"); return nullptr; }
+    sockaddr_in address{}; address.sin_len = sizeof(address); address.sin_family = AF_INET;
+    address.sin_port = static_cast<in_port_t>(port); address.sin_addr.s_addr = ip;
+    if (netBind(fd, reinterpret_cast<const sockaddr *>(&address), sizeof(address)) < 0 ||
+        netListen(fd, 8) < 0) {
+        set_net_error("netBind/netListen"); netClose(fd); return nullptr;
+    }
+    return wrap_socket(fd, true);
+}
 ProteusNetSocket *proteus_net_accept(ProteusNetSocket *listener) {
     last_error.clear();
     if (!listener || listener->socket < 0 || !listener->listener) { set_error("a TCP listener endpoint is required"); return nullptr; }

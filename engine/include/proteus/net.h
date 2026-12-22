@@ -17,6 +17,12 @@ int proteus_net_resolve(const char *host, int port, char *out, int out_len);
 ProteusNetSocket *proteus_net_open_client(const char *host, int port);
 /** Bind a TCP listener. Accept is nonblocking and returns NULL when no client waits. */
 ProteusNetSocket *proteus_net_listen(int port);
+/** Bind to a specific local address where the backend supports it. Use
+ * 127.0.0.1 for a local-only service; use an explicit LAN address to permit
+ * external connections. SDL_net can only bind wildcard (0.0.0.0); it returns
+ * an error for specific addresses. Accept remains nonblocking.
+ */
+ProteusNetSocket *proteus_net_listen_on(const char *bind_host, int port);
 ProteusNetSocket *proteus_net_accept(ProteusNetSocket *listener);
 /** Send or receive raw bytes. Calls may block and can transfer fewer bytes than requested. */
 int proteus_net_send(ProteusNetSocket *socket, const void *data, int size);
