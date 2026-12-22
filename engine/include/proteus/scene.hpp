@@ -476,6 +476,10 @@ public:
     bool pointer_down(Vector2 position);
     bool pointer_down(Vector2 position, Vector2 viewport_size);
     bool pointer_down(Vector2 position, Vector2 viewport_size, SceneDisplayTarget display);
+    /** Update an active pointer drag, including ScrollBox scrollbar thumbs. */
+    bool pointer_move(Vector2 position);
+    /** End pointer capture after mouse or touch release. */
+    bool pointer_up();
     bool scroll_at(Vector2 position, real_t wheel_x, real_t wheel_y,
                    Vector2 viewport_size, SceneDisplayTarget display = SceneDisplayTarget::Primary);
     bool dispatch_input(const ProteusInputEvent& event, Vector2 viewport_size);
@@ -533,6 +537,14 @@ private:
     int focused_button_index_[2] = {-1, -1};
     LineEdit* focused_line_edit_ = nullptr;
     SceneDisplayTarget focused_line_edit_display_ = SceneDisplayTarget::Primary;
+    ScrollBox* dragged_scroll_box_ = nullptr;
+    ScrollBox* focused_scroll_box_[2] = {nullptr, nullptr};
+    SceneDisplayTarget focused_scroll_display_[2] = {
+        SceneDisplayTarget::Primary, SceneDisplayTarget::WiiUGamePad};
+    bool dragging_scroll_vertical_ = false;
+    real_t scroll_drag_grab_offset_ = 0;
+    Vector2 scroll_drag_viewport_position_{};
+    Vector2 scroll_drag_viewport_size_{};
     std::map<std::pair<std::string, std::string>,
              std::function<void(const std::string*, const bool*)>> bound_methods_;
     std::vector<SceneSignalConnection> connected_scene_signals_;

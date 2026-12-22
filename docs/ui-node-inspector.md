@@ -131,7 +131,10 @@ the Engine-backed visual scene authoring surface.
   resource selection.
 - Add Sprite2D, richer containers, font/theme resources, and per-backend
   capability indicators only alongside runtime and renderer support.
-- Implement scrollbar thumb dragging and keyboard accessibility for ScrollBox.
+- ScrollBox now captures mouse/touch drags on its scrollbar thumb and maps
+  keyboard directional actions to its enabled scroll axes after wheel or thumb
+  interaction. The shared scene input path is tested on Linux; renderer and
+  hardware behavior still need platform-specific verification.
 - Bring GX2 and RSX clipping, wrapping, and scroll behavior up to the SDL2 path.
 - Apply shared Theme tokens consistently in GX/GX2/RSX, and save/load reusable project theme resources.
 - Finish a cross-platform style guide and verify contrast, scaling, keyboard and

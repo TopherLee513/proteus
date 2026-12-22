@@ -408,8 +408,31 @@ int main() {
     require(scroll_tree.scroll_at({20, 20}, 0, -1, {240, 160}) &&
             scroll_ref->scroll_offset.y == 30 && scroll_signal_count == 1,
         "ScrollBox wheel input did not clamp and emit its scrolled signal");
+    event = {};
+    event.type = PROTEUS_INPUT_KEY_DOWN;
+    event.action = PROTEUS_ACTION_UP;
+    require(scroll_tree.dispatch_input(event, {240, 160}) && scroll_ref->scroll_offset.y == 0,
+        "Keyboard navigation did not scroll the focused ScrollBox");
+    require(scroll_ref->set_scroll_offset({0, 30}),
+        "ScrollBox could not restore its offset after the keyboard navigation check");
     require(scroll_tree.pointer_down({20, 40}, {240, 160}) && scroll_button_presses == 1,
         "Scrolled ScrollBox child did not receive pointer input at its visible position");
+    event = {};
+    event.type = PROTEUS_INPUT_MOUSE_BUTTON_DOWN;
+    event.x = 106;
+    event.y = 46;
+    require(scroll_tree.dispatch_input(event, {240, 160}),
+        "ScrollBox scrollbar thumb did not capture pointer input");
+    event = {};
+    event.type = PROTEUS_INPUT_MOUSE_MOVE;
+    event.x = 106;
+    event.y = 15;
+    require(scroll_tree.dispatch_input(event, {240, 160}) && scroll_ref->scroll_offset.y == 0,
+        "Dragging the ScrollBox scrollbar thumb did not update the scroll position");
+    event.type = PROTEUS_INPUT_MOUSE_BUTTON_UP;
+    require(scroll_tree.dispatch_input(event, {240, 160}) &&
+            !scroll_tree.pointer_up() && scroll_signal_count >= 2,
+        "Releasing the ScrollBox scrollbar did not end pointer capture and emit scrolling");
     scroll_ref->horizontal_scrolling = true;
     require(scroll_ref->max_scroll_offset().x == 60 &&
             scroll_ref->set_scroll_offset({60, 30}) && scroll_ref->scroll_offset.x == 60,

@@ -102,6 +102,15 @@ Linux build and focused verification for the initial Editor project workflow:
 ## 0.0.2
 Native CLI compiled; external static C library configured, built and installed into a temporary workspace. Local Git clone and fast-forward update (already up to date) succeeded. GUI dependencies unavailable due to DNS/network restrictions; GUI not compiled. No console hardware or SDK tests.
 
+## ScrollBox pointer and keyboard input (2026-12-22)
+
+- Linux engine build compiled `proteus_scene_input_test` and `proteus-ui-sdl2`.
+- CTest passed `scene_input_dispatch`, `wiiu_scene_input_routing`, and
+  `scene_display_ui_routing` (3/3). The input fixture verifies wheel clamping,
+  keyboard scrolling, scrollbar thumb drag, pointer release, and emitted scroll
+  signals. These are host-side scene/UI tests; no console renderer or hardware
+  drag behavior was exercised.
+
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.
 

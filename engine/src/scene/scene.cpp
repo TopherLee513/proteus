@@ -656,6 +656,105 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size) {
 bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDisplayTarget display) {
     if (display != SceneDisplayTarget::Primary && display != SceneDisplayTarget::WiiUGamePad)
         return false;
+    dragged_scroll_box_ = nullptr;
+    if (root_) {
+        struct ScrollHit { ScrollBox* box; Rect2 rect; };
+        std::function<ScrollHit(Node&, Vector2, Vector2, bool)> find_scrollbar;
+        find_scrollbar = [&](Node& node, Vector2 parent_position, Vector2 parent_size,
+                             bool in_gamepad) -> ScrollHit {
+            if (!node.visible) return {nullptr, {}};
+            if (node_cast<WiiUGamePadViewport>(&node)) {
+                if (display == SceneDisplayTarget::Primary || in_gamepad) return {nullptr, {}};
+                for (std::size_t i = node.children().size(); i > 0; --i) {
+                    auto hit = find_scrollbar(*node.children()[i - 1], {}, viewport_size, true);
+                    if (hit.box) return hit;
+                }
+                return {nullptr, {}};
+            }
+            if (display == SceneDisplayTarget::WiiUGamePad && !in_gamepad) {
+                for (std::size_t i = node.children().size(); i > 0; --i) {
+                    auto hit = find_scrollbar(*node.children()[i - 1], parent_position, parent_size, false);
+                    if (hit.box) return hit;
+                }
+                return {nullptr, {}};
+            }
+            Vector2 child_position = parent_position;
+            Vector2 child_size = parent_size;
+            Rect2 scroll_viewport{};
+            bool is_scroll = false;
+            if (auto* control = node_cast<NodeUI>(&node)) {
+                if (!control->enabled) return {nullptr, {}};
+                const auto rect = resolve_control_rect(*control, parent_position, parent_size);
+                child_position = rect.position;
+                child_size = rect.size;
+                if (auto* scroll = node_cast<ScrollBox>(control)) {
+                    if (position.x < rect.position.x || position.y < rect.position.y ||
+                        position.x >= rect.position.x + rect.size.x ||
+                        position.y >= rect.position.y + rect.size.y) return {nullptr, {}};
+                    scroll_viewport = rect;
+                    is_scroll = true;
+                    child_position = rect.position - scroll->scroll_offset;
+                    child_size = scroll->content_size();
+                }
+            } else if (auto* node2d = node_cast<Node2D>(&node)) {
+                child_position = child_position + node2d->position;
+            }
+            for (std::size_t i = node.children().size(); i > 0; --i) {
+                auto hit = find_scrollbar(*node.children()[i - 1], child_position, child_size, in_gamepad);
+                if (hit.box) return hit;
+            }
+            auto* scroll = node_cast<ScrollBox>(&node);
+            if (!scroll || !scroll->show_scrollbar) return {nullptr, {}};
+            const auto content = scroll->content_size();
+            const auto maximum = scroll->max_scroll_offset();
+            if (!is_scroll) return {nullptr, {}};
+            const auto viewport = scroll_viewport;
+            const bool vertical = maximum.y > 0 && content.y > viewport.size.y && viewport.size.y > 0 &&
+                position.x >= viewport.position.x + viewport.size.x - 10 &&
+                position.x < viewport.position.x + viewport.size.x &&
+                position.y >= viewport.position.y && position.y < viewport.position.y + viewport.size.y;
+            const bool horizontal = maximum.x > 0 && content.x > viewport.size.x && viewport.size.x > 0 &&
+                position.y >= viewport.position.y + viewport.size.y - 10 &&
+                position.y < viewport.position.y + viewport.size.y &&
+                position.x >= viewport.position.x && position.x < viewport.position.x + viewport.size.x;
+            if (vertical || horizontal) return {scroll, viewport};
+            return {nullptr, {}};
+        };
+        const auto hit = find_scrollbar(*root_, {}, viewport_size, false);
+        if (hit.box) {
+            auto* scroll = hit.box;
+            const auto content = scroll->content_size();
+            const auto maximum = scroll->max_scroll_offset();
+            const bool vertical = maximum.y > 0 && content.y > hit.rect.size.y && hit.rect.size.y > 0 &&
+                position.x >= hit.rect.position.x + hit.rect.size.x - 10 &&
+                position.y < hit.rect.position.y + hit.rect.size.y;
+            dragged_scroll_box_ = scroll;
+            const auto scroll_display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;
+            focused_scroll_box_[scroll_display_index] = scroll;
+            focused_scroll_display_[scroll_display_index] = display;
+            dragging_scroll_vertical_ = vertical;
+            scroll_drag_viewport_position_ = hit.rect.position;
+            scroll_drag_viewport_size_ = hit.rect.size;
+            if (vertical) {
+                const real_t thumb = std::max<real_t>(18, hit.rect.size.y * hit.rect.size.y / content.y);
+                const real_t travel = std::max<real_t>(0, hit.rect.size.y - thumb);
+                const real_t thumb_pos = hit.rect.position.y +
+                    (maximum.y > 0 ? travel * scroll->scroll_offset.y / maximum.y : 0);
+                scroll_drag_grab_offset_ = position.y >= thumb_pos && position.y <= thumb_pos + thumb
+                    ? position.y - thumb_pos : thumb / 2;
+            } else {
+                const real_t thumb = std::max<real_t>(18, hit.rect.size.x * hit.rect.size.x / content.x);
+                const real_t travel = std::max<real_t>(0, hit.rect.size.x - thumb);
+                const real_t thumb_pos = hit.rect.position.x +
+                    (maximum.x > 0 ? travel * scroll->scroll_offset.x / maximum.x : 0);
+                scroll_drag_grab_offset_ = position.x >= thumb_pos && position.x <= thumb_pos + thumb
+                    ? position.x - thumb_pos : thumb / 2;
+            }
+            (void)pointer_move(position);
+            return true;
+        }
+    }
+    focused_scroll_box_[display == SceneDisplayTarget::WiiUGamePad ? 1 : 0] = nullptr;
     if (root_) {
         if (auto* tabs = hit_tab_header(*root_, position, {}, viewport_size, true)) {
             if (focused_line_edit_ && contains_node(*root_, focused_line_edit_))
@@ -698,6 +797,40 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDispl
         ? -1 : static_cast<int>(focused - buttons.begin());
     clicked_button->activate();
     return true;
+}
+
+bool SceneTree::pointer_move(Vector2 position) {
+    if (!dragged_scroll_box_) return false;
+    if (!contains_node(*root_, dragged_scroll_box_)) {
+        dragged_scroll_box_ = nullptr;
+        return false;
+    }
+    const auto content = dragged_scroll_box_->content_size();
+    const auto maximum = dragged_scroll_box_->max_scroll_offset();
+    if (dragging_scroll_vertical_) {
+        if (content.y <= 0 || scroll_drag_viewport_size_.y <= 0) return false;
+        const real_t thumb = std::max<real_t>(18, scroll_drag_viewport_size_.y *
+            scroll_drag_viewport_size_.y / content.y);
+        const real_t travel = std::max<real_t>(0, scroll_drag_viewport_size_.y - thumb);
+        const real_t start = scroll_drag_viewport_position_.y;
+        const real_t top = std::max(start, std::min(start + travel, position.y - scroll_drag_grab_offset_));
+        return dragged_scroll_box_->set_scroll_offset({dragged_scroll_box_->scroll_offset.x,
+            travel > 0 ? (top - start) * maximum.y / travel : 0});
+    }
+    if (content.x <= 0 || scroll_drag_viewport_size_.x <= 0) return false;
+    const real_t thumb = std::max<real_t>(18, scroll_drag_viewport_size_.x *
+        scroll_drag_viewport_size_.x / content.x);
+    const real_t travel = std::max<real_t>(0, scroll_drag_viewport_size_.x - thumb);
+    const real_t start = scroll_drag_viewport_position_.x;
+    const real_t left = std::max(start, std::min(start + travel, position.x - scroll_drag_grab_offset_));
+    return dragged_scroll_box_->set_scroll_offset({
+        travel > 0 ? (left - start) * maximum.x / travel : 0, dragged_scroll_box_->scroll_offset.y});
+}
+
+bool SceneTree::pointer_up() {
+    const bool was_dragging = dragged_scroll_box_ != nullptr;
+    dragged_scroll_box_ = nullptr;
+    return was_dragging;
 }
 
 bool SceneTree::scroll_at(Vector2 position, real_t wheel_x, real_t wheel_y,
@@ -750,6 +883,9 @@ bool SceneTree::scroll_at(Vector2 position, real_t wheel_x, real_t wheel_y,
     };
     auto* target = find_scroll(*root_, {}, viewport_size, false);
     if (!target) return false;
+    const auto scroll_display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;
+    focused_scroll_box_[scroll_display_index] = target;
+    focused_scroll_display_[scroll_display_index] = display;
     return target->scroll_by({-wheel_x * target->wheel_step, -wheel_y * target->wheel_step});
 }
 
@@ -877,13 +1013,34 @@ bool SceneTree::dispatch_input_for_display(const ProteusInputEvent& event, Vecto
 
     if (event.type == PROTEUS_INPUT_MOUSE_BUTTON_DOWN)
         return pointer_down({event.x, event.y}, viewport_size, display);
+    if (event.type == PROTEUS_INPUT_MOUSE_MOVE)
+        return pointer_move({event.x, event.y});
+    if (event.type == PROTEUS_INPUT_MOUSE_BUTTON_UP || event.type == PROTEUS_INPUT_TOUCH_UP)
+        return pointer_up();
     if (event.type == PROTEUS_INPUT_TOUCH_DOWN)
         return pointer_down({event.x * viewport_size.x, event.y * viewport_size.y}, viewport_size, display);
+    if (event.type == PROTEUS_INPUT_TOUCH_MOVE)
+        return pointer_move({event.x * viewport_size.x, event.y * viewport_size.y});
 
     const bool action_event = event.type == PROTEUS_INPUT_KEY_DOWN ||
         event.type == PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN ||
         event.type == PROTEUS_INPUT_CONTROLLER_AXIS;
     if (!action_event) return false;
+    const int display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;
+    auto* focused_scroll = focused_scroll_box_[display_index];
+    if (focused_scroll && !contains_node(*root_, focused_scroll)) {
+        focused_scroll_box_[display_index] = nullptr;
+        focused_scroll = nullptr;
+    }
+    if (focused_scroll && focused_scroll_display_[display_index] == display) {
+        const auto maximum = focused_scroll->max_scroll_offset();
+        Vector2 amount{};
+        if (event.action == PROTEUS_ACTION_UP && maximum.y > 0) amount.y = -focused_scroll->wheel_step;
+        if (event.action == PROTEUS_ACTION_DOWN && maximum.y > 0) amount.y = focused_scroll->wheel_step;
+        if (event.action == PROTEUS_ACTION_LEFT && maximum.x > 0) amount.x = -focused_scroll->wheel_step;
+        if (event.action == PROTEUS_ACTION_RIGHT && maximum.x > 0) amount.x = focused_scroll->wheel_step;
+        if (amount.x != 0 || amount.y != 0) return focused_scroll->scroll_by(amount);
+    }
     if (event.action == PROTEUS_ACTION_UP || event.action == PROTEUS_ACTION_LEFT)
         return focus_next_control(display, true);
     if (event.action == PROTEUS_ACTION_DOWN || event.action == PROTEUS_ACTION_RIGHT)
@@ -891,7 +1048,6 @@ bool SceneTree::dispatch_input_for_display(const ProteusInputEvent& event, Vecto
 
     std::vector<Button*> buttons;
     collect_buttons(*root_, display, buttons);
-    const int display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;
     if (buttons.empty()) {
         focused_button_index_[display_index] = -1;
         return false;
