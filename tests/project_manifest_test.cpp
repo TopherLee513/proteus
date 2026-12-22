@@ -105,6 +105,7 @@ int main() {
         auto meshNode = make_default_scene_node("MeshInstance3D", "Model");
         meshNode.properties["mesh"] = "assets/model.GLB";
         featureScene.root.children.push_back(std::move(meshNode));
+        featureScene.root.children.push_back(make_default_scene_node("Button", "UseController"));
         featureScene.root.children.push_back(make_default_scene_node("WiiUGamePadViewport", "Inventory"));
         const auto features = inspect_project_features(featureScene, "wiiu",
             "target_link_libraries(app PRIVATE Proteus::proteus-ui-gx2 "
@@ -127,6 +128,17 @@ int main() {
                 !feature("proteus-wiiu-gamepad").linked &&
                 !feature("proteus-wiiu-gamepad").verified,
             "Project feature table hid the missing native Wii U GamePad output backend");
+        require(feature("proteus-input").required &&
+                feature("proteus-input").target == "proteus-input-wiiu" &&
+                !feature("proteus-input").linked && !feature("proteus-input").verified,
+            "Project feature table did not identify the missing Wii U input adapter");
+        const auto linkedInputFeatures = inspect_project_features(featureScene, "wiiu",
+            "target_link_libraries(app PRIVATE Proteus::proteus-input-wiiu)", true);
+        const auto linkedInput = std::find_if(linkedInputFeatures.begin(), linkedInputFeatures.end(),
+            [](const ProjectFeatureStatus& item) { return item.id == "proteus-input"; });
+        require(linkedInput != linkedInputFeatures.end() && linkedInput->required &&
+                linkedInput->linked && linkedInput->verified,
+            "Project feature table did not verify a linked Wii U input adapter");
         const auto commentOnlyFeatures = inspect_project_features(featureScene, "wiiu",
             "# target_link_libraries(app PRIVATE Proteus::proteus-ui-gx2)\n"
             "message(\"Proteus::proteus-sdl2-image\")\n", true);
@@ -149,6 +161,11 @@ int main() {
             [](const ProjectFeatureStatus& item) { return item.id == "proteus-wiiu-gamepad"; });
         require(ignored_gamepad != unavailable_features.end() && !ignored_gamepad->required,
             "Project feature table treated Wii U GamePad output as required on Xbox 360");
+        const auto unavailable_input = std::find_if(unavailable_features.begin(), unavailable_features.end(),
+            [](const ProjectFeatureStatus& item) { return item.id == "proteus-input"; });
+        require(unavailable_input != unavailable_features.end() && unavailable_input->required &&
+                unavailable_input->target.empty() && !unavailable_input->linked,
+            "Project feature table claimed an Xbox 360 input adapter was available");
 
         std::ifstream cmake(projectRoot / "CMakeLists.txt");
         const std::string cmakeText((std::istreambuf_iterator<char>(cmake)), std::istreambuf_iterator<char>());

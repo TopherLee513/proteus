@@ -315,6 +315,7 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
     bool needs_physics2d = false;
     bool needs_physics3d = false;
     bool needs_wiiu_gamepad = false;
+    bool needs_input = false;
 
     auto visit = [&](auto&& self, const SceneNode& node) -> void {
         const auto property = [&node](const char* key) -> const std::string& {
@@ -335,6 +336,9 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
         needs_audio = needs_audio || node.type == "AudioStreamPlayer";
         needs_video = needs_video || node.type == "VideoStreamPlayer";
         needs_wiiu_gamepad = needs_wiiu_gamepad || node.type == "WiiUGamePadViewport";
+        needs_input = needs_input || node.type == "Button" || node.type == "CheckBox" ||
+            node.type == "LineEdit" || node.type == "ScrollBox" ||
+            (node.type == "WiiUGamePadViewport" && platform == "wiiu");
         if (node.type == "MeshInstance3D") {
             auto mesh_path = property("mesh");
             std::transform(mesh_path.begin(), mesh_path.end(), mesh_path.begin(),
@@ -360,6 +364,15 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
             platform == "psp" || platform == "vita") return "proteus-ui-sdl2";
         return {};
     };
+    const auto input_target = [&]() -> std::string {
+        if (platform == "gamecube") return "proteus-input-pad";
+        if (platform == "wii") return "proteus-input-wpad";
+        if (platform == "wiiu") return "proteus-input-wiiu";
+        if (platform == "ps3") return "proteus-input-ps3";
+        if (platform == "linux" || platform == "android" || platform == "xbox" ||
+            platform == "psp" || platform == "vita") return "proteus-sdl2";
+        return {};
+    };
     const std::string audio_target = platform == "linux" || platform == "android" ||
         platform == "gamecube" || platform == "wii" || platform == "wiiu" ||
         platform == "ps3" || platform == "xbox" ? "proteus-ui-sdl2" : "";
@@ -373,7 +386,8 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
         {"proteus-physics2d", "2D physics", "proteus-physics2d-scene", needs_physics2d, false, false},
         {"proteus-physics3d", "3D physics", "proteus-physics3d-scene", needs_physics3d, false, false},
         {"proteus-wiiu-gamepad", "Wii U GamePad output", "",
-         needs_wiiu_gamepad && platform == "wiiu", false, false}
+         needs_wiiu_gamepad && platform == "wiiu", false, false},
+        {"proteus-input", "Controller and UI input", input_target(), needs_input, false, false}
     };
     for (auto& feature : result) {
         if (feature.target.empty()) continue;

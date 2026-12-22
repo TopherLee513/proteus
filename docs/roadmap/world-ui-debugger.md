@@ -51,6 +51,11 @@ currently show the output feature as unlinked because the native DRC display
 backend is not implemented. Exports for other platforms ignore that
 Wii U-specific requirement.
 
+Interactive UI nodes also resolve an input adapter target. This detects a
+missing platform library independently from the renderer, but linked status is
+not proof of controller runtime behavior. Xbox 360 currently has no mapped
+input adapter target.
+
 ## 3D world and environment rendering
 
 Implement in vertical slices against `Proteus::gfx`, retaining explicit

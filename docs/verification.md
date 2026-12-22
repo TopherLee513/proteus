@@ -4380,7 +4380,11 @@ Verification for this change: `manager/core/project.cpp` and
 `PROTEUS_ENGINE_VERSION` defined. A fresh Debug Ninja build completed for
 `project_manifest_test` and `proteus-gui`. After adding the Wii U GamePad row,
 the rebuilt `project_manifest` CTest passed again (1/1, 1.69 seconds).
-Regression cases cover comment/message false positives, unqualified direct
-targets, and reporting DRC output as required but unlinked on Wii U and ignored
-on Xbox 360. This verifies feature-table logic and host GUI compilation; it
-does not verify runtime rendering or console behavior.
+The passing executable covers comment/message false positives, unqualified
+direct targets, and reporting DRC output as required but unlinked on Wii U and
+ignored on Xbox 360. The follow-up input row maps interactive controls to
+platform targets, with test cases for Wii U linked/unlinked state and the Xbox
+360 unavailable mapping. The changed core and test source passed direct C++17
+syntax-only checks. A fresh rebuild stopped before starting a compiler process
+under host load, so the new input-row cases have not yet run in CTest. This
+evidence does not verify runtime rendering or console behavior.

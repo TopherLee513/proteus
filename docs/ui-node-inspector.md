@@ -86,7 +86,7 @@ interaction behavior across them.
 ## Layout and workflow direction
 
 The Build Settings window now has a Project Feature Status table for NodeUI,
-image, font, audio, video, glTF, and 2D/3D physics. Required state is inferred
+controller/UI input, image, font, audio, video, glTF, and 2D/3D physics. Required state is inferred
 from the active scene; Linked checks for the platform-specific Engine target
 inside a root `target_link_libraries(...)` command; Verified is set only after a successful
 current-profile project build with the saved scene. This is compile/link
@@ -98,6 +98,11 @@ The table reports Wii U GamePad output separately. A scene with
 `WiiUGamePadViewport` requires it only for Wii U builds, where it is currently
 unlinked because native DRC output is not implemented. Other platform exports
 ignore this Wii U-only requirement.
+Interactive controls identify the platform input target (`proteus-input-pad`,
+`proteus-input-wpad`, `proteus-input-wiiu`, `proteus-input-ps3`, or
+`proteus-sdl2` for the listed SDL profiles). Xbox 360 currently has no mapped
+input adapter. This target mapping reflects library availability only; controller
+behavior still needs platform-specific runtime validation.
 
 Use a single visual language for Project Manager, SDK Manager, and Project
 Editor: charcoal surfaces, restrained gray separators, off-white text, and dark
