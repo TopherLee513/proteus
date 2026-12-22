@@ -59,7 +59,7 @@ workflow step.
 | GameCube | GX rendering adapters, Engine libraries, Lua/Box2D/Bullet consumers; isolated SDL2 2.32.10 OGC build and `SDL_RenderGeometry` consumer link | Runtime, rendered output, and hardware behavior |
 | Wii | GX rendering adapters, Engine/testbed and portlib consumers; isolated SDL2 2.32.10 OGC build and `SDL_RenderGeometry` consumer link | Runtime, rendered output, and hardware behavior |
 | Wii U | GX2 geometry/UI, GamePad viewport interfaces, Engine/testbed and portlib consumers; SDK SDL2 2.32.10 | GX2 pixels, device input/audio behavior, and package launch |
-| PS3 | RSX geometry/shader and ImGui compile/link paths, Engine/testbed and portlib consumers | RSX output and hardware behavior; installed SDL2 is 2.0.13 and lacks newer geometry APIs |
+| PS3 | RSX geometry/shader and ImGui compile/link paths, Engine/testbed and portlib consumers; Proteus-patched SDL2 2.0.18 and 2.32.10 builds link independent `SDL_RenderGeometry` consumers as PPU ELFs | The default SDK package remains SDL2 2.0.13, so projects must select the Proteus staged package explicitly; geometry pixels, RSX output, and hardware behavior are unverified |
 | Android arm64 | NDK builds and independent native consumers for selected Engine/media libraries | Complete APK export and device execution |
 | Original Xbox (NXDK) | Proteus-dispatched C and C++ executable link probes with isolated LLD and a workspace C++ runtime overlay | Full SDL-backed Engine build and Xbox execution |
 
