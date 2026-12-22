@@ -15,13 +15,15 @@ feature metadata, and dependency edges. A project links only the UI backend it
 uses. Missing platform implementations must show `unavailable`, not a fake
 installed portlib.
 
-The Project Manager feature table should derive four values per feature:
+The Editor Build Settings now shows the first Project Feature Status table for
+NodeUI, image, font, audio, video, glTF, and 2D/3D physics. It derives four
+values per feature:
 
 | Field | Source of truth |
 | --- | --- |
 | Required | Project manifest plus a scan of loaded scene node types and resources |
-| Linked | Resolved CMake target graph or installed Engine package target metadata |
-| Verified | A persisted build receipt matching platform, compiler/SDK fingerprint, configuration, and feature probe |
+| Linked | The selected platform target name appears in the root project `CMakeLists.txt` |
+| Verified | A successful project build in the current Editor session for the selected SDK profile and saved scene |
 | Status | Explicit state such as available, missing, unsupported, stale, or unverified |
 
 Start with `proteus-ui`, `proteus-audio`, `proteus-image`, `proteus-font`,
@@ -35,7 +37,13 @@ The initial UI backend mapping is SDL2 for Linux/Android and eligible SDL2
 ports, GX for GameCube/Wii, GX2 for Wii U, RSX for PS3, and NXDK's SDL2 path
 for original Xbox where the target build resolves it. Xbox 360 remains
 unavailable until a reproducible SDK/backend build exists. Every mapping is
-conditional on its required packages and compiler profile.
+conditional on its required packages and compiler profile. The first table
+version is conservative: it marks Verified only after a successful project
+build, and a false Linked value means the root project CMake file does not
+reference the selected target. It does not inspect subdirectory CMake files or
+external edits made after the build, and Verified remains compile/link
+evidence, not runtime evidence. Persisted, fingerprinted build receipts and a
+complete CMake target graph are the next improvements.
 
 ## 3D world and environment rendering
 

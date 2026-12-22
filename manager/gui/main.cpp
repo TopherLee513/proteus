@@ -75,6 +75,15 @@ std::string profile_key(const Profile& profile) {
         profile.c_compiler + "\n" + profile.cxx_compiler + "\n" + profile.environment;
 }
 
+void feature_dot(bool enabled, const std::string& tooltip) {
+    const ImVec2 position = ImGui::GetCursorScreenPos();
+    const ImVec2 center(position.x + 6.0f, position.y + ImGui::GetFrameHeight() * 0.5f);
+    const ImU32 color = enabled ? IM_COL32(104, 205, 132, 255) : IM_COL32(190, 78, 72, 255);
+    ImGui::GetWindowDrawList()->AddCircleFilled(center, 4.0f, color, 12);
+    ImGui::Dummy(ImVec2(12.0f, ImGui::GetFrameHeight()));
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tooltip.c_str());
+}
+
 std::string project_build_name(const fs::path& root) {
     std::string name;
     for (const unsigned char c : root.filename().string()) {
@@ -203,6 +212,9 @@ int main(int argc, char** argv) {
     std::string pending, log, debugLog, status = "Idle", browse, package;
     std::string selectedFile;
     std::string verifiedProfile, runningAction, requestedTab = "Select SDK";
+    std::string verifiedProjectProfile, verifiedProjectRoot;
+    std::string runningProjectBuildProfile, runningProjectBuildRoot;
+    bool runningProjectBuildSceneDirty = false;
     std::string requestedMainTab = "Editor";
     std::string* browseTarget = nullptr;
     bool browseStoreProjectRelative = false;
@@ -263,6 +275,8 @@ int main(int argc, char** argv) {
         projectFolder = projectRoot.string();
         manifestExists = fs::is_regular_file(projectRoot / "proteus.project");
         projectLoaded = false;
+        verifiedProjectProfile.clear();
+        verifiedProjectRoot.clear();
         projectError.clear();
         sceneError.clear();
         metadata = default_project_metadata(projectRoot);
@@ -337,6 +351,8 @@ int main(int argc, char** argv) {
         sceneHistoryPending = false;
         selectedNodePath.clear();
         sceneDirty = sceneRequiresMigrationSave || !scene_documents_equal(activeScene, savedScene);
+        verifiedProjectProfile.clear();
+        verifiedProjectRoot.clear();
         sceneRecoveryPending = true;
         status = sceneDirty ? "Scene edit undone" : "Scene restored to saved state";
     };
@@ -345,6 +361,8 @@ int main(int argc, char** argv) {
         sceneHistoryPending = false;
         selectedNodePath.clear();
         sceneDirty = sceneRequiresMigrationSave || !scene_documents_equal(activeScene, savedScene);
+        verifiedProjectProfile.clear();
+        verifiedProjectRoot.clear();
         sceneRecoveryPending = true;
         status = sceneDirty ? "Scene edit redone" : "Scene restored to saved state";
     };
@@ -352,6 +370,8 @@ int main(int argc, char** argv) {
         sceneDirty = true;
         sceneEditedThisFrame = true;
         sceneRecoveryPending = true;
+        verifiedProjectProfile.clear();
+        verifiedProjectRoot.clear();
     };
     auto launch = [&](std::string action, std::string targetPlatform = {}, std::string buildName = {}) {
         if (task.valid()) return;
@@ -367,6 +387,11 @@ int main(int argc, char** argv) {
         }
         runningAction = action;
         const auto verifyKey = profile_key(operationProfile);
+        const bool verifiesProjectBuild = action == "build" || action == "run" ||
+            action == "engine-project-build";
+        runningProjectBuildProfile = verifiesProjectBuild ? verifyKey : std::string{};
+        runningProjectBuildRoot = verifiesProjectBuild ? projectRoot.string() : std::string{};
+        runningProjectBuildSceneDirty = verifiesProjectBuild && sceneDirty;
         status = action;
         appendDebug("Starting action: " + action + "\nTarget: " + operationProfile.platform + "\n");
         task = std::async(std::launch::async, [&, action, selectedProfile = std::move(operationProfile),
@@ -419,6 +444,18 @@ int main(int argc, char** argv) {
         if (task.valid() && task.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             const int result = task.get();
             status = "Exit code: " + std::to_string(result);
+            if (!runningProjectBuildProfile.empty()) {
+                if (result == 0 && !runningProjectBuildSceneDirty) {
+                    verifiedProjectProfile = runningProjectBuildProfile;
+                    verifiedProjectRoot = runningProjectBuildRoot;
+                } else {
+                    verifiedProjectProfile.clear();
+                    verifiedProjectRoot.clear();
+                }
+                runningProjectBuildProfile.clear();
+                runningProjectBuildRoot.clear();
+                runningProjectBuildSceneDirty = false;
+            }
             if (runningAction == "sdk-verify") {
                 verifiedProfile = result == 0 ? profile_key(profile) : std::string{};
                 appendDebug(result == 0
@@ -1244,9 +1281,53 @@ int main(int argc, char** argv) {
                     ImGui::End();
                 }
                 if (showBuildSettings) {
-                    ImGui::SetNextWindowSize(ImVec2(600, 500), ImGuiCond_FirstUseEver);
+                    ImGui::SetNextWindowSize(ImVec2(720, 680), ImGuiCond_FirstUseEver);
                     if (ImGui::Begin("Build Settings", &showBuildSettings)) {
                         ImGui::TextWrapped("These settings apply to the current editor session. Project-local target profiles and persistence are planned.");
+                        ImGui::SeparatorText("Project Feature Status");
+                        std::string projectCmakeText;
+                        {
+                            std::ifstream cmakeInput(projectRoot / "CMakeLists.txt");
+                            if (cmakeInput)
+                                projectCmakeText.assign(std::istreambuf_iterator<char>(cmakeInput),
+                                                        std::istreambuf_iterator<char>());
+                        }
+                        const bool projectBuildVerified = verifiedProjectProfile == profile_key(profile) &&
+                            verifiedProjectRoot == projectRoot.string() && !sceneDirty;
+                        const auto featureRows = inspect_project_features(activeScene, profile.platform,
+                            projectCmakeText, projectBuildVerified);
+                        ImGui::TextDisabled("Required follows the open scene. Linked means the root CMake file names its target. Verified means a successful project build for this SDK profile and saved scene; it does not prove runtime behavior.");
+                        if (ImGui::BeginTable("project-feature-status", 5,
+                                ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
+                                ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingStretchProp |
+                                ImGuiTableFlags_ScrollY, ImVec2(0, 220))) {
+                            ImGui::TableSetupColumn("Feature", ImGuiTableColumnFlags_WidthStretch, 1.2f);
+                            ImGui::TableSetupColumn("Required", ImGuiTableColumnFlags_WidthFixed, 68.0f);
+                            ImGui::TableSetupColumn("Linked", ImGuiTableColumnFlags_WidthFixed, 58.0f);
+                            ImGui::TableSetupColumn("Verified", ImGuiTableColumnFlags_WidthFixed, 62.0f);
+                            ImGui::TableSetupColumn("Engine target", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+                            ImGui::TableHeadersRow();
+                            for (const auto& feature : featureRows) {
+                                ImGui::TableNextRow();
+                                ImGui::TableSetColumnIndex(0); ImGui::TextUnformatted(feature.label.c_str());
+                                ImGui::TableSetColumnIndex(1);
+                                feature_dot(feature.required, feature.required
+                                    ? "A node or resource in the active scene requires this feature."
+                                    : "No active scene node currently requires this feature.");
+                                ImGui::TableSetColumnIndex(2);
+                                feature_dot(feature.linked, feature.target.empty()
+                                    ? "No backend target is registered for this platform."
+                                    : (feature.linked ? "The root CMakeLists.txt names this Engine target."
+                                                      : "The root CMakeLists.txt does not name this Engine target."));
+                                ImGui::TableSetColumnIndex(3);
+                                feature_dot(feature.verified, feature.verified
+                                    ? "The required target was present in a successful project build for the current profile."
+                                    : "No successful current-profile project build verifies this required feature yet.");
+                                ImGui::TableSetColumnIndex(4);
+                                ImGui::TextUnformatted(feature.target.empty() ? "Unavailable" : feature.target.c_str());
+                            }
+                            ImGui::EndTable();
+                        }
                         if (ImGui::BeginCombo("Configuration", project.config.c_str())) {
                             for (const char* config : {"Debug", "Release", "RelWithDebInfo", "MinSizeRel"})
                                 if (ImGui::Selectable(config, project.config == config)) project.config = config;
@@ -1254,16 +1335,31 @@ int main(int argc, char** argv) {
                         }
                         ImGui::InputInt("Parallel jobs", &project.jobs);
                         project.jobs = std::max(1, project.jobs);
-                        if (ImGui::Checkbox("Build optional Lua 5.4.9 runtime with Engine", &includeLuaRuntime) && includeLuaRuntime)
+                        if (ImGui::Checkbox("Build optional Lua 5.4.9 runtime with Engine", &includeLuaRuntime)) {
+                            verifiedProjectProfile.clear();
+                            verifiedProjectRoot.clear();
+                            if (includeLuaRuntime)
                             status = "Lua source will be fetched into the Engine build's _deps directory when Build Engine runs.";
+                        }
                         ImGui::TextDisabled("Lua support adds the Proteus::proteus-lua target; it does not enable OpenMW script compatibility.");
-                        if (ImGui::Checkbox("Build optional Box2D 2.4.1 2D physics adapter", &includeBox2DPhysics) && includeBox2DPhysics)
+                        if (ImGui::Checkbox("Build optional Box2D 2.4.1 2D physics adapter", &includeBox2DPhysics)) {
+                            verifiedProjectProfile.clear();
+                            verifiedProjectRoot.clear();
+                            if (includeBox2DPhysics)
                             status = "Box2D source will be fetched into the Engine build's _deps directory when Build Engine runs.";
+                        }
                         ImGui::TextDisabled("Enables the optional Proteus::proteus-physics2d-box2d target.");
-                        if (ImGui::Checkbox("Build optional Bullet 2.88 3D physics adapter", &includeBulletPhysics) && includeBulletPhysics)
+                        if (ImGui::Checkbox("Build optional Bullet 2.88 3D physics adapter", &includeBulletPhysics)) {
+                            verifiedProjectProfile.clear();
+                            verifiedProjectRoot.clear();
+                            if (includeBulletPhysics)
                             status = "Bullet source will be fetched into the Engine build's _deps directory when Build Engine runs.";
+                        }
                         ImGui::TextDisabled("Enables the optional Proteus::proteus-physics3d-bullet target.");
-                        edit("CMake options (-DNAME=value per line)", project.options, true);
+                        if (edit("CMake options (-DNAME=value per line)", project.options, true)) {
+                            verifiedProjectProfile.clear();
+                            verifiedProjectRoot.clear();
+                        }
                         ImGui::TextWrapped("Target SDK: %s", profile.platform.c_str());
                         if (ImGui::Button("Close Build Settings")) showBuildSettings = false;
                     }

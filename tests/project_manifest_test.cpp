@@ -1,5 +1,6 @@
 #include "project.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -93,6 +94,39 @@ int main() {
                 initialScene.root.children[3].type == "Button" &&
                 initialScene.root.children[4].name == "Exit",
             "Initialized sample scene uses runtime-unsupported node or resource fields");
+
+        SceneDocument featureScene;
+        featureScene.root = make_default_scene_node("Control", "Root");
+        auto textureNode = make_default_scene_node("TextureRect", "Logo");
+        textureNode.properties["texture"] = "assets/logo.png";
+        featureScene.root.children.push_back(std::move(textureNode));
+        auto audioNode = make_default_scene_node("AudioStreamPlayer", "Music");
+        featureScene.root.children.push_back(std::move(audioNode));
+        auto meshNode = make_default_scene_node("MeshInstance3D", "Model");
+        meshNode.properties["mesh"] = "assets/model.GLB";
+        featureScene.root.children.push_back(std::move(meshNode));
+        const auto features = inspect_project_features(featureScene, "wiiu",
+            "target_link_libraries(app PRIVATE Proteus::proteus-ui-gx2 "
+            "Proteus::proteus-sdl2-image Proteus::proteus-ui-sdl2 Proteus::proteus-scene-gltf)", true);
+        const auto feature = [&features](const char* id) -> const ProjectFeatureStatus& {
+            const auto found = std::find_if(features.begin(), features.end(),
+                [id](const ProjectFeatureStatus& item) { return item.id == id; });
+            if (found == features.end()) throw std::runtime_error(std::string("Missing feature row: ") + id);
+            return *found;
+        };
+        require(feature("proteus-ui").required && feature("proteus-ui").linked &&
+                feature("proteus-ui").verified && feature("proteus-ui").target == "proteus-ui-gx2",
+            "Project feature table did not resolve the required Wii U UI backend and successful build");
+        require(feature("proteus-image").required && feature("proteus-image").linked &&
+                feature("proteus-audio").required && feature("proteus-audio").linked &&
+                feature("proteus-gltf").required && feature("proteus-gltf").linked,
+            "Project feature table missed scene resource requirements or root CMake links");
+        const auto unavailable_features = inspect_project_features(featureScene, "xbox360", "", true);
+        const auto unavailable_ui = std::find_if(unavailable_features.begin(), unavailable_features.end(),
+            [](const ProjectFeatureStatus& item) { return item.id == "proteus-ui"; });
+        require(unavailable_ui != unavailable_features.end() && unavailable_ui->required &&
+                unavailable_ui->target.empty() && !unavailable_ui->linked && !unavailable_ui->verified,
+            "Project feature table claimed an unavailable Xbox 360 UI backend");
 
         std::ifstream cmake(projectRoot / "CMakeLists.txt");
         const std::string cmakeText((std::istreambuf_iterator<char>(cmake)), std::istreambuf_iterator<char>());

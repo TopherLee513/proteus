@@ -210,6 +210,83 @@ SceneNode make_default_scene_node(std::string type, std::string name) {
     return node;
 }
 
+std::vector<ProjectFeatureStatus> inspect_project_features(
+    const SceneDocument& scene, const std::string& platform,
+    const std::string& root_cmake_text, bool build_verified) {
+    bool needs_ui = false;
+    bool needs_image = false;
+    bool needs_font = false;
+    bool needs_audio = false;
+    bool needs_video = false;
+    bool needs_gltf = false;
+    bool needs_physics2d = false;
+    bool needs_physics3d = false;
+
+    auto visit = [&](auto&& self, const SceneNode& node) -> void {
+        const auto property = [&node](const char* key) -> const std::string& {
+            static const std::string empty;
+            const auto found = node.properties.find(key);
+            return found == node.properties.end() ? empty : found->second;
+        };
+        const bool ui_node = node.type == "Control" || node.type == "Panel" ||
+            node.type == "TabContainer" || node.type == "ScrollBox" ||
+            node.type == "TextureRect" || node.type == "Button" ||
+            node.type == "CheckBox" || node.type == "Label" ||
+            node.type == "LineEdit" || node.type == "WiiUGamePadViewport";
+        needs_ui = needs_ui || ui_node;
+        needs_image = needs_image || (node.type == "TextureRect" && !property("texture").empty());
+        needs_font = needs_font || ((node.type == "Label" || node.type == "Button" ||
+            node.type == "CheckBox") && !property("text").empty()) ||
+            (node.type == "LineEdit" && (!property("text").empty() || !property("placeholder").empty()));
+        needs_audio = needs_audio || node.type == "AudioStreamPlayer";
+        needs_video = needs_video || node.type == "VideoStreamPlayer";
+        if (node.type == "MeshInstance3D") {
+            auto mesh_path = property("mesh");
+            std::transform(mesh_path.begin(), mesh_path.end(), mesh_path.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            needs_gltf = needs_gltf ||
+                (mesh_path.size() >= 5 && mesh_path.compare(mesh_path.size() - 5, 5, ".gltf") == 0) ||
+                (mesh_path.size() >= 4 && mesh_path.compare(mesh_path.size() - 4, 4, ".glb") == 0);
+        }
+        needs_physics2d = needs_physics2d || (node.type == "Node2D" &&
+            !property("physics2d_shape").empty() && property("physics2d_enabled") != "false");
+        needs_physics3d = needs_physics3d ||
+            ((node.type == "Node3D" || node.type == "MeshInstance3D") &&
+             !property("physics_shape").empty());
+        for (const auto& child : node.children) self(self, child);
+    };
+    visit(visit, scene.root);
+
+    const auto ui_target = [&]() -> std::string {
+        if (platform == "gamecube" || platform == "wii") return "proteus-ui-gx";
+        if (platform == "wiiu") return "proteus-ui-gx2";
+        if (platform == "ps3") return "proteus-ui-rsx";
+        if (platform == "linux" || platform == "android" || platform == "xbox" ||
+            platform == "psp" || platform == "vita") return "proteus-ui-sdl2";
+        return {};
+    };
+    const std::string audio_target = platform == "linux" || platform == "android" ||
+        platform == "gamecube" || platform == "wii" || platform == "wiiu" ||
+        platform == "ps3" || platform == "xbox" ? "proteus-ui-sdl2" : "";
+    std::vector<ProjectFeatureStatus> result{
+        {"proteus-ui", "NodeUI", ui_target(), needs_ui, false, false},
+        {"proteus-image", "Image textures", "proteus-sdl2-image", needs_image, false, false},
+        {"proteus-font", "Font rendering", "proteus-sdl2-ttf", needs_font, false, false},
+        {"proteus-audio", "Audio playback", audio_target, needs_audio, false, false},
+        {"proteus-video", "Video playback", "proteus-ffmpeg-video", needs_video, false, false},
+        {"proteus-gltf", "glTF models", "proteus-scene-gltf", needs_gltf, false, false},
+        {"proteus-physics2d", "2D physics", "proteus-physics2d-scene", needs_physics2d, false, false},
+        {"proteus-physics3d", "3D physics", "proteus-physics3d-scene", needs_physics3d, false, false}
+    };
+    for (auto& feature : result) {
+        if (feature.target.empty()) continue;
+        const std::string qualified_target = "Proteus::" + feature.target;
+        feature.linked = root_cmake_text.find(qualified_target) != std::string::npos;
+        feature.verified = feature.required && feature.linked && build_verified;
+    }
+    return result;
+}
+
 ProjectMetadata load_project_metadata(const fs::path& project_root) {
     std::ifstream input(project_file(project_root));
     if (!input) throw std::runtime_error("No proteus.project file in " + project_root.string());

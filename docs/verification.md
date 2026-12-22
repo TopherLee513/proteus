@@ -4364,3 +4364,20 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Added a roadmap for Project Manager feature status, terrain/environment
   rendering, Proteus Debugger, and an agent-friendly JSON CLI. Those items are
   planned and not implemented by this change.
+# Project feature status table (current work)
+
+The Project Manager feature table now derives Required from the saved scene and
+reports Linked by searching the root `CMakeLists.txt` for the platform engine
+target. Verified is a session-only marker set after a successful project build
+for the current project, scene, and platform. It does not establish runtime or
+hardware support, and the Linked check does not inspect targets declared in
+subdirectories.
+
+Verification for this change: `manager/core/project.cpp` passed a C++17
+syntax-only compile with `PROTEUS_ENGINE_VERSION` defined. The
+`project_manifest` CTest invocation passed, but its binary may predate this
+change. A fresh Debug build of `proteus-gui` and `project_manifest_test` was
+attempted; the build did not produce a completion result before the command
+runner became unavailable under host load. Do not treat the CTest result as
+validation of the new feature-table code until those targets are rebuilt and
+the test is rerun.

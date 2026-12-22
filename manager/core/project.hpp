@@ -63,6 +63,27 @@ struct SceneDocument {
     bool requires_save = false;
 };
 
+/** Build evidence for one feature inferred from a project's scene and CMake. */
+struct ProjectFeatureStatus {
+    std::string id;
+    std::string label;
+    /** Platform-specific CMake target, empty when no backend is defined. */
+    std::string target;
+    bool required = false;
+    /** True when the root project CMake text names the target. */
+    bool linked = false;
+    /** True only when a successful project build is current for this profile. */
+    bool verified = false;
+};
+
+/** Inspect scene requirements and root CMake declarations for the project
+ * feature table. `build_verified` must represent a successful build of this
+ * exact project and selected SDK profile; it does not prove runtime behavior.
+ */
+std::vector<ProjectFeatureStatus> inspect_project_features(
+    const SceneDocument& scene, const std::string& platform,
+    const std::string& root_cmake_text, bool build_verified);
+
 /** Bounded snapshot history for reversible scene editing. */
 class SceneHistory {
 public:
