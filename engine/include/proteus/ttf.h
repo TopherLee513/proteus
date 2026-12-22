@@ -6,6 +6,11 @@
 extern "C" {
 #endif
 int proteus_ttf_open(const char *path, int point_size);
+/** Measure UTF-8 text with the currently opened font in pixels.
+ * @return 0 on success; nonzero if the font, text, output pointers, or
+ * SDL_ttf measurement is invalid.
+ */
+int proteus_ttf_measure(const char *text, int *width, int *height);
 /* Rasterize UTF-8 text into a tightly packed RGBA image. */
 int proteus_ttf_render(const char *text, ProteusImage *out);
 /* Rasterize UTF-8 text within a pixel width when the target SDL_ttf supports wrapped rendering. */

@@ -4917,3 +4917,60 @@ verify runtime rendering or console behavior.
   is not recorded as a complete Workbench-suite pass.
 - Console renderer behavior, IME composition, and Unicode cursor pixel
   behavior remain unverified.
+
+# 2026-12-22 — Console LineEdit metrics and PS3 SDL2 2.32.10 + SDL2_ttf
+
+- Added `proteus_ttf_measure()` using SDL_ttf's UTF-8 size API. GX, GX2, and
+  RSX LineEdit rendering uses measured codepoint-prefix widths for the caret
+  and selection; when a target has no TTF target, the renderer uses a bounded
+  approximate width so it does not gain an unresolved TTF symbol. Native tests
+  cover UTF-8 byte offsets, TTF measurement, and the no-TTF fallback. The two
+  focused tests passed; the pre-existing complete Engine suite had passed 41
+  tests with the sandbox-only TCP loopback test skipped.
+- Built the PS3 static SDL2_ttf 2.24.0 archive from pinned upstream commit
+  `2a891473eaf05ba1707a4b7913e6c4db7de7458a`, using PS3DEV PPU GCC 7.2.0,
+  FreeType 2.4.3 and zlib from the PS3DEV portlibs, and staged it under the
+  ignored `build/port-probes/sdl2-ttf-2.24.0/ps3-sdl232-static-install` prefix.
+  The build used `BUILD_SHARED_LIBS=OFF`, HarfBuzz and samples disabled, and
+  `FREETYPE_INCLUDE_DIR_ft2build` set to the PPU portlibs include root. This
+  PS3SDK layout has `ft2build.h` in `portlibs/ppu/include` while the remaining
+  FreeType headers are under `include/freetype2`; initial upstream CMake
+  discovery omitted the first directory. Building the static target also
+  avoids an upstream export that incorrectly declared `SDL2_SHARED=ON` for a
+  static PS3 archive.
+- Added target FreeType discovery before loading SDL2_ttf CMake configs because
+  the upstream 2.24.0 export references `Freetype::Freetype` without creating
+  that imported target. With both explicit config paths, the Proteus Engine
+  configured against workspace SDL2 2.32.10 and SDL2_ttf 2.24.0, compiled its
+  TTF adapter and RSX UI library, and linked `proteus_rsx_ui_link_probe` as a
+  static big-endian PPU ELF. `proteus_sdl2_portlib_test` also linked as a
+  static PPU ELF against the same SDL2 2.32.10 package and its geometry API.
+- Reconfigured with local SDK presets and built focused LineEdit link probes:
+  `proteus_gx_ui_link_probe.elf` for GameCube and Wii (devkitPPC GCC 16.2.0),
+  `proteus_gx2_ui_link_probe.elf` for Wii U (devkitPPC GCC 16.2.0), and
+  `proteus_rsx_ui_link_probe` for PS3 (PS3DEV PPU GCC 7.2.0). All four are
+  statically linked, big-endian PowerPC artifacts. These confirm compilation
+  and static linkage only; no console/emulator rendering test was run.
+- The PS3 SDK-installed SDL2 remains version 2.0.13 and has no SDK-installed
+  SDL2_ttf config. The SDL 2.32.10/SDL2_ttf 2.24.0 packages above are
+  Proteus-owned build probes only; nothing was installed into PS3DEV. No PS3
+  executable was run, so font glyph output, geometry pixels, audio, and
+  hardware input remain unverified. The Engine probe build disabled optional
+  runtime scene JSON because this restricted shell could not fetch JsonCpp.
+
+# 2026-12-22 — Wii TCP transport and Project Manager readiness check
+
+- Reconfigured the existing Wii Engine build against `/opt/devkitpro` and
+  built `proteus_net_link_probe.elf` with the new libogc/lwIP adapter. Then
+  built the existing `proteus_debug_protocol_link_probe.elf` against that
+  transport and the SDK JsonCpp package. These are PPU compile/link results;
+  neither target ELF was executed and no Wii network connection was made.
+- `cmake --build build/proteus-project-manager --parallel 2` reported no work
+  to do. The Project Manager's three UI-focused tests passed: startup, project
+  Editor handoff, and scene-tree/Inspector save. A full-suite run reported
+  tests 1 through 25 of 36 passing before the runner session ended without a
+  final summary; it is not recorded as a complete-suite pass.
+- SDL GameController remains Proteus's portable controller surface. The
+  native SDL2 dependency recipe now explicitly requests joystick support;
+  SDL 2.32.10's Windows build compiles XInput support when the joystick backend
+  and XInput headers are present. No Windows build/device test has been run.

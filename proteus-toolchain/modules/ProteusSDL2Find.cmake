@@ -16,6 +16,12 @@ function(proteus_find_sdl2_component package target header library)
       "${_root}/share/${package}/cmake" "${_root}/lib/cmake/SDL2_${package}")
   endforeach()
   if(_roots)
+    if(package STREQUAL "SDL2_ttf")
+      # Upstream SDL2_ttf 2.24 exports Freetype::Freetype as a link-only
+      # dependency but its package config does not create that imported target.
+      # Resolve FreeType first so the SDL_ttf target remains consumable.
+      find_package(Freetype QUIET MODULE)
+    endif()
     # Some upstream vendored SDL companion configs include helper modules by
     # bare filename without adding their own package directory to the module
     # path. Make the selected target package roots available only while

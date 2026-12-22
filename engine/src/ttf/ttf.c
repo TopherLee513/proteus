@@ -14,6 +14,18 @@ int proteus_ttf_open(const char *path, int point_size) {
     if (!font) { ttf_error = TTF_GetError(); return 1; }
     return 0;
 }
+int proteus_ttf_measure(const char *text, int *width, int *height) {
+    ttf_error = NULL;
+    if (!text || !width || !height || !font) {
+        ttf_error = "font is not open or measurement arguments are invalid";
+        return 1;
+    }
+    if (TTF_SizeUTF8(font, text, width, height) != 0) {
+        ttf_error = TTF_GetError();
+        return 1;
+    }
+    return 0;
+}
 int proteus_ttf_render(const char *text, ProteusImage *out) {
     SDL_Surface *drawn, *rgba;
     SDL_Color white = {255, 255, 255, 255};

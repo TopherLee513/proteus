@@ -90,6 +90,18 @@ and GameCube, but pairing, sensor units/orientation, IR calibration, expansion
 behavior, rumble, battery interpretation and hardware execution remain
 unverified. WPAD speaker control and streamed speaker audio are not included.
 
+This is not full Wiimote gesture support. The current adapter gives the caller
+button edges, extension sticks/triggers, raw remote gravity-force values,
+libogc orientation values, and IR position. It does not preserve a timed sample
+history, expose the Nunchuk accelerometer independently, classify shake/swing
+gestures, provide MotionPlus angular-velocity samples through the Proteus ABI,
+or verify the values on hardware. A shake is an application-level event that
+must be detected from timestamped acceleration samples and tuned against real
+devices; it should not be inferred from one gravity snapshot. Add raw sensor
+sample events first, then opt-in recognizers with thresholds/cooldowns and
+tests using recorded traces. The companion app has its own staged plan in
+[`companion-app.md`](companion-app.md).
+
 The audio C API currently opens one SDL_mixer device and plays one WAV or MP3
 at a time. It has no bus mixer, spatial audio, independent output routes, or
 controller speaker path. Wii U TV/GamePad display presentation is not in the
@@ -127,6 +139,16 @@ not the complete engine input system. SDL supports adding and loading mappings
 for controllers it does not recognize, and SDL2 exposes controller sensor data
 where the selected port implements it. Mapping a device does not add Bluetooth
 pairing, a missing HID driver, or unsupported controller output.
+
+Windows builds should retain SDL2's XInput joystick driver and expose those
+devices through the same SDL GameController events and Proteus action mapping
+used elsewhere. Proteus does not need a second game-facing XInput API for
+ordinary Xbox controller input. Raw XInput access belongs in an optional
+Windows-only adapter only if a concrete feature is missing from SDL (for
+example, a device-specific output capability); no such gap has been validated
+yet. Console SDL ports and native adapters continue to own their platform
+drivers, while projects use the portable controller API and can inspect raw
+platform data when available.
 
 ## Platform capability plan
 

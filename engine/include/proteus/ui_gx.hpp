@@ -14,8 +14,8 @@ namespace proteus {
 
 /** Native GameCube/Wii GX renderer for the supported 2D Control subset.
  *
- * Draws Panel, Button, CheckBox, Label, TextureRect, TabContainer, and
- * ScrollBox nodes. Images and text are available when their optional Engine
+ * Draws Panel, Button, CheckBox, Label, LineEdit, TextureRect, TabContainer,
+ * and ScrollBox nodes. Images and text are available when their optional Engine
  * decoders are linked. The application owns libogc/GX initialization,
  * framebuffer dimensions, frame lifecycle, and presentation. Drawing changes
  * GX state and does not restore the caller's state. Destroy this renderer

@@ -33,6 +33,7 @@ int main(void) {
 #endif
 #if PROTEUS_HAS_TTF
     ProteusImage glyph;
+    int measured_width = 0, measured_height = 0;
     const char *font = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
 #endif
     expect(proteus_sdl2_init() == 0, proteus_sdl2_error());
@@ -64,6 +65,9 @@ int main(void) {
         else {
             fclose(font_file);
             expect(proteus_ttf_open(font, 16) == 0, proteus_ttf_error());
+            expect(proteus_ttf_measure("Proteus", &measured_width, &measured_height) == 0,
+                   proteus_ttf_error());
+            expect(measured_width > 0 && measured_height > 0, "UTF-8 font measurement");
             expect(proteus_ttf_render("Proteus", &glyph) == 0, proteus_ttf_error());
             expect(glyph.width > 0 && glyph.rgba, "glyph raster");
             proteus_image_free(&glyph);

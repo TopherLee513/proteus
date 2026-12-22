@@ -87,6 +87,12 @@ features are **planned**, not implemented: they need a documented protocol,
 pairing and access controls, console-specific transport support, and explicit
 user approval before a device is changed.
 
+The staged design and acceptance gates are documented in the
+[Proteus Companion and Debugger plan](companion-app.md). Wii Remote button,
+extension, gravity/orientation and IR snapshots are available through the
+current adapter, but gesture recognition and general Bluetooth device pairing
+are not implemented.
+
 ## AI and human contribution disclosure
 
 Proteus is an owner-directed project by Topher Lee, developed with assistance

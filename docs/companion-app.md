@@ -1,0 +1,161 @@
+# Proteus Companion and Debugger
+
+## Purpose and status
+
+Proteus Companion is a planned console-side diagnostics application. It will
+run as a separate process from a Proteus game and connect to the desktop
+Workbench over a local network. The first deliverable is a read-only debug
+session: console identity, runtime/build metadata, bounded logs, heartbeat,
+frame timing, memory counters when available, and explicit capability data.
+Remote file installation, process control, and live scene editing are later
+features and must require a user action in the desktop UI.
+
+This is a plan, not an implemented application. The Engine already has a v1
+bounded JSON protocol codec and a blocking TCP client/session handshake with
+logs and performance samples. Linux schema and loopback tests pass, and Wii U
+and PS3 compile/link probes exist. It is not yet a usable companion service:
+the pairing token is sent in plaintext, the host UI and console client app are
+missing, telemetry collection is not wired up, and protocol session handling
+has not been validated on Wii. Current Wii WPAD and Wii U VPAD adapters read
+input data, but they do not grant general Bluetooth access to the companion
+application.
+
+## Target order
+
+1. **Desktop Linux reference host:** shared protocol library, Workbench
+   connection panel, session recorder, log viewer, and a local simulator for
+   protocol and disconnect tests.
+2. **Wii:** a small libogc homebrew executable using its existing network
+   adapter and filesystem support. Start with status, logs, counters, and a
+   manual crash-report export to SD/USB. Keep UI and memory use bounded.
+3. **Wii U:** a WUT executable with TV and GamePad presentation, network
+   session, and the same diagnostics schema. Write reports to an app-owned SD
+   directory when mounted, with a clear fallback and storage error.
+4. **Other platforms:** add a target adapter only after the platform's network,
+   storage, process identity, and package lifecycle are established.
+
+The console applications are separate CMake projects that link only the
+target-safe Proteus runtime/service libraries. They must not link the desktop
+GUI, Git, package managers, or host dependencies.
+
+## Protocol and safety boundary
+
+Harden the existing versioned, length-bounded JSON protocol before connecting
+a real console. Keep the current explicit version/build/platform handshake,
+but replace plaintext token authentication with a protected challenge or
+authenticated transport, and show a fresh per-session pairing code on both
+ends. Bind the desktop listener to loopback by default; require the user to
+select a LAN interface to accept remote devices. Apply message-size/rate
+limits, timeout behavior, and close cleanly on malformed input. Do not accept
+arbitrary shell commands or execute transferred content.
+
+Initial messages should be limited to `hello`, `heartbeat`, `log_batch`,
+`metric_sample`, `capability_report`, and `session_end`. The protocol should
+carry monotonic timestamps, severity, category, sequence number, and bounded
+UTF-8 text. Keep stable storage outside the wire format and redact configured
+secrets before sending. Add compatibility tests for old/new protocol versions,
+partial reads, disconnects, oversized messages, and invalid encodings.
+
+Later file transfer should use a separate permission, a manifest with size and
+digest, a temporary receive directory, and explicit confirmation before a
+file is installed or launched. Do not turn the diagnostics port into a remote
+shell or implicit deployment service.
+
+## Logging and crash reports
+
+Provide a target logging facade with bounded in-memory buffering and levels
+(`trace`, `debug`, `info`, `warning`, `error`, `fatal`). Each record includes a
+monotonic time, subsystem, and optional source location. Flush in batches to
+the network so logging does not block render/audio threads. If disconnected,
+retain a bounded ring and write to persistent storage only when explicitly
+configured and available.
+
+Use an app-owned data directory, not a guessed global path. Linux should use
+the user data directory and a per-project/per-device subdirectory. Wii and Wii
+U should resolve removable storage at runtime and expose the resolved path to
+the UI; never assume SD is mounted or writable. Rotate logs by size and count,
+preserve a small number of crash bundles, and provide a manual export action.
+Console crash information may be limited to the last application log and
+available register/stack metadata; do not claim a full crash dump unless the
+SDK/runtime actually captures one. A crash handler must avoid allocation,
+locks, network operations, and unsafe filesystem calls in a fatal context.
+
+Each report should contain a schema version, Proteus build ID, platform/SDK
+identity when available, application/project ID, recent bounded log tail,
+last known scene/node, and selected counters. Do not include credentials or
+user files by default. Let users inspect and delete local reports before
+uploading them to the Workbench.
+
+## Runtime instrumentation
+
+Start with low-cost optional counters: frame duration and rolling min/mean/max,
+present interval, CPU frame time, allocated/peak bytes where the runtime can
+measure them, active scene/node counts, resource-cache counts, audio queue
+depth, input-device connection/capability changes, and renderer error counts.
+Every metric declares units, sample interval, and support status. Sampling is
+disabled or reduced by default on constrained consoles. GPU timing, SPU/GX/GX2
+hardware counters, and detailed memory maps are platform-specific follow-up
+work, not fields to fake in the common schema.
+
+## Bluetooth and controller boundary
+
+The Wii and Wii U companion app should initially use the console SDK's normal
+controller services (WPAD/PAD on Wii; VPAD/KPAD on Wii U). Those services expose
+supported controller input, including motion data where the API reports it;
+they are not a general Bluetooth host API for arbitrary devices. Wii libogc
+includes a Bluetooth stack tailored to WPAD. General HID pairing, protocol
+access, and coexistence with the console's system services need a separate
+platform investigation and hardware validation. Do not promise that an app can
+pair arbitrary phones, headsets, or controllers through the internal radio.
+
+The companion's first Bluetooth goal is therefore capability reporting for
+SDK-managed controllers, not direct radio management. A future custom Bluetooth
+transport would need an isolated experiment, device allow-list, clear user
+consent, reconnection tests, and a documented recovery path. Do not interfere
+with system pairing or Wiimote/GamePad operation.
+
+## Milestones
+
+- **C0 — protocol fixture:** preserve the existing schema/version codec and
+  tests, document the wire protocol, remove plaintext token exposure, then add
+  redaction, rate/timeout handling, disconnect tests, and a simulator.
+- **C1 — desktop viewer:** add a Workbench connection/session panel, log stream,
+  capability table, metrics chart, recording, export, and clear disconnect
+  state. Use the existing process/network service layer rather than a second
+  unrelated socket implementation.
+- **C2 — Wii target:** compile/link a minimal libogc diagnostic app; record
+  storage path and network availability; test local simulator connection,
+  reconnect, ring-buffer flush, and SD/USB report export on hardware.
+- **C3 — Wii U target:** compile/link WUT app, report TV/GamePad and input
+  capabilities, provide GamePad controls, and validate network/storage and
+  suspend/resume on hardware.
+- **C4 — runtime hooks:** add optional Engine instrumentation and a debug
+  connection setting; test that disabling diagnostics has no network or
+  allocation overhead in normal builds.
+- **C5 — controlled deployment:** design manifest-verified file transfer and
+  explicit installation workflows independently for each platform.
+
+For every target, report configured, compiled, linked, packaged, emulator-
+tested, and hardware-tested separately. Start with Linux protocol tests, then
+Wii and Wii U compile/link, then physical network and storage checks. No
+console SDK should be required to configure the desktop Workbench.
+
+## Current evidence and upstream references
+
+- Proteus's current input state and limits are documented in
+  [the input roadmap](engine-input-roadmap.md).
+- Existing generic network code and debug-server sample are listed in
+  [platform status](platforms/status.md); they are not yet a debugger protocol.
+- libogc exposes its Wiimote interface through WPAD and includes its Wii-use
+  implementation: [devkitPro libogc WPAD header](https://github.com/devkitPro/libogc/blob/master/gc/wiiuse/wpad.h).
+- WUT documents Wii U Wiimote/extension status in
+  [KPAD](https://github.com/devkitPro/wut/blob/master/include/padscore/kpad.h)
+  and GamePad input in
+  [VPAD](https://github.com/devkitPro/wut/blob/master/include/vpad/input.h).
+
+These headers establish available API surfaces, not successful application
+behavior on hardware. Proteus's current Wii input adapter samples remote and
+extension state, but no gesture classifier or dedicated Nunchuk acceleration
+fields are exposed. A later motion-input slice should preserve raw samples and
+provide opt-in, timestamped gesture recognition (shake, swing, tilt, pointer
+flick) with per-device thresholds and false-positive tests.

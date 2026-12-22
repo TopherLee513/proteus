@@ -8,6 +8,8 @@
 #include <proteus/image.h>
 #include <proteus/ttf.h>
 
+#include "text_metrics.hpp"
+
 #ifndef PROTEUS_GX_UI_HAS_IMAGE
 #define PROTEUS_GX_UI_HAS_IMAGE 0
 #endif
@@ -348,6 +350,93 @@ bool GxUiRenderer::draw(const Node& root, std::string& error) {
                             ok = false;
                             return;
                         }
+                    }
+                } else if (const auto* line_edit = node_cast<LineEdit>(&node)) {
+                    const Color fill = theme ? theme->button_normal : Color{0.12f, 0.10f, 0.11f, 1};
+                    const Color border = line_edit->focused && theme ? theme->focus
+                        : (theme ? theme->panel_border : Color{0.42f, 0.16f, 0.18f, 1});
+                    if (!draw_quad(&node, 20, {position, child_size}, fill, nullptr, nullptr, error)) {
+                        ok = false; return;
+                    }
+                    const real_t edge = line_edit->focused ? 2.0f
+                        : std::max<real_t>(1.0f, theme ? theme->border_width : 1.0f);
+                    const Rect2 edges[] = {
+                        {position, {child_size.x, edge}},
+                        {{position.x, position.y + child_size.y - edge}, {child_size.x, edge}},
+                        {position, {edge, child_size.y}},
+                        {{position.x + child_size.x - edge, position.y}, {edge, child_size.y}}
+                    };
+                    for (uint8_t index = 0; index < 4; ++index) {
+                        if (!draw_quad(&node, static_cast<uint8_t>(21 + index), edges[index], border,
+                                       nullptr, nullptr, error)) { ok = false; return; }
+                    }
+                    const Rect2 content{{position.x + 7, position.y + 2},
+                        {std::max<real_t>(0, child_size.x - 14), std::max<real_t>(0, child_size.y - 4)}};
+                    const bool showing_placeholder = line_edit->text.empty();
+                    const std::string& visible_text = showing_placeholder
+                        ? line_edit->placeholder : line_edit->text;
+                    TextureEntry* text = nullptr;
+                    if (!visible_text.empty()) {
+                        text = load_text(&node, visible_text, false, 0, error, 250);
+                        if (!text) { ok = false; return; }
+                        seen.insert(Key{&node, 250});
+                    }
+                    int cursor_pixel = 0;
+                    int measured_height = font_size_;
+                    if (line_edit->focused && !showing_placeholder) {
+                        const auto cursor_byte = ui_detail::utf8_byte_offset(
+                            line_edit->text, line_edit->cursor_position);
+                        if (!ui_detail::measure_text(line_edit->text.substr(0, cursor_byte),
+                                                     cursor_pixel, measured_height, error, font_size_)) {
+                            ok = false; return;
+                        }
+                    }
+                    const real_t scroll_x = line_edit->focused && !showing_placeholder
+                        ? std::max<real_t>(0, cursor_pixel - content.size.x + 4) : 0;
+                    const real_t text_y = position.y + std::max<real_t>(0,
+                        (child_size.y - (text ? text->height : measured_height)) * 0.5f);
+                    if (line_edit->focused && !showing_placeholder && line_edit->selection_active) {
+                        const auto selection_start = std::min(line_edit->cursor_position,
+                                                              line_edit->selection_anchor);
+                        const auto selection_end = std::max(line_edit->cursor_position,
+                                                            line_edit->selection_anchor);
+                        const auto start_byte = ui_detail::utf8_byte_offset(line_edit->text, selection_start);
+                        const auto end_byte = ui_detail::utf8_byte_offset(line_edit->text, selection_end);
+                        int selection_x = 0, selection_height = 0, selection_width = 0;
+                        if (!ui_detail::measure_text(line_edit->text.substr(0, start_byte),
+                                                     selection_x, selection_height, error, font_size_) ||
+                            !ui_detail::measure_text(line_edit->text.substr(start_byte,
+                                    end_byte - start_byte), selection_width, selection_height,
+                                    error, font_size_)) {
+                            ok = false; return;
+                        }
+                        if (selection_width > 0) {
+                            Color selection = theme ? theme->focus : Color{0.55f, 0.085f, 0.12f, 1};
+                            selection.a *= 0.65f;
+                            if (!draw_quad(&node, 26,
+                                    {{content.position.x + selection_x - scroll_x, text_y},
+                                     {static_cast<real_t>(selection_width),
+                                      static_cast<real_t>(std::max(1, text ? text->height : selection_height))}},
+                                    selection, nullptr, &content, error)) { ok = false; return; }
+                        }
+                    }
+                    if (text && text->width > 0 && text->height > 0) {
+                        Color text_color = theme ? theme->text : Color{0.94f, 0.92f, 0.90f, 1};
+                        if (showing_placeholder) text_color.a *= 0.58f;
+                        if (!draw_quad(&node, 27,
+                                {{content.position.x - scroll_x, text_y},
+                                 {static_cast<real_t>(text->width), static_cast<real_t>(text->height)}},
+                                text_color, text, &content, error)) { ok = false; return; }
+                    }
+                    if (line_edit->focused) {
+                        const real_t caret_y = text ? text_y : position.y +
+                            std::max<real_t>(0, (child_size.y - font_size_) * 0.5f);
+                        const real_t caret_height = std::max<real_t>(1, text ? text->height : font_size_);
+                        const real_t caret_x = showing_placeholder ? content.position.x
+                            : content.position.x + cursor_pixel - scroll_x;
+                        if (!draw_quad(&node, 28, {{caret_x, caret_y}, {1, caret_height}},
+                                theme ? theme->text : Color{0.94f, 0.92f, 0.90f, 1},
+                                nullptr, &content, error)) { ok = false; return; }
                     }
                 } else if (const auto* check = node_cast<CheckBox>(&node)) {
                     const real_t side = std::min(20.0f, child_size.y);

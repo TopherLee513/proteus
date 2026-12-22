@@ -18,8 +18,9 @@ namespace proteus {
  * The application owns the RSX context, pipeline, display/depth surface,
  * frame lifecycle, and viewport dimensions. `draw` changes RSX viewport,
  * scissor, and blend state and does not restore previous state. ScrollBox clips
- * and offsets children and draws its optional scrollbars. Buttons,
- * TextureRects, and Labels are supported. Text requires SDL2_ttf and an
+ * and offsets children and draws its optional scrollbars. Panels, Buttons,
+ * CheckBoxes, LineEdits, TextureRects, ItemLists, and Labels are supported.
+ * Text requires SDL2_ttf and an
  * explicit `set_font`; image decoding uses the installed Proteus image port.
  * Destroy this object before its context, pipeline, or SDL2_ttf session.
  */

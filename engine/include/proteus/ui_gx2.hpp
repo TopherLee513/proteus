@@ -20,8 +20,9 @@ namespace proteus {
  * display pass, and the loaded/prepared color and textured shader groups.
  * Draw only while the requested display is bound by
  * proteus_gfx_gx2_wiiu_begin_display(). ScrollBox clips and offsets children
- * and draws its optional scrollbars. Buttons and TextureRects are drawn;
- * Button and Label text requires an opened SDL2_ttf port and set_font().
+ * and draws its optional scrollbars. Panels, Buttons, CheckBoxes, LineEdits,
+ * TextureRects, and ItemLists are drawn. Text requires an opened SDL2_ttf
+ * port and set_font().
  *
  * Resources are cached by scene-node address and refreshed when their
  * geometry, color, text, or resource path changes. Destroy the renderer before

@@ -300,6 +300,7 @@ runtime support.
 - [ ] Add Wii Remote speaker effects and the Wii U GamePad's second render/audio output after the base audio and display interfaces exist.
 - [ ] Add distinct Xbox GDK/GameInput, PS4, and PS5 profiles only with available SDK access, licensing review, and platform test evidence; keep nxdk/original Xbox separate.
 - [ ] Validate Bluetooth/generic HID per SDK. Prefer OS/SDK pairing and drivers; SDL mapping files do not implement Bluetooth transports.
+- [ ] Add timestamped raw WPAD motion samples, including Nunchuk sensor data where libogc reports it; implement trace-tested, opt-in shake/swing/tilt gesture recognizers and validate thresholds on real remotes. The existing snapshot adapter is not gesture support.
 - [ ] Validate devices and output on physical hardware; compile/link evidence alone does not establish pairing, sensor quality, speaker output, or haptics.
 - [x] Translate SDL2 controller accelerometer and gyroscope events into the C input ABI, adding timestamp support through a v2 poll payload that preserves the v1 struct layout; synthetic Linux acceleration event test passes. This does not add sensor sampling, calibration, or console sensor adapters.
 - [x] Expose SDL GameController mapping-string and mapping-database file APIs through the C bridge; Linux virtual-joystick test confirms a supplied mapping makes the device recognizable. Persistent profile UI and target port behavior remain open.
@@ -869,3 +870,43 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   right edge after pressing End.
 - [ ] Add mouse-drag selection, IME, and Unicode caret/scroll pixel tests; run
   pixel parity checks on GX, GX2, and RSX.
+
+## v0.0.44 — Console LineEdit renderer slice (2026-12-22)
+
+- [x] Add a UTF-8 font measurement API backed by SDL_ttf so target renderers
+  can position the caret and selection without rasterizing a second temporary
+  text image for each measurement.
+- [x] Add clipped LineEdit backgrounds, focus borders, placeholders, selection,
+  and caret-following horizontal text offsets to GX, GX2, and RSX UI renderers;
+  add focused long-field link probes for those backends.
+- [x] Build/link focused GX LineEdit probes for GameCube and Wii, the GX2 probe
+  for Wii U, and the RSX probe for PS3. Build SDL2 2.32.10 and SDL2_ttf 2.24.0
+  into ignored PS3 workspace prefixes, then link the Engine's TTF adapter and
+  SDL geometry consumer against that pair. Two native UTF-8/TTF/fallback tests
+  pass. No target pixels or physical console output are claimed by probes.
+
+## M22 — Proteus Companion and Debugger (planned)
+
+- [x] Add a versioned, bounded JSON HELLO/WELCOME, log, and performance codec,
+  plus blocking TCP session APIs and Linux schema/loopback tests. Wii U and PS3
+  compile/link probes pass; token transport is plaintext and this is not yet a
+  running service.
+- [x] Add a Wii libogc/lwIP TCP transport and compile/link the network and
+  debug-protocol probes against the current devkitPro Wii SDK. This remains
+  compile/link evidence; no target session was run.
+- [ ] Document/harden the existing protocol with protected authentication,
+  rate/timeout handling, redaction, a simulator, and disconnect tests before
+  exposing it on a LAN.
+- [ ] Build a desktop Workbench connection/session viewer with logs, capability
+  reporting, runtime metrics, recording, and report export.
+- [ ] Build minimal Wii/libogc and Wii U/WUT companion apps with bounded local
+  logging, app-owned SD/USB report storage, reconnect behavior, and read-only
+  diagnostics; validate each separately on hardware.
+- [ ] Add opt-in Engine counters and crash-report metadata where platform APIs
+  permit. Never perform network or allocation work in a fatal crash context.
+- [ ] Investigate SDK-managed controller visibility first. General Bluetooth
+  host/pairing support is a separate per-platform feasibility effort; WPAD and
+  KPAD input support does not imply arbitrary Bluetooth device access.
+
+See [Proteus Companion and Debugger](docs/companion-app.md) for architecture,
+protocol boundaries, storage/logging behavior, Bluetooth limits, and gates.

@@ -657,7 +657,7 @@
           "revision": "2a891473eaf05ba1707a4b7913e6c4db7de7458a",
           "package": "proteus-sdl2-ttf-ps3",
           "cmake_options": ["-DBUILD_SHARED_LIBS=OFF", "-DSDL2TTF_VENDORED=OFF", "-DSDL2TTF_HARFBUZZ=OFF", "-DSDL2TTF_SAMPLES=OFF", "-DSDL2TTF_INSTALL=ON"],
-          "compatibility": "PS3 PPU build uses the existing SDK SDL2 and FreeType 2.4.3 archives; zlib is a static transitive dependency. The SDL2_ttf archive, Engine adapter, independent installed consumer, and testbed ELF link are verified; glyph output remains unverified on hardware."
+          "compatibility": "PS3 PPU SDL2_ttf 2.24.0 builds with system FreeType 2.4.3 and zlib. It has now been rebuilt against the Proteus workspace SDL2 2.32.10 port; the SDK-installed SDL2 remains 2.0.13. This PS3 FreeType layout needs FREETYPE_INCLUDE_DIR_ft2build set to the portlibs include root because upstream FindFreetype omits it on initial discovery. Build SDL2_ttf with BUILD_SHARED_LIBS=OFF; the static CMake export otherwise reports SDL2_SHARED=ON. Proteus resolves Freetype::Freetype before loading the SDL2_ttf package. The Engine TTF adapter, RSX UI link probe, and SDL_RenderGeometry portlib consumer link as PPU ELFs; glyph output remains unverified on hardware."
         },
         {
           "platform": "gamecube",

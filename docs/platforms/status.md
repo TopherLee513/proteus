@@ -55,6 +55,11 @@ package. It submits Button fills and TextureRect meshes through the existing
 RSX shader pipeline. At the time of that earlier probe, text controls were
 unavailable because the SDK profile had no SDL2_ttf. A newer Proteus-owned
 workspace port now links through the SDL UI adapter; output remains unverified.
+The PS3 SDK's SDL2 is still version 2.0.13 and has no SDK-installed SDL2_ttf.
+For the new workspace probe, SDL2 2.32.10 and SDL2_ttf 2.24.0 were selected
+explicitly with `SDL2_DIR`/`SDL2_ttf_DIR`; the Engine TTF adapter, RSX LineEdit
+link probe, and SDL geometry portlib consumer linked as static big-endian PPU
+ELFs. No target binary was run, and glyph or RSX pixels are unverified.
 The current GX2 and RSX adapters also consume inherited `Theme` focus, button,
 tab, and text colors. Panel background and border geometry now uses authored
 Panel colors or inherited theme colors. Fresh Wii U GX2 and PS3 RSX builds
@@ -401,3 +406,27 @@ Current installed-SDK recheck for v0.0.11:
   Workbench CTest run passed 33/34 initially because its nested Engine network
   test could not bind loopback in the restricted sandbox. The loopback test and
   nested Engine suite both passed when rerun with local bind permission.
+
+## v0.0.26 Wii companion transport and Project Manager test check (2026-12-22)
+
+- Added a Wii TCP adapter on libogc/lwIP for host-name/IP resolution, client
+  connections, nonblocking listener accept, framed sends, and framed receives.
+  CMake selects it for Wii when the SDK's `network.h` and `libogc` are present.
+- Wii's `proteus-net` archive and `proteus_net_link_probe.elf` compiled and
+  linked; the existing debug-protocol archive and its
+  `proteus_debug_protocol_link_probe.elf` also exist as statically linked
+  target artifacts. Neither ELF was executed; no Wii network session or
+  physical device was tested. Wii U uses its existing SDL2_net adapter and PS3
+  uses PSL1GHT libnet. A desktop GUI/CLI debug flow and validated pairing/session
+  operation remain open.
+- The Project Manager rebuilt with no work required. A CTest run passed the
+  first 25 of 36 tests before the runner session ended without a final summary.
+  Its three UI-focused tests passed: project startup, Editor handoff, and
+  scene-tree/Inspector save. This supports Linux preview testing, not a claim
+  that every workflow is complete or that Android/consoles are supported.
+- SDL GameController remains the portable game-facing controller API. The
+  native SDL2 dependency recipe now explicitly requests `SDL_JOYSTICK=ON`;
+  SDL 2.32.10 compiles its Windows XInput joystick driver when the Windows
+  joystick backend and XInput headers are available. The Proteus Windows build
+  has not been run. A parallel raw XInput API is not justified unless SDL is
+  shown to omit a needed capability.

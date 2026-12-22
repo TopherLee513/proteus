@@ -28,6 +28,14 @@ int main() {
     label->position = {0, 100};
     label->size = {160, 32};
     panel_node->add_child(std::move(label));
+    auto line_edit = std::make_unique<proteus::LineEdit>("player_name");
+    line_edit->placeholder = "Player name";
+    line_edit->position = {0, 136};
+    line_edit->size = {180, 32};
+    line_edit->focused = true;
+    line_edit->text = "A longer name for horizontal scrolling";
+    line_edit->cursor_position = line_edit->text.size();
+    panel_node->add_child(std::move(line_edit));
     auto texture = std::make_unique<proteus::TextureRect>("logo");
     texture->texture_path = "logo.png";
     texture->position = {180, 10};
