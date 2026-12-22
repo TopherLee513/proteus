@@ -87,8 +87,8 @@ interaction behavior across them.
 
 The Build Settings window now has a Project Feature Status table for NodeUI,
 image, font, audio, video, glTF, and 2D/3D physics. Required state is inferred
-from the active scene; Linked checks the platform-specific Engine target name
-in the root project CMake file; Verified is set only after a successful
+from the active scene; Linked checks for the platform-specific Engine target
+inside a root `target_link_libraries(...)` command; Verified is set only after a successful
 current-profile project build with the saved scene. This is compile/link
 evidence, not runtime validation. Subdirectory link declarations and external
 source edits are not tracked yet, and persistent build receipts are still

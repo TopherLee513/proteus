@@ -121,6 +121,18 @@ int main() {
                 feature("proteus-audio").required && feature("proteus-audio").linked &&
                 feature("proteus-gltf").required && feature("proteus-gltf").linked,
             "Project feature table missed scene resource requirements or root CMake links");
+        const auto commentOnlyFeatures = inspect_project_features(featureScene, "wiiu",
+            "# target_link_libraries(app PRIVATE Proteus::proteus-ui-gx2)\n"
+            "message(\"Proteus::proteus-sdl2-image\")\n", true);
+        require(std::none_of(commentOnlyFeatures.begin(), commentOnlyFeatures.end(),
+                [](const ProjectFeatureStatus& item) { return item.linked || item.verified; }),
+            "Project feature table treated a comment or message text as a linked CMake target");
+        const auto plainTargetFeatures = inspect_project_features(featureScene, "wiiu",
+            "target_link_libraries(app PRIVATE proteus-ui-gx2)", true);
+        const auto plainUi = std::find_if(plainTargetFeatures.begin(), plainTargetFeatures.end(),
+            [](const ProjectFeatureStatus& item) { return item.id == "proteus-ui"; });
+        require(plainUi != plainTargetFeatures.end() && plainUi->linked && plainUi->verified,
+            "Project feature table did not recognize a directly linked unqualified Engine target");
         const auto unavailable_features = inspect_project_features(featureScene, "xbox360", "", true);
         const auto unavailable_ui = std::find_if(unavailable_features.begin(), unavailable_features.end(),
             [](const ProjectFeatureStatus& item) { return item.id == "proteus-ui"; });

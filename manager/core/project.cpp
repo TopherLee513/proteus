@@ -86,6 +86,99 @@ void validate_relative_path(const std::string& value, const char* field) {
     }
 }
 
+bool cmake_links_target(const std::string& source, const std::string& target) {
+    std::string clean;
+    clean.reserve(source.size());
+    bool quoted = false;
+    bool escaped = false;
+    bool comment = false;
+    for (const char c : source) {
+        if (comment) {
+            if (c == '\n') {
+                comment = false;
+                clean.push_back(c);
+            } else {
+                clean.push_back(' ');
+            }
+            continue;
+        }
+        if (escaped) {
+            clean.push_back(c);
+            escaped = false;
+            continue;
+        }
+        if (quoted && c == '\\') {
+            clean.push_back(c);
+            escaped = true;
+            continue;
+        }
+        if (c == '"') quoted = !quoted;
+        if (!quoted && c == '#') {
+            comment = true;
+            clean.push_back(' ');
+            continue;
+        }
+        clean.push_back(c);
+    }
+
+    const auto identifier_char = [](char c) {
+        const auto value = static_cast<unsigned char>(c);
+        return std::isalnum(value) || c == '_';
+    };
+    std::size_t cursor = 0;
+    while (cursor < clean.size()) {
+        while (cursor < clean.size() && !identifier_char(clean[cursor])) ++cursor;
+        const auto name_begin = cursor;
+        while (cursor < clean.size() && identifier_char(clean[cursor])) ++cursor;
+        if (name_begin == cursor) continue;
+        const auto command = clean.substr(name_begin, cursor - name_begin);
+        while (cursor < clean.size() && std::isspace(static_cast<unsigned char>(clean[cursor]))) ++cursor;
+        if (cursor == clean.size() || clean[cursor] != '(') continue;
+
+        const auto body_begin = ++cursor;
+        int depth = 1;
+        bool in_string = false;
+        bool string_escape = false;
+        while (cursor < clean.size() && depth > 0) {
+            const char c = clean[cursor++];
+            if (string_escape) {
+                string_escape = false;
+                continue;
+            }
+            if (in_string && c == '\\') {
+                string_escape = true;
+                continue;
+            }
+            if (c == '"') in_string = !in_string;
+            if (in_string) continue;
+            if (c == '(') ++depth;
+            else if (c == ')') --depth;
+        }
+        if (depth != 0) break;
+        std::string command_lower = command;
+        std::transform(command_lower.begin(), command_lower.end(), command_lower.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (command_lower != "target_link_libraries") continue;
+
+        const auto body = clean.substr(body_begin, cursor - body_begin - 1);
+        std::size_t token_cursor = 0;
+        while (token_cursor < body.size()) {
+            while (token_cursor < body.size() && !identifier_char(body[token_cursor]) &&
+                   body[token_cursor] != ':' && body[token_cursor] != '.' && body[token_cursor] != '-')
+                ++token_cursor;
+            const auto token_begin = token_cursor;
+            while (token_cursor < body.size() &&
+                   (identifier_char(body[token_cursor]) || body[token_cursor] == ':' ||
+                    body[token_cursor] == '.' || body[token_cursor] == '-'))
+                ++token_cursor;
+            if (token_begin != token_cursor &&
+                body.compare(token_begin, token_cursor - token_begin, target) == 0)
+                return true;
+        }
+    }
+    return false;
+}
+
 void validate(const ProjectMetadata& metadata) {
     if (metadata.schema_version != 1) throw std::runtime_error("Unsupported Proteus project schema version");
     if (metadata.title.empty()) throw std::runtime_error("Project title is required");
@@ -281,7 +374,8 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
     for (auto& feature : result) {
         if (feature.target.empty()) continue;
         const std::string qualified_target = "Proteus::" + feature.target;
-        feature.linked = root_cmake_text.find(qualified_target) != std::string::npos;
+        feature.linked = cmake_links_target(root_cmake_text, qualified_target) ||
+                         cmake_links_target(root_cmake_text, feature.target);
         feature.verified = feature.required && feature.linked && build_verified;
     }
     return result;

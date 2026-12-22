@@ -22,7 +22,7 @@ values per feature:
 | Field | Source of truth |
 | --- | --- |
 | Required | Project manifest plus a scan of loaded scene node types and resources |
-| Linked | The selected platform target name appears in the root project `CMakeLists.txt` |
+| Linked | The selected platform target is named inside a root `target_link_libraries(...)` command |
 | Verified | A successful project build in the current Editor session for the selected SDK profile and saved scene |
 | Status | Explicit state such as available, missing, unsupported, stale, or unverified |
 
@@ -39,8 +39,9 @@ for original Xbox where the target build resolves it. Xbox 360 remains
 unavailable until a reproducible SDK/backend build exists. Every mapping is
 conditional on its required packages and compiler profile. The first table
 version is conservative: it marks Verified only after a successful project
-build, and a false Linked value means the root project CMake file does not
-reference the selected target. It does not inspect subdirectory CMake files or
+build, and a false Linked value means no root `target_link_libraries(...)`
+command names the selected target. Comments and unrelated message text do not
+count as links. It does not inspect subdirectory CMake files or
 external edits made after the build, and Verified remains compile/link
 evidence, not runtime evidence. Persisted, fingerprinted build receipts and a
 complete CMake target graph are the next improvements.

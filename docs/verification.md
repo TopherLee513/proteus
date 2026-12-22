@@ -4367,17 +4367,19 @@ toolchain fixtures remain discovery/install-planning evidence only.
 # Project feature status table (current work)
 
 The Project Manager feature table now derives Required from the saved scene and
-reports Linked by searching the root `CMakeLists.txt` for the platform engine
-target. Verified is a session-only marker set after a successful project build
+reports Linked only when the platform engine target is named inside a root
+`target_link_libraries(...)` command. CMake comments and unrelated message text
+do not count as links. Qualified `Proteus::target` and unqualified target names
+are both accepted. Verified is a session-only marker set after a successful project build
 for the current project, scene, and platform. It does not establish runtime or
 hardware support, and the Linked check does not inspect targets declared in
 subdirectories.
 
-Verification for this change: `manager/core/project.cpp` passed a C++17
-syntax-only compile with `PROTEUS_ENGINE_VERSION` defined. The
-`project_manifest` CTest invocation passed, but its binary may predate this
-change. A fresh Debug build of `proteus-gui` and `project_manifest_test` was
-attempted; the build did not produce a completion result before the command
-runner became unavailable under host load. Do not treat the CTest result as
-validation of the new feature-table code until those targets are rebuilt and
-the test is rerun.
+Verification for this change: `manager/core/project.cpp` and
+`tests/project_manifest_test.cpp` passed C++17 syntax-only compiles with
+`PROTEUS_ENGINE_VERSION` defined. A fresh Debug Ninja build completed for
+`project_manifest_test` and `proteus-gui`. The rebuilt `project_manifest` CTest
+passed (1/1, 36.38 seconds). Regression cases cover comment/message
+false positives and unqualified direct targets. This verifies feature-table
+logic and host GUI compilation; it does not verify runtime rendering or console
+behavior.
