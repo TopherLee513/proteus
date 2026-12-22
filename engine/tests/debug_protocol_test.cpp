@@ -123,13 +123,18 @@ int main() {
                                                   &payload_size) ==
                     PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE,
                 "Memory usage above the declared budget was accepted");
-        ProteusDebugClient* invalid_client = nullptr;
+        ProteusDebugClient* invalid_client = reinterpret_cast<ProteusDebugClient*>(1);
+        ProteusDebugSession* invalid_session = reinterpret_cast<ProteusDebugSession*>(1);
         require(proteus_debug_client_start(nullptr, 1, &source, &invalid_client) ==
                     PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT && invalid_client == nullptr &&
                     proteus_debug_client_await_welcome(nullptr, &decoded_welcome) ==
                     PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT &&
                     proteus_debug_client_send_log(nullptr, &log) ==
-                    PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT,
+                    PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT &&
+                    proteus_debug_session_accept(nullptr, source.pairing_token,
+                        PROTEUS_DEBUG_PROTOCOL_VERSION, 1, &decoded_welcome,
+                        &invalid_session) == PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT &&
+                    invalid_session == nullptr,
                 "Debug client did not reject invalid handles and arguments");
         return 0;
     } catch (const std::exception& error) {

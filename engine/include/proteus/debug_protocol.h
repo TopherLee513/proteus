@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+typedef struct ProteusNetSocket ProteusNetSocket;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -41,6 +43,8 @@ typedef enum ProteusDebugProtocolResult {
 
 /** Opaque target-side debug client. It owns its network socket. */
 typedef struct ProteusDebugClient ProteusDebugClient;
+/** Opaque host-side accepted debugger session. It owns the accepted socket. */
+typedef struct ProteusDebugSession ProteusDebugSession;
 
 /** Client identity and supported protocol range. String arrays must be NUL
  * terminated. Pairing tokens are per-session values of 16 to 128 bytes.
@@ -78,6 +82,16 @@ typedef struct ProteusDebugPerformanceSample {
     uint32_t memory_used_bytes;
     uint32_t memory_budget_bytes;
 } ProteusDebugPerformanceSample;
+
+/** One validated inbound telemetry message. Only LOG and PERFORMANCE are
+ * accepted by the first host session implementation. */
+typedef struct ProteusDebugTelemetryMessage {
+    uint16_t type;
+    union {
+        ProteusDebugLogRecord log;
+        ProteusDebugPerformanceSample performance;
+    } data;
+} ProteusDebugTelemetryMessage;
 
 /** Encode one bounded JSON hello payload for a Proteus network frame. */
 ProteusDebugProtocolResult proteus_debug_encode_hello(
@@ -131,6 +145,23 @@ ProteusDebugProtocolResult proteus_debug_client_send_performance(
     ProteusDebugClient *client, const ProteusDebugPerformanceSample *sample);
 /** Close the socket and release the client handle. Safe to call with NULL. */
 void proteus_debug_client_close(ProteusDebugClient *client);
+
+/** Accept a ProteusNetSocket previously returned by proteus_net_accept,
+ * consume ownership of it, validate HELLO, negotiate the token/version, and
+ * send WELCOME. On every result the passed socket is closed or owned by the
+ * returned session; caller must not use or close it afterward.
+ */
+ProteusDebugProtocolResult proteus_debug_session_accept(
+    ProteusNetSocket *socket, const char *expected_pairing_token,
+    uint16_t host_version, uint32_t session_id,
+    ProteusDebugWelcome *welcome, ProteusDebugSession **session);
+/** Receive and validate the next telemetry frame. Blocks until a frame or
+ * disconnect; rejects unsupported message types and bad sequence numbers.
+ */
+ProteusDebugProtocolResult proteus_debug_session_receive(
+    ProteusDebugSession *session, ProteusDebugTelemetryMessage *message);
+/** Close the accepted socket and release the host session. Safe with NULL. */
+void proteus_debug_session_close(ProteusDebugSession *session);
 
 #ifdef __cplusplus
 }

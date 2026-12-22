@@ -115,10 +115,10 @@ Protocol milestones:
   handshake plus log exchange pass on Linux. Wii U and PS3 compile/link probes
   pass. The token is plaintext and is not cryptographic authentication.
   Disconnect and timeout handling are still open.
-- **D1 (partial):** a target-side TCP client API now opens a connection, sends
-  HELLO, validates WELCOME, and sends log/performance frames. Linux loopback
-  integration and Wii U/PS3 compile/link probes pass. The host listener/session
-  service, nonblocking scheduling, timeouts, reconnect, and GUI remain open.
+- **D1 (partial):** target TCP client and host accepted-session APIs now
+  negotiate HELLO/WELCOME and exchange validated log/performance frames. Linux
+  loopback covers acceptance and token refusal; Wii U/PS3 compile/link probes
+  pass. Listener scheduling, timeouts, reconnect, and GUI remain open.
 - **D2:** UI status, scene tree snapshot, live frame timing and memory counters;
   console SDK transports added only after TCP/API probes. The current log and
   performance structures are codecs only; they are not sampled or streamed by

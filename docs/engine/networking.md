@@ -58,8 +58,12 @@ the server loop, retries, thread scheduling, and reconnection policy.
   send log/performance frames. Network initialization is the caller's
   responsibility; connect, handshake receive, and sends can block. The API has
   no timeout, reconnect, background queue, or thread-safety guarantee. The
-  host must currently implement the corresponding listener/session loop with
-  the lower-level `proteus-net` and protocol functions.
+  host can consume an accepted socket with `proteus_debug_session_accept` and
+  receive validated log/performance records with
+  `proteus_debug_session_receive`. Accept consumes socket ownership on every
+  result; close the returned session before `proteus_net_quit`. There is still
+  no listener loop, session scheduler, timeout, reconnect, background queue,
+  or thread-safety guarantee.
 
 Build the Engine with SDL2_net enabled, then run CTest's `network_tcp_framing`
 and `debug_protocol_schema` cases on the host. Console cross-builds should only

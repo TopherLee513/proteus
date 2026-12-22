@@ -20,6 +20,13 @@ int main() {
     std::strcpy(log.message, "linked");
     uint8_t bytes[PROTEUS_DEBUG_MAX_MESSAGE_SIZE]{};
     uint32_t written = 0;
-    return proteus_debug_encode_log(&log, bytes, sizeof(bytes), &written) ==
-                   PROTEUS_DEBUG_PROTOCOL_OK && written > 0 ? 0 : 1;
+    if (proteus_debug_encode_log(&log, bytes, sizeof(bytes), &written) !=
+            PROTEUS_DEBUG_PROTOCOL_OK || written == 0) return 1;
+    ProteusDebugSession *session = nullptr;
+    ProteusDebugTelemetryMessage telemetry{};
+    return proteus_debug_session_accept(nullptr, hello.pairing_token,
+               PROTEUS_DEBUG_PROTOCOL_VERSION, 1, &welcome, &session) ==
+               PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT && session == nullptr &&
+           proteus_debug_session_receive(nullptr, &telemetry) ==
+               PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT ? 0 : 1;
 }
