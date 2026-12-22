@@ -30,6 +30,20 @@ void click_inspector_apply(ProjectEditorScreen& screen) { click(screen, 920, 632
 void click_inspector_undo(ProjectEditorScreen& screen) { click(screen, 1106, 632); }
 void click_inspector_redo(ProjectEditorScreen& screen) { click(screen, 1192, 632); }
 
+void scroll_inspector(ProjectEditorScreen& screen, SDL_Window* window, int notches) {
+    SDL_WarpMouseInWindow(window, 1000, 400);
+    SDL_PumpEvents();
+    SDL_Event event{};
+    event.type = SDL_MOUSEWHEEL;
+    event.wheel.y = -notches;
+    screen.handle_event(&event);
+}
+
+void click_inspector_scrolled_field(ProjectEditorScreen& screen, std::size_t row,
+                                    int scroll_pixels) {
+    click(screen, 1000, 190 + static_cast<int>(row) * 33 - scroll_pixels);
+}
+
 void select_all(ProjectEditorScreen& screen) {
     SDL_Event event{};
     event.type = SDL_KEYDOWN;
@@ -148,13 +162,14 @@ int main(int argc, char** argv) {
                 click_inspector_field(screen, 1);
                 select_all(screen);
                 enter_text(screen, "280.25, 44.5");
-                click_inspector_field(screen, 9);
-                select_all(screen);
-                enter_text(screen, "Pilot");
                 click_inspector_field(screen, 10);
                 select_all(screen);
+                enter_text(screen, "Pilot");
+                click_inspector_field(screen, 11);
+                select_all(screen);
                 enter_text(screen, "Enter name");
-                click_inspector_field(screen, 12);
+                scroll_inspector(screen, window, 1);
+                click_inspector_scrolled_field(screen, 13, 33);
                 click_inspector_apply(screen);
                 click_inspector_field(screen, 0);
                 select_all(screen);
@@ -214,7 +229,7 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "Corrected anchors left a stale Inspector error\n");
                     result = 44;
                 }
-                click_inspector_field(screen, 11);
+                click_inspector_field(screen, 12);
                 select_all(screen);
                 enter_text(screen, "48");
                 click_inspector_apply(screen);
@@ -270,7 +285,7 @@ int main(int argc, char** argv) {
                     result = 9;
                 }
                 if (result == 0) {
-                    click_inspector_field(screen, 9);
+                    click_inspector_field(screen, 10);
                     select_all(screen);
                     enter_text(screen, "assets/icon.png");
                     click_inspector_apply(screen);
@@ -278,7 +293,7 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "TextureRect resource path was not saved\n");
                         result = 10;
                     }
-                    click_inspector_field(screen, 9);
+                    click_inspector_field(screen, 10);
                     select_all(screen);
                     enter_text(screen, "../../outside.png");
                     click_inspector_apply(screen);
@@ -310,7 +325,7 @@ int main(int argc, char** argv) {
                     result = 14;
                 }
                 if (result == 0) {
-                    click_inspector_field(screen, 9);
+                    click_inspector_field(screen, 10);
                     select_all(screen);
                     enter_text(screen, "Proteus Engine Test");
                     click_inspector_apply(screen);
@@ -331,7 +346,7 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "Label text Redo failed\n");
                         result = 17;
                     }
-                    click_inspector_field(screen, 10);
+                    click_inspector_field(screen, 11);
                     click_inspector_apply(screen);
                     if (result == 0 && !property_matches(test_project,
                             "PlatformAndEngine", "autowrap", "true")) {
@@ -356,7 +371,7 @@ int main(int argc, char** argv) {
                     result = 21;
                 }
                 if (result == 0) {
-                    click_inspector_field(screen, 9);
+                    click_inspector_field(screen, 10);
                     select_all(screen);
                     enter_text(screen, "Launch Game");
                     click_inspector_apply(screen);
@@ -382,7 +397,7 @@ int main(int argc, char** argv) {
                     result = 31;
                 }
                 if (result == 0) {
-                    click_inspector_field(screen, 9);
+                    click_inspector_field(screen, 10);
                     click_inspector_apply(screen);
                     if (!property_matches(test_project, "MusicEnabled", "checked", "false")) {
                         std::fprintf(stderr, "CheckBox checked state was not saved\n");
@@ -398,7 +413,7 @@ int main(int argc, char** argv) {
                         std::fprintf(stderr, "CheckBox checked state Redo failed\n");
                         result = 34;
                     }
-                    click_inspector_field(screen, 10);
+                    click_inspector_field(screen, 11);
                     select_all(screen);
                     enter_text(screen, "Enable soundtrack");
                     click_inspector_apply(screen);
@@ -406,6 +421,81 @@ int main(int argc, char** argv) {
                             "MusicEnabled", "text", "Enable soundtrack")) {
                         std::fprintf(stderr, "CheckBox caption was not saved\n");
                         result = 35;
+                    }
+                }
+                click(screen, 32, 336 + 0 * 28 + 14);
+                if (screen.selected_node_name() != "MainMenu") {
+                    std::fprintf(stderr, "root Control selection failed\n");
+                    result = 46;
+                }
+                if (result == 0) {
+                    click_inspector_field(screen, 9);
+                    click_inspector_apply(screen);
+                    if (!property_matches(test_project, "MainMenu", "theme_override", "true")) {
+                        std::fprintf(stderr, "Theme override was not enabled\n");
+                        result = 47;
+                    }
+                    scroll_inspector(screen, window, 4);
+                    click_inspector_scrolled_field(screen, 14, 168);
+                    select_all(screen);
+                    enter_text(screen, "1, 0, 0, 1");
+                    click_inspector_apply(screen);
+                    if (result == 0 && !property_matches(test_project,
+                            "MainMenu", "theme_text", "1, 0, 0, 1")) {
+                        std::fprintf(stderr, "Theme text color was not saved\n");
+                        result = 48;
+                    }
+                    click_inspector_undo(screen);
+                    if (result == 0 && !property_is_missing(test_project, "MainMenu", "theme_text")) {
+                        std::fprintf(stderr, "Theme color Undo did not restore its default\n");
+                        result = 49;
+                    }
+                    click_inspector_redo(screen);
+                    if (result == 0 && !property_matches(test_project,
+                            "MainMenu", "theme_text", "1, 0, 0, 1")) {
+                        std::fprintf(stderr, "Theme color Redo failed\n");
+                        result = 50;
+                    }
+                    scroll_inspector(screen, window, 4);
+                    click_inspector_scrolled_field(screen, 14, 168);
+                    select_all(screen);
+                    enter_text(screen, "2, 0, 0, 1");
+                    click_inspector_apply(screen);
+                    if (result == 0 && (!screen.has_inspector_validation_error() ||
+                        !property_matches(test_project, "MainMenu", "theme_text", "1, 0, 0, 1"))) {
+                        std::fprintf(stderr, "Invalid theme color was not rejected with field feedback\n");
+                        result = 54;
+                    }
+                    scroll_inspector(screen, window, 5);
+                    click_inspector_scrolled_field(screen, 14, 241);
+                    select_all(screen);
+                    enter_text(screen, "1, 0, 0, 1");
+                    click_inspector_apply(screen);
+                    if (result == 0 && screen.has_inspector_validation_error()) {
+                        std::fprintf(stderr, "Corrected theme color left stale validation feedback\n");
+                        result = 55;
+                    }
+                    scroll_inspector(screen, window, 5);
+                    click_inspector_scrolled_field(screen, 17, 203);
+                    select_all(screen);
+                    enter_text(screen, "16");
+                    click_inspector_apply(screen);
+                    if (result == 0 && !property_matches(test_project,
+                            "MainMenu", "theme_padding", "16")) {
+                        std::fprintf(stderr, "Theme padding was not saved\n");
+                        result = 51;
+                    }
+                    click_inspector_undo(screen);
+                    if (result == 0 && !property_is_missing(test_project,
+                            "MainMenu", "theme_padding")) {
+                        std::fprintf(stderr, "Theme padding Undo did not restore its default\n");
+                        result = 52;
+                    }
+                    click_inspector_redo(screen);
+                    if (result == 0 && !property_matches(test_project,
+                            "MainMenu", "theme_padding", "16")) {
+                        std::fprintf(stderr, "Theme padding Redo failed\n");
+                        result = 53;
                     }
                 }
             }

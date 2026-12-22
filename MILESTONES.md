@@ -829,3 +829,16 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   execution continue to work.
 - [ ] Verify scrollbar wheel/thumb interaction and error presentation visually
   on desktop at multiple resolutions; add screenshots or pixel assertions.
+
+## v0.0.41 — Engine Editor theme override editing (2026-12-22)
+
+- [x] Reuse the existing serialized NodeUI `theme_override`, color, and spacing
+  token schema in the Engine-rendered Project Editor. Expose six RGBA colors,
+  border width, padding, and button padding when a node has an override.
+- [x] Validate color channels in [0,1] and spacing values in [0,256]. Enabling
+  an override initializes a default Theme and restores any saved token values;
+  save/Undo/Redo synchronizes theme state with the runtime NodeUI.
+- [x] Exercise override enablement, scrolled color and spacing edits, disk
+  persistence, and Undo/Redo through synthetic SDL mouse-wheel and text input.
+- [ ] Add color picker controls and a reusable Theme resource editor; verify
+  actual themed pixels across SDL2, GX, GX2, and RSX backends.

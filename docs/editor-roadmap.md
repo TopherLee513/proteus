@@ -60,9 +60,11 @@ Implementation order:
   unrelated properties, and participate in bounded save-backed undo/redo.
   Inspector properties now live in an Engine `ScrollBox`; validation errors
   appear beside the failing field and are cleared as values are corrected.
-  Remaining node fields, typed inspector metadata, visual validation of
-  scrolling/error states, resource browser integration, expanded file
-  navigation, 3D mesh preview, and target selection remain future work.
+  NodeUI theme overrides can be enabled and edited through the existing
+  serialized color and spacing tokens. Remaining node fields, typed Inspector
+  metadata, color picker/theme asset editing, visual validation of scrolling
+  and theme pixels, resource browser integration, expanded file navigation, 3D
+  mesh preview, and target selection remain future work.
 - The current Inspector edits the serialized fields listed in
   [NodeUI Inspector coverage](ui-node-inspector.md), but property metadata,
   validation/reset controls, and undoable property editing are still needed

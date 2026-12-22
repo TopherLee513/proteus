@@ -149,6 +149,65 @@ bool parse_vector(const std::string& text, Vector4& value) {
         std::isfinite(value.z) && std::isfinite(value.w);
 }
 
+std::string format_scalar(proteus::real_t value) {
+    std::ostringstream output;
+    output << std::setprecision(std::numeric_limits<proteus::real_t>::max_digits10) << value;
+    return output.str();
+}
+
+bool parse_scalar(const std::string& text, proteus::real_t& value) {
+    std::istringstream input(text);
+    if (!(input >> value)) return false;
+    input >> std::ws;
+    return input.eof() && std::isfinite(value);
+}
+
+std::string theme_property_value(const proteus::Theme& theme, const std::string& key) {
+    const struct { const char* key; const proteus::Color* color; } colors[] = {
+        {"theme_panel_background", &theme.panel_background},
+        {"theme_panel_border", &theme.panel_border},
+        {"theme_button_normal", &theme.button_normal},
+        {"theme_button_hover", &theme.button_hover},
+        {"theme_text", &theme.text},
+        {"theme_focus", &theme.focus}
+    };
+    for (const auto& field : colors) {
+        if (key == field.key)
+            return format_vector({field.color->r, field.color->g, field.color->b, field.color->a});
+    }
+    if (key == "theme_border_width") return format_scalar(theme.border_width);
+    if (key == "theme_padding") return format_scalar(theme.padding);
+    if (key == "theme_button_padding") return format_scalar(theme.button_padding);
+    return {};
+}
+
+bool set_theme_property(proteus::Theme& theme, const std::string& key,
+                        const std::string& value) {
+    const struct { const char* key; proteus::Color* color; } colors[] = {
+        {"theme_panel_background", &theme.panel_background},
+        {"theme_panel_border", &theme.panel_border},
+        {"theme_button_normal", &theme.button_normal},
+        {"theme_button_hover", &theme.button_hover},
+        {"theme_text", &theme.text},
+        {"theme_focus", &theme.focus}
+    };
+    for (const auto& field : colors) {
+        if (key == field.key) {
+            proteus::Vector4 parsed{};
+            if (!parse_vector(value, parsed)) return false;
+            *field.color = {parsed.x, parsed.y, parsed.z, parsed.w};
+            return true;
+        }
+    }
+    proteus::real_t parsed = 0;
+    if (!parse_scalar(value, parsed)) return false;
+    if (key == "theme_border_width") theme.border_width = parsed;
+    else if (key == "theme_padding") theme.padding = parsed;
+    else if (key == "theme_button_padding") theme.button_padding = parsed;
+    else return false;
+    return true;
+}
+
 std::string node_resource(const Node& node) {
     if (const auto* texture = node_cast<TextureRect>(&node)) return texture->texture_path;
     if (const auto* mesh = node_cast<MeshInstance3D>(&node)) return mesh->mesh_path;
@@ -342,6 +401,20 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
         add_property("expand_vertical", "expand_vertical", "Expand V", InspectorPropertyKind::Boolean);
     }
     add_property("visible", "visible", "Visible", InspectorPropertyKind::Boolean);
+    if (const auto* ui = proteus::node_cast<proteus::NodeUI>(node)) {
+        add_property("theme_override", "theme_override", "Theme override", InspectorPropertyKind::Boolean);
+        if (ui->theme) {
+            add_property("theme_panel_background", "theme_panel_background", "Panel background", InspectorPropertyKind::Color);
+            add_property("theme_panel_border", "theme_panel_border", "Panel border", InspectorPropertyKind::Color);
+            add_property("theme_button_normal", "theme_button_normal", "Button normal", InspectorPropertyKind::Color);
+            add_property("theme_button_hover", "theme_button_hover", "Button hover", InspectorPropertyKind::Color);
+            add_property("theme_text", "theme_text", "Text color", InspectorPropertyKind::Color);
+            add_property("theme_focus", "theme_focus", "Focus color", InspectorPropertyKind::Color);
+            add_property("theme_border_width", "theme_border_width", "Border width", InspectorPropertyKind::Scalar);
+            add_property("theme_padding", "theme_padding", "Padding", InspectorPropertyKind::Scalar);
+            add_property("theme_button_padding", "theme_button_padding", "Button padding", InspectorPropertyKind::Scalar);
+        }
+    }
     if (proteus::node_cast<proteus::Button>(node) && !proteus::node_cast<proteus::CheckBox>(node))
         add_property("text", "text", "Text", InspectorPropertyKind::Text);
     if (proteus::node_cast<proteus::CheckBox>(node)) {
@@ -475,6 +548,10 @@ std::string ProjectEditorScreen::runtime_property_value(
         return found == selected_document_node_->properties.end() ? std::string{} : found->second;
     } else if (descriptor.kind == InspectorPropertyKind::Boolean) {
         if (descriptor.key == "visible") return selected_node_->visible ? "true" : "false";
+        if (descriptor.key == "theme_override") {
+            const auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_);
+            return ui && ui->theme ? "true" : "false";
+        }
         if (descriptor.key == "enabled") {
             const auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_);
             return ui && ui->enabled ? "true" : "false";
@@ -514,6 +591,10 @@ std::string ProjectEditorScreen::runtime_property_value(
             if (const auto* line_edit = proteus::node_cast<proteus::LineEdit>(selected_node_))
                 return std::to_string(line_edit->max_length);
         }
+    } else if (descriptor.kind == InspectorPropertyKind::Color ||
+               descriptor.kind == InspectorPropertyKind::Scalar) {
+        if (const auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_); ui && ui->theme)
+            return theme_property_value(*ui->theme, descriptor.key);
     }
     return {};
 }
@@ -554,6 +635,22 @@ bool ProjectEditorScreen::validate_property_value(const InspectorPropertyDescrip
             return false;
         }
         value = format_vector(parsed);
+    } else if (descriptor.kind == InspectorPropertyKind::Color) {
+        proteus::Vector4 parsed{};
+        if (!parse_vector(value, parsed) || parsed.x < 0 || parsed.x > 1 ||
+            parsed.y < 0 || parsed.y > 1 || parsed.z < 0 || parsed.z > 1 ||
+            parsed.w < 0 || parsed.w > 1) {
+            error = descriptor.label + " must contain four normalized channels from 0 to 1";
+            return false;
+        }
+        value = format_vector(parsed);
+    } else if (descriptor.kind == InspectorPropertyKind::Scalar) {
+        proteus::real_t parsed = 0;
+        if (!parse_scalar(value, parsed) || parsed < 0 || parsed > 256) {
+            error = descriptor.label + " must be between 0 and 256";
+            return false;
+        }
+        value = format_scalar(parsed);
     } else if (descriptor.kind == InspectorPropertyKind::Text) {
         if (value.size() > 4096 || value.find('\0') != std::string::npos) {
             error = descriptor.label + " is too long or contains a null byte";
@@ -637,6 +734,24 @@ void ProjectEditorScreen::set_runtime_property(const InspectorPropertyDescriptor
         const bool checked = value == "true";
         if (descriptor.key == "visible") {
             selected_node_->visible = checked;
+        } else if (descriptor.key == "theme_override") {
+            if (auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_)) {
+                if (!checked) {
+                    ui->theme.reset();
+                } else {
+                    auto theme = std::make_shared<proteus::Theme>();
+                    if (selected_document_node_) {
+                        for (const char* key : {"theme_panel_background", "theme_panel_border",
+                                "theme_button_normal", "theme_button_hover", "theme_text", "theme_focus",
+                                "theme_border_width", "theme_padding", "theme_button_padding"}) {
+                            const auto found = selected_document_node_->properties.find(key);
+                            if (found != selected_document_node_->properties.end())
+                                (void)set_theme_property(*theme, key, found->second);
+                        }
+                    }
+                    ui->theme = std::move(theme);
+                }
+            }
         } else if (descriptor.key == "enabled") {
             if (auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_)) ui->enabled = checked;
         } else if (descriptor.key == "expand_horizontal") {
@@ -658,6 +773,13 @@ void ProjectEditorScreen::set_runtime_property(const InspectorPropertyDescriptor
                 if (result.ec == std::errc{} && result.ptr == value.data() + value.size())
                     line_edit->max_length = parsed;
             }
+        }
+    } else if (descriptor.kind == InspectorPropertyKind::Color ||
+               descriptor.kind == InspectorPropertyKind::Scalar) {
+        if (auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_)) {
+            auto theme = ui->theme ? std::make_shared<proteus::Theme>(*ui->theme) :
+                std::make_shared<proteus::Theme>();
+            if (set_theme_property(*theme, descriptor.key, value)) ui->theme = std::move(theme);
         }
     } else if (descriptor.kind == InspectorPropertyKind::ResourcePath) {
         std::string resolved;
@@ -766,6 +888,18 @@ void ProjectEditorScreen::sync_runtime_node(proteus::Node& runtime,
         ui->enabled = boolean("enabled", true);
         ui->expand_horizontal = boolean("expand_horizontal", false);
         ui->expand_vertical = boolean("expand_vertical", false);
+        if (boolean("theme_override", false)) {
+            auto theme = std::make_shared<proteus::Theme>();
+            for (const char* key : {"theme_panel_background", "theme_panel_border",
+                    "theme_button_normal", "theme_button_hover", "theme_text", "theme_focus",
+                    "theme_border_width", "theme_padding", "theme_button_padding"}) {
+                const auto serialized = value(key);
+                if (!serialized.empty()) (void)set_theme_property(*theme, key, serialized);
+            }
+            ui->theme = std::move(theme);
+        } else {
+            ui->theme.reset();
+        }
     }
     runtime.visible = boolean("visible", true);
     if (auto* button = proteus::node_cast<proteus::Button>(&runtime))

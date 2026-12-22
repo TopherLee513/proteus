@@ -4852,3 +4852,20 @@ verify runtime rendering or console behavior.
 - `cmake --build build/proteus-project-manager --parallel 2` passed, followed
   by the complete Project Manager suite (36/36), including native Engine
   configure/build/test checks.
+
+# v0.0.41 Engine Editor Theme editing (2026-12-22)
+
+- Added the existing scene Theme override schema to the Engine-rendered
+  Inspector: six RGBA colors plus border width, general padding, and button
+  padding. Enabling an override creates default tokens and reuses any
+  previously serialized token values. Disabling resets the runtime override;
+  token properties remain in the document for later re-enabling.
+- Theme colors validate four normalized channels in [0,1]. Spacing values
+  validate finite values in [0,256]. Runtime Theme state is restored with
+  scene Undo/Redo.
+- The SDL Editor interaction test enables a root theme override, scrolls to the
+  text color and padding fields using wheel input, edits both, rejects a
+  non-normalized color with field feedback, corrects it, and verifies
+  serialized values plus Undo/Redo. The complete Project Manager suite passed
+  (36/36), including native Engine configure/build/test checks. This does not
+  verify theme pixels or console renderer parity.

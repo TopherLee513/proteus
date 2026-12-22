@@ -31,7 +31,7 @@ public:
     bool has_inspector_validation_error() const noexcept;
 
 private:
-    enum class InspectorPropertyKind { Vector2, Vector4, Text, Boolean, UnsignedInteger, ResourcePath };
+    enum class InspectorPropertyKind { Vector2, Vector4, Color, Scalar, Text, Boolean, UnsignedInteger, ResourcePath };
 
     struct InspectorPropertyDescriptor {
         std::string key;
