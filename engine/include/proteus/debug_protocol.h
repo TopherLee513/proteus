@@ -33,8 +33,14 @@ typedef enum ProteusDebugProtocolResult {
     PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT = 1,
     PROTEUS_DEBUG_PROTOCOL_INVALID_JSON = 2,
     PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE = 3,
-    PROTEUS_DEBUG_PROTOCOL_BUFFER_TOO_SMALL = 4
+    PROTEUS_DEBUG_PROTOCOL_BUFFER_TOO_SMALL = 4,
+    PROTEUS_DEBUG_PROTOCOL_IO_ERROR = 5,
+    PROTEUS_DEBUG_PROTOCOL_SESSION_REJECTED = 6,
+    PROTEUS_DEBUG_PROTOCOL_INVALID_STATE = 7
 } ProteusDebugProtocolResult;
+
+/** Opaque target-side debug client. It owns its network socket. */
+typedef struct ProteusDebugClient ProteusDebugClient;
 
 /** Client identity and supported protocol range. String arrays must be NUL
  * terminated. Pairing tokens are per-session values of 16 to 128 bytes.
@@ -105,6 +111,26 @@ ProteusDebugProtocolResult proteus_debug_encode_performance(
 ProteusDebugProtocolResult proteus_debug_decode_performance(
     const uint8_t *payload, uint32_t payload_size,
     ProteusDebugPerformanceSample *sample);
+
+/** Connect and send HELLO. Network initialization must already be complete.
+ * This call can block while opening the TCP connection. The caller must then
+ * accept the socket and send WELCOME before calling await_welcome.
+ */
+ProteusDebugProtocolResult proteus_debug_client_start(
+    const char *host, int port, const ProteusDebugHello *hello,
+    ProteusDebugClient **client);
+/** Receive and validate the host WELCOME. This call blocks until a frame or
+ * disconnect. A refusal closes the client socket and returns SESSION_REJECTED.
+ */
+ProteusDebugProtocolResult proteus_debug_client_await_welcome(
+    ProteusDebugClient *client, ProteusDebugWelcome *welcome);
+/** Send one telemetry record after an accepted handshake. Calls can block. */
+ProteusDebugProtocolResult proteus_debug_client_send_log(
+    ProteusDebugClient *client, const ProteusDebugLogRecord *record);
+ProteusDebugProtocolResult proteus_debug_client_send_performance(
+    ProteusDebugClient *client, const ProteusDebugPerformanceSample *sample);
+/** Close the socket and release the client handle. Safe to call with NULL. */
+void proteus_debug_client_close(ProteusDebugClient *client);
 
 #ifdef __cplusplus
 }

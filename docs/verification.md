@@ -4454,5 +4454,6 @@ verify runtime rendering or console behavior.
   passed. These are cross-link results only; no target was executed and no
   device-to-device networking was tested.
 - Pairing tokens are transmitted as plaintext over TCP. This slice has no TLS,
-  cryptographic peer authentication, telemetry stream, target client/session
-  loop, timeout handling, or debugger UI.
+  cryptographic peer authentication, host listener/session service, timeout
+  handling, reconnect, or debugger UI. The target-side client sends the defined
+  telemetry messages synchronously; it does not sample Engine state itself.

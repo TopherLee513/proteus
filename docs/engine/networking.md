@@ -54,6 +54,12 @@ the server loop, retries, thread scheduling, and reconnection policy.
   transport and JsonCpp are available. The telemetry codecs do not collect or
   stream data themselves; a debug service and UI are still absent. It must not
   expose the host GUI or an arbitrary-command API.
+- The target-side debug client can open TCP, send HELLO, validate WELCOME, and
+  send log/performance frames. Network initialization is the caller's
+  responsibility; connect, handshake receive, and sends can block. The API has
+  no timeout, reconnect, background queue, or thread-safety guarantee. The
+  host must currently implement the corresponding listener/session loop with
+  the lower-level `proteus-net` and protocol functions.
 
 Build the Engine with SDL2_net enabled, then run CTest's `network_tcp_framing`
 and `debug_protocol_schema` cases on the host. Console cross-builds should only

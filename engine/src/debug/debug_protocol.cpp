@@ -1,11 +1,20 @@
 #include <proteus/debug_protocol.h>
+#include <proteus/net.h>
 
 #include <json/json.h>
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <memory>
+#include <new>
 #include <string>
+
+struct ProteusDebugClient {
+    ProteusNetSocket* socket = nullptr;
+    uint32_t next_sequence = 2;
+    bool accepted = false;
+};
 
 namespace {
 
@@ -321,6 +330,102 @@ ProteusDebugProtocolResult proteus_debug_decode_performance(
         return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
     *sample = decoded;
     return PROTEUS_DEBUG_PROTOCOL_OK;
+}
+
+ProteusDebugProtocolResult proteus_debug_client_start(
+    const char* host, int port, const ProteusDebugHello* hello,
+    ProteusDebugClient** client) {
+    if (!host || !hello || !client || port <= 0 || port > 65535)
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT;
+    *client = nullptr;
+    std::array<uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> payload{};
+    uint32_t payload_size = 0;
+    const auto encoded = proteus_debug_encode_hello(hello, payload.data(), payload.size(),
+                                                     &payload_size);
+    if (encoded != PROTEUS_DEBUG_PROTOCOL_OK) return encoded;
+    ProteusNetSocket* socket = proteus_net_open_client(host, port);
+    if (!socket) return PROTEUS_DEBUG_PROTOCOL_IO_ERROR;
+    if (proteus_net_send_frame(socket, PROTEUS_DEBUG_MESSAGE_HELLO, 1,
+                               payload.data(), payload_size) != 0) {
+        proteus_net_close(socket);
+        return PROTEUS_DEBUG_PROTOCOL_IO_ERROR;
+    }
+    ProteusDebugClient* result = new (std::nothrow) ProteusDebugClient;
+    if (!result) {
+        proteus_net_close(socket);
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_STATE;
+    }
+    result->socket = socket;
+    *client = result;
+    return PROTEUS_DEBUG_PROTOCOL_OK;
+}
+
+ProteusDebugProtocolResult proteus_debug_client_await_welcome(
+    ProteusDebugClient* client, ProteusDebugWelcome* welcome) {
+    if (!client || !welcome) return PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT;
+    if (!client->socket || client->accepted) return PROTEUS_DEBUG_PROTOCOL_INVALID_STATE;
+    std::array<uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> payload{};
+    uint16_t type = 0;
+    uint32_t sequence = 0, payload_size = 0;
+    if (proteus_net_receive_frame(client->socket, &type, &sequence, payload.data(),
+            payload.size(), &payload_size) != 0)
+        return PROTEUS_DEBUG_PROTOCOL_IO_ERROR;
+    if (type != PROTEUS_DEBUG_MESSAGE_WELCOME || sequence != 1)
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
+    const auto decoded = proteus_debug_decode_welcome(payload.data(), payload_size, welcome);
+    if (decoded != PROTEUS_DEBUG_PROTOCOL_OK) return decoded;
+    if (!welcome->accepted) {
+        proteus_net_close(client->socket);
+        client->socket = nullptr;
+        return PROTEUS_DEBUG_PROTOCOL_SESSION_REJECTED;
+    }
+    if (welcome->protocol_version != PROTEUS_DEBUG_PROTOCOL_VERSION) {
+        proteus_net_close(client->socket);
+        client->socket = nullptr;
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
+    }
+    client->accepted = true;
+    return PROTEUS_DEBUG_PROTOCOL_OK;
+}
+
+ProteusDebugProtocolResult proteus_debug_client_send_log(
+    ProteusDebugClient* client, const ProteusDebugLogRecord* record) {
+    if (!client || !record) return PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT;
+    if (!client->socket || !client->accepted || client->next_sequence == UINT32_MAX)
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_STATE;
+    std::array<uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> payload{};
+    uint32_t payload_size = 0;
+    const auto encoded = proteus_debug_encode_log(record, payload.data(), payload.size(),
+                                                   &payload_size);
+    if (encoded != PROTEUS_DEBUG_PROTOCOL_OK) return encoded;
+    if (proteus_net_send_frame(client->socket, PROTEUS_DEBUG_MESSAGE_LOG,
+            client->next_sequence, payload.data(), payload_size) != 0)
+        return PROTEUS_DEBUG_PROTOCOL_IO_ERROR;
+    ++client->next_sequence;
+    return PROTEUS_DEBUG_PROTOCOL_OK;
+}
+
+ProteusDebugProtocolResult proteus_debug_client_send_performance(
+    ProteusDebugClient* client, const ProteusDebugPerformanceSample* sample) {
+    if (!client || !sample) return PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT;
+    if (!client->socket || !client->accepted || client->next_sequence == UINT32_MAX)
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_STATE;
+    std::array<uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> payload{};
+    uint32_t payload_size = 0;
+    const auto encoded = proteus_debug_encode_performance(sample, payload.data(), payload.size(),
+                                                           &payload_size);
+    if (encoded != PROTEUS_DEBUG_PROTOCOL_OK) return encoded;
+    if (proteus_net_send_frame(client->socket, PROTEUS_DEBUG_MESSAGE_PERFORMANCE,
+            client->next_sequence, payload.data(), payload_size) != 0)
+        return PROTEUS_DEBUG_PROTOCOL_IO_ERROR;
+    ++client->next_sequence;
+    return PROTEUS_DEBUG_PROTOCOL_OK;
+}
+
+void proteus_debug_client_close(ProteusDebugClient* client) {
+    if (!client) return;
+    if (client->socket) proteus_net_close(client->socket);
+    delete client;
 }
 
 } // extern "C"
