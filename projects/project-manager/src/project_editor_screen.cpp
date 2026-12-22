@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <iomanip>
 #include <iterator>
@@ -129,6 +130,25 @@ bool parse_vector(const std::string& text, Vector2& value) {
     return input.eof() && std::isfinite(value.x) && std::isfinite(value.y);
 }
 
+std::string format_vector(const Vector4& value) {
+    std::ostringstream output;
+    output << std::setprecision(std::numeric_limits<real_t>::max_digits10)
+           << value.x << ", " << value.y << ", " << value.z << ", " << value.w;
+    return output.str();
+}
+
+bool parse_vector(const std::string& text, Vector4& value) {
+    std::istringstream input(text);
+    char first_comma = 0;
+    char second_comma = 0;
+    char third_comma = 0;
+    if (!(input >> value.x >> first_comma >> value.y >> second_comma >> value.z >> third_comma >> value.w) ||
+        first_comma != ',' || second_comma != ',' || third_comma != ',') return false;
+    input >> std::ws;
+    return input.eof() && std::isfinite(value.x) && std::isfinite(value.y) &&
+        std::isfinite(value.z) && std::isfinite(value.w);
+}
+
 std::string node_resource(const Node& node) {
     if (const auto* texture = node_cast<TextureRect>(&node)) return texture->texture_path;
     if (const auto* mesh = node_cast<MeshInstance3D>(&node)) return mesh->mesh_path;
@@ -225,33 +245,34 @@ void ProjectEditorScreen::build_scene() {
     add_label(*inspector_panel_, "InspectorTitle", "NODE INSPECTOR", {14, 12}, {240, 22});
     selected_node_label_ = add_label(*inspector_panel_, "SelectedNode", "MainMenu", {14, 48}, {330, 24});
     node_type_label_ = add_label(*inspector_panel_, "NodeType", "Type  Control", {14, 80}, {330, 22});
-    constexpr std::size_t max_inspector_fields = 5;
+    constexpr std::size_t max_inspector_fields = 13;
     for (std::size_t index = 0; index < max_inspector_fields; ++index) {
-        const float property_y = 120.0f + static_cast<float>(index) * 40.0f;
+        const float property_y = 104.0f + static_cast<float>(index) * 33.0f;
         InspectorField field;
         field.label = add_label(*inspector_panel_, ("InspectorLabel" + std::to_string(index)).c_str(),
-            "", {14, property_y}, {78, 32});
+            "", {14, property_y}, {78, 28});
         field.text = add_line_edit(*inspector_panel_, ("InspectorText" + std::to_string(index)).c_str(),
-            "", {96, property_y}, {232, 32});
+            "", {96, property_y}, {232, 28});
         field.boolean = add_check_box(*inspector_panel_, ("InspectorBool" + std::to_string(index)).c_str(),
-            {96, property_y}, {232, 32});
+            {96, property_y}, {232, 28});
         field.label->visible = false;
         field.text->visible = false;
         field.boolean->visible = false;
         inspector_fields_.push_back(field);
     }
     apply_button_ = add_button(*inspector_panel_, "ApplyNodeGeometry", "Apply & Save",
-        {14, 328}, {150, 40});
+        {14, 540}, {150, 40});
     apply_button_->pressed.connect([this] { apply_inspector_fields(); });
-    undo_button_ = add_button(*inspector_panel_, "UndoSceneEdit", "Undo", {174, 328}, {72, 40});
-    redo_button_ = add_button(*inspector_panel_, "RedoSceneEdit", "Redo", {256, 328}, {72, 40});
+    undo_button_ = add_button(*inspector_panel_, "UndoSceneEdit", "Undo", {174, 540}, {72, 40});
+    redo_button_ = add_button(*inspector_panel_, "RedoSceneEdit", "Redo", {256, 540}, {72, 40});
     undo_button_->pressed.connect([this] { undo_scene_change(); });
     redo_button_->pressed.connect([this] { redo_scene_change(); });
-    node_resource_label_ = add_label(*inspector_panel_, "NodeResource", "Resource  —", {14, 388}, {330, 48});
+    node_resource_label_ = add_label(*inspector_panel_, "NodeResource", "Resource  —", {14, 594}, {330, 40});
     node_resource_label_->autowrap = true;
-    add_label(*inspector_panel_, "InspectorHint",
-        "Apply & Save preserves scene connections and properties that are not shown here.",
-        {14, 452}, {330, 64});
+    inspector_hint_label_ = add_label(*inspector_panel_, "InspectorHint",
+        "Anchors use normalized L,T,R,B. Offsets use pixels. Apply & Save keeps other scene data.",
+        {14, 648}, {330, 54});
+    inspector_hint_label_->autowrap = true;
     if (!scene_tree_nodes_.empty()) {
         scene_tree_list_->select(0);
         select_node(scene_tree_nodes_.front());
@@ -283,8 +304,25 @@ void ProjectEditorScreen::relayout() {
         scene_tree_list_->size = {200, std::max(180.0f, static_cast<float>(height_ - 370))};
     viewport_panel_->size = {center_width, std::max(400.0f, output_y - 88.0f)};
     inspector_panel_->position = {inspector_x, 72};
+    const float inspector_height = std::max(480.0f, static_cast<float>(height_ - 88));
     inspector_panel_->size = {std::max(300.0f, static_cast<float>(width_) - inspector_x - 16.0f),
-                              static_cast<float>(height_ - 88)};
+                              inspector_height};
+    const float property_step = std::min(33.0f, std::max(28.0f, (inspector_height - 276.0f) / 12.0f));
+    for (std::size_t index = 0; index < inspector_fields_.size(); ++index) {
+        const float property_y = 104.0f + property_step * static_cast<float>(index);
+        inspector_fields_[index].label->position.y = property_y;
+        inspector_fields_[index].text->position.y = property_y;
+        inspector_fields_[index].boolean->position.y = property_y;
+    }
+    const float action_y = 104.0f + property_step * 12.0f + 40.0f;
+    apply_button_->position.y = action_y;
+    undo_button_->position.y = action_y;
+    redo_button_->position.y = action_y;
+    node_resource_label_->position.y = action_y + 54.0f;
+    inspector_hint_label_->position.y = action_y + 108.0f;
+    const float hint_height = inspector_height - inspector_hint_label_->position.y - 12.0f;
+    inspector_hint_label_->visible = hint_height >= 32.0f;
+    inspector_hint_label_->size.y = std::max(0.0f, std::min(54.0f, hint_height));
     output_panel_->position = {244, output_y};
     output_panel_->size = {static_cast<float>(width_) - 260.0f, 146};
     if (project_scene_root_)
@@ -305,11 +343,20 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
     if (proteus::node_cast<proteus::NodeUI>(node)) {
         add_property("position", "position", "Position", InspectorPropertyKind::Vector2);
         add_property("size", "size", "Size", InspectorPropertyKind::Vector2);
+        add_property("anchors", "anchors", "Anchors", InspectorPropertyKind::Vector4);
+        add_property("offsets", "offsets", "Offsets", InspectorPropertyKind::Vector4);
+        add_property("custom_minimum_size", "custom_minimum_size", "Min size", InspectorPropertyKind::Vector2);
+        add_property("enabled", "enabled", "Enabled", InspectorPropertyKind::Boolean);
+        add_property("expand_horizontal", "expand_horizontal", "Expand H", InspectorPropertyKind::Boolean);
+        add_property("expand_vertical", "expand_vertical", "Expand V", InspectorPropertyKind::Boolean);
     }
-    if (proteus::node_cast<proteus::Button>(node))
+    add_property("visible", "visible", "Visible", InspectorPropertyKind::Boolean);
+    if (proteus::node_cast<proteus::Button>(node) && !proteus::node_cast<proteus::CheckBox>(node))
         add_property("text", "text", "Text", InspectorPropertyKind::Text);
-    if (proteus::node_cast<proteus::CheckBox>(node))
+    if (proteus::node_cast<proteus::CheckBox>(node)) {
         add_property("checked", "checked", "Checked", InspectorPropertyKind::Boolean);
+        add_property("text", "text", "Caption", InspectorPropertyKind::Text);
+    }
     if (proteus::node_cast<proteus::Label>(node)) {
         add_property("text", "text", "Text", InspectorPropertyKind::Text);
         add_property("autowrap", "autowrap", "Wrap text", InspectorPropertyKind::Boolean);
@@ -317,6 +364,7 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
     if (proteus::node_cast<proteus::LineEdit>(node)) {
         add_property("text", "text", "Text", InspectorPropertyKind::Text);
         add_property("placeholder", "placeholder", "Placeholder", InspectorPropertyKind::Text);
+        add_property("max_length", "max_length", "Max length", InspectorPropertyKind::UnsignedInteger);
         add_property("editable", "editable", "Editable", InspectorPropertyKind::Boolean);
     }
     if (proteus::node_cast<proteus::TextureRect>(node))
@@ -332,6 +380,7 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
         field.text->visible = false;
         field.boolean->visible = false;
     }
+    const bool schema_fits = inspector_descriptors_.size() <= inspector_fields_.size();
     const auto visible_fields = std::min(inspector_fields_.size(), inspector_descriptors_.size());
     for (std::size_t index = 0; index < visible_fields; ++index) {
         auto& field = inspector_fields_[index];
@@ -349,11 +398,15 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
             field.text->visible = true;
         }
     }
-    apply_button_->enabled = selected_document_node_ != nullptr && !inspector_descriptors_.empty();
+    apply_button_->enabled = selected_document_node_ != nullptr &&
+        !inspector_descriptors_.empty() && schema_fits;
     const auto resource = node_resource(*node);
     node_resource_label_->text = resource.empty() ? "Resource  —" : "Resource  " + resource;
     update_history_controls();
-    set_status("Selected " + node->name + " (" + node->class_name() + ")");
+    if (schema_fits)
+        set_status("Selected " + node->name + " (" + node->class_name() + ")");
+    else
+        set_status("Inspector field capacity exceeded for " + node->name + "; edits are disabled.");
 }
 
 std::string ProjectEditorScreen::runtime_property_value(
@@ -364,11 +417,30 @@ std::string ProjectEditorScreen::runtime_property_value(
         if (!ui) return {};
         if (descriptor.key == "position") return format_vector(ui->position);
         if (descriptor.key == "size") return format_vector(ui->size);
+        if (descriptor.key == "custom_minimum_size") return format_vector(ui->custom_minimum_size);
+    } else if (descriptor.kind == InspectorPropertyKind::Vector4) {
+        const auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_);
+        if (!ui) return {};
+        if (descriptor.key == "anchors") return format_vector(ui->anchors);
+        if (descriptor.key == "offsets") return format_vector(ui->offsets);
     } else if (descriptor.kind == InspectorPropertyKind::ResourcePath) {
         if (!selected_document_node_) return {};
         const auto found = selected_document_node_->properties.find(descriptor.serialized_key);
         return found == selected_document_node_->properties.end() ? std::string{} : found->second;
     } else if (descriptor.kind == InspectorPropertyKind::Boolean) {
+        if (descriptor.key == "visible") return selected_node_->visible ? "true" : "false";
+        if (descriptor.key == "enabled") {
+            const auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_);
+            return ui && ui->enabled ? "true" : "false";
+        }
+        if (descriptor.key == "expand_horizontal") {
+            const auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_);
+            return ui && ui->expand_horizontal ? "true" : "false";
+        }
+        if (descriptor.key == "expand_vertical") {
+            const auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_);
+            return ui && ui->expand_vertical ? "true" : "false";
+        }
         if (descriptor.key == "checked") {
             const auto* checkbox = proteus::node_cast<proteus::CheckBox>(selected_node_);
             return checkbox && checkbox->checked ? "true" : "false";
@@ -391,6 +463,11 @@ std::string ProjectEditorScreen::runtime_property_value(
             if (const auto* line_edit = proteus::node_cast<proteus::LineEdit>(selected_node_))
                 return line_edit->placeholder;
         }
+    } else if (descriptor.kind == InspectorPropertyKind::UnsignedInteger) {
+        if (descriptor.key == "max_length") {
+            if (const auto* line_edit = proteus::node_cast<proteus::LineEdit>(selected_node_))
+                return std::to_string(line_edit->max_length);
+        }
     }
     return {};
 }
@@ -406,16 +483,44 @@ bool ProjectEditorScreen::validate_property_value(const InspectorPropertyDescrip
         }
         constexpr proteus::real_t max_extent = 100000.0f;
         if (std::abs(parsed.x) > max_extent || std::abs(parsed.y) > max_extent ||
-            (descriptor.key == "size" && (parsed.x < 0 || parsed.y < 0))) {
+            ((descriptor.key == "size" || descriptor.key == "custom_minimum_size") &&
+             (parsed.x < 0 || parsed.y < 0))) {
             error = descriptor.label + " is outside the supported range";
             return false;
         }
         value = serialize_vector(parsed);
+    } else if (descriptor.kind == InspectorPropertyKind::Vector4) {
+        proteus::Vector4 parsed{};
+        if (!parse_vector(value, parsed)) {
+            error = descriptor.label + " must use numeric left, top, right, bottom values";
+            return false;
+        }
+        constexpr proteus::real_t max_offset = 100000.0f;
+        if (descriptor.key == "anchors") {
+            if (parsed.x < 0 || parsed.x > 1 || parsed.y < 0 || parsed.y > 1 ||
+                parsed.z < 0 || parsed.z > 1 || parsed.w < 0 || parsed.w > 1) {
+                error = "Anchors must be normalized values from 0 to 1";
+                return false;
+            }
+        } else if (std::abs(parsed.x) > max_offset || std::abs(parsed.y) > max_offset ||
+                   std::abs(parsed.z) > max_offset || std::abs(parsed.w) > max_offset) {
+            error = "Offsets must be within -100000 and 100000 pixels";
+            return false;
+        }
+        value = format_vector(parsed);
     } else if (descriptor.kind == InspectorPropertyKind::Text) {
         if (value.size() > 4096 || value.find('\0') != std::string::npos) {
             error = descriptor.label + " is too long or contains a null byte";
             return false;
         }
+    } else if (descriptor.kind == InspectorPropertyKind::UnsignedInteger) {
+        std::size_t parsed = 0;
+        const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
+        if (result.ec != std::errc{} || result.ptr != value.data() + value.size() || parsed > 1000000) {
+            error = descriptor.label + " must be a whole number from 0 to 1000000";
+            return false;
+        }
+        value = std::to_string(parsed);
     } else if (descriptor.kind == InspectorPropertyKind::ResourcePath) {
         if (value.empty()) return true;
         const std::filesystem::path relative(value);
@@ -464,6 +569,14 @@ void ProjectEditorScreen::set_runtime_property(const InspectorPropertyDescriptor
         if (ui && parse_vector(value, parsed)) {
             if (descriptor.key == "position") ui->position = parsed;
             else if (descriptor.key == "size") ui->size = parsed;
+            else if (descriptor.key == "custom_minimum_size") ui->custom_minimum_size = parsed;
+        }
+    } else if (descriptor.kind == InspectorPropertyKind::Vector4) {
+        auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_);
+        proteus::Vector4 parsed{};
+        if (ui && parse_vector(value, parsed)) {
+            if (descriptor.key == "anchors") ui->anchors = parsed;
+            else if (descriptor.key == "offsets") ui->offsets = parsed;
         }
     } else if (descriptor.kind == InspectorPropertyKind::Text) {
         if (descriptor.key == "text") {
@@ -476,12 +589,29 @@ void ProjectEditorScreen::set_runtime_property(const InspectorPropertyDescriptor
         }
     } else if (descriptor.kind == InspectorPropertyKind::Boolean) {
         const bool checked = value == "true";
-        if (descriptor.key == "checked") {
+        if (descriptor.key == "visible") {
+            selected_node_->visible = checked;
+        } else if (descriptor.key == "enabled") {
+            if (auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_)) ui->enabled = checked;
+        } else if (descriptor.key == "expand_horizontal") {
+            if (auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_)) ui->expand_horizontal = checked;
+        } else if (descriptor.key == "expand_vertical") {
+            if (auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_)) ui->expand_vertical = checked;
+        } else if (descriptor.key == "checked") {
             if (auto* checkbox = proteus::node_cast<proteus::CheckBox>(selected_node_)) checkbox->set_checked(checked);
         } else if (descriptor.key == "autowrap") {
             if (auto* label = proteus::node_cast<proteus::Label>(selected_node_)) label->autowrap = checked;
         } else if (descriptor.key == "editable") {
             if (auto* line_edit = proteus::node_cast<proteus::LineEdit>(selected_node_)) line_edit->editable = checked;
+        }
+    } else if (descriptor.kind == InspectorPropertyKind::UnsignedInteger) {
+        if (descriptor.key == "max_length") {
+            if (auto* line_edit = proteus::node_cast<proteus::LineEdit>(selected_node_)) {
+                std::size_t parsed = 0;
+                const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
+                if (result.ec == std::errc{} && result.ptr == value.data() + value.size())
+                    line_edit->max_length = parsed;
+            }
         }
     } else if (descriptor.kind == InspectorPropertyKind::ResourcePath) {
         std::string resolved;
@@ -573,16 +703,32 @@ void ProjectEditorScreen::sync_runtime_node(proteus::Node& runtime,
         proteus::Vector2 parsed{};
         if (parse_vector(value("position", "0,0"), parsed)) ui->position = parsed;
         if (parse_vector(value("size", "0,0"), parsed)) ui->size = parsed;
+        if (parse_vector(value("custom_minimum_size", "0,0"), parsed)) ui->custom_minimum_size = parsed;
+        proteus::Vector4 parsed_four{};
+        if (parse_vector(value("anchors", "0,0,0,0"), parsed_four)) ui->anchors = parsed_four;
+        if (parse_vector(value("offsets", "0,0,0,0"), parsed_four)) ui->offsets = parsed_four;
+        ui->enabled = boolean("enabled", true);
+        ui->expand_horizontal = boolean("expand_horizontal", false);
+        ui->expand_vertical = boolean("expand_vertical", false);
     }
+    runtime.visible = boolean("visible", true);
     if (auto* button = proteus::node_cast<proteus::Button>(&runtime))
         button->text = value("text");
     if (auto* checkbox = proteus::node_cast<proteus::CheckBox>(&runtime))
         checkbox->checked = boolean("checked", false);
-    if (auto* label = proteus::node_cast<proteus::Label>(&runtime))
+    if (auto* label = proteus::node_cast<proteus::Label>(&runtime)) {
+        label->text = value("text");
         label->autowrap = boolean("autowrap", false);
+    }
     if (auto* line_edit = proteus::node_cast<proteus::LineEdit>(&runtime)) {
         line_edit->text = value("text");
         line_edit->placeholder = value("placeholder");
+        std::size_t max_length = 0;
+        const auto serialized_max = value("max_length", "0");
+        const auto parsed_max = std::from_chars(serialized_max.data(),
+            serialized_max.data() + serialized_max.size(), max_length);
+        if (parsed_max.ec == std::errc{} && parsed_max.ptr == serialized_max.data() + serialized_max.size())
+            line_edit->max_length = max_length;
         line_edit->editable = boolean("editable", true);
     }
     const auto resolved_path = [this, &value](const char* key) {

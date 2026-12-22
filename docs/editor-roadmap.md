@@ -51,14 +51,16 @@ Implementation order:
   It renders supported 2D NodeUI scene content and reports renderer failures to
   the process exit status. Four-frame SDL dummy-driver tests cover both the
   Manager and the transition path.
-- The Scene Tree selects runtime nodes. The Inspector edits position/size for
-  NodeUI nodes, text for Button, Label, and LineEdit, checked state for
-  CheckBox, wrapping for Label, and project-relative resource paths for TextureRect,
+- The Scene Tree selects runtime nodes. The Inspector edits NodeUI
+  position/size, anchors, offsets, custom minimum size, enabled and expansion
+  state, inherited visibility, text and Boolean control properties, LineEdit
+  maximum length, and project-relative resource paths for TextureRect,
   MeshInstance3D, AudioStreamPlayer, and VideoStreamPlayer. Changes save
-  through the host scene document model, preserving signal connections and
-  unrelated properties, and participate in bounded save-backed undo/redo. The
-  remaining node fields, resource browser integration, expanded file
-  navigation, 3D mesh preview, and target selection remain future work.
+  through the host scene document model, preserve signal connections and
+  unrelated properties, and participate in bounded save-backed undo/redo.
+  Remaining node fields, a scrollable Inspector, inline validation, resource
+  browser integration, expanded file navigation, 3D mesh preview, and target
+  selection remain future work.
 - The current Inspector edits the serialized fields listed in
   [NodeUI Inspector coverage](ui-node-inspector.md), but property metadata,
   validation/reset controls, and undoable property editing are still needed

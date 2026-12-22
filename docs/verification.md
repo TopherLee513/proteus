@@ -4810,3 +4810,26 @@ verify runtime rendering or console behavior.
   `sdk_portlib_root_order` failure; it passed in isolation and on the clean
   full-suite rerun. Desktop visual interaction remains unchecked. No console
   runtime or media decoding claim follows from storing a resource path.
+
+# v0.0.39 Control layout and state Inspector (2026-12-22)
+
+- Extended the Engine-rendered Project Editor Inspector to NodeUI position,
+  size, anchors, offsets, custom minimum size, enabled state, horizontal and
+  vertical expansion, and inherited node visibility. Added CheckBox caption
+  and checked state plus LineEdit maximum length. Fields continue to use
+  save-backed scene history and runtime synchronization.
+- Anchors accept only normalized values in [0,1]. Offsets and dimensions are
+  finite and bounded; size/minimum dimensions are nonnegative. LineEdit maximum
+  length accepts integers from 0 to 1,000,000. Malformed input leaves the
+  document unchanged.
+- Inspector row spacing compacts from 33 to 28 logical pixels as the window
+  height shrinks; explanatory text is hidden when it would not fit.
+- The SDL interaction test saves anchors, offsets, minimum size, enabled and
+  expansion state, visibility, CheckBox state/caption, and LineEdit length. It
+  verifies anchor range rejection and save-backed undo/redo for representative
+  properties, then renders after resizing 1280x820 → 1280x720 → 1280x820.
+  These are synthetic input and render-execution checks, not a desktop visual
+  review.
+- `cmake --build build/proteus-project-manager --parallel 2` reported no work
+  after the focused targets were built. The complete Project Manager CTest
+  suite passed (36/36), including native Engine configure/build/test checks.

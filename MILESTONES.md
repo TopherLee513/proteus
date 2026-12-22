@@ -800,3 +800,18 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   validation hints, resource browsing, and dirty-state feedback.
 - [ ] Verify layout and editing visually on desktop; test renderer/resource
   behavior on target hardware separately.
+
+## v0.0.39 — Control layout and state Inspector (2026-12-22)
+
+- [x] Expose NodeUI position, size, anchors, pixel offsets, custom minimum
+  size, enabled state, and horizontal/vertical expansion, plus inherited Node
+  visibility. Add CheckBox caption/state and LineEdit maximum character length.
+- [x] Validate normalized anchors in [0,1], bounded pixel offsets, nonnegative
+  size/minimum dimensions, and bounded whole-number maximum length. Persist
+  edits through scene history and synchronize runtime nodes on Undo/Redo.
+- [x] Reflow Inspector rows for smaller window heights and hide lower-priority
+  explanatory text when space is tight. Test Control fields, invalid anchor
+  rejection, CheckBox caption/state, LineEdit length, and Editor renders after
+  resizing between 1280x820 and 1280x720.
+- [ ] Add scrollable Inspector groups, typed field metadata, inline error
+  feedback, and visual validation at additional resolutions.

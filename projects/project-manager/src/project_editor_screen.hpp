@@ -29,7 +29,7 @@ public:
     }
 
 private:
-    enum class InspectorPropertyKind { Vector2, Text, Boolean, ResourcePath };
+    enum class InspectorPropertyKind { Vector2, Vector4, Text, Boolean, UnsignedInteger, ResourcePath };
 
     struct InspectorPropertyDescriptor {
         std::string key;
@@ -85,6 +85,7 @@ private:
     proteus::Label* selected_node_label_ = nullptr;
     proteus::Label* node_type_label_ = nullptr;
     proteus::Label* node_resource_label_ = nullptr;
+    proteus::Label* inspector_hint_label_ = nullptr;
     std::vector<InspectorField> inspector_fields_;
     std::vector<InspectorPropertyDescriptor> inspector_descriptors_;
     std::vector<proteus::Node*> scene_tree_nodes_;

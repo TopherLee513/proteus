@@ -22,6 +22,14 @@ void click(ProjectEditorScreen& screen, int x, int y) {
     screen.handle_event(&event);
 }
 
+void click_inspector_field(ProjectEditorScreen& screen, std::size_t row) {
+    click(screen, 1000, 190 + static_cast<int>(row) * 33);
+}
+
+void click_inspector_apply(ProjectEditorScreen& screen) { click(screen, 920, 632); }
+void click_inspector_undo(ProjectEditorScreen& screen) { click(screen, 1106, 632); }
+void click_inspector_redo(ProjectEditorScreen& screen) { click(screen, 1192, 632); }
+
 void select_all(ProjectEditorScreen& screen) {
     SDL_Event event{};
     event.type = SDL_KEYDOWN;
@@ -134,34 +142,115 @@ int main(int argc, char** argv) {
             if (result == 0) {
                 // Enter geometry through the real LineEdit and Apply button
                 // path, then validate the atomic scene document on disk.
-                click(screen, 1000, 192);
+                click_inspector_field(screen, 0);
                 select_all(screen);
                 enter_text(screen, "271.25, 205.75");
-                click(screen, 1000, 232);
+                click_inspector_field(screen, 1);
                 select_all(screen);
                 enter_text(screen, "280.25, 44.5");
-                click(screen, 1000, 272);
+                click_inspector_field(screen, 9);
                 select_all(screen);
                 enter_text(screen, "Pilot");
-                click(screen, 1000, 312);
+                click_inspector_field(screen, 10);
                 select_all(screen);
                 enter_text(screen, "Enter name");
-                click(screen, 1000, 352);
-                click(screen, 920, 420);
-                click(screen, 1000, 192);
+                click_inspector_field(screen, 12);
+                click_inspector_apply(screen);
+                click_inspector_field(screen, 0);
                 select_all(screen);
                 enter_text(screen, "1, 2, extra");
-                click(screen, 920, 420);
-                click(screen, 1106, 420);
+                click_inspector_apply(screen);
+                click_inspector_undo(screen);
                 if (!geometry_matches(test_project, "260,195", "280,44", "", "Player name", "true")) {
                     std::fprintf(stderr, "Undo did not restore the initial scene geometry\n");
                     result = 7;
                 }
-                click(screen, 1192, 420);
+                click_inspector_redo(screen);
                 if (result == 0 && !geometry_matches(test_project,
                         "271.25, 205.75", "280.25, 44.5", "Pilot", "Enter name", "false")) {
                     std::fprintf(stderr, "Redo did not restore the edited scene geometry\n");
                     result = 8;
+                }
+                click_inspector_field(screen, 2);
+                select_all(screen);
+                enter_text(screen, "0, 0, 1, 1");
+                click_inspector_apply(screen);
+                if (result == 0 && !property_matches(test_project, "PlayerName", "anchors", "0, 0, 1, 1")) {
+                    std::fprintf(stderr, "Control anchors were not saved\n");
+                    result = 25;
+                }
+                click_inspector_undo(screen);
+                if (result == 0 && !property_is_missing(test_project, "PlayerName", "anchors")) {
+                    std::fprintf(stderr, "Control anchor Undo did not restore defaults\n");
+                    result = 26;
+                }
+                click_inspector_redo(screen);
+                if (result == 0 && !property_matches(test_project, "PlayerName", "anchors", "0, 0, 1, 1")) {
+                    std::fprintf(stderr, "Control anchor Redo failed\n");
+                    result = 27;
+                }
+                click_inspector_field(screen, 2);
+                select_all(screen);
+                enter_text(screen, "0, 0, 2, 1");
+                click_inspector_apply(screen);
+                if (result == 0 && !property_matches(test_project,
+                        "PlayerName", "anchors", "0, 0, 1, 1")) {
+                    std::fprintf(stderr, "Invalid normalized anchors changed the scene\n");
+                    result = 39;
+                }
+                click_inspector_field(screen, 2);
+                select_all(screen);
+                enter_text(screen, "0, 0, 1, 1");
+                click_inspector_apply(screen);
+                click_inspector_field(screen, 11);
+                select_all(screen);
+                enter_text(screen, "48");
+                click_inspector_apply(screen);
+                if (result == 0 && !property_matches(test_project, "PlayerName", "max_length", "48")) {
+                    std::fprintf(stderr, "LineEdit maximum length was not saved\n");
+                    result = 28;
+                }
+                click_inspector_undo(screen);
+                if (result == 0 && !property_matches(test_project, "PlayerName", "max_length", "32")) {
+                    std::fprintf(stderr, "LineEdit maximum length Undo failed\n");
+                    result = 29;
+                }
+                click_inspector_redo(screen);
+                if (result == 0 && !property_matches(test_project, "PlayerName", "max_length", "48")) {
+                    std::fprintf(stderr, "LineEdit maximum length Redo failed\n");
+                    result = 30;
+                }
+                click_inspector_field(screen, 3);
+                select_all(screen);
+                enter_text(screen, "10, 20, -10, -20");
+                click_inspector_apply(screen);
+                if (result == 0 && !property_matches(test_project,
+                        "PlayerName", "offsets", "10, 20, -10, -20")) {
+                    std::fprintf(stderr, "Control offsets were not saved\n");
+                    result = 36;
+                }
+                click_inspector_field(screen, 4);
+                select_all(screen);
+                enter_text(screen, "20, 12");
+                click_inspector_apply(screen);
+                if (result == 0 && !property_matches(test_project,
+                        "PlayerName", "custom_minimum_size", "20, 12")) {
+                    std::fprintf(stderr, "Control minimum size was not saved\n");
+                    result = 37;
+                }
+                const struct { std::size_t row; const char* key; const char* expected; } state_fields[] = {
+                    {5, "enabled", "false"}, {6, "expand_horizontal", "true"},
+                    {7, "expand_vertical", "true"}, {8, "visible", "false"}
+                };
+                for (const auto& field : state_fields) {
+                    click_inspector_field(screen, field.row);
+                    click_inspector_apply(screen);
+                    if (result == 0 && !property_matches(test_project,
+                            "PlayerName", field.key, field.expected)) {
+                        std::fprintf(stderr, "Control property '%s' was not saved\n", field.key);
+                        result = 38;
+                        break;
+                    }
                 }
                 click(screen, 32, 336 + 1 * 28 + 14);
                 if (screen.selected_node_name() != "ProteusLogo") {
@@ -169,30 +258,30 @@ int main(int argc, char** argv) {
                     result = 9;
                 }
                 if (result == 0) {
-                    click(screen, 1000, 272);
+                    click_inspector_field(screen, 9);
                     select_all(screen);
                     enter_text(screen, "assets/icon.png");
-                    click(screen, 920, 420);
+                    click_inspector_apply(screen);
                     if (!property_matches(test_project, "ProteusLogo", "texture", "assets/icon.png")) {
                         std::fprintf(stderr, "TextureRect resource path was not saved\n");
                         result = 10;
                     }
-                    click(screen, 1000, 272);
+                    click_inspector_field(screen, 9);
                     select_all(screen);
                     enter_text(screen, "../../outside.png");
-                    click(screen, 920, 420);
+                    click_inspector_apply(screen);
                     if (result == 0 && !property_matches(test_project,
                             "ProteusLogo", "texture", "assets/icon.png")) {
                         std::fprintf(stderr, "invalid resource traversal changed the scene\n");
                         result = 11;
                     }
-                    click(screen, 1106, 420);
+                    click_inspector_undo(screen);
                     if (result == 0 && !property_matches(test_project,
                             "ProteusLogo", "texture", "assets/mascot.png")) {
                         std::fprintf(stderr, "TextureRect Undo did not restore its asset\n");
                         result = 12;
                     }
-                    click(screen, 1192, 420);
+                    click_inspector_redo(screen);
                     if (result == 0 && !property_matches(test_project,
                             "ProteusLogo", "texture", "assets/icon.png")) {
                         std::fprintf(stderr, "TextureRect Redo did not restore its asset\n");
@@ -205,40 +294,40 @@ int main(int argc, char** argv) {
                     result = 14;
                 }
                 if (result == 0) {
-                    click(screen, 1000, 272);
+                    click_inspector_field(screen, 9);
                     select_all(screen);
                     enter_text(screen, "Proteus Engine Test");
-                    click(screen, 920, 420);
+                    click_inspector_apply(screen);
                     if (!property_matches(test_project,
                             "PlatformAndEngine", "text", "Proteus Engine Test")) {
                         std::fprintf(stderr, "Label text property was not saved\n");
                         result = 15;
                     }
-                    click(screen, 1106, 420);
+                    click_inspector_undo(screen);
                     if (result == 0 && !property_matches(test_project,
                             "PlatformAndEngine", "text", "Proteus Engine")) {
                         std::fprintf(stderr, "Label text Undo did not restore its value\n");
                         result = 16;
                     }
-                    click(screen, 1192, 420);
+                    click_inspector_redo(screen);
                     if (result == 0 && !property_matches(test_project,
                             "PlatformAndEngine", "text", "Proteus Engine Test")) {
                         std::fprintf(stderr, "Label text Redo failed\n");
                         result = 17;
                     }
-                    click(screen, 1000, 312);
-                    click(screen, 920, 420);
+                    click_inspector_field(screen, 10);
+                    click_inspector_apply(screen);
                     if (result == 0 && !property_matches(test_project,
                             "PlatformAndEngine", "autowrap", "true")) {
                         std::fprintf(stderr, "Label autowrap property was not saved\n");
                         result = 18;
                     }
-                    click(screen, 1106, 420);
+                    click_inspector_undo(screen);
                     if (result == 0 && !property_is_missing(test_project, "PlatformAndEngine", "autowrap")) {
                         std::fprintf(stderr, "Label autowrap Undo did not restore the default\n");
                         result = 19;
                     }
-                    click(screen, 1192, 420);
+                    click_inspector_redo(screen);
                     if (result == 0 && !property_matches(test_project,
                             "PlatformAndEngine", "autowrap", "true")) {
                         std::fprintf(stderr, "Label autowrap Redo failed\n");
@@ -251,30 +340,74 @@ int main(int argc, char** argv) {
                     result = 21;
                 }
                 if (result == 0) {
-                    click(screen, 1000, 272);
+                    click_inspector_field(screen, 9);
                     select_all(screen);
                     enter_text(screen, "Launch Game");
-                    click(screen, 920, 420);
+                    click_inspector_apply(screen);
                     if (!property_matches(test_project, "StartButton", "text", "Launch Game")) {
                         std::fprintf(stderr, "Button text was not saved\n");
                         result = 22;
                     }
-                    click(screen, 1106, 420);
+                    click_inspector_undo(screen);
                     if (result == 0 && !property_matches(test_project, "StartButton", "text", "Start")) {
                         std::fprintf(stderr, "Button text Undo failed\n");
                         result = 23;
                     }
-                    click(screen, 1192, 420);
+                    click_inspector_redo(screen);
                     if (result == 0 && !property_matches(test_project,
                             "StartButton", "text", "Launch Game")) {
                         std::fprintf(stderr, "Button text Redo failed\n");
                         result = 24;
                     }
                 }
+                click(screen, 32, 336 + 7 * 28 + 14);
+                if (screen.selected_node_name() != "MusicEnabled") {
+                    std::fprintf(stderr, "CheckBox node selection failed\n");
+                    result = 31;
+                }
+                if (result == 0) {
+                    click_inspector_field(screen, 9);
+                    click_inspector_apply(screen);
+                    if (!property_matches(test_project, "MusicEnabled", "checked", "false")) {
+                        std::fprintf(stderr, "CheckBox checked state was not saved\n");
+                        result = 32;
+                    }
+                    click_inspector_undo(screen);
+                    if (result == 0 && !property_matches(test_project, "MusicEnabled", "checked", "true")) {
+                        std::fprintf(stderr, "CheckBox checked state Undo failed\n");
+                        result = 33;
+                    }
+                    click_inspector_redo(screen);
+                    if (result == 0 && !property_matches(test_project, "MusicEnabled", "checked", "false")) {
+                        std::fprintf(stderr, "CheckBox checked state Redo failed\n");
+                        result = 34;
+                    }
+                    click_inspector_field(screen, 10);
+                    select_all(screen);
+                    enter_text(screen, "Enable soundtrack");
+                    click_inspector_apply(screen);
+                    if (result == 0 && !property_matches(test_project,
+                            "MusicEnabled", "text", "Enable soundtrack")) {
+                        std::fprintf(stderr, "CheckBox caption was not saved\n");
+                        result = 35;
+                    }
+                }
             }
             if (result == 0 && !screen.render(error)) {
                 std::fprintf(stderr, "Engine Editor render failed: %s\n", error.c_str());
                 result = 22;
+            }
+            if (result == 0) {
+                screen.resize(1280, 720);
+                if (!screen.render(error)) {
+                    std::fprintf(stderr, "Editor render after resize failed: %s\n", error.c_str());
+                    result = 40;
+                }
+                screen.resize(1280, 820);
+                if (result == 0 && !screen.render(error)) {
+                    std::fprintf(stderr, "Editor render after restoring size failed: %s\n", error.c_str());
+                    result = 41;
+                }
             }
         }
         if (result == 0 && !geometry_matches(test_project,
