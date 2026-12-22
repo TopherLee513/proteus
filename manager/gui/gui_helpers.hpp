@@ -9,7 +9,11 @@
 
 namespace proteus::gui {
 
+enum class ToolbarIcon { Add, Save, Build, Run, Export };
+
 bool edit(const char* label, std::string& value, bool multi = false);
+bool toolbar_icon_button(const char* id, const char* tooltip, ToolbarIcon icon,
+                         float width = 30.0f);
 void apply_red_theme();
 std::string profile_key(const host::Profile& profile);
 void feature_dot(bool enabled, const std::string& tooltip);

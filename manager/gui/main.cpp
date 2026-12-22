@@ -939,7 +939,7 @@ int main(int argc, char** argv) {
                             ImGui::TextColored(ImVec4(1.f, .65f, .25f, 1.f),
                                 "Scene recovery could not be read: %s", sceneRecoveryError.c_str());
                         ImGui::BeginDisabled(!sceneError.empty());
-                        if (ImGui::SmallButton("Add Child")) {
+                        if (proteus::gui::toolbar_icon_button("add-child", "Add child node", proteus::gui::ToolbarIcon::Add)) {
                             auto* parent = scene_node_at(activeScene, selectedNodePath);
                             if (parent) {
                                 parent->children.push_back(make_default_scene_node(default_child_node_type(*parent)));
@@ -950,7 +950,7 @@ int main(int argc, char** argv) {
                             }
                         }
                         ImGui::SameLine();
-                        if (ImGui::SmallButton("Save") && sceneDirty) {
+                        if (proteus::gui::toolbar_icon_button("save-scene", "Save scene", proteus::gui::ToolbarIcon::Save) && sceneDirty) {
                             try {
                                 save_scene_document(projectRoot, metadata.main_scene, activeScene);
                                 clear_scene_recovery(sceneRecoveryFile);
@@ -1023,7 +1023,7 @@ int main(int argc, char** argv) {
                     if (engineInstalled) ImGui::TextColored(ImVec4(.48f, .88f, .56f, 1.f), "Engine installed");
                     else {
                         ImGui::BeginDisabled(taskBusy);
-                        if (ImGui::Button("Build Engine")) launch("engine-build");
+                        if (proteus::gui::toolbar_icon_button("build-engine", "Build Engine", proteus::gui::ToolbarIcon::Build)) launch("engine-build");
                         ImGui::EndDisabled();
                     }
                     ImGui::Separator();
@@ -1033,13 +1033,13 @@ int main(int argc, char** argv) {
                         ImGui::TextDisabled("Use Output below for progress and diagnostics.");
                     }
                     ImGui::BeginDisabled(taskBusy || !projectLoaded || !engineInstalled);
-                    if (ImGui::Button("Build Project")) launch("build");
+                    if (proteus::gui::toolbar_icon_button("build-project", "Build Project", proteus::gui::ToolbarIcon::Build)) launch("build");
                     if (profile.platform == "linux") {
                         ImGui::SameLine();
-                        if (ImGui::Button("Build & Run")) launch("run");
+                        if (proteus::gui::toolbar_icon_button("run-project", "Build and run project", proteus::gui::ToolbarIcon::Run)) launch("run");
                     }
                     ImGui::SameLine();
-                    if (ImGui::Button("Build & Export…")) {
+                    if (proteus::gui::toolbar_icon_button("export-project", "Build and export project…", proteus::gui::ToolbarIcon::Export)) {
                         exportTarget = profile.platform;
                         showBuildExportPopup = true;
                     }

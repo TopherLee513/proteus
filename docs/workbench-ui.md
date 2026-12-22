@@ -2,6 +2,10 @@
 
 ## Changes in this pass
 
+- The default charcoal/red theme now gives input hover/active states, text
+  selection, keyboard navigation, and resize grips distinct colors. Compact
+  vector toolbar buttons now handle scene add/save and project build/run/export
+  actions; hover or keyboard focus shows each action's name.
 - Dock settings live at `$XDG_CONFIG_HOME/proteus/editor.ini` or
   `~/.config/proteus/editor.ini`, outside project folders and the build tree.
 - Existing `<workspace>/config/editor-layout.ini` settings are copied to the
@@ -41,15 +45,16 @@ maintainer's [dock persistence guidance](https://github.com/ocornut/imgui/issues
   project setup directly.
 - Turn Project Files into a navigable tree with search, file open, and asset
   previews. It currently lists only the project root.
-- Replace the viewport placeholder with an actual scene preview when the
-  runtime can instantiate/render editor scenes. The Scene Tree and Inspector
-  now edit the initial schema-v1 document (root choices, child nodes, names,
-  and types), but do not create live Engine objects.
+- Replace the ImGui-drawn scene canvas with a live Engine-backed viewport. The
+  current canvas shows a scaled scene preview and supports selecting and
+  moving authored controls, but it does not instantiate the scene in the
+  Engine or show decoded texture assets.
 - Show SDK health as steps (path found, toolchain found, compiler probe passed,
   Engine built) and link each failed step to its relevant manager screen.
-- Add keyboard shortcuts and accessible labels for common project and build
-  actions, plus a clear cancel action once the process runner supports safe
-  cancellation.
+- Add persistent keyboard shortcuts and accessible action names for common
+  project and build actions, plus a clear cancel action once the process
+  runner supports safe cancellation. Toolbar tooltips currently communicate
+  icon-only action names on hover and keyboard focus.
 
 Keep project files separate from editor preferences and build state. Do not
 present placeholder scene data as a working preview or mark an SDK ready from

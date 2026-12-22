@@ -21,6 +21,59 @@ bool edit(const char* label, std::string& value, bool multi) {
     return changed;
 }
 
+bool toolbar_icon_button(const char* id, const char* tooltip, ToolbarIcon icon, float width) {
+    ImGui::PushID(id);
+    const bool clicked = ImGui::Button("##toolbar-icon", ImVec2(width, ImGui::GetFrameHeight()));
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    const ImVec2 center((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
+    constexpr float half = 6.0f;
+    constexpr float stroke = 1.8f;
+    const ImU32 color = ImGui::GetColorU32(ImGuiCol_Text);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const auto line = [&](ImVec2 from, ImVec2 to) {
+        draw->AddLine(from, to, color, stroke);
+    };
+
+    switch (icon) {
+    case ToolbarIcon::Add:
+        line(ImVec2(center.x - half, center.y), ImVec2(center.x + half, center.y));
+        line(ImVec2(center.x, center.y - half), ImVec2(center.x, center.y + half));
+        break;
+    case ToolbarIcon::Save:
+        draw->AddRect(ImVec2(center.x - half, center.y - half),
+                      ImVec2(center.x + half, center.y + half), color, 1.0f, 0, stroke);
+        line(ImVec2(center.x - 3.0f, center.y - half), ImVec2(center.x - 3.0f, center.y - 1.0f));
+        line(ImVec2(center.x + 3.0f, center.y - half), ImVec2(center.x + 3.0f, center.y - 1.0f));
+        draw->AddRect(ImVec2(center.x - 3.0f, center.y + 1.0f),
+                      ImVec2(center.x + 3.0f, center.y + half), color, 0.0f, 0, 1.4f);
+        break;
+    case ToolbarIcon::Build:
+        draw->AddRect(ImVec2(center.x - half, center.y - 4.0f),
+                      ImVec2(center.x + half, center.y + 4.0f), color, 1.0f, 0, stroke);
+        line(ImVec2(center.x - 3.0f, center.y - 1.0f), ImVec2(center.x + 3.0f, center.y - 1.0f));
+        line(ImVec2(center.x - 3.0f, center.y + 2.0f), ImVec2(center.x + 1.0f, center.y + 2.0f));
+        break;
+    case ToolbarIcon::Run:
+        draw->AddTriangleFilled(ImVec2(center.x - 4.0f, center.y - half),
+                                ImVec2(center.x + half, center.y),
+                                ImVec2(center.x - 4.0f, center.y + half), color);
+        break;
+    case ToolbarIcon::Export:
+        draw->AddRect(ImVec2(center.x - half, center.y - 1.0f),
+                      ImVec2(center.x + 5.0f, center.y + half), color, 0.0f, 0, stroke);
+        line(ImVec2(center.x, center.y + 2.0f), ImVec2(center.x, center.y - half));
+        line(ImVec2(center.x, center.y - half), ImVec2(center.x - 3.0f, center.y - 3.0f));
+        line(ImVec2(center.x, center.y - half), ImVec2(center.x + 3.0f, center.y - 3.0f));
+        break;
+    }
+
+    if (ImGui::IsItemHovered() || ImGui::IsItemFocused())
+        ImGui::SetTooltip("%s", tooltip);
+    ImGui::PopID();
+    return clicked;
+}
+
 void apply_red_theme() {
     ImGui::StyleColorsDark();
     auto& style = ImGui::GetStyle();
@@ -36,6 +89,8 @@ void apply_red_theme() {
     colors[ImGuiCol_Button] = ImVec4(.30f, .08f, .09f, 1.f);
     colors[ImGuiCol_ButtonHovered] = ImVec4(.55f, .12f, .13f, 1.f);
     colors[ImGuiCol_ButtonActive] = ImVec4(.72f, .17f, .16f, 1.f);
+    colors[ImGuiCol_FrameBgHovered] = ImVec4(.26f, .11f, .12f, 1.f);
+    colors[ImGuiCol_FrameBgActive] = ImVec4(.34f, .12f, .13f, 1.f);
     colors[ImGuiCol_Header] = ImVec4(.36f, .09f, .11f, 1.f);
     colors[ImGuiCol_HeaderHovered] = ImVec4(.57f, .14f, .15f, 1.f);
     colors[ImGuiCol_HeaderActive] = ImVec4(.72f, .17f, .16f, 1.f);
@@ -48,12 +103,19 @@ void apply_red_theme() {
     colors[ImGuiCol_TabUnfocused] = ImVec4(.17f, .06f, .07f, 1.f);
     colors[ImGuiCol_TabUnfocusedActive] = ImVec4(.31f, .09f, .10f, 1.f);
     colors[ImGuiCol_TitleBgActive] = ImVec4(.32f, .07f, .08f, 1.f);
+    colors[ImGuiCol_NavHighlight] = ImVec4(1.f, .34f, .27f, 1.f);
+    colors[ImGuiCol_ResizeGrip] = ImVec4(.58f, .14f, .15f, .55f);
+    colors[ImGuiCol_ResizeGripHovered] = ImVec4(.82f, .22f, .19f, .78f);
+    colors[ImGuiCol_ResizeGripActive] = ImVec4(1.f, .34f, .27f, 1.f);
+    colors[ImGuiCol_TextSelectedBg] = ImVec4(.55f, .14f, .16f, .62f);
     style.WindowPadding = ImVec2(10.f, 9.f);
     style.FramePadding = ImVec2(7.f, 5.f);
     style.ItemSpacing = ImVec2(8.f, 7.f);
     style.WindowRounding = 5.f;
+    style.WindowBorderSize = 1.f;
     style.FrameRounding = 3.f;
     style.ScrollbarRounding = 4.f;
+    style.GrabMinSize = 12.f;
 }
 
 std::string profile_key(const host::Profile& profile) {

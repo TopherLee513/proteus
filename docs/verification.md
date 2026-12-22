@@ -5077,9 +5077,23 @@ verify runtime rendering or console behavior.
 - Reinstalled the updated Manager to the temporary prefix, initialized a
   fresh project, and ran `engine-project-build` without any Engine options.
   The CLI reported glTF/Box2D/Bullet/FFmpeg disabled from the project scene;
-  the fresh CMake cache confirmed tests/examples/glTF were all `OFF`. Engine
+  the fresh CMake cache confirmed tests/examples and all four optional
+  components were `OFF`. Engine
   and project compiled and installed, and the installed app exited 0 with SDL
   dummy drivers after one frame. The native dependency prefix was copied with
   its existing matching stamp; no network fetch was needed. Projects using
   optional components still need their pinned sources available or network
   access on their first build.
+
+# 2026-12-22 — Workbench theme and icon toolbar
+
+- Added red hover/active input states, text selection, keyboard navigation, and
+  resize-grip colors to the default charcoal/red theme.
+- Replaced the Scene Tree add/save text buttons and Project Editor build/run/
+  export buttons with compact vector icons and descriptive hover/focus
+  tooltips. Updated the Workbench UI audit to describe the current ImGui scene
+  preview and its remaining gap from a live Engine viewport.
+- `cmake --build build/proteus-gui --target proteus-gui --parallel 2`
+  reconfigured and compiled the GUI helper, scene preview, scene inspector,
+  and main screen, then linked `proteus-gui` successfully. No interactive
+  screenshot or input session was run.
