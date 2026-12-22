@@ -27,6 +27,7 @@ public:
     void set_open_callback(std::function<bool(const std::filesystem::path&)> callback);
     void handle_event(const void* event);
     void render();
+    bool open_project(const std::filesystem::path& project_root);
     bool open_selected();
 
 private:

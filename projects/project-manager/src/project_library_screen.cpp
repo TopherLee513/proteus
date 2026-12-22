@@ -384,6 +384,30 @@ void ProjectLibraryScreen::render() {
     SDL_RenderPresent(renderer);
 }
 
+bool ProjectLibraryScreen::open_project(const std::filesystem::path& project_root) {
+    std::error_code error;
+    const auto requested = std::filesystem::weakly_canonical(project_root, error);
+    if (error) {
+        set_status("Cannot resolve requested project path: " + error.message());
+        return false;
+    }
+    const auto found = std::find_if(projects_.begin(), projects_.end(), [&requested](const auto& project) {
+        std::error_code project_error;
+        return std::filesystem::weakly_canonical(project.root, project_error) == requested && !project_error;
+    });
+    if (found == projects_.end()) {
+        set_status("Project is not present in the selected project library.");
+        return false;
+    }
+    if (!found->valid()) {
+        set_status("Cannot open invalid project: " + found->error);
+        return false;
+    }
+    selected_project_ = found->root;
+    show_selected_project();
+    return open_selected();
+}
+
 bool ProjectLibraryScreen::open_selected() {
     if (selected_project_.empty()) {
         set_status("Select a project before opening it.");

@@ -5,11 +5,15 @@
 The Project Manager is the first standalone Proteus Project intended to use
 Proteus Engine and NodeUI. Its initial vertical slice lists projects, shows
 project metadata, selects a build target, and submits a build request to the
-existing host Workbench services. Opening a selected project now starts the
-installed sibling `proteus-gui` with `--project <directory>` and closes the
-Project Manager window. This is a process handoff to the current Workbench
-Editor, not yet a handoff to an Engine-rendered NodeUI Editor. The Manager still
-uses host-only project/build APIs; it is not yet an Android application.
+existing host Workbench services. Opening a project transitions in the same
+window to a first Engine-rendered NodeUI Project Editor. That screen loads the
+project's main `.scene.json` document, draws its supported 2D UI nodes through
+`Sdl2UiRenderer`, and routes scene button and line-edit signals to visible
+status text. The project file panel reads the selected root directory through
+the shared resource listing service. This is an early editor shell: its file
+panel is not expandable, its Inspector is informational, its build action is
+Linux-only, and the current 2D renderer does not preview 3D meshes. The Manager
+still uses host-only project/build APIs; it is not yet an Android application.
 The host SDK Manager remains a separate Workbench tool and is intentionally
 excluded from any future Android Project Manager or Editor build.
 
@@ -35,13 +39,17 @@ Implementation order:
 
 ### Current handoff contract
 
-- `proteus-project-manager` opens projects only when they contain a valid
-  `proteus.project`. It locates `proteus-gui` beside itself, with
-  `PROTEUS_EDITOR_EXECUTABLE` available for development and packaging layouts.
-- `proteus-gui --project <directory>` opens the supplied project directory;
-  without the option it keeps the existing current-directory startup behavior.
-- The Project Manager exits after the OS accepts the child process. It does not
-  monitor the Editor after handoff or transfer unsaved state.
+- `proteus-project-manager` opens a project in place after validating its
+  `proteus.project` and loading the metadata-selected main scene. `--open
+  <directory>` exercises the Manager-to-Editor transition; `--editor
+  <directory>` enters the Editor screen directly.
+- The Engine Editor uses the Project Manager's SDL window and Engine UI renderer.
+  It renders supported 2D NodeUI scene content and reports renderer failures to
+  the process exit status. Four-frame SDL dummy-driver tests cover both the
+  Manager and the transition path.
+- The loaded scene is not yet editable in this screen. Node selection,
+  schema-driven Inspector controls, expanded file-tree navigation, scene save,
+  undo/redo, 3D mesh preview, and target selection remain future work.
 - The current Inspector edits the serialized fields listed in
   [NodeUI Inspector coverage](ui-node-inspector.md), but property metadata,
   validation/reset controls, and undoable property editing are still needed
@@ -74,7 +82,7 @@ are documented in [Godot licensing and design boundaries](godot-licensing.md).
 | Proteus Toolchain | Select compiler/SDK, isolate target dependencies, configure target build and packaging profile | Existing CMake dispatcher supports Linux, Wii, Wii U, and PS3 evidence. The Editor selects a Workbench SDK profile but does not yet persist project export profiles. |
 | Proteus Manager | Shared manifest, project, SDK, portlib, process, build, and artifact services for CLI and GUI | `proteus --init` copies sample assets and emits a CMake SDL2-window project; manifest load/save/validation and `engine-project-build` are implemented. Discovery/browser, structured project JSON output, and transactional source portlib builds remain open. |
 | Portlibs Manager | Resolve target SDK packages and Proteus-managed recipes | SDK-native roots and inventory exist. Generic recipe planning/build/install is incomplete; the Editor links to existing inventory/catalog operations without claiming recipe builds. |
-| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | Initial project wizard and dockable workspace compile. Scene v1 supports UUID identities, undo/redo, reorder/indent/outdent, and workspace-local crash-recovery snapshots; interactive authoring validation and scene previews remain open. |
+| ProteusSDK Editor | Project setup, file/tree panels, scene editing, inspectors, viewport, build/output flow | The first Engine-rendered 2D NodeUI scene viewport now runs in the Project Manager shell. Scene v1 in the Workbench supports UUID identities, undo/redo, reorder/indent/outdent, and workspace-local crash-recovery snapshots; interactive authoring validation and full Inspector editing remain open. |
 
 ## E1.5 — Dockable Editor workspace (implemented; manual interaction check open)
 

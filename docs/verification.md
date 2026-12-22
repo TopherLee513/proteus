@@ -4715,3 +4715,32 @@ verify runtime rendering or console behavior.
   The package was selected through explicit `ProteusEngine_DIR`; relying on
   workspace package discovery selected a different installed prefix and
   correctly failed because that older package did not export the GX UI target.
+
+# v0.0.34 Engine-rendered Project Editor viewport (2026-12-22)
+
+- Replaced the process launch of sibling `proteus-gui` with an in-window
+  transition from `proteus-project-manager` to the Engine-rendered Project
+  Editor. `--open <project>` covers the transition; `--editor <project>` starts
+  directly in the Editor.
+- The screen loads the metadata-selected `.scene.json`, draws its supported 2D
+  NodeUI tree with `Sdl2UiRenderer`, routes Button/LineEdit signals to Output,
+  and reads visible root entries through the shared project resource-listing
+  service. The Inspector remains static, the file panel is not expandable, and
+  3D mesh preview is not implemented in this screen.
+- The first stricter handoff run exposed a real lifecycle bug: the Manager and
+  Editor renderers share process-wide TTF state, and destroying the Manager
+  renderer after opening the Editor closed its font. Destroying the Manager
+  screen before constructing the Editor resolves it; a failed Editor setup
+  recreates the Manager screen.
+- `cmake --build build/proteus-project-manager --target
+  proteus-project-manager --parallel 2` passed. Focused CTest
+  `project_manager_ui_smoke` and `project_manager_engine_editor_handoff` passed
+  (2/2) with SDL dummy video/audio drivers. This validates Engine draw execution
+  and transition flow, not visual layout on a desktop display.
+- The complete nested Engine suite passed 42 tests; its loopback network test
+  was explicitly skipped because the sandbox prohibits socket binds. The
+  test returns CTest's configured skip code only for permission-denied bind
+  failures; other network errors still fail.
+- The complete Project Manager suite passed 35/35, including its nested Engine
+  build and CTest steps. The nested suite reports the same one loopback test as
+  skipped in this restricted environment.

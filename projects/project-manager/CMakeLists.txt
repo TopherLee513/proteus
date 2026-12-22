@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 project(ProteusProjectManager VERSION 0.1.0 LANGUAGES CXX)
 
+get_filename_component(PROTEUS_REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+
 find_package(ProteusEngine CONFIG REQUIRED)
 if(NOT TARGET Proteus::manager OR NOT TARGET Proteus::project-library)
   find_package(ProteusManager CONFIG REQUIRED)
@@ -13,6 +15,7 @@ add_executable(proteus-project-manager
   src/main.cpp
   src/project_manager_app.cpp
   src/project_library_screen.cpp
+  src/project_editor_screen.cpp
   src/project_actions.cpp)
 target_compile_features(proteus-project-manager PRIVATE cxx_std_17)
 target_include_directories(proteus-project-manager PRIVATE src)
@@ -39,5 +42,10 @@ if(PROTEUS_BUILD_TESTS)
   add_test(NAME project_manager_ui_smoke
     COMMAND $<TARGET_FILE:proteus-project-manager> --frames 4)
   set_tests_properties(project_manager_ui_smoke PROPERTIES
+    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+  add_test(NAME project_manager_engine_editor_handoff
+    COMMAND $<TARGET_FILE:proteus-project-manager> --open
+      "${PROTEUS_REPOSITORY_ROOT}/templates/proteus-game-testbed" --frames 4)
+  set_tests_properties(project_manager_engine_editor_handoff PROPERTIES
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 endif()

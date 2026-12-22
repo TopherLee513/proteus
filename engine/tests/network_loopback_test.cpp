@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 int main() {
     if (proteus_net_init() != 0) {
@@ -19,8 +20,14 @@ int main() {
         if (listener) port = candidate;
     }
     if (!listener) {
-        std::fprintf(stderr, "could not bind a loopback test port: %s\n", proteus_net_error());
+        const std::string error = proteus_net_error();
+        std::fprintf(stderr, "could not bind a loopback test port: %s\n", error.c_str());
         proteus_net_quit();
+        // Sandboxed runners may prohibit even loopback sockets. CTest marks
+        // this as skipped; other bind errors remain test failures.
+        if (error.find("Operation not permitted") != std::string::npos ||
+            error.find("Permission denied") != std::string::npos)
+            return 77;
         return 2;
     }
     ProteusNetSocket *client = proteus_net_open_client("127.0.0.1", port);

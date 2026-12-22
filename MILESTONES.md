@@ -725,3 +725,19 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Add a reusable host project resource listing API with case-insensitive extension filters, folder-first alphabetical order, hidden-entry exclusion, and symlink exclusion.
 - [x] Route the Inspector's image, glTF/GLB, audio, and video pickers through the project-rooted browser. Reject navigation above the project root and store only project-relative paths.
 - [x] Verify resource filtering, ordering, hidden files, and path traversal with `project_manifest`; build the GUI. The picker remains an ImGui Workbench tool; a portable runtime `FileDialog` Node and Engine viewport remain open.
+
+## v0.0.34 — Engine-rendered Project Editor viewport (2026-12-22)
+
+- [x] Transition from the standalone Project Manager to an Engine-rendered
+  Project Editor in the same application window. Keep `--editor` for direct
+  startup and `--open` for exercising the Manager handoff.
+- [x] Load the metadata-selected project scene and render supported 2D NodeUI
+  content through `Sdl2UiRenderer`; connect Button and LineEdit signals to the
+  Editor output/status area.
+- [x] Populate the first Project Files panel from the shared project-rooted
+  resource listing service instead of a sample-specific hard-coded file list.
+- [ ] Replace the static Inspector with node selection and editable,
+  schema-driven properties; add expandable file navigation and scene save.
+- [ ] Add 3D preview, target selection, and output/build state presentation.
+- [ ] Validate the Engine-rendered viewport interactively on a desktop display.
+  Dummy-driver tests verify execution and render success, not visual layout.

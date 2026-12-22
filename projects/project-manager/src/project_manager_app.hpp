@@ -9,6 +9,7 @@
 #include "host.hpp"
 
 #include "project_actions.hpp"
+#include "project_editor_screen.hpp"
 #include "project_library_screen.hpp"
 
 struct SDL_Window;
@@ -20,7 +21,8 @@ public:
     ~ProjectManagerApp();
     ProjectManagerApp(const ProjectManagerApp&) = delete;
     ProjectManagerApp& operator=(const ProjectManagerApp&) = delete;
-    int run(int frame_limit = 0);
+    int run(int frame_limit = 0, std::filesystem::path editor_project = {},
+            std::filesystem::path project_to_open = {});
 
 private:
     void post_status(std::string message);
@@ -29,9 +31,10 @@ private:
     proteus::host::Workspace workspace_;
     std::unique_ptr<ProjectActions> actions_;
     std::unique_ptr<ProjectLibraryScreen> screen_;
+    std::unique_ptr<ProjectEditorScreen> editor_screen_;
+    std::filesystem::path pending_editor_project_;
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
-    bool editor_started_ = false;
     std::mutex status_mutex_;
     std::vector<std::string> pending_status_;
 };
