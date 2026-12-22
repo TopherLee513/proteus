@@ -4384,3 +4384,17 @@ and Wii U/Xbox 360 input-target resolution. The CLI rebuilt and
 checks NodeUI/input requirements, direct SDL2 links, schema version, and that
 read-only resolution does not claim a verified build. These checks do not
 verify runtime rendering or console behavior.
+
+## Read-only CLI scene validation (2026-12-22)
+
+- Added `proteus scene validate --project PATH [--scene RELATIVE_PATH] --json`.
+  It uses the shared manifest/scene loader and returns node counts, root
+  identity, connection count, and structured JSON diagnostics on validation
+  failure. It does not run CMake or project code.
+- Reconfigured the Debug Workbench tree and rebuilt the native `proteus` CLI.
+- CTest `scene_validate_cli_json`, `project_features_cli_json`, and
+  `project_manifest` passed (3/3, 0.43 seconds). The scene CLI test validates
+  the bundled Project Manager scene, a temporary malformed-JSON copy, and a
+  scene with an unsupported signal connection.
+- These are host validation checks; no target scene runtime or console renderer
+  was exercised.

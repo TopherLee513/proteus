@@ -146,13 +146,15 @@ proteus debug snapshot --session ID --json
 ```
 
 The read-only `proteus features resolve --project PATH --platform PLATFORM
---json` command now calls the same feature resolver as the GUI and reports
+--json` command calls the same feature resolver as the GUI and reports
 required, direct root-CMake linked, verified, target, and status fields. It
 always reports `build_verified: false` because the CLI does not yet consume
-persisted build receipts. A CTest integration case runs against the Proteus
-Project Manager sample; the native CLI build and that JSON test now pass.
-Project inspection, scene validation, SDK diagnostics, build planning, artifact
-inventory, and debugger commands remain planned.
+persisted build receipts. The `proteus scene validate --project PATH --json`
+command also uses the shared project and scene validators and returns a
+versioned hierarchy summary or structured failure. Native CLI build and CTest
+integration for valid and malformed scenes pass. Project inspection, SDK
+diagnostics, build planning, artifact inventory, and debugger commands remain
+planned.
 
 The GUI and CLI should call the same validation and protocol services. Keep
 commands versioned and deterministic so local automation and AI agents can

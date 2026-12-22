@@ -57,6 +57,12 @@ if(TARGET proteus)
       "-DPROTEUS_EXE=$<TARGET_FILE:proteus>"
       "-DPROJECT_ROOT=${CMAKE_SOURCE_DIR}/projects/project-manager"
       -P "${CMAKE_CURRENT_SOURCE_DIR}/project_features_cli_test.cmake")
+  add_test(NAME scene_validate_cli_json
+    COMMAND ${CMAKE_COMMAND}
+      "-DPROTEUS_EXE=$<TARGET_FILE:proteus>"
+      "-DPROJECT_ROOT=${CMAKE_SOURCE_DIR}/projects/project-manager"
+      "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/scene-validation-cli"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/scene_validate_cli_test.cmake")
 endif()
 add_executable(sysroot_test sysroot_test.cpp)
 target_link_libraries(sysroot_test PRIVATE proteus-core)

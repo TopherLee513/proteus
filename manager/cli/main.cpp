@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <stdexcept>
 #include <utility>
 
@@ -33,6 +34,7 @@ void usage(std::ostream& output) {
         "Android APK export currently builds the bundled sample template.\n"
         "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n"
         "Project feature report: proteus features resolve --project PATH --platform PLATFORM --json.\n"
+        "Scene validation: proteus scene validate --project PATH [--scene RELATIVE_PATH] --json.\n"
         "Portlib commands: port-check PLATFORM --name PACKAGE [--sdk SDK_ROOT];\n"
         "  port-prepare PLATFORM --name PACKAGE --port-source UNPACKED_SOURCE [--port-revision REVISION];\n"
         "  port-build-cmake PLATFORM --name PACKAGE --port-source CMAKE_SOURCE_DIR [--port-revision REVISION];\n"
@@ -128,6 +130,74 @@ int resolve_features(int argc, char** argv) {
     std::cout << result.toStyledString();
     return 0;
 }
+
+int validate_scene(int argc, char** argv) {
+    fs::path project_root;
+    std::string requested_scene;
+    bool json_output = false;
+    for (int index = 3; index < argc; ++index) {
+        const std::string option = argv[index];
+        if (option == "--json") {
+            json_output = true;
+            continue;
+        }
+        if (index + 1 >= argc)
+            throw std::runtime_error("Missing value for " + option);
+        const std::string value = argv[++index];
+        if (option == "--project") project_root = fs::absolute(expand_path(value)).lexically_normal();
+        else if (option == "--scene") requested_scene = value;
+        else throw std::runtime_error("Unknown scene validation option: " + option);
+    }
+    if (project_root.empty() || !json_output)
+        throw std::runtime_error(
+            "Usage: proteus scene validate --project PATH [--scene RELATIVE_PATH] --json");
+
+    Json::Value result(Json::objectValue);
+    result["schema_version"] = 1;
+    result["valid"] = false;
+    result["project_root"] = project_root.string();
+    result["scene_path"] = requested_scene;
+    result["diagnostics"] = Json::Value(Json::arrayValue);
+    try {
+        const auto metadata = load_project_metadata(project_root);
+        if (requested_scene.empty()) requested_scene = metadata.main_scene;
+        result["project_title"] = metadata.title;
+        result["scene_path"] = requested_scene;
+        const auto scene = load_scene_document(project_root, requested_scene);
+        std::map<std::string, std::size_t> type_counts;
+        std::size_t node_count = 0;
+        auto visit = [&](auto&& self, const SceneNode& node) -> void {
+            ++node_count;
+            ++type_counts[node.type];
+            for (const auto& child : node.children) self(self, child);
+        };
+        visit(visit, scene.root);
+
+        result["valid"] = true;
+        result["scene_schema_version"] = scene.schema_version;
+        result["root"] = Json::Value(Json::objectValue);
+        result["root"]["type"] = scene.root.type;
+        result["root"]["name"] = scene.root.name;
+        result["node_count"] = static_cast<Json::UInt64>(node_count);
+        result["node_types"] = Json::Value(Json::arrayValue);
+        for (const auto& [type, count] : type_counts) {
+            Json::Value item(Json::objectValue);
+            item["type"] = type;
+            item["count"] = static_cast<Json::UInt64>(count);
+            result["node_types"].append(std::move(item));
+        }
+        result["connection_count"] = static_cast<Json::UInt64>(scene.connections.size());
+    } catch (const std::exception& error) {
+        Json::Value diagnostic(Json::objectValue);
+        diagnostic["code"] = "project_or_scene_invalid";
+        diagnostic["message"] = error.what();
+        result["diagnostics"].append(std::move(diagnostic));
+        std::cout << result.toStyledString();
+        return 1;
+    }
+    std::cout << result.toStyledString();
+    return 0;
+}
 }
 
 int main(int argc, char** argv) {
@@ -142,6 +212,12 @@ int main(int argc, char** argv) {
                 throw std::runtime_error(
                     "Usage: proteus features resolve --project PATH --platform PLATFORM --json");
             return resolve_features(argc, argv);
+        }
+        if (std::string(argv[1]) == "scene") {
+            if (argc < 3 || std::string(argv[2]) != "validate")
+                throw std::runtime_error(
+                    "Usage: proteus scene validate --project PATH [--scene RELATIVE_PATH] --json");
+            return validate_scene(argc, argv);
         }
         if (std::string(argv[1]) == "tool-list") {
             bool json_output = false;
