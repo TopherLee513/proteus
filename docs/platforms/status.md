@@ -372,3 +372,15 @@ Current installed-SDK recheck for v0.0.11:
   RSX renderer targets compile and link; Linux software-render selection pixels
   pass. No console visual or runtime result is claimed. Inspector authoring is
   still open, and GX/GX2/RSX reject more than 116 visible rows per control.
+
+## v0.0.28 ItemList Workbench authoring (2026-12-22)
+
+- The Workbench Inspector can now create ItemList child nodes and edit rows,
+  selected row, row height, layout, theme, enabled state, and selection signal.
+  The scene preview draws authored rows. Manager feature detection recognizes
+  the UI/input and font requirements.
+- Project manifest tests passed 1/1 and the ImGui Workbench binary rebuilt.
+  No manual GUI interaction or target-side Inspector was tested. The full
+  Workbench CTest run passed 33/34 initially because its nested Engine network
+  test could not bind loopback in the restricted sandbox. The loopback test and
+  nested Engine suite both passed when rerun with local bind permission.

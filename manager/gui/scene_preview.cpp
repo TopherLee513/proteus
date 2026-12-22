@@ -21,7 +21,7 @@ namespace {
 bool is_preview_control(const SceneNode& node) {
     return node.type == "Control" || node.type == "Panel" || node.type == "Button" || node.type == "CheckBox" ||
         node.type == "Label" || node.type == "LineEdit" || node.type == "TextureRect" ||
-        node.type == "Sprite2D" || node.type == "TabContainer";
+        node.type == "Sprite2D" || node.type == "TabContainer" || node.type == "ItemList";
 }
 
 
@@ -39,6 +39,7 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
         ImVec2 size = scene_vec2(node, "size", ImVec2(0, 0));
         if (node.type == "Control") size = ImVec2(640, 360);
         else if (node.type == "TabContainer") size = size.x > 0 && size.y > 0 ? size : ImVec2(360, 220);
+        else if (node.type == "ItemList") size = size.x > 0 && size.y > 0 ? size : ImVec2(240, 180);
         else if (size.x <= 0 || size.y <= 0) {
             if (node.type == "Button" || node.type == "CheckBox") size = ImVec2(180, 42);
             else if (node.type == "Label") size = ImVec2(220, 28);
@@ -78,6 +79,38 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
                         draw->AddText(ImVec2(left + 6.0f * scale, minimum.y + 5.0f * scale),
                             IM_COL32(245, 235, 230, 255), node.children[tab].name.c_str());
                     }
+                }
+                if (node.type == "ItemList") {
+                    const auto items = node.properties.find("items");
+                    int selected = -1;
+                    float rowHeight = 32.0f;
+                    if (const auto value = node.properties.find("selected"); value != node.properties.end())
+                        std::sscanf(value->second.c_str(), "%d", &selected);
+                    if (const auto value = node.properties.find("row_height"); value != node.properties.end())
+                        std::sscanf(value->second.c_str(), "%f", &rowHeight);
+                    rowHeight = std::max(1.0f, rowHeight) * scale;
+                    draw->PushClipRect(minimum, maximum, true);
+                    if (items != node.properties.end() && !items->second.empty()) {
+                        std::size_t start = 0;
+                        std::size_t index = 0;
+                        while (start <= items->second.size()) {
+                            const auto end = items->second.find('\n', start);
+                            const std::string line = items->second.substr(start,
+                                end == std::string::npos ? std::string::npos : end - start);
+                            const float top = minimum.y + static_cast<float>(index) * rowHeight;
+                            if (top >= maximum.y) break;
+                            const ImU32 rowColor = static_cast<int>(index) == selected
+                                ? IM_COL32(112, 33, 40, 255) : IM_COL32(37, 38, 42, 245);
+                            draw->AddRectFilled(ImVec2(minimum.x, top),
+                                ImVec2(maximum.x, std::min(maximum.y, top + rowHeight)), rowColor);
+                            draw->AddText(ImVec2(minimum.x + 7.0f * scale, top + 3.0f * scale),
+                                IM_COL32(238, 235, 231, 255), line.c_str());
+                            ++index;
+                            if (end == std::string::npos) break;
+                            start = end + 1;
+                        }
+                    }
+                    draw->PopClipRect();
                 }
                 std::string title = node.name;
                 if (const auto text = node.properties.find("text"); text != node.properties.end() && !text->second.empty())

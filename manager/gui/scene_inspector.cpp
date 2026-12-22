@@ -103,6 +103,11 @@ std::string property_or(const SceneNode& node, const char* key, const char* fall
     return found == node.properties.end() ? fallback : found->second;
 }
 
+std::size_t item_list_row_count(const std::string& items) {
+    return items.empty() ? 0 : 1 + static_cast<std::size_t>(
+        std::count(items.begin(), items.end(), '\n'));
+}
+
 std::string default_connection_method(const std::string& nodeName,
                                       const std::string& signal) {
     std::string method = "on_";
@@ -180,7 +185,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 }
                                 const bool rootNode = selectedNodePath.empty();
                                 const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};
-                const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Panel", "TabContainer", "ScrollBox", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
+                const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Panel", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
                                 const char* preview = node->type.c_str();
                                 if (ImGui::BeginCombo("Type", preview)) {
                                     const auto count = rootNode ? 4 : static_cast<int>(std::size(childTypes));
@@ -259,7 +264,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 };
                                 editSceneFlag("Visible", "visible");
                                 if (node->type == "Control" || node->type == "Panel" ||
-                                    node->type == "TabContainer" || node->type == "ScrollBox" ||
+                                    node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" ||
                                     node->type == "TextureRect" || node->type == "Button" ||
                                     node->type == "CheckBox" || node->type == "LineEdit" ||
                                     node->type == "WiiUGamePadViewport")
@@ -292,7 +297,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     }
                                 };
                                 const bool uiNode = node->type == "Control" || node->type == "Panel" ||
-                                    node->type == "TabContainer" || node->type == "ScrollBox" ||
+                                    node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" ||
                                     node->type == "TextureRect" || node->type == "Button" ||
                                     node->type == "CheckBox" || node->type == "LineEdit" ||
                                     node->type == "Label" || node->type == "WiiUGamePadViewport";
@@ -327,7 +332,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         markSceneChanged();
                                     }
                                 };
-                                if (node->type == "Control" || node->type == "Panel" || node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "TextureRect" || node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "Label" || node->type == "WiiUGamePadViewport") {
+                                if (node->type == "Control" || node->type == "Panel" || node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" || node->type == "TextureRect" || node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "Label" || node->type == "WiiUGamePadViewport") {
                                     editSceneVector2("Position (x, y)", "position");
                                     editSceneVector2("Size (width, height)", "size");
                                     if (ImGui::TreeNode("Anchors and offsets")) {
@@ -349,6 +354,31 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     editSceneFlag("Show scrollbars", "show_scrollbar");
                                     editSceneFloatRange("Wheel step", "wheel_step", 42.0f, 1.0f, 1000.0f);
                                     ImGui::TextDisabled("ScrollBox clips its children and creates scrollbars when content exceeds its viewport.");
+                                }
+                                if (node->type == "ItemList") {
+                                    std::string items = property_or(*node, "items");
+                                    if (edit("Items (one per line)", items, true)) {
+                                        node->properties["items"] = items;
+                                        const auto count = item_list_row_count(items);
+                                        int selected = -1;
+                                        const auto found = node->properties.find("selected");
+                                        if (found != node->properties.end())
+                                            std::sscanf(found->second.c_str(), "%d", &selected);
+                                        if (selected >= static_cast<int>(count))
+                                            node->properties["selected"] = std::to_string(count == 0 ? -1 : static_cast<int>(count - 1));
+                                        markSceneChanged();
+                                    }
+                                    int selected = -1;
+                                    const auto found = node->properties.find("selected");
+                                    if (found != node->properties.end()) std::sscanf(found->second.c_str(), "%d", &selected);
+                                    const int maximum = static_cast<int>(item_list_row_count(property_or(*node, "items"))) - 1;
+                                    if (ImGui::InputInt("Selected row", &selected)) {
+                                        selected = std::clamp(selected, -1, maximum);
+                                        node->properties["selected"] = std::to_string(selected);
+                                        markSceneChanged();
+                                    }
+                                    editSceneFloatRange("Row height", "row_height", 32.0f, 1.0f, 512.0f);
+                                    ImGui::TextDisabled("Use one item per line. Select rows with pointer, keyboard, or controller input.");
                                 }
                                 if (node->type == "Node2D") {
                                     editSceneVector2("Position", "position");
@@ -614,7 +644,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     editSceneProperty("Text", "text");
                                     editSceneFlag("Wrap text", "autowrap");
                                 }
-                                if (node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "TabContainer" || node->type == "ScrollBox") {
+                                if (node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList") {
                                     if (ImGui::TreeNode("Signals")) {
                                         const std::string sourceReference =
                                             scene_node_reference(activeScene, selectedNodePath);
@@ -624,6 +654,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         else if (node->type == "LineEdit") signalChoices = {"text_changed", "text_submitted"};
                                         else if (node->type == "TabContainer") signalChoices = {"tab_changed"};
                                         else if (node->type == "ScrollBox") signalChoices = {"scrolled"};
+                                        else if (node->type == "ItemList") signalChoices = {"item_selected"};
                                         if (std::find_if(signalChoices.begin(), signalChoices.end(), [&](const char* choice) {
                                                 return newConnectionSignal == choice;
                                             }) == signalChoices.end())

@@ -28,13 +28,19 @@ int main() {
         require(default_gamepad.name == "Inventory" &&
                 default_gamepad.properties.at("anchors") == "0,0,1,1",
             "Wii U GamePad viewport does not default to filling its parent");
+        const auto default_item_list = make_default_scene_node("ItemList", "Targets");
+        require(default_item_list.properties.at("size") == "240,180" &&
+                default_item_list.properties.at("items").empty() &&
+                default_item_list.properties.at("selected") == "-1" &&
+                default_item_list.properties.at("row_height") == "32",
+            "New ItemList does not have useful selection and layout defaults");
         const auto default_mesh = make_default_scene_node("MeshInstance3D");
         require(default_mesh.properties.at("scale") == "1,1,1" &&
                 default_mesh.properties.at("rotation_quaternion") == "0,0,0,1",
             "New 3D nodes do not have identity transform defaults");
         const std::pair<const char*, const char*> ui_sizes[] = {
             {"Panel", "240,160"}, {"TabContainer", "320,240"},
-            {"ScrollBox", "240,180"}, {"TextureRect", "128,128"},
+            {"ScrollBox", "240,180"}, {"ItemList", "240,180"}, {"TextureRect", "128,128"},
             {"Button", "144,44"}, {"CheckBox", "160,36"},
             {"Label", "160,32"}, {"LineEdit", "200,40"}
         };
@@ -106,6 +112,9 @@ int main() {
         meshNode.properties["mesh"] = "assets/model.GLB";
         featureScene.root.children.push_back(std::move(meshNode));
         featureScene.root.children.push_back(make_default_scene_node("Button", "UseController"));
+        auto listNode = make_default_scene_node("ItemList", "Targets");
+        listNode.properties["items"] = "Linux\nWii U";
+        featureScene.root.children.push_back(std::move(listNode));
         featureScene.root.children.push_back(make_default_scene_node("WiiUGamePadViewport", "Inventory"));
         const auto features = inspect_project_features(featureScene, "wiiu",
             "target_link_libraries(app PRIVATE Proteus::proteus-ui-gx2 "
@@ -121,7 +130,8 @@ int main() {
             "Project feature table did not resolve the required Wii U UI backend and successful build");
         require(feature("proteus-image").required && feature("proteus-image").linked &&
                 feature("proteus-audio").required && feature("proteus-audio").linked &&
-                feature("proteus-gltf").required && feature("proteus-gltf").linked,
+                feature("proteus-gltf").required && feature("proteus-gltf").linked &&
+                feature("proteus-font").required && feature("proteus-input").required,
             "Project feature table missed scene resource requirements or root CMake links");
         require(feature("proteus-wiiu-gamepad").required &&
                 feature("proteus-wiiu-gamepad").target.empty() &&
@@ -244,6 +254,21 @@ int main() {
                 restoredOptions.connections.front().signal == "toggled" &&
                 restoredOptions.connections.front().method == "set_music_enabled",
             "CheckBox state or toggled signal did not survive project scene serialization");
+
+        SceneDocument itemListScene;
+        itemListScene.root = make_default_scene_node("Control", "ProjectBrowser");
+        auto projectList = make_default_scene_node("ItemList", "Projects");
+        projectList.properties["items"] = "Simple Sample\nUI Demo";
+        itemListScene.root.children.push_back(std::move(projectList));
+        itemListScene.connections.push_back({"Projects", "item_selected", ".", "open_project"});
+        save_scene_document(projectRoot, "scenes/item-list.scene.json", itemListScene);
+        const auto restoredItemList = load_scene_document(projectRoot, "scenes/item-list.scene.json");
+        require(restoredItemList.root.children.size() == 1 &&
+                restoredItemList.root.children.front().type == "ItemList" &&
+                restoredItemList.root.children.front().properties.at("items") == "Simple Sample\nUI Demo" &&
+                restoredItemList.connections.size() == 1 &&
+                restoredItemList.connections.front().signal == "item_selected",
+            "ItemList rows or selection signal did not survive project scene serialization");
 
         SceneDocument physicsDocument;
         physicsDocument.root = SceneNode{"Node3D", "PhysicsWorld", {}, {}};

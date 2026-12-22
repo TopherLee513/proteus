@@ -48,6 +48,9 @@ and RSX draw themed rows and clipped text when optional TTF support is linked.
 The GX/GX2/RSX adapters currently reject viewports requiring more than 116
 simultaneously visible rows; parent ScrollBox clipping lets larger lists scroll
 through that window. This is a backend cache-key limit, not a data limit.
+The Workbench Inspector edits the serialized rows, selected index, row height,
+layout, and signal connection, and its preview displays the rows. The preview
+is still an ImGui drawing path rather than a Proteus Engine viewport.
 `NodeUI` exposes logical-pixel `position`, `size`, custom minimum size,
 normalized left/top/right/bottom anchors, and pixel offsets. `CheckBox` extends
 Button, toggles on pointer/controller activation, serializes its checked state,

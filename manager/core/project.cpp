@@ -279,6 +279,9 @@ SceneNode make_default_scene_node(std::string type, std::string name) {
         set_control("240", "180"); set("vertical_scrolling", "true");
         set("horizontal_scrolling", "false"); set("show_scrollbar", "true");
         set("wheel_step", "42");
+    } else if (node.type == "ItemList") {
+        set_control("240", "180"); set("items", ""); set("selected", "-1");
+        set("row_height", "32");
     } else if (node.type == "TextureRect") {
         set_control("128", "128"); set("aspect_mode", "keep"); set("filter", "linear");
     } else if (node.type == "Button") set_control("144", "44");
@@ -324,7 +327,7 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
             return found == node.properties.end() ? empty : found->second;
         };
         const bool ui_node = node.type == "Control" || node.type == "Panel" ||
-            node.type == "TabContainer" || node.type == "ScrollBox" ||
+            node.type == "TabContainer" || node.type == "ScrollBox" || node.type == "ItemList" ||
             node.type == "TextureRect" || node.type == "Button" ||
             node.type == "CheckBox" || node.type == "Label" ||
             node.type == "LineEdit" || node.type == "WiiUGamePadViewport";
@@ -332,12 +335,13 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
         needs_image = needs_image || (node.type == "TextureRect" && !property("texture").empty());
         needs_font = needs_font || ((node.type == "Label" || node.type == "Button" ||
             node.type == "CheckBox") && !property("text").empty()) ||
+            (node.type == "ItemList" && !property("items").empty()) ||
             (node.type == "LineEdit" && (!property("text").empty() || !property("placeholder").empty()));
         needs_audio = needs_audio || node.type == "AudioStreamPlayer";
         needs_video = needs_video || node.type == "VideoStreamPlayer";
         needs_wiiu_gamepad = needs_wiiu_gamepad || node.type == "WiiUGamePadViewport";
         needs_input = needs_input || node.type == "Button" || node.type == "CheckBox" ||
-            node.type == "LineEdit" || node.type == "ScrollBox" ||
+            node.type == "LineEdit" || node.type == "ScrollBox" || node.type == "ItemList" ||
             (node.type == "WiiUGamePadViewport" && platform == "wiiu");
         if (node.type == "MeshInstance3D") {
             auto mesh_path = property("mesh");
@@ -470,7 +474,7 @@ bool scene_node_type(const std::string& type) {
         // Keep legacy document types in the host model so open/save does not
         // erase them; the runtime Inspector picker exposes only implemented nodes.
         "Node", "Node2D", "Node3D", "Control", "Sprite2D", "MeshInstance3D",
-        "Panel", "TabContainer", "ScrollBox", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit",
+        "Panel", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit",
         "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport", "Window"};
     return std::find(types.begin(), types.end(), type) != types.end();
 }
@@ -543,6 +547,7 @@ void validate_scene_connections(const SceneDocument& scene) {
             (source->type == "Button" && connection.signal == "pressed") ||
             (source->type == "TabContainer" && connection.signal == "tab_changed") ||
             (source->type == "ScrollBox" && connection.signal == "scrolled") ||
+            (source->type == "ItemList" && connection.signal == "item_selected") ||
             (source->type == "LineEdit" && (connection.signal == "text_changed" ||
                                                connection.signal == "text_submitted"));
         if (!supported)

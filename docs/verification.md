@@ -154,6 +154,27 @@ Native CLI compiled; external static C library configured, built and installed i
   software-render tests cover pixels. No console runtime output was tested,
   and Inspector authoring is open.
 
+## v0.0.28 ItemList Workbench authoring (2026-12-22)
+
+- Added ItemList to the child node picker and default properties, NodeUI layout,
+  enabled/theme controls, item text, selected row, row height, and serialized
+  `item_selected` connections. The ImGui scene preview draws the rows and
+  highlights the selected index.
+- Project feature detection marks UI and input requirements for ItemList and
+  requires the font feature when the authored row text is nonempty.
+- `project_manifest` passed (1/1) with new ItemList default and feature-table
+  assertions. `proteus-gui` rebuilt, compiling `scene_preview.cpp`,
+  `scene_inspector.cpp`, and `manager/core/project.cpp`.
+- GUI interaction and saved/reloaded ItemList edits have not been manually
+  exercised. The preview remains ImGui-backed; self-hosting in Proteus Engine
+  remains future work.
+- The complete Workbench CTest run passed 33/34 on its first pass; its nested
+  Engine suite's loopback socket test hit the sandbox's `Operation not
+  permitted` restriction. That same `network_tcp_framing` test passed alone
+  with the permission required to bind the local ephemeral port, and the full
+  nested `engine-native-test` then passed (1/1). The 42 other nested Engine
+  tests passed in the restricted run.
+
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.
 
