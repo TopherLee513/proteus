@@ -4344,3 +4344,22 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Wii U `proteus-scene-json` compiled/linked with devkitPPC/WUT and PS3
   `proteus-scene-json` compiled/linked with PS3DEV PPU GCC 7.2.0. No console
   execution or visual test was performed.
+
+# v0.0.23 GX Panel and console theme spacing (2026-12-21)
+
+- Added the optional `Proteus::proteus-ui-gx` Engine target for GameCube/Wii.
+  It walks the scene tree and draws Panel backgrounds and four border edges
+  through the existing libogc GX 2D triangle adapter. Other Controls are
+  containers only in this GX slice; this does not claim a complete GX NodeUI.
+- `proteus-ui-gx` and an independent C++ Panel consumer compiled/linked in the
+  existing GameCube and Wii SDK build trees with devkitPPC GCC 16.2.0. Both
+  consumers are 32-bit big-endian PowerPC ELFs. No GX target binary was run
+  and no console pixels were inspected.
+- GX2 and RSX button text now uses `Theme.button_padding` to fit and clip labels
+  to the inset button area. `proteus-ui-gx2` compiled/linked with WUT/devkitPPC
+  and `proteus-ui-rsx` compiled/linked with PS3DEV PPU GCC 7.2.0. These are
+  compile/link checks only.
+- Linux `scene_display_ui_routing` passed (1/1) after the renderer changes.
+- Added a roadmap for Project Manager feature status, terrain/environment
+  rendering, Proteus Debugger, and an agent-friendly JSON CLI. Those items are
+  planned and not implemented by this change.

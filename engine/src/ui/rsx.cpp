@@ -337,12 +337,21 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                         auto* texture = load_text(&node,button->text,error);
                         if (!texture) { ok = false; return; }
                         seen_textures.insert(Key{&node,2});
-                        const float scale = std::min(child_size.x / texture->width, child_size.y / texture->height);
-                        const Vector2 size{texture->width*scale,texture->height*scale};
-                        const Rect2 text_rect{{position.x+(child_size.x-size.x)*.5f,
-                                               position.y+(child_size.y-size.y)*.5f},size};
-                        seen_meshes.insert(Key{&node,1});
-                        if (!draw_quad(&node,1,text_rect,theme ? theme->text : Color{1,1,1,1},texture,nullptr,error)) ok = false;
+                        const float padding = std::max(0.0f, theme ? theme->button_padding : 12.0f);
+                        const Rect2 content{{position.x + padding, position.y + padding},
+                            {std::max(0.0f, child_size.x - padding * 2.0f),
+                             std::max(0.0f, child_size.y - padding * 2.0f)}};
+                        if (texture->width > 0 && texture->height > 0 &&
+                            content.size.x > 0 && content.size.y > 0) {
+                            const float scale = std::min(content.size.x / texture->width,
+                                                         content.size.y / texture->height);
+                            const Vector2 text_size{texture->width * scale, texture->height * scale};
+                            const Rect2 text_rect{{content.position.x + (content.size.x - text_size.x) * .5f,
+                                                   content.position.y + (content.size.y - text_size.y) * .5f}, text_size};
+                            seen_meshes.insert(Key{&node,1});
+                            if (!draw_quad(&node,1,text_rect,theme ? theme->text : Color{1,1,1,1},
+                                           texture,&content,error)) ok = false;
+                        }
                     }
                 } else if (label_node && !label_node->text.empty()) {
                     auto* texture = load_text(&node,label_node->text,error);

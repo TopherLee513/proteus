@@ -412,15 +412,22 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                         auto* texture = load_text(&node, button->text, display, error);
                         if (!texture) { ok = false; return; }
                         seen_textures.insert(MeshKey{&node, 2, display});
-                        const float scale = std::min(child_size.x / static_cast<float>(texture->width),
-                                                     child_size.y / static_cast<float>(texture->height));
-                        const Vector2 text_size{texture->width * scale, texture->height * scale};
-                        const Rect2 text_rect{{position.x + (child_size.x - text_size.x) * 0.5f,
-                                               position.y + (child_size.y - text_size.y) * 0.5f}, text_size};
-                        seen_meshes.insert(MeshKey{&node, 1, display});
-                        if (!draw_quad(&node, 1, text_rect,
-                                       theme ? theme->text : Color{1, 1, 1, 1}, texture,
-                                       nullptr, width, height, display, error)) ok = false;
+                        const float padding = std::max(0.0f, theme ? theme->button_padding : 12.0f);
+                        const Rect2 content{{position.x + padding, position.y + padding},
+                            {std::max(0.0f, child_size.x - padding * 2.0f),
+                             std::max(0.0f, child_size.y - padding * 2.0f)}};
+                        if (texture->width > 0 && texture->height > 0 &&
+                            content.size.x > 0 && content.size.y > 0) {
+                            const float scale = std::min(content.size.x / static_cast<float>(texture->width),
+                                                         content.size.y / static_cast<float>(texture->height));
+                            const Vector2 text_size{texture->width * scale, texture->height * scale};
+                            const Rect2 text_rect{{content.position.x + (content.size.x - text_size.x) * 0.5f,
+                                                   content.position.y + (content.size.y - text_size.y) * 0.5f}, text_size};
+                            seen_meshes.insert(MeshKey{&node, 1, display});
+                            if (!draw_quad(&node, 1, text_rect,
+                                           theme ? theme->text : Color{1, 1, 1, 1}, texture,
+                                           &content, width, height, display, error)) ok = false;
+                        }
                     }
                 } else if (const auto* label = node_cast<Label>(&node)) {
                     if (!label->text.empty()) {

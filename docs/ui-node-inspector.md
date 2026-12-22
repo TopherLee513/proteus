@@ -14,7 +14,7 @@ Engine-backed Editor.
 | Node | Name, visibility | Scene hierarchy and visibility traversal |
 | Node2D | Position, scale, rotation, visibility, optional 2D box physics | Transform and optional Box2D path |
 | Node3D | Position, scale, quaternion rotation, visibility, optional collider/joint | Transform and optional Bullet path |
-| Control / Panel | Position, size, anchors, offsets, minimum size, visibility, enabled; Panel background, border, and border width | SDL2 layout; Panel style now loads/renders in SDL2, GX2, and RSX |
+| Control / Panel | Position, size, anchors, offsets, minimum size, visibility, enabled; Panel background, border, and border width | SDL2, GX2, and RSX Panel rendering; GX Panel rendering added |
 | TabContainer | Control layout, current page, tab height, `tab_changed` | SDL2 tabs and scene routing |
 | ScrollBox | Control layout, horizontal/vertical scrolling, scrollbar visibility, wheel step, `scrolled` | SDL2 clipping, wheel scrolling, automatic scrollbar drawing |
 | TextureRect | Control layout, project-relative image, aspect mode, texture filter | SDL2 image texture path |
@@ -48,13 +48,17 @@ inherit the nearest assigned theme. Scene JSON now stores per-node Theme
 overrides, and the Inspector can edit them. Its current tokens cover panel
 background and border, button normal and hover colors, text, focus, border
 width, general padding, and button padding. SDL2 consumes these tokens; GX2 and
-RSX apply the colors and border width. A default charcoal, gray, ivory, and
-dark-red palette exists in code.
+RSX apply colors and border width, and their button labels now fit and clip
+inside the configured button padding. The GX Panel adapter applies inherited
+background, border, and border width. General Panel content padding is not
+applied consistently yet. A default charcoal, gray, ivory, and dark-red palette
+exists in code.
 
 This is an initial style resource, not a finished theme system. Scene JSON does
 not yet reference reusable external theme assets, and there is no dedicated
-Theme Editor. GX2 and RSX still use fixed widget geometry and spacing; the
-padding tokens are not applied there. The current Workbench's ImGui theme is
+Theme Editor. GX2 and RSX still use fixed widget geometry and spacing; only
+button label padding is applied there, while the general padding token is not.
+The current Workbench's ImGui theme is
 separate from the Engine theme. A polished shared
 design system still needs component states, typography and spacing scales,
 icons, accessibility/focus contrast checks, serialized theme assets, and
@@ -68,10 +72,10 @@ SDK profile. It does not prove the interface runs correctly on hardware.
 | Platform | NodeUI evidence | Runtime/visual evidence | Remaining platform work |
 | --- | --- | --- | --- |
 | Linux | SDL2 UI library and sample menu build/link. | Dummy-driver sample creates and renders UI; no complete visual review. | Layout/interaction polish, screenshot-based regression coverage, and live Editor preview. |
-| GameCube | Scene and SDL2 UI libraries compile/link with devkitPPC. GX has low-level 2D/3D geometry adapters, not a NodeUI renderer. | No console/emulator UI run or GX NodeUI pixels. | Native GX NodeUI backend or validated SDL renderer path; theme support and hardware check. |
-| Wii | Scene and SDL2 UI libraries compile/link with devkitPPC. GX geometry adapters exist, but there is no GX NodeUI backend. | No console/emulator UI run or GX NodeUI pixels. | Native GX NodeUI backend or validated SDL renderer path; theme support and hardware check. |
-| Wii U | SDL2 UI and native GX2 UI targets compile/link. GX2 currently draws the documented basic button, texture, and text subset; inherited theme colors are wired into it. | No TV/GamePad UI rendering or input run on hardware. | Full clipping/scroll parity, remaining widgets, spacing and panel treatment, and TV/DRC visual validation. |
-| PS3 | SDL2 UI and native RSX UI targets compile/link. RSX documents Button, TextureRect, and Label rendering; inherited theme colors are wired into it. | No RSX UI pixels or hardware run. | Remaining widgets, clipping/scroll parity, spacing and panel treatment, and hardware validation. |
+| GameCube | `proteus-ui-gx` compiles/links over GX and draws Panel backgrounds/borders; scene and SDL2 UI libraries also compile/link. | No console/emulator UI run or GX NodeUI pixels. | Expand beyond Panel, input/focus, clipping, text and image widgets; validate on hardware. |
+| Wii | `proteus-ui-gx` compiles/links over GX and draws Panel backgrounds/borders; scene and SDL2 UI libraries also compile/link. | No console/emulator UI run or GX NodeUI pixels. | Expand beyond Panel, input/focus, clipping, text and image widgets; validate on hardware. |
+| Wii U | SDL2 UI and native GX2 UI targets compile/link. GX2 draws Panel, basic button, texture, and text subsets; inherited colors, border width, and button padding are applied. | No TV/GamePad UI rendering or input run on hardware. | Full clipping/scroll parity, remaining widgets, general spacing, and TV/DRC visual validation. |
+| PS3 | SDL2 UI and native RSX UI targets compile/link. RSX draws Panel, Button, TextureRect, and Label subsets; inherited colors, border width, and button padding are applied. | No RSX UI pixels or hardware run. | Remaining widgets, clipping/scroll parity, general spacing, and hardware validation. |
 | Xbox (nxdk) | `proteus-ui-sdl2` compiles as an NXDK static library in the recorded build. | No Xbox UI runtime or framebuffer test. | Validate the SDL renderer against NXDK display behavior, then test UI and input on hardware/emulator. |
 | Xbox 360 | No Proteus SDL2/UI build is established for LibXenon or XSDK. | No UI runtime evidence. | Resolve a supported Xbox 360 SDK/SDL renderer first, then implement and verify its NodeUI path. |
 
@@ -110,7 +114,7 @@ the Engine-backed visual scene authoring surface.
   capability indicators only alongside runtime and renderer support.
 - Implement scrollbar thumb dragging and keyboard accessibility for ScrollBox.
 - Bring GX2 and RSX clipping, wrapping, and scroll behavior up to the SDL2 path.
-- Apply shared Theme tokens in GX2/RSX, and save/load project theme resources.
+- Apply shared Theme tokens consistently in GX/GX2/RSX, and save/load reusable project theme resources.
 - Finish a cross-platform style guide and verify contrast, scaling, keyboard and
   controller focus, and widget states with screenshots and target captures.
 - Finish the Engine-rendered viewport before treating the Project Editor as a

@@ -679,6 +679,19 @@ if(PROTEUS_ENGINE_BUILD_NATIVE_CLEAR)
   endif()
 endif()
 
+# A first native GX Control target. It intentionally renders Panel nodes only;
+# other Controls remain scene containers until their input and draw paths exist.
+if(TARGET proteus-gfx-clear AND TARGET proteus-scene AND
+   PROTEUS_ENGINE_BUILD_GX_2D AND PROTEUS_PLATFORM MATCHES "^(gamecube|wii)$")
+  proteus_engine_library(proteus-ui-gx src/ui/gx.cpp)
+  target_compile_features(proteus-ui-gx PUBLIC cxx_std_17)
+  target_link_libraries(proteus-ui-gx PUBLIC proteus-scene proteus-gfx-clear)
+  if(PROTEUS_ENGINE_BUILD_SDL2_TESTS)
+    add_executable(proteus_gx_ui_link_probe tests/gx_ui_link_probe.cpp)
+    target_link_libraries(proteus_gx_ui_link_probe PRIVATE proteus-ui-gx)
+  endif()
+endif()
+
 # CafeGLSL is an external, host-executed compiler. Keep it out of toolchain
 # evaluation and invoke it only as an explicit build step for Wii U projects.
 if(PROTEUS_ENGINE_BUILD_GX2_SHADER_ASSETS)
