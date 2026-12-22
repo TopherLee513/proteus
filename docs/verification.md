@@ -4406,8 +4406,11 @@ verify runtime rendering or console behavior.
   counts, and optionally includes platform feature rows.
 - Reconfigured the Debug Workbench build and rebuilt the native CLI. C++17
   syntax-only compilation also passed.
+- Moved project initialization, feature resolution, scene validation, and
+  project inspection into `manager/cli/project_commands.cpp`; `main.cpp` now
+  retains dispatch and SDK/Workbench commands.
 - CTest `project_inspect_cli_json`, `scene_validate_cli_json`,
-  `project_features_cli_json`, and `project_manifest` passed (4/4, 0.56
+  `project_features_cli_json`, and `project_manifest` passed (4/4, 0.50
   seconds). Coverage includes valid project metadata/scene, feature reporting,
   malformed JSON, unsupported scene signals, and malformed project manifests.
 - All evidence is from the Linux host; no console behavior is implied.
