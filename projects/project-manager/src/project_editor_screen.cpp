@@ -7,8 +7,10 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <iterator>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -41,6 +43,15 @@ Button* add_button(Node& parent, const char* name, std::string text,
     return static_cast<Button*>(parent.add_child(std::move(button)));
 }
 
+LineEdit* add_line_edit(Node& parent, const char* name, std::string text,
+                        Vector2 position, Vector2 size) {
+    auto line_edit = std::make_unique<LineEdit>(name);
+    line_edit->text = std::move(text);
+    line_edit->position = position;
+    line_edit->size = size;
+    return static_cast<LineEdit*>(parent.add_child(std::move(line_edit)));
+}
+
 std::unique_ptr<Node> load_project_scene(const std::filesystem::path& project_root) {
     const auto metadata = proteus::host::load_project_metadata(project_root);
     std::string error;
@@ -65,17 +76,49 @@ void connect_scene_feedback(Node& node, Label& status) {
 }
 
 void collect_scene_nodes(Node& node, std::size_t depth,
-                         std::vector<Node*>& nodes, std::vector<std::string>& items) {
+                         std::vector<Node*>& nodes, std::vector<std::string>& items,
+                         std::vector<std::vector<std::size_t>>& paths,
+                         std::vector<std::size_t>& path) {
     nodes.push_back(&node);
+    paths.push_back(path);
     items.push_back(std::string(depth * 2, ' ') + node.name + "  ·  " + node.class_name());
-    for (const auto& child : node.children())
-        collect_scene_nodes(*child, depth + 1, nodes, items);
+    for (std::size_t index = 0; index < node.children().size(); ++index) {
+        path.push_back(index);
+        collect_scene_nodes(*node.children()[index], depth + 1, nodes, items, paths, path);
+        path.pop_back();
+    }
+}
+
+proteus::host::SceneNode* document_node_at_path(proteus::host::SceneDocument& document,
+                                                 const std::vector<std::size_t>& path) {
+    auto* node = &document.root;
+    for (const auto index : path) {
+        if (index >= node->children.size()) return nullptr;
+        node = &node->children[index];
+    }
+    return node;
 }
 
 std::string format_vector(const Vector2& value) {
     std::ostringstream output;
-    output << std::fixed << std::setprecision(1) << value.x << ", " << value.y;
+    output << std::setprecision(std::numeric_limits<real_t>::max_digits10)
+           << value.x << ", " << value.y;
     return output.str();
+}
+
+std::string serialize_vector(const Vector2& value) {
+    std::ostringstream output;
+    output << std::setprecision(std::numeric_limits<real_t>::max_digits10)
+           << value.x << ", " << value.y;
+    return output.str();
+}
+
+bool parse_vector(const std::string& text, Vector2& value) {
+    std::istringstream input(text);
+    char comma = 0;
+    if (!(input >> value.x >> comma >> value.y) || comma != ',') return false;
+    input >> std::ws;
+    return input.eof() && std::isfinite(value.x) && std::isfinite(value.y);
 }
 
 std::string node_resource(const Node& node) {
@@ -93,6 +136,9 @@ ProjectEditorScreen::ProjectEditorScreen(void* sdl_renderer,
     : project_root_(std::filesystem::absolute(std::move(project_root)).lexically_normal()),
       native_renderer_(sdl_renderer),
       renderer_(sdl_renderer) {
+    const auto metadata = proteus::host::load_project_metadata(project_root_);
+    main_scene_path_ = metadata.main_scene;
+    project_document_ = proteus::host::load_scene_document(project_root_, main_scene_path_);
     std::string font_error;
     std::filesystem::path font = std::filesystem::path(PROTEUS_PROJECT_MANAGER_SOURCE_DIR) /
         "assets/DejaVuSansMono.ttf";
@@ -142,7 +188,9 @@ void ProjectEditorScreen::build_scene() {
     add_label(*viewport_panel_, "ViewportTitle", "2D VIEWPORT  ·  ENGINE RUNTIME", {14, 8}, {420, 22});
     auto project_scene = load_project_scene(project_root_);
     std::vector<std::string> scene_tree_items;
-    collect_scene_nodes(*project_scene, 0, scene_tree_nodes_, scene_tree_items);
+    std::vector<std::size_t> path;
+    collect_scene_nodes(*project_scene, 0, scene_tree_nodes_, scene_tree_items,
+                        scene_tree_paths_, path);
     auto scene_tree_list = std::make_unique<proteus::ItemList>("SceneNodeList");
     scene_tree_list->items = std::move(scene_tree_items);
     scene_tree_list->position = {8, 42};
@@ -151,7 +199,8 @@ void ProjectEditorScreen::build_scene() {
     scene_tree_list_ = static_cast<proteus::ItemList*>(
         scene_tree_panel_->add_child(std::move(scene_tree_list)));
     scene_tree_list_->item_selected.connect([this](std::size_t index) {
-        if (index >= scene_tree_nodes_.size()) return;
+        if (index >= scene_tree_nodes_.size() || index >= scene_tree_paths_.size()) return;
+        selected_scene_path_ = scene_tree_paths_[index];
         select_node(scene_tree_nodes_[index]);
     });
     project_scene_root_ = node_cast<Control>(project_scene.get());
@@ -167,13 +216,18 @@ void ProjectEditorScreen::build_scene() {
     add_label(*inspector_panel_, "InspectorTitle", "NODE INSPECTOR", {14, 12}, {240, 22});
     selected_node_label_ = add_label(*inspector_panel_, "SelectedNode", "MainMenu", {14, 48}, {330, 24});
     node_type_label_ = add_label(*inspector_panel_, "NodeType", "Type  Control", {14, 80}, {330, 22});
-    node_position_label_ = add_label(*inspector_panel_, "NodePosition", "Position  0, 0", {14, 126}, {330, 22});
-    node_size_label_ = add_label(*inspector_panel_, "NodeSize", "Size  640, 410", {14, 154}, {330, 22});
-    node_resource_label_ = add_label(*inspector_panel_, "NodeResource", "Resource  —", {14, 182}, {330, 44});
+    add_label(*inspector_panel_, "PositionLabel", "Position", {14, 120}, {78, 32});
+    node_position_edit_ = add_line_edit(*inspector_panel_, "NodePosition", "0, 0", {96, 120}, {232, 32});
+    add_label(*inspector_panel_, "SizeLabel", "Size", {14, 160}, {78, 32});
+    node_size_edit_ = add_line_edit(*inspector_panel_, "NodeSize", "640, 410", {96, 160}, {232, 32});
+    apply_button_ = add_button(*inspector_panel_, "ApplyNodeGeometry", "Apply & Save",
+        {14, 208}, {314, 40});
+    apply_button_->pressed.connect([this] { apply_inspector_fields(); });
+    node_resource_label_ = add_label(*inspector_panel_, "NodeResource", "Resource  —", {14, 262}, {330, 48});
     node_resource_label_->autowrap = true;
     add_label(*inspector_panel_, "InspectorHint",
-        "Selection is live. Property editing and saving are next.",
-        {14, 238}, {330, 54});
+        "Apply & Save writes UI position and size while preserving other scene data.",
+        {14, 326}, {330, 64});
     if (!scene_tree_nodes_.empty()) {
         scene_tree_list_->select(0);
         select_node(scene_tree_nodes_.front());
@@ -216,18 +270,87 @@ void ProjectEditorScreen::relayout() {
 void ProjectEditorScreen::select_node(proteus::Node* node) {
     if (!node) return;
     selected_node_ = node;
+    selected_document_node_ = document_node_at_path(project_document_, selected_scene_path_);
     selected_node_label_->text = node->name;
     node_type_label_->text = "Type  " + std::string(node->class_name());
     if (const auto* ui = proteus::node_cast<proteus::NodeUI>(node)) {
-        node_position_label_->text = "Position  " + format_vector(ui->position);
-        node_size_label_->text = "Size  " + format_vector(ui->size);
+        node_position_edit_->text = format_vector(ui->position);
+        node_size_edit_->text = format_vector(ui->size);
+        node_position_edit_->editable = true;
+        node_size_edit_->editable = true;
+        node_position_edit_->enabled = true;
+        node_size_edit_->enabled = true;
+        apply_button_->enabled = selected_document_node_ != nullptr;
     } else {
-        node_position_label_->text = "Position  —";
-        node_size_label_->text = "Size  —";
+        node_position_edit_->text.clear();
+        node_size_edit_->text.clear();
+        node_position_edit_->editable = false;
+        node_size_edit_->editable = false;
+        node_position_edit_->enabled = false;
+        node_size_edit_->enabled = false;
+        apply_button_->enabled = false;
     }
     const auto resource = node_resource(*node);
     node_resource_label_->text = resource.empty() ? "Resource  —" : "Resource  " + resource;
     set_status("Selected " + node->name + " (" + node->class_name() + ")");
+}
+
+bool ProjectEditorScreen::apply_selected_ui_geometry(proteus::Vector2 position,
+                                                       proteus::Vector2 size,
+                                                       std::string& error) {
+    auto* node = proteus::node_cast<proteus::NodeUI>(selected_node_);
+    if (!node || !selected_document_node_) {
+        error = "Select a scene UI node before editing its geometry";
+        return false;
+    }
+    constexpr proteus::real_t max_extent = 100000.0f;
+    const auto valid_coordinate = [](proteus::real_t value) {
+        return std::isfinite(value) && std::abs(value) <= max_extent;
+    };
+    if (!valid_coordinate(position.x) || !valid_coordinate(position.y) ||
+        !std::isfinite(size.x) || !std::isfinite(size.y) ||
+        size.x < 0 || size.y < 0 || size.x > max_extent || size.y > max_extent) {
+        error = "Position and size must be finite; size must be non-negative and no greater than 100000";
+        return false;
+    }
+
+    auto updated_document = project_document_;
+    auto* updated_node = document_node_at_path(updated_document, selected_scene_path_);
+    if (!updated_node) {
+        error = "The selected node no longer exists in the scene document";
+        return false;
+    }
+    updated_node->properties["position"] = serialize_vector(position);
+    updated_node->properties["size"] = serialize_vector(size);
+    try {
+        proteus::host::save_scene_document(project_root_, main_scene_path_, updated_document);
+    } catch (const std::exception& exception) {
+        error = exception.what();
+        return false;
+    }
+
+    project_document_ = std::move(updated_document);
+    selected_document_node_ = document_node_at_path(project_document_, selected_scene_path_);
+    node->position = position;
+    node->size = size;
+    node_position_edit_->text = format_vector(position);
+    node_size_edit_->text = format_vector(size);
+    error.clear();
+    set_status("Saved geometry for " + node->name);
+    return true;
+}
+
+void ProjectEditorScreen::apply_inspector_fields() {
+    proteus::Vector2 position{};
+    proteus::Vector2 size{};
+    if (!parse_vector(node_position_edit_->text, position) ||
+        !parse_vector(node_size_edit_->text, size)) {
+        set_status("Use numeric x, y values for position and size.");
+        return;
+    }
+    std::string error;
+    if (!apply_selected_ui_geometry(position, size, error))
+        set_status("Cannot save Inspector values: " + error);
 }
 
 void ProjectEditorScreen::resize(int width, int height) {

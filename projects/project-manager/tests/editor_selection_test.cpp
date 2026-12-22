@@ -4,8 +4,39 @@
 
 #include <SDL.h>
 
+#include <chrono>
 #include <cstdio>
+#include <exception>
+#include <filesystem>
 #include <string>
+
+namespace {
+void click(ProjectEditorScreen& screen, int x, int y) {
+    SDL_Event event{};
+    event.type = SDL_MOUSEBUTTONDOWN;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.x = x;
+    event.button.y = y;
+    screen.handle_event(&event);
+    event.type = SDL_MOUSEBUTTONUP;
+    screen.handle_event(&event);
+}
+
+void select_all(ProjectEditorScreen& screen) {
+    SDL_Event event{};
+    event.type = SDL_KEYDOWN;
+    event.key.keysym.sym = SDLK_a;
+    event.key.keysym.mod = KMOD_CTRL;
+    screen.handle_event(&event);
+}
+
+void enter_text(ProjectEditorScreen& screen, const char* value) {
+    SDL_Event event{};
+    event.type = SDL_TEXTINPUT;
+    SDL_strlcpy(event.text.text, value, sizeof(event.text.text));
+    screen.handle_event(&event);
+}
+} // namespace
 
 int main(int argc, char** argv) {
     if (argc != 2) return 2;
@@ -29,27 +60,61 @@ int main(int argc, char** argv) {
     }
 
     int result = 0;
-    {
-        ProjectEditorScreen screen(renderer, argv[1]);
-        // Scene Tree starts at (24, 336) in the 1280x820 Editor. PlayerName
-        // is row six in the sample scene's depth-first order.
-        SDL_Event click{};
-        click.type = SDL_MOUSEBUTTONDOWN;
-        click.button.button = SDL_BUTTON_LEFT;
-        click.button.x = 32;
-        click.button.y = 336 + 6 * 28 + 14;
-        screen.handle_event(&click);
-        if (screen.selected_node_name() != "PlayerName") {
-            std::fprintf(stderr, "scene tree selected '%s', expected PlayerName\n",
-                screen.selected_node_name().c_str());
-            result = 6;
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto test_project = std::filesystem::temp_directory_path() /
+        ("proteus-editor-selection-" + std::to_string(unique));
+    try {
+        std::filesystem::copy(argv[1], test_project,
+            std::filesystem::copy_options::recursive);
+        {
+            ProjectEditorScreen screen(renderer, test_project);
+            // Scene Tree starts at (24, 336) in the 1280x820 Editor. PlayerName
+            // is row six in the sample scene's depth-first order.
+            click(screen, 32, 336 + 6 * 28 + 14);
+            if (screen.selected_node_name() != "PlayerName") {
+                std::fprintf(stderr, "scene tree selected '%s', expected PlayerName\n",
+                    screen.selected_node_name().c_str());
+                result = 6;
+            }
+            std::string error;
+            if (result == 0) {
+                // Enter geometry through the real LineEdit and Apply button
+                // path, then validate the atomic scene document on disk.
+                click(screen, 1000, 192);
+                select_all(screen);
+                enter_text(screen, "271.25, 205.75");
+                click(screen, 1000, 232);
+                select_all(screen);
+                enter_text(screen, "280.25, 44.5");
+                click(screen, 920, 280);
+                click(screen, 1000, 192);
+                select_all(screen);
+                enter_text(screen, "1, 2, extra");
+                click(screen, 920, 280);
+            }
+            if (result == 0 && !screen.render(error)) {
+                std::fprintf(stderr, "Engine Editor render failed: %s\n", error.c_str());
+                result = 7;
+            }
         }
-        std::string error;
-        if (result == 0 && !screen.render(error)) {
-            std::fprintf(stderr, "Engine Editor render failed: %s\n", error.c_str());
-            result = 7;
+        if (result == 0) {
+            const auto saved = proteus::host::load_scene_document(test_project,
+                "scenes/main.scene.json");
+            const auto& player_name = saved.root.children.at(5);
+            const auto position = player_name.properties.find("position");
+            const auto size = player_name.properties.find("size");
+            if (position == player_name.properties.end() || position->second != "271.25, 205.75" ||
+                size == player_name.properties.end() || size->second != "280.25, 44.5") {
+                std::fprintf(stderr, "saved scene did not preserve edited geometry\n");
+                result = 8;
+            }
         }
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "Editor selection test failed: %s\n", error.what());
+        result = 9;
     }
+    std::error_code remove_error;
+    std::filesystem::remove_all(test_project, remove_error);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     proteus_sdl2_shutdown();

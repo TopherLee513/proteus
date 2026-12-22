@@ -4757,8 +4757,22 @@ verify runtime rendering or console behavior.
   crashes from the partial rebuild.
 - `cmake --build build/proteus-project-manager --target clean` followed by
   `cmake --build build/proteus-project-manager --target proteus-project-manager
-  --parallel 2` passed. Added `project_editor_scene_tree_selection`, which
-  injects an SDL pointer event at the `PlayerName` row and checks that the
-  runtime selection changed. The Manager smoke, Editor handoff, and selection
-  tests passed (3/3) with dummy drivers. This verifies interaction dispatch and
-  selected-node state, not the Inspector's visual layout on a desktop display.
+  --parallel 2` passed. The SDL pointer event and Inspector save coverage are
+  recorded in `project_editor_scene_tree_inspector_save` below.
+
+# v0.0.36 Editable NodeUI geometry Inspector (2026-12-22)
+
+- Added Position and Size LineEdit fields and an Apply & Save button for
+  selected NodeUI scene nodes. Parsing rejects trailing text, non-finite values,
+  negative sizes, and values over the documented bound. Saving updates the
+  runtime scene and the host `SceneDocument` through its validated temporary
+  file plus rename path; non-geometry fields and signal connections are kept.
+- Expanded the Editor interaction test to copy the Simple Sample into a unique
+  temporary directory, select `PlayerName`, edit both fields through synthetic
+  SDL mouse/text events, click Apply & Save, reload the JSON document, and check
+  the persisted values. It then submits malformed input and confirms the valid
+  document remains unchanged.
+- `cmake --preset host-project-manager`, the Project Manager and Inspector test
+  target builds, and focused CTest for Manager startup, Editor handoff, and
+  Scene Tree/Inspector save passed (3/3). Tests run with SDL dummy drivers and
+  do not establish desktop visual quality or console UI behavior.

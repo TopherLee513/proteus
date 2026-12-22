@@ -757,3 +757,17 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   persist scene edits without dropping unknown data or unsupported node types.
 - [ ] Verify pointer selection and the resulting Inspector layout interactively
   on a desktop display. Dummy-driver tests do not verify visual interaction.
+
+## v0.0.36 — Editable and persistent NodeUI geometry (2026-12-22)
+
+- [x] Add Inspector position and size LineEdit controls for selected NodeUI
+  nodes, with finite-value/range validation and an Apply & Save action.
+- [x] Update the live runtime node and save the scene via the existing
+  validated, temporary-file-and-rename document path. Keep signal connections,
+  node IDs, and unrelated serialized properties intact.
+- [x] Test pointer selection, LineEdit text replacement, Apply & Save, disk
+  reload, and malformed-input rejection against a temporary copy of the Simple
+  Sample. Focused Project Manager/Editor tests pass.
+- [ ] Add property descriptors and controls for each node class, plus undo/redo
+  integration and a visible dirty state for multi-edit workflows.
+- [ ] Confirm geometry editing and persistence visually on a desktop display.

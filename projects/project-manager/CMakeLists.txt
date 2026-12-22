@@ -64,9 +64,9 @@ if(PROTEUS_BUILD_TESTS)
       "${PROTEUS_REPOSITORY_ROOT}/templates/proteus-game-testbed" --frames 4)
   set_tests_properties(project_manager_engine_editor_handoff PROPERTIES
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
-  add_test(NAME project_editor_scene_tree_selection
+  add_test(NAME project_editor_scene_tree_inspector_save
     COMMAND $<TARGET_FILE:proteus-project-editor-selection-test>
       "${PROTEUS_REPOSITORY_ROOT}/templates/proteus-game-testbed")
-  set_tests_properties(project_editor_scene_tree_selection PROPERTIES
+  set_tests_properties(project_editor_scene_tree_inspector_save PROPERTIES
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 endif()

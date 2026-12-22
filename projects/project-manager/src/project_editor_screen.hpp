@@ -3,6 +3,8 @@
 #include <proteus/scene.hpp>
 #include <proteus/ui_sdl2.hpp>
 
+#include "project.hpp"
+
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -24,11 +26,14 @@ public:
         static const std::string empty;
         return selected_node_ ? selected_node_->name : empty;
     }
+    bool apply_selected_ui_geometry(proteus::Vector2 position, proteus::Vector2 size,
+                                    std::string& error);
 
 private:
     void build_scene();
     void relayout();
     void select_node(proteus::Node* node);
+    void apply_inspector_fields();
 
     std::filesystem::path project_root_;
     void* native_renderer_ = nullptr;
@@ -44,14 +49,20 @@ private:
     proteus::ItemList* scene_tree_list_ = nullptr;
     proteus::Control* project_scene_root_ = nullptr;
     proteus::Node* selected_node_ = nullptr;
+    proteus::host::SceneDocument project_document_;
+    proteus::host::SceneNode* selected_document_node_ = nullptr;
+    std::string main_scene_path_;
     proteus::Button* build_button_ = nullptr;
+    proteus::Button* apply_button_ = nullptr;
     proteus::Label* status_label_ = nullptr;
     proteus::Label* selected_node_label_ = nullptr;
     proteus::Label* node_type_label_ = nullptr;
-    proteus::Label* node_position_label_ = nullptr;
-    proteus::Label* node_size_label_ = nullptr;
     proteus::Label* node_resource_label_ = nullptr;
+    proteus::LineEdit* node_position_edit_ = nullptr;
+    proteus::LineEdit* node_size_edit_ = nullptr;
     std::vector<proteus::Node*> scene_tree_nodes_;
+    std::vector<std::vector<std::size_t>> scene_tree_paths_;
+    std::vector<std::size_t> selected_scene_path_;
     std::function<void()> build_callback_;
     int width_ = 1280;
     int height_ = 820;
