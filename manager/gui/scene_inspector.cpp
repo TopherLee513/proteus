@@ -133,6 +133,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
     auto& projectRoot = context.project_root;
     auto& browseTarget = context.browse_target;
     auto& browseStoreProjectRelative = context.browse_store_project_relative;
+    auto& browseFilter = context.browse_filter;
     auto& folder = context.folder;
     auto& browse = context.browse;
     auto& browsePopupRequested = context.browse_popup_requested;
@@ -211,10 +212,12 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         markSceneChanged();
                                     }
                                 };
-                                auto chooseProjectResource = [&](const char* key, const char* button_label) {
+                                auto chooseProjectResource = [&](const char* key, const char* button_label,
+                                                                 const char* resource_filter) {
                                     if (!ImGui::Button(button_label)) return;
                                     browseTarget = &node->properties[key];
                                     browseStoreProjectRelative = true;
+                                    browseFilter = resource_filter;
                                     folder = false;
                                     const auto resource = property_or(*node, key);
                                     const fs::path current = projectRoot / resource;
@@ -615,7 +618,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 if (node->type == "TextureRect") {
                                     editSceneProperty("Texture resource", "texture");
                                     ImGui::SameLine();
-                                    chooseProjectResource("texture", "Choose image…");
+                                    chooseProjectResource("texture", "Choose image…", "image");
                                     const char* aspectModes[] = {"Ignore aspect", "Keep aspect", "Keep aspect centered", "Keep aspect covered"};
                                     int aspectMode = 0;
                                     const auto aspect = property_or(*node, "aspect_mode", "keep");
@@ -637,13 +640,13 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 if (node->type == "MeshInstance3D") {
                                     editSceneProperty("Mesh resource", "mesh");
                                     ImGui::SameLine();
-                                    chooseProjectResource("mesh", "Choose mesh…");
+                                    chooseProjectResource("mesh", "Choose mesh…", "model");
                                     ImGui::TextDisabled("Mesh resources accept supported glTF/GLB models.");
                                 }
                                 if (node->type == "AudioStreamPlayer") {
                                     editSceneProperty("Audio path", "stream");
                                     ImGui::SameLine();
-                                    chooseProjectResource("stream", "Choose audio…");
+                                    chooseProjectResource("stream", "Choose audio…", "audio");
                                     editSceneFlag("Autoplay", "autoplay");
                                     editSceneFlag("Looping", "looping");
                                     const char* outputLabels[] = {"Main output", "Controller speaker", "Wii Remote speaker", "Wii U GamePad speakers"};
@@ -661,7 +664,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 if (node->type == "VideoStreamPlayer") {
                                     editSceneProperty("Video path", "stream");
                                     ImGui::SameLine();
-                                    chooseProjectResource("stream", "Choose video…");
+                                    chooseProjectResource("stream", "Choose video…", "video");
                                     editSceneFlag("Autoplay", "autoplay");
                                 }
                                 if (node->type == "Button" || node->type == "CheckBox")

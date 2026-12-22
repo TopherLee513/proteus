@@ -31,6 +31,12 @@ Engine-backed Editor.
 | VideoStreamPlayer | Stream path and project file picker, autoplay | Optional host FFmpeg path; console video is unsupported |
 | WiiUGamePadViewport | Control layout, visibility, enabled | Scene routing exists; native DRC output is not implemented |
 
+The current ImGui Workbench file picker uses a reusable project resource
+browser for image, model, audio, and video fields. Project resource browsing
+stays under the project root, skips hidden entries and symlinks, sorts folders
+before files, and filters files by extension. This supports Editor resource
+selection; it is not yet a portable runtime `FileDialog` Node.
+
 `Sprite2D` is deliberately not offered in the node picker: it has no runtime
 class or renderer yet. `TextureRect` is the supported image node. A node type
 should appear in the picker only after its serialized properties load and it

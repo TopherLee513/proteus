@@ -218,6 +218,7 @@ int main(int argc, char** argv) {
     std::string requestedMainTab = "Editor";
     std::string* browseTarget = nullptr;
     bool browseStoreProjectRelative = false;
+    std::string browseFilter = "any";
     bool folder = true;
     bool browsePopupRequested = false;
     bool browsePopupOpen = false;
@@ -1236,7 +1237,7 @@ int main(int argc, char** argv) {
                     proteus::gui::SceneInspectorContext inspectorContext{
                         showInspector, activeScene, selectedNodePath, markSceneChanged,
                         status, metadata, selectedFile, projectRoot, browseTarget,
-                        browseStoreProjectRelative, folder, browse, browsePopupRequested,
+                        browseStoreProjectRelative, browseFilter, folder, browse, browsePopupRequested,
                         browsePopupOpen, newConnectionSignal, newConnectionTargetPath,
                         showProjectSettings};
                     proteus::gui::draw_scene_inspector(inspectorContext);
@@ -1716,40 +1717,87 @@ int main(int argc, char** argv) {
                 std::min(240.f, maxPickerSize.y)), maxPickerSize);
             if (ImGui::BeginPopupModal("Browse path")) {
                 edit("Directory", browse);
-                if (ImGui::Button("Parent")) browse = fs::path(browse).parent_path().string();
+                fs::path pickerProjectRoot;
+                fs::path pickerRelativeDirectory;
+                bool atProjectRoot = false;
+                std::string pickerError;
+                if (browseStoreProjectRelative) {
+                    std::error_code pathError;
+                    pickerProjectRoot = fs::canonical(projectRoot, pathError);
+                    auto current = fs::weakly_canonical(expand_path(browse), pathError);
+                    auto relative = current.lexically_relative(pickerProjectRoot);
+                    bool escaped = pathError ||
+                        (relative.empty() && current != pickerProjectRoot) || relative.is_absolute();
+                    for (const auto& component : relative)
+                        if (component == "..") escaped = true;
+                    if (escaped || !fs::is_directory(current, pathError) || pathError) {
+                        current = pickerProjectRoot;
+                        relative.clear();
+                    }
+                    browse = current.string();
+                    pickerRelativeDirectory = relative == "." ? fs::path{} : relative;
+                    atProjectRoot = pickerRelativeDirectory.empty();
+                }
+                ImGui::BeginDisabled(browseStoreProjectRelative && atProjectRoot);
+                if (ImGui::Button("Parent")) {
+                    auto parent = fs::path(browse).parent_path();
+                    if (browseStoreProjectRelative && parent.empty()) parent = pickerProjectRoot;
+                    browse = parent.string();
+                }
+                ImGui::EndDisabled();
                 ImGui::SameLine();
-                ImGui::TextDisabled(folder ? "Choose a folder" : "Choose a file");
+                const std::string pickerHint = folder ? "Choose a folder" : browseStoreProjectRelative
+                    ? "Choose " + browseFilter + " resource inside the project"
+                    : "Choose a file";
+                ImGui::TextDisabled("%s", pickerHint.c_str());
                 const ImVec2 pickerSize = ImGui::GetContentRegionAvail();
                 ImGui::BeginChild("entries", ImVec2(0, std::max(100.f, pickerSize.y - ImGui::GetFrameHeightWithSpacing() * 2.f)), true);
                 std::error_code error;
-                std::vector<fs::directory_entry> entries;
+                struct PickerEntry { fs::path path; std::string name; std::string relative_path; bool directory; };
+                std::vector<PickerEntry> entries;
                 const auto directory = expand_path(browse);
-                if (fs::is_directory(directory, error)) {
+                if (browseStoreProjectRelative) {
+                    ProjectResourceFilter filter = ProjectResourceFilter::Any;
+                    if (browseFilter == "image") filter = ProjectResourceFilter::Image;
+                    else if (browseFilter == "model") filter = ProjectResourceFilter::Model;
+                    else if (browseFilter == "audio") filter = ProjectResourceFilter::Audio;
+                    else if (browseFilter == "video") filter = ProjectResourceFilter::Video;
+                    try {
+                        for (const auto& item : list_project_resources(
+                                 pickerProjectRoot, pickerRelativeDirectory, filter))
+                            entries.push_back({pickerProjectRoot / item.relative_path,
+                                item.name, item.relative_path, item.directory});
+                    } catch (const std::exception& exception) {
+                        pickerError = exception.what();
+                    }
+                } else if (fs::is_directory(directory, error)) {
                     for (fs::directory_iterator it(directory, error), end; !error && it != end; it.increment(error)) {
                         const auto name = it->path().filename().string();
                         if (name.empty() || name.front() == '.') continue;
-                        entries.push_back(*it);
+                        const auto status = it->symlink_status(error);
+                        if (error || fs::is_symlink(status)) { error.clear(); continue; }
+                        const bool isDirectory = fs::is_directory(status);
+                        if (!isDirectory && !fs::is_regular_file(status)) continue;
+                        entries.push_back({it->path(), name, {}, isDirectory});
                     }
                 }
-                std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
-                    auto a = left.path().filename().string(), b = right.path().filename().string();
+                std::sort(entries.begin(), entries.end(), [](const PickerEntry& left, const PickerEntry& right) {
+                    if (left.directory != right.directory) return left.directory;
+                    auto a = left.name, b = right.name;
                     std::transform(a.begin(), a.end(), a.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
                     std::transform(b.begin(), b.end(), b.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                    return a == b ? left.path().filename().string() < right.path().filename().string() : a < b;
+                    return a == b ? left.name < right.name : a < b;
                 });
                 for (const auto& entry : entries) {
-                    const auto path = entry.path();
-                    std::error_code entryError;
-                    const bool directoryEntry = entry.is_directory(entryError);
+                    const auto& path = entry.path;
+                    const bool directoryEntry = entry.directory;
                     if (!directoryEntry && folder) continue;
-                    const auto label = path.filename().string() + (directoryEntry ? "/" : "");
+                    const auto label = entry.name + (directoryEntry ? "/" : "");
                     if (ImGui::Selectable(label.c_str())) {
                         if (directoryEntry) browse = path.string();
                         else {
                             if (browseStoreProjectRelative) {
-                                std::error_code relativeError;
-                                const auto relative = fs::relative(fs::absolute(path).lexically_normal(), projectRoot, relativeError);
-                                *browseTarget = relativeError ? path.string() : relative.generic_string();
+                                *browseTarget = entry.relative_path;
                                 browseStoreProjectRelative = false;
                             } else *browseTarget = path.string();
                             browseTarget = nullptr;
@@ -1759,6 +1807,7 @@ int main(int argc, char** argv) {
                         }
                     }
                 }
+                if (!pickerError.empty()) ImGui::TextWrapped("%s", pickerError.c_str());
                 ImGui::EndChild();
                 if (folder && ImGui::Button("Select directory")) {
                     try {

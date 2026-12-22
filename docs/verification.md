@@ -252,6 +252,24 @@ Native CLI compiled; external static C library configured, built and installed i
   compiled and linked. These are cross-compile results only; no console or
   Android target runtime was launched.
 
+## v0.0.33 Project-rooted resource browser (2026-12-22)
+
+- Added `list_project_resources`, a host-side API that accepts a project root,
+  a project-relative directory, and an Any/Image/Model/Audio/Video filter. It
+  rejects absolute and parent-traversal directories, omits hidden entries and
+  symlinks, keeps directories visible for navigation, and sorts directories
+  before case-insensitively sorted files.
+- Wired Inspector resource buttons to the filtered browser. Resource selection
+  stores only a path relative to the project; typing or navigating outside the
+  root returns the picker to the project root. Non-project SDK and folder
+  selection keeps its existing absolute-path behavior.
+- Native `proteus-gui` and `project_manifest_test` compiled. Focused
+  `project_manifest` passed 1/1, covering filters, folder ordering, hidden
+  entries, case-insensitive extension matching, and traversal rejection.
+- This is host Editor resource browsing, not a portable runtime FileDialog Node.
+  Target runtime file enumeration and an Engine-backed Editor viewport remain
+  open.
+
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.
 

@@ -37,6 +37,80 @@ std::vector<ProjectLibraryEntry> scan_project_library(const fs::path& library_ro
     return entries;
 }
 
+std::vector<ProjectResourceEntry> list_project_resources(
+    const fs::path& project_root, const fs::path& relative_directory,
+    ProjectResourceFilter filter) {
+    if (relative_directory.is_absolute() || relative_directory.has_root_name())
+        throw std::runtime_error("Project resource directory must be relative");
+    for (const auto& component : relative_directory)
+        if (component == "..")
+            throw std::runtime_error("Project resource directory cannot escape the project root");
+
+    std::error_code ec;
+    const auto root = fs::canonical(project_root, ec);
+    if (ec || !fs::is_directory(root, ec) || ec)
+        throw std::runtime_error("Project resource root is not a readable directory: " + project_root.string());
+    const auto relative = relative_directory.lexically_normal();
+    const auto directory = (root / relative).lexically_normal();
+    if (!fs::is_directory(directory, ec) || ec)
+        throw std::runtime_error("Project resource directory does not exist: " + relative.generic_string());
+
+    const auto accepts_file = [filter](std::string extension) {
+        std::transform(extension.begin(), extension.end(), extension.begin(),
+            [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+        const auto one_of = [&extension](std::initializer_list<const char*> choices) {
+            return std::any_of(choices.begin(), choices.end(), [&extension](const char* choice) {
+                return extension == choice;
+            });
+        };
+        switch (filter) {
+            case ProjectResourceFilter::Image:
+                return one_of({".png", ".jpg", ".jpeg", ".bmp", ".tga", ".webp"});
+            case ProjectResourceFilter::Model:
+                return one_of({".gltf", ".glb"});
+            case ProjectResourceFilter::Audio:
+                return one_of({".wav", ".mp3", ".ogg", ".flac", ".mod", ".xm", ".it", ".s3m"});
+            case ProjectResourceFilter::Video:
+                return one_of({".mp4", ".m4v", ".mov", ".avi", ".mkv", ".webm"});
+            case ProjectResourceFilter::Any:
+                return true;
+        }
+        return false;
+    };
+
+    std::vector<ProjectResourceEntry> entries;
+    for (fs::directory_iterator it(directory, ec), end; !ec && it != end; it.increment(ec)) {
+        const auto path = it->path();
+        const auto name = path.filename().string();
+        if (name.empty() || name.front() == '.') continue;
+        const auto status = it->symlink_status(ec);
+        if (ec) break;
+        if (fs::is_symlink(status)) continue;
+        const bool is_directory = fs::is_directory(status);
+        if (!is_directory && (!fs::is_regular_file(status) || !accepts_file(path.extension().string())))
+            continue;
+        const auto project_relative = fs::relative(path, root, ec);
+        if (ec) break;
+        entries.push_back({name, project_relative.generic_string(), is_directory});
+    }
+    if (ec)
+        throw std::runtime_error("Cannot list project resources in '" + relative.generic_string() + "': " + ec.message());
+
+    const auto folded = [](std::string value) {
+        std::transform(value.begin(), value.end(), value.begin(),
+            [](unsigned char byte) { return static_cast<char>(std::tolower(byte)); });
+        return value;
+    };
+    std::sort(entries.begin(), entries.end(), [&folded](const ProjectResourceEntry& left,
+                                                         const ProjectResourceEntry& right) {
+        if (left.directory != right.directory) return left.directory;
+        const auto left_folded = folded(left.name);
+        const auto right_folded = folded(right.name);
+        return left_folded == right_folded ? left.name < right.name : left_folded < right_folded;
+    });
+    return entries;
+}
+
 fs::path load_project_library_root(const fs::path& workspace_root) {
     const auto setting = workspace_root / "project-library.path";
     std::ifstream input(setting, std::ios::binary);

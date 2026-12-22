@@ -719,3 +719,9 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Add horizontal/vertical per-child expansion, nested BoxContainer minimum propagation, and begin/center/end/space-between plus fill/begin/center/end alignment.
 - [x] Expose sizing and alignment in the Inspector and mirror the layout in the ImGui authoring preview. Preserve legacy `fill_cross_axis` scene data.
 - [x] Verify the Linux Engine and Workbench builds plus GameCube/Wii GX, Wii U GX2, PS3 RSX, and Android scene JSON compile/link; record results and the loopback sandbox limitation in `docs/verification.md`.
+
+## v0.0.33 — Project-rooted resource browser (2026-12-22)
+
+- [x] Add a reusable host project resource listing API with case-insensitive extension filters, folder-first alphabetical order, hidden-entry exclusion, and symlink exclusion.
+- [x] Route the Inspector's image, glTF/GLB, audio, and video pickers through the project-rooted browser. Reject navigation above the project root and store only project-relative paths.
+- [x] Verify resource filtering, ordering, hidden files, and path traversal with `project_manifest`; build the GUI. The picker remains an ImGui Workbench tool; a portable runtime `FileDialog` Node and Engine viewport remain open.

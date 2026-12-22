@@ -33,6 +33,20 @@ struct ProjectLibraryEntry {
     bool valid() const noexcept { return error.empty(); }
 };
 
+/** Filter accepted files in a project asset picker. Directories remain visible
+ * for every filter so users can navigate to matching resources.
+ */
+enum class ProjectResourceFilter { Any, Image, Model, Audio, Video };
+
+/** One visible entry in the project-rooted resource browser. Paths are always
+ * project-relative and symlinks/hidden entries are omitted.
+ */
+struct ProjectResourceEntry {
+    std::string name;
+    std::string relative_path;
+    bool directory = false;
+};
+
 /** A Proteus-owned scene node. Node types are serialized by name, not C++ ABI. */
 struct SceneNode {
     std::string type = "Node";
@@ -122,6 +136,14 @@ ProjectMetadata default_project_metadata(const fs::path& project_root);
 
 /** Return valid or invalid direct-child projects, sorted by folder name; hidden folders are ignored. */
 std::vector<ProjectLibraryEntry> scan_project_library(const fs::path& library_root);
+
+/** List non-hidden files and directories beneath a project root. The current
+ * directory must be a relative path within the project. Symlinks are skipped
+ * to prevent browsing or selecting resources outside the project tree.
+ */
+std::vector<ProjectResourceEntry> list_project_resources(
+    const fs::path& project_root, const fs::path& relative_directory,
+    ProjectResourceFilter filter = ProjectResourceFilter::Any);
 
 /** Load a workspace's configured project library, defaulting to ~/dev/ProteusProjects. */
 fs::path load_project_library_root(const fs::path& workspace_root);

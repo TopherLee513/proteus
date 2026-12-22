@@ -89,6 +89,37 @@ int main() {
                                      "assets/DejaVuSans.ttf", "assets/config.json",
                                      "assets/model.gltf"})
             require(fs::is_regular_file(projectRoot / relative), "Missing bundled sample asset: " + std::string(relative));
+        fs::create_directories(projectRoot / "assets" / "z folder");
+        fs::create_directories(projectRoot / "assets" / "A folder");
+        std::ofstream(projectRoot / "assets" / "poster.PNG") << "image fixture";
+        std::ofstream(projectRoot / "assets" / ".hidden.png") << "hidden fixture";
+        const auto outsideImage = root / "outside.png";
+        std::ofstream(outsideImage) << "outside fixture";
+        std::error_code symlinkError;
+        fs::create_symlink(outsideImage, projectRoot / "assets" / "outside-link.png", symlinkError);
+        const auto images = list_project_resources(projectRoot, "assets", ProjectResourceFilter::Image);
+        std::string image_listing;
+        for (const auto& image : images)
+            image_listing += (image.directory ? "[dir] " : "[file] ") + image.name + " ";
+        require(images.size() == 7 && images[0].directory && images[0].name == "A folder" &&
+                images[1].directory && images[1].name == "brand" &&
+                images[2].directory && images[2].name == "z folder" &&
+                images[3].name == "hero-atlas.png" && images[4].name == "icon.png" &&
+                images[5].name == "mascot.png" && images[6].name == "poster.PNG",
+            "Project resource picker did not filter, hide, or sort image entries as expected: " + image_listing);
+        require(symlinkError || std::none_of(images.begin(), images.end(), [](const ProjectResourceEntry& entry) {
+                    return entry.name == "outside-link.png";
+                }), "Project resource picker included a symlink to a resource outside the project");
+        const auto models = list_project_resources(projectRoot, "assets", ProjectResourceFilter::Model);
+        std::string model_listing;
+        for (const auto& model : models) model_listing += model.relative_path + " ";
+        require(models.size() == 4 && models[0].directory && models[1].directory &&
+                models[2].directory && models[3].relative_path == "assets/model.gltf",
+            "Project resource picker did not filter model files: " + model_listing);
+        bool rejected_escape = false;
+        try { (void)list_project_resources(projectRoot, "../outside", ProjectResourceFilter::Any); }
+        catch (const std::runtime_error&) { rejected_escape = true; }
+        require(rejected_escape, "Project resource picker accepted a path outside the project root");
         auto loaded = load_project_metadata(projectRoot);
         require(loaded.title == metadata.title, "Project title did not round-trip");
         require(loaded.description == metadata.description, "Project description did not round-trip");

@@ -21,6 +21,7 @@ struct SceneInspectorContext {
     proteus::host::fs::path& project_root;
     std::string*& browse_target;
     bool& browse_store_project_relative;
+    std::string& browse_filter;
     bool& folder;
     std::string& browse;
     bool& browse_popup_requested;
