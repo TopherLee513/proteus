@@ -4869,3 +4869,29 @@ verify runtime rendering or console behavior.
   serialized values plus Undo/Redo. The complete Project Manager suite passed
   (36/36), including native Engine configure/build/test checks. This does not
   verify theme pixels or console renderer parity.
+
+# 2026-12-22 — SDL2 LineEdit clipping and Project Editor visual check
+
+- Configured `engine` in `build/engine/ui-lineedit-clip` with
+  `PROTEUS_ENGINE_BUILD_TESTS=ON` and `PROTEUS_ENGINE_ENABLE_GLTF=OFF`. The
+  sandbox could not fetch cgltf and no local cgltf checkout was present, so
+  the unrelated optional importer was disabled for this UI verification.
+- Built the Engine, installed it into the local `build/proteus-workspace`
+  Linux overlay, rebuilt the Project Editor interaction test, and captured its
+  1280x820 SDL software-rendered output using
+  `PROTEUS_EDITOR_TEST_SCREENSHOT=/tmp/proteus-editor.bmp`.
+- The screenshot showed theme color values painting into the Inspector
+  scrollbar. `Sdl2UiRenderer` now clips LineEdit text, selection, and caret to
+  each control while intersecting with the parent ScrollBox clip. Theme labels
+  were shortened to fit the Inspector column. Manual screenshot inspection
+  confirmed text stays inside its field. Full horizontal cursor scrolling for
+  long field values remains open.
+- Engine CTest: 42 passed, 1 skipped. The network loopback test is skipped
+  because SDL_net cannot create a socket in this sandbox; the skip is explicit.
+  This does not verify network behavior outside the sandbox.
+- The Project Editor screenshot-backed interaction test passed under SDL's
+  dummy video/audio drivers. The capture is generated only when the environment
+  variable is set and is not stored in the repository.
+- Rebuilt the full native Manager/Project Manager tree in
+  `build/proteus-project-manager`; its complete CTest suite passed 36/36,
+  including the editor handoff, Inspector save, and native Engine checks.

@@ -5,6 +5,7 @@
 #include <SDL.h>
 
 #include <chrono>
+#include <cstdlib>
 #include <cstdio>
 #include <exception>
 #include <filesystem>
@@ -57,6 +58,20 @@ void enter_text(ProjectEditorScreen& screen, const char* value) {
     event.type = SDL_TEXTINPUT;
     SDL_strlcpy(event.text.text, value, sizeof(event.text.text));
     screen.handle_event(&event);
+}
+
+bool save_renderer_capture(SDL_Renderer* renderer, const char* path) {
+    int width = 0;
+    int height = 0;
+    if (SDL_GetRendererOutputSize(renderer, &width, &height) != 0 || width <= 0 || height <= 0)
+        return false;
+    auto* surface = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32);
+    if (!surface) return false;
+    const bool read = SDL_RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_RGBA32,
+        surface->pixels, surface->pitch) == 0;
+    const bool saved = read && SDL_SaveBMP(surface, path) == 0;
+    SDL_FreeSurface(surface);
+    return saved;
 }
 
 bool geometry_matches(const std::filesystem::path& project, const char* position_value,
@@ -513,6 +528,14 @@ int main(int argc, char** argv) {
                 if (result == 0 && !screen.render(error)) {
                     std::fprintf(stderr, "Editor render after restoring size failed: %s\n", error.c_str());
                     result = 41;
+                }
+            }
+            if (result == 0) {
+                if (const char* capture_path = std::getenv("PROTEUS_EDITOR_TEST_SCREENSHOT")) {
+                    if (!save_renderer_capture(renderer, capture_path)) {
+                        std::fprintf(stderr, "Could not save Editor screenshot: %s\n", SDL_GetError());
+                        result = 56;
+                    }
                 }
             }
         }

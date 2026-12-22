@@ -643,6 +643,24 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                     showing_placeholder ? 150 : 255);
                 SDL_Rect text_rect{rectangle.x + 7,
                     rectangle.y + std::max(0, (rectangle.h - text_height) / 2), text_width, text_height};
+                SDL_Rect text_clip{rectangle.x + 5, rectangle.y + 2,
+                    std::max(0, rectangle.w - 10), std::max(0, rectangle.h - 4)};
+                SDL_Rect previous_clip{};
+                const bool had_previous_clip = SDL_RenderIsClipEnabled(renderer) == SDL_TRUE;
+                if (had_previous_clip) {
+                    SDL_RenderGetClipRect(renderer, &previous_clip);
+                    const int clip_right = std::min(text_clip.x + text_clip.w,
+                                                    previous_clip.x + previous_clip.w);
+                    const int clip_bottom = std::min(text_clip.y + text_clip.h,
+                                                     previous_clip.y + previous_clip.h);
+                    text_clip.x = std::max(text_clip.x, previous_clip.x);
+                    text_clip.y = std::max(text_clip.y, previous_clip.y);
+                    text_clip.w = std::max(0, clip_right - text_clip.x);
+                    text_clip.h = std::max(0, clip_bottom - text_clip.y);
+                }
+                if (SDL_RenderSetClipRect(renderer, &text_clip) != 0) {
+                    failure = SDL_GetError(); ok = false; return;
+                }
                 const auto measure_text = [](const std::string& value) {
                     if (value.empty()) return 0;
                     ProteusImage measured{};
@@ -670,7 +688,9 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 }
                 if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(text_texture->second), nullptr,
                                    &text_rect) != 0) {
-                    failure = SDL_GetError(); ok = false; return;
+                    failure = SDL_GetError();
+                    SDL_RenderSetClipRect(renderer, had_previous_clip ? &previous_clip : nullptr);
+                    ok = false; return;
                 }
                 if (line_edit->focused && !showing_placeholder) {
                     const auto caret_byte = utf8_byte_offset(line_edit->text, line_edit->cursor_position);
@@ -686,6 +706,7 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                     const int cursor_x = rectangle.x + 7;
                     SDL_RenderDrawLine(renderer, cursor_x, text_rect.y, cursor_x, text_rect.y + text_height);
                 }
+                SDL_RenderSetClipRect(renderer, had_previous_clip ? &previous_clip : nullptr);
 #else
                 failure = "SDL2_ttf is unavailable; LineEdit text cannot be rendered on this target";
                 ok = false; return;

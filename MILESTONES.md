@@ -842,3 +842,19 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   persistence, and Undo/Redo through synthetic SDL mouse-wheel and text input.
 - [ ] Add color picker controls and a reusable Theme resource editor; verify
   actual themed pixels across SDL2, GX, GX2, and RSX backends.
+
+## v0.0.42 — SDL2 LineEdit clipping and Editor visual capture (2026-12-22)
+
+- [x] Clip LineEdit text, selection, and caret to the control while retaining
+  an ancestor ScrollBox clip. Long inspector values no longer paint over the
+  scrollbar or adjacent UI.
+- [x] Add an opt-in BMP capture to the Engine Editor interaction test through
+  `PROTEUS_EDITOR_TEST_SCREENSHOT`; inspect the rendered 1280x820 result and
+  shorten theme field labels to fit the Inspector column.
+- [x] Build the native Engine with optional glTF disabled when the pinned
+  cgltf source cannot be fetched, install it into a temporary workspace, and
+  pass the Engine suite. The sandbox cannot create loopback sockets, so the
+  network test reports skipped; other Engine tests pass.
+- [ ] Add horizontal cursor scrolling for long LineEdit values, and capture
+  desktop and alternate-resolution screenshots in CI when a display backend
+  is available.

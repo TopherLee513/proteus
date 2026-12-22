@@ -404,12 +404,12 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
     if (const auto* ui = proteus::node_cast<proteus::NodeUI>(node)) {
         add_property("theme_override", "theme_override", "Theme override", InspectorPropertyKind::Boolean);
         if (ui->theme) {
-            add_property("theme_panel_background", "theme_panel_background", "Panel background", InspectorPropertyKind::Color);
-            add_property("theme_panel_border", "theme_panel_border", "Panel border", InspectorPropertyKind::Color);
-            add_property("theme_button_normal", "theme_button_normal", "Button normal", InspectorPropertyKind::Color);
-            add_property("theme_button_hover", "theme_button_hover", "Button hover", InspectorPropertyKind::Color);
+            add_property("theme_panel_background", "theme_panel_background", "Panel fill", InspectorPropertyKind::Color);
+            add_property("theme_panel_border", "theme_panel_border", "Panel edge", InspectorPropertyKind::Color);
+            add_property("theme_button_normal", "theme_button_normal", "Button", InspectorPropertyKind::Color);
+            add_property("theme_button_hover", "theme_button_hover", "Hover", InspectorPropertyKind::Color);
             add_property("theme_text", "theme_text", "Text color", InspectorPropertyKind::Color);
-            add_property("theme_focus", "theme_focus", "Focus color", InspectorPropertyKind::Color);
+            add_property("theme_focus", "theme_focus", "Focus", InspectorPropertyKind::Color);
             add_property("theme_border_width", "theme_border_width", "Border width", InspectorPropertyKind::Scalar);
             add_property("theme_padding", "theme_padding", "Padding", InspectorPropertyKind::Scalar);
             add_property("theme_button_padding", "theme_button_padding", "Button padding", InspectorPropertyKind::Scalar);

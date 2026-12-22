@@ -16,7 +16,10 @@ int main() {
     ProteusNetSocket *listener = nullptr;
     int port = 0;
     for (int candidate = 49100; candidate < 49200 && !listener; ++candidate) {
-        listener = proteus_net_listen_on("127.0.0.1", candidate);
+        // SDL_net's listener binds all local interfaces. The client still
+        // connects over loopback, which keeps the test local without asking
+        // SDL_net to bind a specific interface it cannot select.
+        listener = proteus_net_listen_on("0.0.0.0", candidate);
         if (listener) port = candidate;
     }
     if (!listener) {
@@ -26,7 +29,8 @@ int main() {
         // Sandboxed runners may prohibit even loopback sockets. CTest marks
         // this as skipped; other bind errors remain test failures.
         if (error.find("Operation not permitted") != std::string::npos ||
-            error.find("Permission denied") != std::string::npos)
+            error.find("Permission denied") != std::string::npos ||
+            error.find("Couldn't create socket") != std::string::npos)
             return 77;
         return 2;
     }
