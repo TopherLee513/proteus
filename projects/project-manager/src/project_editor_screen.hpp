@@ -27,6 +27,8 @@ public:
         static const std::string empty;
         return selected_node_ ? selected_node_->name : empty;
     }
+    /** Return whether the currently selected node has an invalid Inspector value. */
+    bool has_inspector_validation_error() const noexcept;
 
 private:
     enum class InspectorPropertyKind { Vector2, Vector4, Text, Boolean, UnsignedInteger, ResourcePath };
@@ -42,11 +44,15 @@ private:
         proteus::Label* label = nullptr;
         proteus::LineEdit* text = nullptr;
         proteus::CheckBox* boolean = nullptr;
+        proteus::Label* error = nullptr;
+        std::string validation_error;
     };
 
     void build_scene();
     void relayout();
     void select_node(proteus::Node* node);
+    void ensure_inspector_fields(std::size_t count);
+    void reflow_inspector_fields();
     void apply_inspector_fields();
     std::string runtime_property_value(const InspectorPropertyDescriptor& descriptor) const;
     void set_runtime_property(const InspectorPropertyDescriptor& descriptor,
@@ -69,6 +75,7 @@ private:
     proteus::Panel* scene_tree_panel_ = nullptr;
     proteus::Panel* viewport_panel_ = nullptr;
     proteus::Panel* inspector_panel_ = nullptr;
+    proteus::ScrollBox* inspector_scroll_ = nullptr;
     proteus::Panel* output_panel_ = nullptr;
     proteus::ItemList* scene_tree_list_ = nullptr;
     proteus::Control* project_scene_root_ = nullptr;
@@ -88,6 +95,7 @@ private:
     proteus::Label* inspector_hint_label_ = nullptr;
     std::vector<InspectorField> inspector_fields_;
     std::vector<InspectorPropertyDescriptor> inspector_descriptors_;
+    float inspector_row_step_ = 33.0f;
     std::vector<proteus::Node*> scene_tree_nodes_;
     std::vector<std::vector<std::size_t>> scene_tree_paths_;
     std::vector<std::size_t> selected_scene_path_;

@@ -4833,3 +4833,22 @@ verify runtime rendering or console behavior.
 - `cmake --build build/proteus-project-manager --parallel 2` reported no work
   after the focused targets were built. The complete Project Manager CTest
   suite passed (36/36), including native Engine configure/build/test checks.
+
+# v0.0.40 Scrollable Inspector and field validation (2026-12-22)
+
+- Generated Inspector property rows now live in a vertical Engine `ScrollBox`.
+  Rows are allocated to the selected node schema; there is no 13-field
+  truncation. Apply, Undo, and Redo stay outside the scrolling region.
+- Invalid values show wrapped dark-red error text below the affected field.
+  The row expands, the ScrollBox reveals the error when necessary, and text or
+  Boolean edits clear stale error state. Failed validation still leaves the
+  saved scene, runtime node, and history unchanged.
+- The SDL interaction test verifies validation state after invalid anchors and
+  a project-escaping resource path, renders while an error is present, verifies
+  correction clears the error, and then continues through property editing,
+  history, and window resize checks. This checks UI construction/render
+  execution; scrollbar thumb/wheel behavior and error readability still need
+  manual visual review.
+- `cmake --build build/proteus-project-manager --parallel 2` passed, followed
+  by the complete Project Manager suite (36/36), including native Engine
+  configure/build/test checks.

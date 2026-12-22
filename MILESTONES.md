@@ -815,3 +815,17 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   resizing between 1280x820 and 1280x720.
 - [ ] Add scrollable Inspector groups, typed field metadata, inline error
   feedback, and visual validation at additional resolutions.
+
+## v0.0.40 — Scrollable Inspector and field validation (2026-12-22)
+
+- [x] Move generated Inspector fields into the Engine `ScrollBox`; allocate
+  rows to match the selected node schema instead of truncating at a fixed field
+  count. Keep Apply/Undo/Redo controls outside the scrolling property area.
+- [x] Show validation errors beside the affected property, expand that row,
+  reveal it in the scroll viewport, and clear its error as the user corrects
+  the value. Preserve the document and history when a value is invalid.
+- [x] Keep the scroll viewport responsive to window-height changes and verify
+  that field editing, validation rejection, scene save, undo/redo, and render
+  execution continue to work.
+- [ ] Verify scrollbar wheel/thumb interaction and error presentation visually
+  on desktop at multiple resolutions; add screenshots or pixel assertions.

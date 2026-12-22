@@ -15,12 +15,14 @@ size, enabled/visibility and expansion state; Button/Label text; CheckBox
 caption/state; Label wrapping; LineEdit text, placeholder, maximum length, and
 editable state; and project-relative TextureRect, MeshInstance3D,
 AudioStreamPlayer, and VideoStreamPlayer resource paths. Values save to the
-scene document and participate in bounded undo/redo. The Inspector rows reflow
-at shorter window heights; lower-priority help text is hidden if space is
-tight. The resource fields author paths only; they do not assert that each
+scene document and participate in bounded undo/redo. Generated fields use the
+Engine `ScrollBox`; invalid values show a field-level error and move into view.
+Rows reflow at shorter window heights; lower-priority help text is hidden if
+space is tight. Scrollbar interaction and error presentation still need visual
+review. The resource fields author paths only; they do not assert that each
 media format or renderer is available on every target. Per-node defaults,
-reset controls, scrollable groups, inline validation, file-browser integration,
-and the remaining properties in the table remain open work.
+reset controls, typed property metadata, file-browser integration, and the
+remaining properties in the table remain open work.
 
 | Node | Inspector properties | Runtime status |
 | --- | --- | --- |

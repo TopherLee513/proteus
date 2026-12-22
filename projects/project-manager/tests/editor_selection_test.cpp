@@ -198,10 +198,22 @@ int main(int argc, char** argv) {
                     std::fprintf(stderr, "Invalid normalized anchors changed the scene\n");
                     result = 39;
                 }
+                if (result == 0 && !screen.has_inspector_validation_error()) {
+                    std::fprintf(stderr, "Invalid anchors did not show Inspector validation feedback\n");
+                    result = 42;
+                }
+                if (result == 0 && !screen.render(error)) {
+                    std::fprintf(stderr, "Inspector validation state did not render: %s\n", error.c_str());
+                    result = 43;
+                }
                 click_inspector_field(screen, 2);
                 select_all(screen);
                 enter_text(screen, "0, 0, 1, 1");
                 click_inspector_apply(screen);
+                if (result == 0 && screen.has_inspector_validation_error()) {
+                    std::fprintf(stderr, "Corrected anchors left a stale Inspector error\n");
+                    result = 44;
+                }
                 click_inspector_field(screen, 11);
                 select_all(screen);
                 enter_text(screen, "48");
@@ -274,6 +286,10 @@ int main(int argc, char** argv) {
                             "ProteusLogo", "texture", "assets/icon.png")) {
                         std::fprintf(stderr, "invalid resource traversal changed the scene\n");
                         result = 11;
+                    }
+                    if (result == 0 && !screen.has_inspector_validation_error()) {
+                        std::fprintf(stderr, "Invalid resource path did not show Inspector feedback\n");
+                        result = 45;
                     }
                     click_inspector_undo(screen);
                     if (result == 0 && !property_matches(test_project,

@@ -58,9 +58,11 @@ Implementation order:
   MeshInstance3D, AudioStreamPlayer, and VideoStreamPlayer. Changes save
   through the host scene document model, preserve signal connections and
   unrelated properties, and participate in bounded save-backed undo/redo.
-  Remaining node fields, a scrollable Inspector, inline validation, resource
-  browser integration, expanded file navigation, 3D mesh preview, and target
-  selection remain future work.
+  Inspector properties now live in an Engine `ScrollBox`; validation errors
+  appear beside the failing field and are cleared as values are corrected.
+  Remaining node fields, typed inspector metadata, visual validation of
+  scrolling/error states, resource browser integration, expanded file
+  navigation, 3D mesh preview, and target selection remain future work.
 - The current Inspector edits the serialized fields listed in
   [NodeUI Inspector coverage](ui-node-inspector.md), but property metadata,
   validation/reset controls, and undoable property editing are still needed

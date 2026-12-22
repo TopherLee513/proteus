@@ -245,21 +245,14 @@ void ProjectEditorScreen::build_scene() {
     add_label(*inspector_panel_, "InspectorTitle", "NODE INSPECTOR", {14, 12}, {240, 22});
     selected_node_label_ = add_label(*inspector_panel_, "SelectedNode", "MainMenu", {14, 48}, {330, 24});
     node_type_label_ = add_label(*inspector_panel_, "NodeType", "Type  Control", {14, 80}, {330, 22});
-    constexpr std::size_t max_inspector_fields = 13;
-    for (std::size_t index = 0; index < max_inspector_fields; ++index) {
-        const float property_y = 104.0f + static_cast<float>(index) * 33.0f;
-        InspectorField field;
-        field.label = add_label(*inspector_panel_, ("InspectorLabel" + std::to_string(index)).c_str(),
-            "", {14, property_y}, {78, 28});
-        field.text = add_line_edit(*inspector_panel_, ("InspectorText" + std::to_string(index)).c_str(),
-            "", {96, property_y}, {232, 28});
-        field.boolean = add_check_box(*inspector_panel_, ("InspectorBool" + std::to_string(index)).c_str(),
-            {96, property_y}, {232, 28});
-        field.label->visible = false;
-        field.text->visible = false;
-        field.boolean->visible = false;
-        inspector_fields_.push_back(field);
-    }
+    auto inspector_scroll = std::make_unique<proteus::ScrollBox>("InspectorProperties");
+    inspector_scroll->position = {8, 104};
+    inspector_scroll->size = {340, 424};
+    inspector_scroll->vertical_scrolling = true;
+    inspector_scroll->horizontal_scrolling = false;
+    inspector_scroll->show_scrollbar = true;
+    inspector_scroll_ = static_cast<proteus::ScrollBox*>(
+        inspector_panel_->add_child(std::move(inspector_scroll)));
     apply_button_ = add_button(*inspector_panel_, "ApplyNodeGeometry", "Apply & Save",
         {14, 540}, {150, 40});
     apply_button_->pressed.connect([this] { apply_inspector_fields(); });
@@ -308,13 +301,11 @@ void ProjectEditorScreen::relayout() {
     inspector_panel_->size = {std::max(300.0f, static_cast<float>(width_) - inspector_x - 16.0f),
                               inspector_height};
     const float property_step = std::min(33.0f, std::max(28.0f, (inspector_height - 276.0f) / 12.0f));
-    for (std::size_t index = 0; index < inspector_fields_.size(); ++index) {
-        const float property_y = 104.0f + property_step * static_cast<float>(index);
-        inspector_fields_[index].label->position.y = property_y;
-        inspector_fields_[index].text->position.y = property_y;
-        inspector_fields_[index].boolean->position.y = property_y;
-    }
+    inspector_row_step_ = property_step;
     const float action_y = 104.0f + property_step * 12.0f + 40.0f;
+    inspector_scroll_->position = {8, 104};
+    inspector_scroll_->size = {340, std::max(240.0f, action_y - 116.0f)};
+    reflow_inspector_fields();
     apply_button_->position.y = action_y;
     undo_button_->position.y = action_y;
     redo_button_->position.y = action_y;
@@ -375,14 +366,16 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
              proteus::node_cast<proteus::VideoStreamPlayer>(node))
         add_property("stream_path", "stream", "Stream", InspectorPropertyKind::ResourcePath);
 
+    ensure_inspector_fields(inspector_descriptors_.size());
     for (auto& field : inspector_fields_) {
         field.label->visible = false;
         field.text->visible = false;
         field.boolean->visible = false;
+        field.validation_error.clear();
+        field.error->text.clear();
+        field.error->visible = false;
     }
-    const bool schema_fits = inspector_descriptors_.size() <= inspector_fields_.size();
-    const auto visible_fields = std::min(inspector_fields_.size(), inspector_descriptors_.size());
-    for (std::size_t index = 0; index < visible_fields; ++index) {
+    for (std::size_t index = 0; index < inspector_descriptors_.size(); ++index) {
         auto& field = inspector_fields_[index];
         const auto& descriptor = inspector_descriptors_[index];
         field.label->text = descriptor.label;
@@ -398,15 +391,68 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
             field.text->visible = true;
         }
     }
-    apply_button_->enabled = selected_document_node_ != nullptr &&
-        !inspector_descriptors_.empty() && schema_fits;
+    apply_button_->enabled = selected_document_node_ != nullptr && !inspector_descriptors_.empty();
     const auto resource = node_resource(*node);
     node_resource_label_->text = resource.empty() ? "Resource  —" : "Resource  " + resource;
+    inspector_scroll_->set_scroll_offset({0, 0});
+    reflow_inspector_fields();
     update_history_controls();
-    if (schema_fits)
-        set_status("Selected " + node->name + " (" + node->class_name() + ")");
-    else
-        set_status("Inspector field capacity exceeded for " + node->name + "; edits are disabled.");
+    set_status("Selected " + node->name + " (" + node->class_name() + ")");
+}
+
+void ProjectEditorScreen::ensure_inspector_fields(std::size_t count) {
+    if (inspector_fields_.size() >= count) return;
+    inspector_fields_.reserve(count);
+    while (inspector_fields_.size() < count) {
+        const auto index = inspector_fields_.size();
+        InspectorField field;
+        const auto suffix = std::to_string(index);
+        field.label = add_label(*inspector_scroll_, ("InspectorLabel" + suffix).c_str(),
+            "", {6, 0}, {84, 28});
+        field.text = add_line_edit(*inspector_scroll_, ("InspectorText" + suffix).c_str(),
+            "", {94, 0}, {230, 28});
+        field.boolean = add_check_box(*inspector_scroll_, ("InspectorBool" + suffix).c_str(),
+            {94, 0}, {230, 28});
+        field.error = add_label(*inspector_scroll_, ("InspectorError" + suffix).c_str(),
+            "", {6, 0}, {318, 36});
+        field.error->autowrap = true;
+        auto error_theme = std::make_shared<proteus::Theme>();
+        error_theme->text = {0.96f, 0.38f, 0.40f, 1.0f};
+        field.error->theme = std::move(error_theme);
+        field.label->visible = false;
+        field.text->visible = false;
+        field.boolean->visible = false;
+        field.error->visible = false;
+        inspector_fields_.push_back(field);
+        field.text->text_changed.connect([this, index](const std::string&) {
+            if (index >= inspector_fields_.size()) return;
+            inspector_fields_[index].validation_error.clear();
+            inspector_fields_[index].error->text.clear();
+            inspector_fields_[index].error->visible = false;
+            reflow_inspector_fields();
+        });
+        field.boolean->toggled.connect([this, index](bool) {
+            if (index >= inspector_fields_.size()) return;
+            inspector_fields_[index].validation_error.clear();
+            inspector_fields_[index].error->text.clear();
+            inspector_fields_[index].error->visible = false;
+            reflow_inspector_fields();
+        });
+    }
+    reflow_inspector_fields();
+}
+
+void ProjectEditorScreen::reflow_inspector_fields() {
+    float property_y = 0;
+    for (auto& field : inspector_fields_) {
+        field.label->position = {6, property_y};
+        field.text->position = {94, property_y};
+        field.boolean->position = {94, property_y};
+        field.error->position = {6, property_y + 29.0f};
+        field.error->visible = !field.validation_error.empty();
+        if (field.error->visible) field.error->text = "Error: " + field.validation_error;
+        property_y += inspector_row_step_ + (field.error->visible ? 38.0f : 0.0f);
+    }
 }
 
 std::string ProjectEditorScreen::runtime_property_value(
@@ -642,7 +688,7 @@ void ProjectEditorScreen::apply_inspector_fields() {
     values.reserve(inspector_descriptors_.size());
     for (std::size_t index = 0; index < inspector_descriptors_.size(); ++index) {
         const auto& descriptor = inspector_descriptors_[index];
-        const auto& field = inspector_fields_[index];
+        auto& field = inspector_fields_[index];
         std::string value;
         if (descriptor.kind == InspectorPropertyKind::Boolean)
             value = field.boolean->checked ? "true" : "false";
@@ -650,8 +696,18 @@ void ProjectEditorScreen::apply_inspector_fields() {
             value = field.text->text;
         std::string error;
         if (!validate_property_value(descriptor, value, error)) {
+            field.validation_error = error;
+            reflow_inspector_fields();
+            const auto reveal_y = field.label->position.y + 68.0f - inspector_scroll_->size.y;
+            inspector_scroll_->set_scroll_offset({0, std::max<proteus::real_t>(0, reveal_y)});
             set_status("Cannot save Inspector values: " + error);
             return;
+        }
+        if (!field.validation_error.empty()) {
+            field.validation_error.clear();
+            field.error->text.clear();
+            field.error->visible = false;
+            reflow_inspector_fields();
         }
 
         const auto current = runtime_property_value(descriptor);
@@ -830,6 +886,11 @@ bool ProjectEditorScreen::render(std::string& error) {
 
 void ProjectEditorScreen::set_status(std::string status) {
     if (status_label_) status_label_->text = std::move(status);
+}
+
+bool ProjectEditorScreen::has_inspector_validation_error() const noexcept {
+    return std::any_of(inspector_fields_.begin(), inspector_fields_.end(),
+        [](const InspectorField& field) { return !field.validation_error.empty(); });
 }
 
 void ProjectEditorScreen::set_build_callback(std::function<void()> callback) {
