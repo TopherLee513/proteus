@@ -3,7 +3,9 @@
 
 #include <json/json.h>
 
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -30,6 +32,7 @@ void usage(std::ostream& output) {
         "Exports: export-homebrew, export-ps3-pkg, export-desktop, and export-android-apk.\n"
         "Android APK export currently builds the bundled sample template.\n"
         "Read-only catalogs: proteus tool-list [PLATFORM] [--json].\n"
+        "Project feature report: proteus features resolve --project PATH --platform PLATFORM --json.\n"
         "Portlib commands: port-check PLATFORM --name PACKAGE [--sdk SDK_ROOT];\n"
         "  port-prepare PLATFORM --name PACKAGE --port-source UNPACKED_SOURCE [--port-revision REVISION];\n"
         "  port-build-cmake PLATFORM --name PACKAGE --port-source CMAKE_SOURCE_DIR [--port-revision REVISION];\n"
@@ -62,6 +65,69 @@ int initialize(int argc, char** argv) {
               << root.string() << "\"\n";
     return 0;
 }
+
+int resolve_features(int argc, char** argv) {
+    fs::path project_root;
+    std::string platform;
+    bool json_output = false;
+    for (int index = 3; index < argc; ++index) {
+        const std::string option = argv[index];
+        if (option == "--json") {
+            json_output = true;
+            continue;
+        }
+        if (index + 1 >= argc)
+            throw std::runtime_error("Missing value for " + option);
+        const std::string value = argv[++index];
+        if (option == "--project") project_root = fs::absolute(expand_path(value)).lexically_normal();
+        else if (option == "--platform") platform = value;
+        else throw std::runtime_error("Unknown feature resolver option: " + option);
+    }
+    if (project_root.empty() || platform.empty() || !json_output)
+        throw std::runtime_error(
+            "Usage: proteus features resolve --project PATH --platform PLATFORM --json");
+
+    const auto metadata = load_project_metadata(project_root);
+    const auto scene = load_scene_document(project_root, metadata.main_scene);
+    const auto cmake_path = project_root / "CMakeLists.txt";
+    std::ifstream cmake_input(cmake_path);
+    const bool cmake_present = static_cast<bool>(cmake_input);
+    std::string cmake_text;
+    if (cmake_present)
+        cmake_text.assign(std::istreambuf_iterator<char>(cmake_input), std::istreambuf_iterator<char>());
+    const auto features = inspect_project_features(scene, platform, cmake_text, false);
+
+    Json::Value result(Json::objectValue);
+    result["schema_version"] = 1;
+    result["project"] = Json::Value(Json::objectValue);
+    result["project"]["title"] = metadata.title;
+    result["project"]["root"] = project_root.string();
+    result["project"]["scene"] = metadata.main_scene;
+    result["platform"] = platform;
+    result["build_verified"] = false;
+    result["cmake_present"] = cmake_present;
+    result["features"] = Json::Value(Json::arrayValue);
+    result["diagnostics"] = Json::Value(Json::arrayValue);
+    if (!cmake_present)
+        result["diagnostics"].append(
+            "CMakeLists.txt is missing at the project root; all linked states are false.");
+    for (const auto& feature : features) {
+        Json::Value item(Json::objectValue);
+        item["id"] = feature.id;
+        item["label"] = feature.label;
+        item["target"] = feature.target;
+        item["required"] = feature.required;
+        item["linked"] = feature.linked;
+        item["verified"] = feature.verified;
+        if (!feature.required) item["status"] = feature.target.empty() ? "not_required" : "unused";
+        else if (feature.target.empty()) item["status"] = "unsupported";
+        else if (!feature.linked) item["status"] = "missing";
+        else item["status"] = "linked";
+        result["features"].append(std::move(item));
+    }
+    std::cout << result.toStyledString();
+    return 0;
+}
 }
 
 int main(int argc, char** argv) {
@@ -71,6 +137,12 @@ int main(int argc, char** argv) {
             return argc == 1 ? 2 : 0;
         }
         if (std::string(argv[1]) == "--init") return initialize(argc, argv);
+        if (std::string(argv[1]) == "features") {
+            if (argc < 3 || std::string(argv[2]) != "resolve")
+                throw std::runtime_error(
+                    "Usage: proteus features resolve --project PATH --platform PLATFORM --json");
+            return resolve_features(argc, argv);
+        }
         if (std::string(argv[1]) == "tool-list") {
             bool json_output = false;
             std::string platform;

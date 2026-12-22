@@ -32,6 +32,11 @@ Machine-specific overrides belong in ignored `CMakeUserPresets.json`.
 running any entry. It keeps host tools such as CafeGLSL and ReXGlue separate
 from target SDK profiles; use `--json` for structured output.
 
+Use `proteus features resolve --project PATH --platform PLATFORM --json` to
+inspect scene requirements and direct CMake links without configuring or
+running a project. Its schema and verification limits are documented in
+[project feature resolution](docs/cli-feature-resolution.md).
+
 Build the desktop UI with `cmake --preset host-gui` and `cmake --build --preset host-gui`, then launch `./build/proteus-gui/manager/gui/proteus-gui`. The default renderer is SDLRenderer2, with a software fallback. Use the `host-gui-opengl` configure and build presets for OpenGL3.
 
 Install the manager with `cmake --install build/proteus-gui --prefix "$HOME/.local"`. This installs the CLI/GUI plus the Engine, toolchain, recipes, native dependency recipes, templates, and schemas under `share/proteus`; the application locates this data next to its executable, so the source checkout can be moved or removed. Set `PROTEUS_DATA_DIR` to override the resource directory. The workspace remains user-owned at `~/.local/proteus` by default, or at `PROTEUS_WORKSPACE` when set. The SDK Manager can explicitly prepare the pinned native dependency bundle for Engine development.

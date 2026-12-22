@@ -4362,8 +4362,8 @@ toolchain fixtures remain discovery/install-planning evidence only.
   GCC 7.2.0. No target renderer was executed.
 - Linux `scene_display_ui_routing` passed (1/1) after the renderer changes.
 - Added a roadmap for Project Manager feature status, terrain/environment
-  rendering, Proteus Debugger, and an agent-friendly JSON CLI. Those items are
-  planned and not implemented by this change.
+  rendering, Proteus Debugger, and an agent-friendly JSON CLI. The feature
+  resolver command is now implemented; terrain and debugger work remains planned.
 # Project feature status table (current work)
 
 The Project Manager feature table now derives Required from the saved scene and
@@ -4375,16 +4375,12 @@ for the current project, scene, and platform. It does not establish runtime or
 hardware support, and the Linked check does not inspect targets declared in
 subdirectories.
 
-Verification for this change: `manager/core/project.cpp` and
-`tests/project_manifest_test.cpp` passed C++17 syntax-only compiles with
-`PROTEUS_ENGINE_VERSION` defined. A fresh Debug Ninja build completed for
-`project_manifest_test` and `proteus-gui`. After adding the Wii U GamePad row,
-the rebuilt `project_manifest` CTest passed again (1/1, 1.69 seconds).
-The passing executable covers comment/message false positives, unqualified
-direct targets, and reporting DRC output as required but unlinked on Wii U and
-ignored on Xbox 360. The follow-up input row maps interactive controls to
-platform targets, with test cases for Wii U linked/unlinked state and the Xbox
-360 unavailable mapping. The changed core and test source passed direct C++17
-syntax-only checks. A fresh rebuild stopped before starting a compiler process
-under host load, so the new input-row cases have not yet run in CTest. This
-evidence does not verify runtime rendering or console behavior.
+Verification for the Project Feature Status work: the Debug Ninja build for
+`proteus-gui` passed. `project_manifest` passed after adding both the DRC and
+input rows; its assertions cover comment/message false positives, unqualified
+direct targets, DRC output required/unlinked on Wii U and ignored on Xbox 360,
+and Wii U/Xbox 360 input-target resolution. The CLI rebuilt and
+`project_features_cli_json` plus `project_manifest` passed (2/2). The CLI test
+checks NodeUI/input requirements, direct SDL2 links, schema version, and that
+read-only resolution does not claim a verified build. These checks do not
+verify runtime rendering or console behavior.
