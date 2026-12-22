@@ -5029,8 +5029,10 @@ verify runtime rendering or console behavior.
   direct `cmake --build build/proteus-gui/engine-native --parallel 2` build
   completed, then `ctest --test-dir build/proteus-gui/engine-native
   --output-on-failure` passed 46/46. The manager's enclosing CTest session was
-  interrupted during its redundant Engine build step, so a complete 33/33
-  manager-suite pass is not claimed.
+  initially interrupted during its redundant Engine build step. A clean
+  Workbench rerun excluding only those redundant `engine-native-build` and
+  `engine-native-test` wrapper cases passed 31/31; the standalone Engine
+  build and all 46 Engine tests passed separately.
 - Installed the Debug manager to `/tmp/proteus-organization-install` and ran
   both installed `proteus --help` and `proteus-gui --help`; both returned 0.
   This validates a disposable local install and startup, not a system-wide
