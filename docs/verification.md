@@ -4461,6 +4461,18 @@ verify runtime rendering or console behavior.
 - Full native Engine CTest passed 39/39 with the Linux POSIX TCP backend and
   loopback test enabled. Wii U and PS3 network/debug link probes also passed;
   their target applications were not run.
+
+## Portable byte-order helpers (2026-12-22)
+
+- Added `proteus/endian.h` with unaligned-safe 16/32/64-bit big- and
+  little-endian reads/writes. The TCP framing adapters now share these helpers
+  instead of keeping three separate header encoders.
+- `endian_helpers_unaligned` checked exact serialized byte sequences and
+  round-tripped all six widths/orders from non-aligned offsets. The full native
+  Engine CTest suite passed 40/40.
+- C link probes compiled and linked with devkitPPC for GameCube, Wii, and Wii U,
+  and with PPU GCC for PS3. These are compile/link checks only; endian helpers
+  need no runtime hardware test to validate the explicit byte sequences.
 - Linux schema tests pass, covering HELLO round trips, bounded output buffers,
   accepted and rejected protocol/token negotiation, log and performance
   round-trips, invalid severity and memory-budget checks, unknown JSON keys,

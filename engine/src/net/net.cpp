@@ -1,4 +1,5 @@
 #include <proteus/net.h>
+#include <proteus/endian.h>
 #include <SDL_net.h>
 
 #include <algorithm>
@@ -19,19 +20,6 @@ std::string last_error;
 
 void set_error(const char *message) { last_error = message ? message : "network error"; }
 void set_sdl_error() { set_error(SDLNet_GetError()); }
-void put_u16(Uint8 *out, std::uint16_t n) { out[0] = static_cast<Uint8>(n >> 8); out[1] = static_cast<Uint8>(n); }
-void put_u32(Uint8 *out, std::uint32_t n) {
-    out[0] = static_cast<Uint8>(n >> 24); out[1] = static_cast<Uint8>(n >> 16);
-    out[2] = static_cast<Uint8>(n >> 8); out[3] = static_cast<Uint8>(n);
-}
-std::uint16_t get_u16(const Uint8 *in) {
-    return static_cast<std::uint16_t>((static_cast<std::uint16_t>(in[0]) << 8) | in[1]);
-}
-std::uint32_t get_u32(const Uint8 *in) {
-    return (static_cast<std::uint32_t>(in[0]) << 24) |
-           (static_cast<std::uint32_t>(in[1]) << 16) |
-           (static_cast<std::uint32_t>(in[2]) << 8) | static_cast<std::uint32_t>(in[3]);
-}
 bool send_all(TCPsocket socket, const Uint8 *data, std::size_t size) {
     std::size_t sent = 0;
     while (sent < size) {
@@ -145,8 +133,10 @@ int proteus_net_send_frame(ProteusNetSocket *socket, uint16_t type, uint32_t seq
     }
     std::array<Uint8, header_size> header{};
     header[0] = 'P'; header[1] = 'R'; header[2] = 'N'; header[3] = 'T';
-    put_u16(header.data() + 4, PROTEUS_NET_PROTOCOL_VERSION); put_u16(header.data() + 6, type);
-    put_u32(header.data() + 8, sequence); put_u32(header.data() + 12, payload_size);
+    proteus_write_be16(header.data() + 4, PROTEUS_NET_PROTOCOL_VERSION);
+    proteus_write_be16(header.data() + 6, type);
+    proteus_write_be32(header.data() + 8, sequence);
+    proteus_write_be32(header.data() + 12, payload_size);
     if (!send_all(socket->socket, header.data(), header.size())) return 1;
     return payload_size && !send_all(socket->socket, static_cast<const Uint8 *>(payload), payload_size) ? 1 : 0;
 }
@@ -160,10 +150,12 @@ int proteus_net_receive_frame(ProteusNetSocket *socket, uint16_t *type, uint32_t
     std::array<Uint8, header_size> header{};
     if (!receive_exact(socket->socket, header.data(), header.size())) return 1;
     if (std::memcmp(header.data(), "PRNT", 4) != 0) { set_error("invalid Proteus network frame magic"); return 1; }
-    if (get_u16(header.data() + 4) != PROTEUS_NET_PROTOCOL_VERSION) { set_error("unsupported Proteus network protocol version"); return 1; }
-    const std::uint32_t size = get_u32(header.data() + 12);
+    if (proteus_read_be16(header.data() + 4) != PROTEUS_NET_PROTOCOL_VERSION) { set_error("unsupported Proteus network protocol version"); return 1; }
+    const std::uint32_t size = proteus_read_be32(header.data() + 12);
     if (size > PROTEUS_NET_MAX_FRAME_SIZE) { set_error("network frame exceeds the 1 MiB payload limit"); return 1; }
-    *type = get_u16(header.data() + 6); *sequence = get_u32(header.data() + 8); *payload_size = size;
+    *type = proteus_read_be16(header.data() + 6);
+    *sequence = proteus_read_be32(header.data() + 8);
+    *payload_size = size;
     if (size > payload_capacity || (!payload && size)) {
         std::array<Uint8, 1024> discard{};
         std::size_t remaining = size;

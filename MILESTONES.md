@@ -85,6 +85,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Validate Wii U ↔ PS3 communication on devices, add transports for other platforms, and integrate the debug service with the Workbench.
 - [x] Add a PNG-only libpng image fallback when SDL2_image is unavailable. Forced Linux fallback tests verify file/memory pixel equivalence and reject invalid/truncated inputs; PS3 libpng 1.4 compiles, the installed Engine package discovers PNG/zlib, and an independent C ABI consumer links. JPEG/WebP decoding and PS3 runtime output are not provided by this fallback.
 - [ ] Account for endianness, alignment, cache coherency and limited memory; explicit unsupported features.
+- [x] Add unaligned-safe C helpers for 16/32/64-bit big- and little-endian serialization, use them in all TCP frame adapters, and test exact bytes plus round trips on Linux; GameCube, Wii, Wii U, and PS3 cross-consumer probes compile/link. GPU cache coherency and resource alignment still require backend-specific verification.
 - [ ] Verify native sample with files, controller and audio; prioritize PS3 system backend next.
 - [ ] Stabilize the Proteus-owned Godot-inspired math/value types, `Array`, `Dictionary`, `Variant`, component attachments, and Node2D/Node3D/NodeUI scene tree.
 - [x] Exercise heterogeneous `Array`, `Dictionary`, and `Variant` value semantics in the host test and compile/link the same type probe for Wii U and PS3. This validates the current Proteus type implementation, not Godot ABI or serialization compatibility.
