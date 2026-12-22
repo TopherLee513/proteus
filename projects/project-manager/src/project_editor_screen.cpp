@@ -7,7 +7,9 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <iomanip>
 #include <iterator>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 
@@ -62,6 +64,28 @@ void connect_scene_feedback(Node& node, Label& status) {
     for (const auto& child : node.children()) connect_scene_feedback(*child, status);
 }
 
+void collect_scene_nodes(Node& node, std::size_t depth,
+                         std::vector<Node*>& nodes, std::vector<std::string>& items) {
+    nodes.push_back(&node);
+    items.push_back(std::string(depth * 2, ' ') + node.name + "  ·  " + node.class_name());
+    for (const auto& child : node.children())
+        collect_scene_nodes(*child, depth + 1, nodes, items);
+}
+
+std::string format_vector(const Vector2& value) {
+    std::ostringstream output;
+    output << std::fixed << std::setprecision(1) << value.x << ", " << value.y;
+    return output.str();
+}
+
+std::string node_resource(const Node& node) {
+    if (const auto* texture = node_cast<TextureRect>(&node)) return texture->texture_path;
+    if (const auto* mesh = node_cast<MeshInstance3D>(&node)) return mesh->mesh_path;
+    if (const auto* audio = node_cast<AudioStreamPlayer>(&node)) return audio->stream.path;
+    if (const auto* video = node_cast<VideoStreamPlayer>(&node)) return video->stream.path;
+    return {};
+}
+
 } // namespace
 
 ProjectEditorScreen::ProjectEditorScreen(void* sdl_renderer,
@@ -93,7 +117,7 @@ void ProjectEditorScreen::build_scene() {
     build_button_ = add_button(*header_panel_, "BuildProject", "Build Linux", {1114, 11}, {150, 40});
     build_button_->pressed.connect([this] { if (build_callback_) build_callback_(); });
 
-    files_panel_ = add_panel(*root, "ProjectFiles", {16, 72}, {216, 648});
+    files_panel_ = add_panel(*root, "ProjectFiles", {16, 72}, {216, 210});
     add_label(*files_panel_, "ProjectFilesTitle", "PROJECT FILES", {14, 12}, {180, 22});
     const auto project_entries = proteus::host::list_project_resources(
         project_root_, {}, proteus::host::ProjectResourceFilter::Any);
@@ -111,9 +135,25 @@ void ProjectEditorScreen::build_scene() {
             {14, 48.0f + static_cast<float>(visible_count) * 26.0f}, {186, 22});
     }
 
+    scene_tree_panel_ = add_panel(*root, "SceneTree", {16, 294}, {216, 510});
+    add_label(*scene_tree_panel_, "SceneTreeTitle", "SCENE TREE", {14, 12}, {180, 22});
+
     viewport_panel_ = add_panel(*root, "Viewport", {244, 72}, {640, 486});
     add_label(*viewport_panel_, "ViewportTitle", "2D VIEWPORT  ·  ENGINE RUNTIME", {14, 8}, {420, 22});
     auto project_scene = load_project_scene(project_root_);
+    std::vector<std::string> scene_tree_items;
+    collect_scene_nodes(*project_scene, 0, scene_tree_nodes_, scene_tree_items);
+    auto scene_tree_list = std::make_unique<proteus::ItemList>("SceneNodeList");
+    scene_tree_list->items = std::move(scene_tree_items);
+    scene_tree_list->position = {8, 42};
+    scene_tree_list->size = {200, 450};
+    scene_tree_list->row_height = 28;
+    scene_tree_list_ = static_cast<proteus::ItemList*>(
+        scene_tree_panel_->add_child(std::move(scene_tree_list)));
+    scene_tree_list_->item_selected.connect([this](std::size_t index) {
+        if (index >= scene_tree_nodes_.size()) return;
+        select_node(scene_tree_nodes_[index]);
+    });
     project_scene_root_ = node_cast<Control>(project_scene.get());
     if (project_scene_root_) {
         project_scene_root_->position = {0, 32};
@@ -125,13 +165,19 @@ void ProjectEditorScreen::build_scene() {
 
     inspector_panel_ = add_panel(*root, "Inspector", {896, 72}, {368, 732});
     add_label(*inspector_panel_, "InspectorTitle", "NODE INSPECTOR", {14, 12}, {240, 22});
-    add_label(*inspector_panel_, "SelectedNode", "MainMenu  ·  Control", {14, 48}, {330, 24});
-    add_label(*inspector_panel_, "NodePath", "Path: .", {14, 80}, {330, 22});
-    add_label(*inspector_panel_, "NodePosition", "Position  0, 0", {14, 126}, {330, 22});
-    add_label(*inspector_panel_, "NodeSize", "Size  640, 410", {14, 154}, {330, 22});
+    selected_node_label_ = add_label(*inspector_panel_, "SelectedNode", "MainMenu", {14, 48}, {330, 24});
+    node_type_label_ = add_label(*inspector_panel_, "NodeType", "Type  Control", {14, 80}, {330, 22});
+    node_position_label_ = add_label(*inspector_panel_, "NodePosition", "Position  0, 0", {14, 126}, {330, 22});
+    node_size_label_ = add_label(*inspector_panel_, "NodeSize", "Size  640, 410", {14, 154}, {330, 22});
+    node_resource_label_ = add_label(*inspector_panel_, "NodeResource", "Resource  —", {14, 182}, {330, 44});
+    node_resource_label_->autowrap = true;
     add_label(*inspector_panel_, "InspectorHint",
-        "The live scene is rendered by Proteus Engine. Inspector editing and node selection are being added next.",
-        {14, 200}, {330, 104});
+        "Selection is live. Property editing and saving are next.",
+        {14, 238}, {330, 54});
+    if (!scene_tree_nodes_.empty()) {
+        scene_tree_list_->select(0);
+        select_node(scene_tree_nodes_.front());
+    }
 
     output_panel_ = add_panel(*root, "Output", {244, 658}, {1020, 146});
     add_label(*output_panel_, "OutputTitle", "OUTPUT", {14, 10}, {120, 22});
@@ -152,7 +198,11 @@ void ProjectEditorScreen::relayout() {
     const float output_y = static_cast<float>(height_ - 162);
     header_panel_->size = {static_cast<float>(width_), 60};
     build_button_->position = {static_cast<float>(width_ - 166), 11};
-    files_panel_->size = {216, static_cast<float>(height_ - 88)};
+    files_panel_->size = {216, 210};
+    scene_tree_panel_->position = {16, 294};
+    scene_tree_panel_->size = {216, static_cast<float>(height_ - 310)};
+    if (scene_tree_list_)
+        scene_tree_list_->size = {200, std::max(180.0f, static_cast<float>(height_ - 370))};
     viewport_panel_->size = {center_width, std::max(400.0f, output_y - 88.0f)};
     inspector_panel_->position = {inspector_x, 72};
     inspector_panel_->size = {std::max(300.0f, static_cast<float>(width_) - inspector_x - 16.0f),
@@ -161,6 +211,23 @@ void ProjectEditorScreen::relayout() {
     output_panel_->size = {static_cast<float>(width_) - 260.0f, 146};
     if (project_scene_root_)
         project_scene_root_->position = {(center_width - 640.0f) * 0.5f, 32};
+}
+
+void ProjectEditorScreen::select_node(proteus::Node* node) {
+    if (!node) return;
+    selected_node_ = node;
+    selected_node_label_->text = node->name;
+    node_type_label_->text = "Type  " + std::string(node->class_name());
+    if (const auto* ui = proteus::node_cast<proteus::NodeUI>(node)) {
+        node_position_label_->text = "Position  " + format_vector(ui->position);
+        node_size_label_->text = "Size  " + format_vector(ui->size);
+    } else {
+        node_position_label_->text = "Position  —";
+        node_size_label_->text = "Size  —";
+    }
+    const auto resource = node_resource(*node);
+    node_resource_label_->text = resource.empty() ? "Resource  —" : "Resource  " + resource;
+    set_status("Selected " + node->name + " (" + node->class_name() + ")");
 }
 
 void ProjectEditorScreen::resize(int width, int height) {

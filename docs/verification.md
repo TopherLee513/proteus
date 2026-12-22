@@ -4744,3 +4744,21 @@ verify runtime rendering or console behavior.
 - The complete Project Manager suite passed 35/35, including its nested Engine
   build and CTest steps. The nested suite reports the same one loopback test as
   skipped in this restricted environment.
+
+# v0.0.35 Runtime Scene Tree selection (2026-12-22)
+
+- Added a Scene Tree `ItemList` populated from the loaded runtime scene, keeping
+  its row-to-node mapping for visual and non-visual node types. Selection
+  updates Inspector name, class, UI position/size, and applicable media path.
+- The first build against the workspace Engine prefix failed because that
+  installed package did not yet expose `ItemList`. Rebuilt and installed
+  `build/engine/linux`, then clean-rebuilt the Project Manager to avoid stale
+  objects after replacing the Engine package. This also eliminated startup
+  crashes from the partial rebuild.
+- `cmake --build build/proteus-project-manager --target clean` followed by
+  `cmake --build build/proteus-project-manager --target proteus-project-manager
+  --parallel 2` passed. Added `project_editor_scene_tree_selection`, which
+  injects an SDL pointer event at the `PlayerName` row and checks that the
+  runtime selection changed. The Manager smoke, Editor handoff, and selection
+  tests passed (3/3) with dummy drivers. This verifies interaction dispatch and
+  selected-node state, not the Inspector's visual layout on a desktop display.

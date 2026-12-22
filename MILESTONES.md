@@ -741,3 +741,19 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [ ] Add 3D preview, target selection, and output/build state presentation.
 - [ ] Validate the Engine-rendered viewport interactively on a desktop display.
   Dummy-driver tests verify execution and render success, not visual layout.
+
+## v0.0.35 — Runtime Scene Tree selection (2026-12-22)
+
+- [x] Build a hierarchical NodeUI Scene Tree from the loaded project runtime
+  scene, including non-visual resource and 3D nodes so they remain selectable.
+- [x] Connect the Engine `ItemList` selection signal to Inspector information
+  for node name/type, UI position and size, and image/model/audio/video path.
+- [x] Rebuild the native Engine package and clean-rebuild the Project Manager
+  against its installed headers/libraries; Manager and Editor handoff CTests
+  pass with the Engine-rendered Scene Tree and Inspector. A synthetic SDL
+  pointer event selects `PlayerName` in the sample and the Editor test verifies
+  the selected node identity.
+- [ ] Add property descriptors, editable controls, validation and undo/redo;
+  persist scene edits without dropping unknown data or unsupported node types.
+- [ ] Verify pointer selection and the resulting Inspector layout interactively
+  on a desktop display. Dummy-driver tests do not verify visual interaction.

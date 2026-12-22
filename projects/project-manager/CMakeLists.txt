@@ -39,6 +39,22 @@ install(DIRECTORY assets/ DESTINATION share/proteus/project-manager/assets)
 install(DIRECTORY scenes/ DESTINATION share/proteus/project-manager/scenes)
 
 if(PROTEUS_BUILD_TESTS)
+  add_executable(proteus-project-editor-selection-test
+    tests/editor_selection_test.cpp
+    src/project_editor_screen.cpp)
+  target_compile_features(proteus-project-editor-selection-test PRIVATE cxx_std_17)
+  target_include_directories(proteus-project-editor-selection-test PRIVATE src)
+  target_compile_definitions(proteus-project-editor-selection-test PRIVATE
+    "PROTEUS_PROJECT_MANAGER_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
+  target_link_libraries(proteus-project-editor-selection-test PRIVATE
+    Proteus::manager Proteus::project-library Proteus::proteus-engine
+    Proteus::proteus-scene-json Proteus::proteus-sdl2 Proteus::proteus-ui-sdl2)
+  if(TARGET SDL2::SDL2)
+    target_link_libraries(proteus-project-editor-selection-test PRIVATE SDL2::SDL2)
+  else()
+    target_link_libraries(proteus-project-editor-selection-test PRIVATE SDL2::SDL2-static)
+  endif()
+
   add_test(NAME project_manager_ui_smoke
     COMMAND $<TARGET_FILE:proteus-project-manager> --frames 4)
   set_tests_properties(project_manager_ui_smoke PROPERTIES
@@ -47,5 +63,10 @@ if(PROTEUS_BUILD_TESTS)
     COMMAND $<TARGET_FILE:proteus-project-manager> --open
       "${PROTEUS_REPOSITORY_ROOT}/templates/proteus-game-testbed" --frames 4)
   set_tests_properties(project_manager_engine_editor_handoff PROPERTIES
+    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+  add_test(NAME project_editor_scene_tree_selection
+    COMMAND $<TARGET_FILE:proteus-project-editor-selection-test>
+      "${PROTEUS_REPOSITORY_ROOT}/templates/proteus-game-testbed")
+  set_tests_properties(project_editor_scene_tree_selection PROPERTIES
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 endif()
