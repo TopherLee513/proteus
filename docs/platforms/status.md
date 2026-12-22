@@ -328,3 +328,23 @@ Current installed-SDK recheck for v0.0.11:
 - No GX/GX2/RSX console pixels, emulator run, or hardware run was performed.
   The Project Manager feature table, terrain/environment rendering, and
   Proteus Debugger are described in the new roadmap and remain unimplemented.
+
+## v0.0.24 current-source SDK rebuild sweep (2026-12-22)
+
+- Android arm64, GameCube, Wii, Wii U, PS3, 3DS, and Switch Engine build trees
+  were regenerated against the current source and completed compile/link.
+- The NXDK profile completed the Engine core and SDL2 UI archives. It still
+  lacks image, mixer, font, networking, and video support in the selected
+  profile, and no Xbox sample or runtime was tested.
+- Vita's configured compiler paths point to an absent SDK root. PSP and Vita
+  compilers were not present after sourcing the current shell configuration.
+- These results are compile/link evidence only. There was no emulator or
+  hardware execution, Android APK build, or console package validation.
+- A fresh Simple Sample install-consumer was configured and linked against the
+  refreshed Linux, Wii U, and PS3 Engine packages. Linux passed a four-frame
+  SDL dummy-driver menu run with icon loading and WAV startup; Wii U and PS3
+  executables were not run.
+- The host Project Manager preset rebuilt and its complete 34-test CTest suite
+  passed. This caught and fixed an omitted Linux profile in its nested Engine
+  test, which had selected SDL_net and failed to bind loopback; the nested test
+  now selects POSIX sockets and passes.

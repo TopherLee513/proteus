@@ -4509,3 +4509,42 @@ verify runtime rendering or console behavior.
   cryptographic peer authentication, listener scheduler, timeout handling,
   reconnect, or debugger UI. The target-side client sends the defined
   telemetry messages synchronously; it does not sample Engine state itself.
+
+## v0.0.24 current source Engine cross-build sweep (2026-12-22)
+
+- Rebuilt the existing Engine profiles from the current source with `cmake
+  --build build/engine/<profile> --parallel 2`. Android arm64, GameCube, Wii,
+  Wii U, PS3, 3DS, and Switch builds completed. The Wii U profile rebuilt GX2
+  UI/scene consumers; PS3 rebuilt RSX UI and installed-consumer probes. These
+  are compile/link checks, not target execution or hardware rendering tests.
+- The NXDK-based `xbox-sdl232-engine-20261220` profile also completed. It built
+  `proteus-engine` and `proteus-ui-sdl2` static archives against the local NXDK
+  and workspace SDL2 profile. The build emitted compiler warnings for the
+  NXDK `__STDC_NO_THREADS__` override and duplicate `alloca` macro. It did not
+  build an Xbox sample or prove runtime behavior; image, mixer, font, network,
+  and FFmpeg support were unavailable in that profile's configure output.
+- Vita rebuild failed during CMake regeneration because the cached compiler
+  paths do not exist and the shell's `VITASDK` root has no compiler. After
+  sourcing the current shell configuration, PSP and Vita compiler probes both
+  remained absent. These profiles were not built. No SDK installation or
+  modification was attempted.
+- The 3DS Engine builds, but configuration reports no SDL2 support target, so
+  this result does not establish the 3DS SDL runtime or Simple Sample build.
+  Android was rebuilt as an Engine library; this was not an APK build. No
+  console or mobile binary was executed.
+- Installed the current Linux Engine to `/tmp/proteus-current-engine`, then
+  configured and built `templates/proteus-game-testbed` against that installed
+  package in `build/testbed-linux-current`. Its four-frame SDL dummy-driver
+  menu run passed, loaded the sample icon, and started the WAV path.
+- Installed the refreshed Wii U and PS3 Engine packages into separate `/tmp`
+  prefixes, configured the same Simple Sample with the public Proteus
+  dispatcher, and compiled/linked the Wii U ELF and PS3 PPU executable. Wii U
+  CMake warned that SDK SDL2_image/SDL2_net shared targets are converted to
+  static targets; both links succeeded. Neither executable was run.
+- The host Project Manager build preset completed. Its first full CTest run
+  exposed that the nested Engine smoke configure omitted `PROTEUS_PLATFORM`,
+  selecting SDL_net, whose backend rejects a specific loopback bind. Added an
+  explicit Linux profile to that nested configure, which selects the POSIX
+  backend. The focused configure/build/test chain passed 3/3, and the complete
+  Project Manager suite then passed 34/34, including nested Engine tests and
+  TCP loopback. A direct rerun of the nested Engine suite passed 43/43.
