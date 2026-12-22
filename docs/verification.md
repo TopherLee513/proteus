@@ -5056,3 +5056,29 @@ verify runtime rendering or console behavior.
   starter build. It therefore verifies the installed Linux CLI workflow with
   prepared dependencies, not an offline first install or the default glTF
   dependency fetch. The temporary project/workspace are outside the checkout.
+- The initial attempt to use the default `~/.local/proteus` workspace also
+  failed under the restricted filesystem policy while the CLI copied its
+  bundled toolchain there. The explicit temporary `PROTEUS_WORKSPACE` run
+  passed, so the first result was an environment write restriction rather than
+  a project-source failure. A normal user-owned workspace remains the intended
+  install path.
+
+# 2026-12-22 — Project-driven Engine feature selection
+
+- Made Engine tests and examples opt-in in a normal Engine configure. The
+  Engine presets already used these settings, and the Workbench CTest fixture
+  explicitly enables both where it needs them. This keeps routine user Engine
+  builds from compiling host-only test/example executables.
+- `engine-project-build` now reads a Proteus project's main scene and enables
+  the glTF importer only when a `MeshInstance3D` references `.gltf` or `.glb`.
+  An explicit `--engine-option -DPROTEUS_ENGINE_ENABLE_GLTF=...` still takes
+  precedence. `engine-sample-build` explicitly enables glTF for the bundled
+  media testbed.
+- Reinstalled the updated Manager to the temporary prefix, initialized a
+  fresh project, and ran `engine-project-build` without any Engine options.
+  The CLI reported glTF disabled from the project scene; the fresh CMake cache
+  confirmed tests/examples/glTF were all `OFF`. Engine and project compiled
+  and installed, and the installed app exited 0 with SDL dummy drivers after
+  one frame. The native dependency prefix was copied with its existing
+  matching stamp; no network fetch was needed. Projects using glTF still need
+  the pinned cgltf source available or network access on their first build.

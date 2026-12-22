@@ -48,6 +48,21 @@ Build the desktop UI with `cmake --preset host-gui` and `cmake --build --preset 
 
 Install the manager with `cmake --install build/proteus-gui --prefix "$HOME/.local"`. This installs the CLI/GUI plus the Engine, toolchain, recipes, native dependency recipes, templates, and schemas under `share/proteus`; the application locates this data next to its executable, so the source checkout can be moved or removed. Set `PROTEUS_DATA_DIR` to override the resource directory. The workspace remains user-owned at `~/.local/proteus` by default, or at `PROTEUS_WORKSPACE` when set. The SDK Manager can explicitly prepare the pinned native dependency bundle for Engine development.
 
+Create and build the starter project on Linux:
+
+```sh
+mkdir -p "$HOME/dev/ProteusProjects/FirstGame"
+cd "$HOME/dev/ProteusProjects/FirstGame"
+proteus --init --title "First Proteus Game"
+proteus engine-project-build linux --name first-game --source "$PWD" --jobs 2
+```
+
+The command builds and installs the Engine, then builds and installs the
+project under `~/.local/proteus/platforms/linux`. The first build fetches the
+pinned native dependency bundle and optional cgltf source when those packages
+are not already prepared, so it needs network access. The Manager can prepare
+the native bundle ahead of time; see [dependency discovery](docs/dependencies.md).
+
 ## Build a project with the Workbench
 
 The CLI uses `proteus ACTION PLATFORM`. These commands configure, build and install a trusted native CMake project. `proteus port-plan wiiu --name libpng` prints the catalog dependency order and cache inputs without fetching or running recipe code. `proteus port-lock wiiu --name libpng --lockfile build/portlibs-wiiu.lock.json` writes the same resolved inputs as a versioned lockfile and refuses to overwrite an existing file; `proteus port-lock-check wiiu --lockfile build/portlibs-wiiu.lock.json` checks that its catalog, ABI, toolchain, and profile inputs still match. `proteus port-check vita --name sdl2` checks catalog-declared SDK package files under the selected SDK root; it does not link a consumer. `proteus port-build-cmake linux --name local-lib --port-source /path/to/source` builds an explicitly supplied CMake project out of tree and stages its install under the workspace; it does not fetch catalog source. `proteus port-promote linux --name local-lib` promotes that validated stage into the Proteus-managed platform prefix, with a package ownership record and collision checks. `proteus port-uninstall linux --name local-lib` removes only files recorded by that package's Proteus prefix ownership manifest and, for newly promoted packages, refuses to remove content whose SHA-256 changed after promotion. These operations never write into vendor SDK directories. Use `--mode source` to choose a source recipe, or `--mode sdk-package` to select an SDK package entry.
