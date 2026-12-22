@@ -5006,5 +5006,6 @@ verify runtime rendering or console behavior.
   as separate processes over loopback. The server authenticated the simulator,
   printed both records, and observed the client disconnect. Exit status was 0.
 - The protocol's standalone loopback test also passes 1/1 outside the sandbox.
-  No LAN connection, encryption, console runtime, or GUI integration was
-  tested in this slice.
+  It now also sends valid log JSON without an HMAC after authenticating and
+  confirms the server rejects the frame. No LAN connection, encryption,
+  console runtime, or GUI integration was tested in this slice.

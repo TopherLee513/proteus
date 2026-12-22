@@ -148,6 +148,85 @@ int main() {
         rejected_server_welcome.accepted || rejected_session != nullptr ||
         rejected_client_result != PROTEUS_DEBUG_PROTOCOL_SESSION_REJECTED) return 21;
     proteus_debug_client_close(rejected_client);
+
+    // A client that completed authentication cannot bypass telemetry MACs by
+    // sending a syntactically valid plain JSON frame on the established stream.
+    ProteusNetSocket *raw_client = proteus_net_open_client("127.0.0.1", port);
+    if (!raw_client) return 22;
+    server = proteus_net_accept(listener);
+    if (!server) { proteus_net_close(raw_client); return 23; }
+    std::array<std::uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> hello_payload{};
+    uint32_t hello_size = 0;
+    if (proteus_debug_encode_hello(&hello, hello_payload.data(), hello_payload.size(),
+                                   &hello_size) != PROTEUS_DEBUG_PROTOCOL_OK ||
+        proteus_net_send_frame(raw_client, PROTEUS_DEBUG_MESSAGE_HELLO, 1,
+                               hello_payload.data(), hello_size) != 0) {
+        proteus_net_close(raw_client); proteus_net_close(server); return 24;
+    }
+    ProteusDebugSession *raw_session = nullptr;
+    ProteusDebugWelcome raw_server_welcome{};
+    ProteusDebugProtocolResult raw_accept = PROTEUS_DEBUG_PROTOCOL_IO_ERROR;
+    std::thread raw_accept_thread([&] {
+        raw_accept = proteus_debug_session_accept(server, hello.pairing_token,
+            PROTEUS_DEBUG_PROTOCOL_VERSION, 1236, &raw_server_welcome, &raw_session);
+    });
+    std::array<std::uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> auth_payload{};
+    uint16_t raw_type = 0;
+    uint32_t raw_sequence = 0, raw_size = 0;
+    if (proteus_net_receive_frame(raw_client, &raw_type, &raw_sequence,
+            auth_payload.data(), auth_payload.size(), &raw_size) != 0 ||
+        raw_type != PROTEUS_DEBUG_MESSAGE_CHALLENGE || raw_sequence != 1 ||
+        raw_size != PROTEUS_DEBUG_CHALLENGE_SIZE) {
+        proteus_net_close(raw_client);
+        raw_accept_thread.join();
+        return 25;
+    }
+    std::array<std::uint8_t, PROTEUS_DEBUG_AUTH_PROOF_SIZE> raw_proof{};
+    if (proteus_debug_make_auth_proof(&hello, hello.pairing_token, auth_payload.data(),
+                                      raw_proof.data()) != PROTEUS_DEBUG_PROTOCOL_OK ||
+        proteus_net_send_frame(raw_client, PROTEUS_DEBUG_MESSAGE_AUTH, 2,
+                               raw_proof.data(), raw_proof.size()) != 0) {
+        proteus_net_close(raw_client);
+        raw_accept_thread.join();
+        return 26;
+    }
+    raw_accept_thread.join();
+    server = nullptr;
+    if (raw_accept != PROTEUS_DEBUG_PROTOCOL_OK || !raw_session ||
+        !raw_server_welcome.accepted) {
+        proteus_net_close(raw_client);
+        proteus_debug_session_close(raw_session);
+        return 27;
+    }
+    std::array<std::uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE +
+                                  PROTEUS_DEBUG_AUTH_PROOF_SIZE> welcome_payload{};
+    if (proteus_net_receive_frame(raw_client, &raw_type, &raw_sequence,
+            welcome_payload.data(), welcome_payload.size(), &raw_size) != 0 ||
+        raw_type != PROTEUS_DEBUG_MESSAGE_WELCOME || raw_sequence != 2) {
+        proteus_net_close(raw_client);
+        proteus_debug_session_close(raw_session);
+        return 28;
+    }
+    ProteusDebugLogRecord unauthenticated_log{};
+    unauthenticated_log.severity = PROTEUS_DEBUG_LOG_INFO;
+    std::strcpy(unauthenticated_log.category, "test");
+    std::strcpy(unauthenticated_log.message, "missing telemetry MAC");
+    std::array<std::uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> plain_payload{};
+    uint32_t plain_size = 0;
+    if (proteus_debug_encode_log(&unauthenticated_log, plain_payload.data(),
+            plain_payload.size(), &plain_size) != PROTEUS_DEBUG_PROTOCOL_OK ||
+        proteus_net_send_frame(raw_client, PROTEUS_DEBUG_MESSAGE_LOG, 3,
+            plain_payload.data(), plain_size) != 0) {
+        proteus_net_close(raw_client);
+        proteus_debug_session_close(raw_session);
+        return 29;
+    }
+    ProteusDebugTelemetryMessage rejected_telemetry{};
+    const auto unauthenticated_result = proteus_debug_session_receive(raw_session,
+                                                                       &rejected_telemetry);
+    proteus_net_close(raw_client);
+    proteus_debug_session_close(raw_session);
+    if (unauthenticated_result != PROTEUS_DEBUG_PROTOCOL_SESSION_REJECTED) return 30;
 #endif
     proteus_net_close(server); proteus_net_close(client); proteus_net_close(listener); proteus_net_quit();
     return 0;

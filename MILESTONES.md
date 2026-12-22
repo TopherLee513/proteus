@@ -900,7 +900,9 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Add an installable Linux `proteus-debug-simulator` that performs the
   v2 handshake and sends a synthetic log/performance sample. Build and run the
   installed simulator against the installed loopback debug server; this is a
-  protocol fixture, not a desktop viewer or console app.
+  protocol fixture, not a desktop viewer or console app. The loopback test also
+  confirms an authenticated peer cannot send telemetry without a valid frame
+  HMAC.
 - [ ] Build a desktop Workbench connection/session viewer with logs, capability
   reporting, runtime metrics, recording, and report export.
 - [ ] Build minimal Wii/libogc and Wii U/WUT companion apps with bounded local
