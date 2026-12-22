@@ -21,6 +21,11 @@ Engine function. It avoids `posix_memalign`, which is missing from some console
 SDK environments. It does not flush or invalidate GPU caches, select memory
 heaps, report free system RAM, or impose a global budget.
 
+Graphics cache operations remain backend-owned. See
+[`memory-cache-coherency.md`](memory-cache-coherency.md) for the current GX,
+GX2, RSX, and Linux behavior and the unresolved PS3 CPU-to-RSX visibility
+question. The Engine does not expose a generic cache-maintenance function.
+
 `memory_aligned_alloc` covers pointer, 16-, 32-, 64-, 256-, and 4096-byte
 alignment on the host, zero-size allocation, invalid alignment, and overflow.
 The GameCube, Wii, Wii U, and PS3 C probes compile and link; an independent

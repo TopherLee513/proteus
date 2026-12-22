@@ -4485,6 +4485,17 @@ verify runtime rendering or console behavior.
 - The GameCube, Wii, Wii U, and PS3 cross consumer probes compiled and linked.
   No target executable was run. GPU cache maintenance, memory heaps, and
   platform free-memory reporting are still not implemented by this helper.
+- Reviewed the installed libogc, WUT, and PSL1GHT cache headers against the GX,
+  GX2, and RSX texture upload paths. Added
+  `docs/engine/memory-cache-coherency.md`: renderers use backend-specific
+  operations, but PS3 PPU-to-RSX visibility is not established by the local
+  PSL1GHT API surface or compile/link probes. No generic cache API was added,
+  and no hardware cache behavior is claimed.
+- Rechecked the native Engine build with `ninja -C build/engine/linux -j2`
+  (already up to date). CTest ran 41 tests: 40 passed and
+  `network_tcp_framing` was blocked by sandbox loopback permissions. Re-running
+  that test with the reviewed network permission passed 1/1, so all 41 test
+  cases passed across the two invocations.
 - Linux schema tests pass, covering HELLO round trips, bounded output buffers,
   accepted and rejected protocol/token negotiation, log and performance
   round-trips, invalid severity and memory-budget checks, unknown JSON keys,
