@@ -4398,3 +4398,16 @@ verify runtime rendering or console behavior.
   scene with an unsupported signal connection.
 - These are host validation checks; no target scene runtime or console renderer
   was exercised.
+
+## Read-only CLI project inspection (2026-12-22)
+
+- Added `proteus project inspect --project PATH [--platform PLATFORM] --json`.
+  It validates the manifest and main scene, reports project metadata and scene
+  counts, and optionally includes platform feature rows.
+- Reconfigured the Debug Workbench build and rebuilt the native CLI. C++17
+  syntax-only compilation also passed.
+- CTest `project_inspect_cli_json`, `scene_validate_cli_json`,
+  `project_features_cli_json`, and `project_manifest` passed (4/4, 0.56
+  seconds). Coverage includes valid project metadata/scene, feature reporting,
+  malformed JSON, unsupported scene signals, and malformed project manifests.
+- All evidence is from the Linux host; no console behavior is implied.

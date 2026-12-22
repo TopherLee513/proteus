@@ -152,7 +152,9 @@ always reports `build_verified: false` because the CLI does not yet consume
 persisted build receipts. The `proteus scene validate --project PATH --json`
 command also uses the shared project and scene validators and returns a
 versioned hierarchy summary or structured failure. Native CLI build and CTest
-integration for valid and malformed scenes pass. Project inspection, SDK
+integration for valid and malformed scenes pass. `proteus project inspect`
+combines validated project metadata, main-scene summary, and optional feature
+rows; its valid and malformed-manifest cases are covered by CTest. SDK
 diagnostics, build planning, artifact inventory, and debugger commands remain
 planned.
 

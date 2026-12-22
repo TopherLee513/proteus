@@ -37,7 +37,9 @@ inspect scene requirements and direct CMake links without configuring or
 running a project. Its schema and verification limits are documented in
 [project feature resolution](docs/cli-feature-resolution.md). Validate an
 authored scene with `proteus scene validate --project PATH --json`; see the
-[scene validation output](docs/cli-scene-validation.md).
+[scene validation output](docs/cli-scene-validation.md). Inspect project
+metadata and its scene summary with `proteus project inspect --project PATH
+--json`; see [project inspection output](docs/cli-project-inspection.md).
 
 Build the desktop UI with `cmake --preset host-gui` and `cmake --build --preset host-gui`, then launch `./build/proteus-gui/manager/gui/proteus-gui`. The default renderer is SDLRenderer2, with a software fallback. Use the `host-gui-opengl` configure and build presets for OpenGL3.
 
