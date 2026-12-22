@@ -895,8 +895,12 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Add a Wii libogc/lwIP TCP transport and compile/link the network and
   debug-protocol probes against the current devkitPro Wii SDK. This remains
   compile/link evidence; no target session was run.
-- [ ] Add rate/timeout handling, redaction, a simulator, and disconnect tests
+- [ ] Add rate/timeout handling, redaction, and disconnect tests
   before exposing the authenticated but unencrypted protocol on a LAN.
+- [x] Add an installable Linux `proteus-debug-simulator` that performs the
+  v2 handshake and sends a synthetic log/performance sample. Build and run the
+  installed simulator against the installed loopback debug server; this is a
+  protocol fixture, not a desktop viewer or console app.
 - [ ] Build a desktop Workbench connection/session viewer with logs, capability
   reporting, runtime metrics, recording, and report export.
 - [ ] Build minimal Wii/libogc and Wii U/WUT companion apps with bounded local

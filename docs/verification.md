@@ -4995,3 +4995,16 @@ verify runtime rendering or console behavior.
   big-endian PPU ELF. No console target was executed.
 - Timeouts, rate limits, redaction, transport encryption, GUI integration, and
   a runnable Wii/Wii U companion app remain open.
+
+# 2026-12-22 — Desktop debug protocol simulator
+
+- Added `proteus-debug-simulator`, an installable Linux CLI fixture that
+  authenticates with protocol v2 and sends one synthetic log and performance
+  sample. It does not collect Engine telemetry or act as the Workbench viewer.
+- Built the debug server and simulator, installed the Engine to the disposable
+  `/tmp/proteus-debug-install` prefix, and launched the installed executables
+  as separate processes over loopback. The server authenticated the simulator,
+  printed both records, and observed the client disconnect. Exit status was 0.
+- The protocol's standalone loopback test also passes 1/1 outside the sandbox.
+  No LAN connection, encryption, console runtime, or GUI integration was
+  tested in this slice.

@@ -41,6 +41,24 @@ The console applications are separate CMake projects that link only the
 target-safe Proteus runtime/service libraries. They must not link the desktop
 GUI, Git, package managers, or host dependencies.
 
+### Desktop protocol simulator
+
+The host Engine examples now include `proteus-debug-simulator`. It connects to
+`proteus-debug-server`, performs the v2 authenticated handshake, and sends one
+synthetic log record and performance sample. Build with
+`PROTEUS_ENGINE_BUILD_EXAMPLES=ON`, then run the server and simulator in
+separate terminals:
+
+```sh
+export PROTEUS_DEBUG_TOKEN='a-local-test-secret-of-at-least-16-bytes'
+proteus-debug-server --port 44772
+proteus-debug-simulator 127.0.0.1 44772
+```
+
+The server binds to loopback by default. The simulator is a protocol fixture,
+not the Workbench viewer or a console companion app. It sends synthetic values
+and does not read project files or collect runtime metrics.
+
 ## Protocol and safety boundary
 
 Keep the explicit version/build/platform handshake and HMAC challenge exchange.

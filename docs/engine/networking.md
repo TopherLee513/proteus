@@ -77,7 +77,9 @@ the server loop, retries, thread scheduling, and reconnection policy.
   `127.0.0.1` by default, handles one peer at a time, prints target identity
   and telemetry, then waits for another peer. `--bind ADDRESS` is an explicit
   opt-in to another interface and prints an unencrypted-transport warning.
-  It is a console monitor example, not yet integrated into the Workbench.
+  The installable `proteus-debug-simulator` sends one synthetic log and
+  performance sample and is useful for a two-process loopback check. These
+  are console fixtures, not yet integrated into the Workbench.
 
 Build the Engine with SDL2_net enabled, then run CTest's `network_tcp_framing`
 and `debug_protocol_schema` cases on the host. Console cross-builds should only

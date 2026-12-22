@@ -448,3 +448,14 @@ Current installed-SDK recheck for v0.0.11:
   BSD-family hosts; only Linux was built/tested here. Target traffic remains
   unencrypted, and rate limits, timeouts, redaction, and UI integration remain
   open.
+
+## v0.0.28 Desktop debug protocol simulator (2026-12-22)
+
+- Added the installable Linux `proteus-debug-simulator` CLI. It performs the
+  v2 authenticated handshake and sends synthetic log/performance telemetry.
+- Built and installed the server/simulator into a disposable prefix, then ran
+  the installed processes against each other on loopback. The host printed the
+  expected simulator identity and telemetry and observed a client disconnect;
+  both processes completed with exit status 0.
+- This makes protocol development reproducible on the host. It is not a GUI
+  viewer and does not implement the Wii/Wii U companion applications.
