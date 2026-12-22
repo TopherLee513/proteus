@@ -105,6 +105,7 @@ int main() {
         auto meshNode = make_default_scene_node("MeshInstance3D", "Model");
         meshNode.properties["mesh"] = "assets/model.GLB";
         featureScene.root.children.push_back(std::move(meshNode));
+        featureScene.root.children.push_back(make_default_scene_node("WiiUGamePadViewport", "Inventory"));
         const auto features = inspect_project_features(featureScene, "wiiu",
             "target_link_libraries(app PRIVATE Proteus::proteus-ui-gx2 "
             "Proteus::proteus-sdl2-image Proteus::proteus-ui-sdl2 Proteus::proteus-scene-gltf)", true);
@@ -121,6 +122,11 @@ int main() {
                 feature("proteus-audio").required && feature("proteus-audio").linked &&
                 feature("proteus-gltf").required && feature("proteus-gltf").linked,
             "Project feature table missed scene resource requirements or root CMake links");
+        require(feature("proteus-wiiu-gamepad").required &&
+                feature("proteus-wiiu-gamepad").target.empty() &&
+                !feature("proteus-wiiu-gamepad").linked &&
+                !feature("proteus-wiiu-gamepad").verified,
+            "Project feature table hid the missing native Wii U GamePad output backend");
         const auto commentOnlyFeatures = inspect_project_features(featureScene, "wiiu",
             "# target_link_libraries(app PRIVATE Proteus::proteus-ui-gx2)\n"
             "message(\"Proteus::proteus-sdl2-image\")\n", true);
@@ -139,6 +145,10 @@ int main() {
         require(unavailable_ui != unavailable_features.end() && unavailable_ui->required &&
                 unavailable_ui->target.empty() && !unavailable_ui->linked && !unavailable_ui->verified,
             "Project feature table claimed an unavailable Xbox 360 UI backend");
+        const auto ignored_gamepad = std::find_if(unavailable_features.begin(), unavailable_features.end(),
+            [](const ProjectFeatureStatus& item) { return item.id == "proteus-wiiu-gamepad"; });
+        require(ignored_gamepad != unavailable_features.end() && !ignored_gamepad->required,
+            "Project feature table treated Wii U GamePad output as required on Xbox 360");
 
         std::ifstream cmake(projectRoot / "CMakeLists.txt");
         const std::string cmakeText((std::istreambuf_iterator<char>(cmake)), std::istreambuf_iterator<char>());

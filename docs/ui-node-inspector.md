@@ -94,6 +94,11 @@ evidence, not runtime validation. Subdirectory link declarations and external
 source edits are not tracked yet, and persistent build receipts are still
 needed.
 
+The table reports Wii U GamePad output separately. A scene with
+`WiiUGamePadViewport` requires it only for Wii U builds, where it is currently
+unlinked because native DRC output is not implemented. Other platform exports
+ignore this Wii U-only requirement.
+
 Use a single visual language for Project Manager, SDK Manager, and Project
 Editor: charcoal surfaces, restrained gray separators, off-white text, and dark
 red actions/focus. Keep project creation as a full-frame first-run form. The

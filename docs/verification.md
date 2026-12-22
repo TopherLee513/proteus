@@ -4378,8 +4378,9 @@ subdirectories.
 Verification for this change: `manager/core/project.cpp` and
 `tests/project_manifest_test.cpp` passed C++17 syntax-only compiles with
 `PROTEUS_ENGINE_VERSION` defined. A fresh Debug Ninja build completed for
-`project_manifest_test` and `proteus-gui`. The rebuilt `project_manifest` CTest
-passed (1/1, 36.38 seconds). Regression cases cover comment/message
-false positives and unqualified direct targets. This verifies feature-table
-logic and host GUI compilation; it does not verify runtime rendering or console
-behavior.
+`project_manifest_test` and `proteus-gui`. After adding the Wii U GamePad row,
+the rebuilt `project_manifest` CTest passed again (1/1, 1.69 seconds).
+Regression cases cover comment/message false positives, unqualified direct
+targets, and reporting DRC output as required but unlinked on Wii U and ignored
+on Xbox 360. This verifies feature-table logic and host GUI compilation; it
+does not verify runtime rendering or console behavior.

@@ -314,6 +314,7 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
     bool needs_gltf = false;
     bool needs_physics2d = false;
     bool needs_physics3d = false;
+    bool needs_wiiu_gamepad = false;
 
     auto visit = [&](auto&& self, const SceneNode& node) -> void {
         const auto property = [&node](const char* key) -> const std::string& {
@@ -333,6 +334,7 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
             (node.type == "LineEdit" && (!property("text").empty() || !property("placeholder").empty()));
         needs_audio = needs_audio || node.type == "AudioStreamPlayer";
         needs_video = needs_video || node.type == "VideoStreamPlayer";
+        needs_wiiu_gamepad = needs_wiiu_gamepad || node.type == "WiiUGamePadViewport";
         if (node.type == "MeshInstance3D") {
             auto mesh_path = property("mesh");
             std::transform(mesh_path.begin(), mesh_path.end(), mesh_path.begin(),
@@ -369,7 +371,9 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
         {"proteus-video", "Video playback", "proteus-ffmpeg-video", needs_video, false, false},
         {"proteus-gltf", "glTF models", "proteus-scene-gltf", needs_gltf, false, false},
         {"proteus-physics2d", "2D physics", "proteus-physics2d-scene", needs_physics2d, false, false},
-        {"proteus-physics3d", "3D physics", "proteus-physics3d-scene", needs_physics3d, false, false}
+        {"proteus-physics3d", "3D physics", "proteus-physics3d-scene", needs_physics3d, false, false},
+        {"proteus-wiiu-gamepad", "Wii U GamePad output", "",
+         needs_wiiu_gamepad && platform == "wiiu", false, false}
     };
     for (auto& feature : result) {
         if (feature.target.empty()) continue;

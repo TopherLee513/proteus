@@ -46,6 +46,11 @@ external edits made after the build, and Verified remains compile/link
 evidence, not runtime evidence. Persisted, fingerprinted build receipts and a
 complete CMake target graph are the next improvements.
 
+`WiiUGamePadViewport` has a separate feature row. Wii U scenes requiring it
+currently show the output feature as unlinked because the native DRC display
+backend is not implemented. Exports for other platforms ignore that
+Wii U-specific requirement.
+
 ## 3D world and environment rendering
 
 Implement in vertical slices against `Proteus::gfx`, retaining explicit
