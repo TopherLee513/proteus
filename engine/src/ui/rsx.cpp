@@ -202,13 +202,13 @@ RsxUiRenderer::TextureEntry* RsxUiRenderer::load_texture(
 }
 
 RsxUiRenderer::TextureEntry* RsxUiRenderer::load_text(
-    const Node* node, const std::string& text, std::string& error) {
+    const Node* node, const std::string& text, std::string& error, uint8_t cache_slot) {
 #if PROTEUS_RSX_UI_HAS_TTF
     if (font_size_ <= 0) { error = "RSX UI text requires set_font()"; return nullptr; }
     std::ostringstream size_key;
     size_key << font_size_;
     const std::string text_key = font_path_ + "#" + size_key.str() + ":" + text;
-    const Key key{node, 2};
+    const Key key{node, cache_slot};
     auto found = textures_.find(key);
     if (found != textures_.end() && found->second.text && found->second.key == text_key)
         return &found->second;
@@ -227,7 +227,7 @@ RsxUiRenderer::TextureEntry* RsxUiRenderer::load_text(
     if (result != PROTEUS_GFX_RSX_OK) { error = rsx_error(result); return nullptr; }
     return &textures_.emplace(key, std::move(entry)).first->second;
 #else
-    (void)node; (void)text;
+    (void)node; (void)text; (void)cache_slot;
     error = "SDL2_ttf is unavailable for the RSX UI target";
     return nullptr;
 #endif
@@ -308,6 +308,66 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                         seen_meshes.insert(Key{&node, part});
                         if (!draw_quad(&node, part, Rect2{{left, position.y}, {right - left, header}},
                                        color, nullptr, nullptr, error)) { ok = false; return; }
+                    }
+                } else if (const auto* list = node_cast<ItemList>(&node)) {
+                    if (list->row_height <= 0 || !std::isfinite(list->row_height)) {
+                        error = "RSX ItemList row_height must be positive"; ok = false; return;
+                    }
+                    Rect2 item_clip{position, child_size};
+                    if (!clip_stack_.empty() && !intersect_rect(item_clip, clip_stack_.back(), item_clip))
+                        item_clip = {{0, 0}, {0, 0}};
+                    const std::size_t first = static_cast<std::size_t>(std::max<float>(0,
+                        std::floor((item_clip.position.y - position.y) / list->row_height)));
+                    const std::size_t last = std::min(list->items.size(), static_cast<std::size_t>(
+                        std::max<float>(0, std::ceil((item_clip.position.y + item_clip.size.y - position.y) /
+                            list->row_height))));
+                    if (last - std::min(first, last) > 116) {
+                        error = "RSX ItemList viewport exceeds 116 visible rows"; ok = false; return;
+                    }
+                    for (std::size_t index = first; index < last; ++index) {
+                        const auto row_slot = index - first;
+                        const float top = position.y + static_cast<float>(index) * list->row_height;
+                        const Rect2 row{{position.x, top}, {child_size.x, list->row_height}};
+                        const Color fill = static_cast<int>(index) == list->selected
+                            ? (theme ? theme->focus : Color{0.55f,0.085f,0.12f,1})
+                            : (theme ? theme->button_normal : Color{0.17f,0.175f,0.185f,1});
+                        const auto row_part = static_cast<uint8_t>(row_slot);
+                        seen_meshes.insert(Key{&node, row_part});
+                        if (!draw_quad(&node, row_part, row, fill, nullptr, &item_clip, error)) {
+                            ok = false; return;
+                        }
+                        if (!list->items[index].empty()) {
+                            const auto slot = static_cast<uint8_t>(16 + row_slot);
+                            auto* texture = load_text(&node, list->items[index], error, slot);
+                            if (!texture) { ok = false; return; }
+                            seen_textures.insert(Key{&node, slot});
+                            const float text_height = std::min(list->row_height - 4, static_cast<float>(texture->height));
+                            if (text_height > 0 && texture->height > 0) {
+                                const float scale = text_height / static_cast<float>(texture->height);
+                                const Rect2 text_rect{{position.x + 8, top + (list->row_height - text_height) * .5f},
+                                    {texture->width * scale, text_height}};
+                                const auto text_part = static_cast<uint8_t>(128 + row_slot);
+                                seen_meshes.insert(Key{&node, text_part});
+                                if (!draw_quad(&node, text_part, text_rect,
+                                        theme ? theme->text : Color{1,1,1,1}, texture, &item_clip, error)) {
+                                    ok = false; return;
+                                }
+                            }
+                        }
+                    }
+                    if (list->focused) {
+                        const Color focus = theme ? theme->focus : Color{0.55f,0.085f,0.12f,1};
+                        const Rect2 edges[] = {{position,{child_size.x,2}},
+                            {{position.x,position.y+child_size.y-2},{child_size.x,2}},
+                            {position,{2,child_size.y}},
+                            {{position.x+child_size.x-2,position.y},{2,child_size.y}}};
+                        for (uint8_t edge = 0; edge < 4; ++edge) {
+                            const auto part = static_cast<uint8_t>(244 + edge);
+                            seen_meshes.insert(Key{&node, part});
+                            if (!draw_quad(&node, part, edges[edge], focus, nullptr, &item_clip, error)) {
+                                ok = false; return;
+                            }
+                        }
                     }
                 } else if (const auto* check_box = node_cast<CheckBox>(&node)) {
                     const float side = std::min(22.0f, child_size.y);

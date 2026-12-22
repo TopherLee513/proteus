@@ -6,6 +6,10 @@
 
 int main() {
     auto root = std::make_unique<proteus::Control>("root");
+    auto item_list = std::make_unique<proteus::ItemList>("items");
+    item_list->items.emplace_back();
+    if (!item_list->select(0)) return 1;
+    root->add_child(std::move(item_list));
     auto panel = std::make_unique<proteus::Panel>("panel");
     panel->size = {320, 200};
     panel->theme = std::make_shared<proteus::Theme>();

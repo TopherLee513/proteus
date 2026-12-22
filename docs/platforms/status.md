@@ -361,14 +361,14 @@ Current installed-SDK recheck for v0.0.11:
 - These are compile/link results only. No GX framebuffer was rendered or
   inspected on emulator or hardware.
 
-## v0.0.26 ItemList scene and SDL2 slice (2026-12-22)
+## v0.0.27 ItemList NodeUI vertical slice (2026-12-22)
 
 - The shared scene model and JSON loader now support ItemList rows, row height,
   selected index, pointer selection, focused keyboard/controller navigation,
   and `item_selected` connections. Linux scene JSON, input, and display tests passed 4/4;
   the SDL2 UI library compiled.
-- ItemList row drawing is implemented in the SDL2 adapter only. GX, GX2, and
-  RSX integration and console compile/link evidence for ItemList drawing remain
-  open; no visual target result is claimed. The shared scene/JSON and existing
-  UI targets rebuilt successfully with GameCube GX, Wii GX, Wii U GX2, and PS3
-  RSX toolchains.
+- ItemList rows now render through SDL2, GX, GX2, and RSX with selection and
+  focus colors, text caching, and clipping. GameCube/Wii GX, Wii U GX2, and PS3
+  RSX renderer targets compile and link; Linux software-render selection pixels
+  pass. No console visual or runtime result is claimed. Inspector authoring is
+  still open, and GX/GX2/RSX reject more than 116 visible rows per control.

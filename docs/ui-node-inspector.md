@@ -17,6 +17,7 @@ Engine-backed Editor.
 | Control / Panel | Position, size, anchors, offsets, minimum size, visibility, enabled; Panel background, border, and border width | SDL2, GX2, and RSX Panel rendering; GX Panel rendering added |
 | TabContainer | Control layout, current page, tab height, `tab_changed` | SDL2 tabs and scene routing |
 | ScrollBox | Control layout, horizontal/vertical scrolling, scrollbar visibility, wheel step, `scrolled` | SDL2/GX2/RSX child clipping, scroll offsets, and automatic scrollbar drawing; input/drag dispatch is shared in the scene tree |
+| ItemList | Not yet exposed in the Workbench Inspector; scene JSON accepts newline-delimited items, selected row, and row height | Shared selection model and input; themed row/text drawing in SDL2, GX, GX2, and RSX; maximum 116 simultaneously visible rows on GX/GX2/RSX |
 | TextureRect | Control layout, project-relative image, aspect mode, texture filter | SDL2 image texture path |
 | MeshInstance3D | 3D transform, project-relative glTF/GLB mesh, optional physics | Static glTF/GLB scene rendering |
 | Camera3D | 3D transform, projection, FOV/orthographic size, near/far planes | SDL 3D camera path |

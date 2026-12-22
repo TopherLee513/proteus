@@ -129,7 +129,7 @@ Native CLI compiled; external static C library configured, built and installed i
 - This is compile/link evidence. GX2/RSX pixels, clipping precision, scrollbar
   interaction on console, and target hardware/emulator behavior remain untested.
 
-## v0.0.26 ItemList scene and SDL2 slice (2026-12-22)
+## v0.0.27 ItemList NodeUI vertical slice (2026-12-22)
 
 - Added an ItemList node with row strings, bounded selected index, row-height
   validation, and a typed `item_selected(size_t)` C++ signal. Scene JSON accepts
@@ -144,13 +144,15 @@ Native CLI compiled; external static C library configured, built and installed i
   accent pixels and font-backed text clipping. `scene_json_runtime_load`,
   `scene_input_dispatch`, `wiiu_scene_input_routing`, and
   `scene_display_ui_routing` passed (4/4).
-- Shared scene/JSON and existing renderer targets rebuilt with the relevant SDK
-  compilers: GameCube `proteus-scene-json` + `proteus-ui-gx`, Wii the same, Wii
-  U `proteus-scene-json` + `proteus-ui-gx2`, and PS3 `proteus-scene-json` +
-  `proteus-ui-rsx`. These prove the new scene type compiles and links alongside
-  existing backends; they do not prove ItemList rendering on those backends.
-- ItemList drawing is not yet implemented in GX, GX2, or RSX, and Inspector
-  authoring is open. No target runtime output was tested.
+- Shared scene/JSON and renderer targets rebuilt with the relevant SDK
+  compilers: GameCube and Wii `proteus-ui-gx`, Wii U `proteus-ui-gx2`, and PS3
+  `proteus-ui-rsx`. All now include themed ItemList rows, row text, clipping,
+  and focus outline drawing. These are compile/link results only.
+- GX/GX2/RSX use at most 116 simultaneously visible per-row cache slots and
+  return an explicit error for larger visible row counts. The complete list
+  data is not capped; a ScrollBox can expose windows of a larger list. Linux
+  software-render tests cover pixels. No console runtime output was tested,
+  and Inspector authoring is open.
 
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.

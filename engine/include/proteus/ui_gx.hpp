@@ -60,7 +60,8 @@ private:
     TextureEntry* load_texture(const Node* node, const std::string& path,
                                std::string& error);
     TextureEntry* load_text(const Node* node, const std::string& text,
-                            bool wrap, uint32_t wrap_width, std::string& error);
+                            bool wrap, uint32_t wrap_width, std::string& error,
+                            uint8_t cache_slot = 1);
     void prune(const std::unordered_set<Key, KeyHash>& seen);
 
     uint32_t width_ = 0;

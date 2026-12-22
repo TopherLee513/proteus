@@ -154,7 +154,7 @@ GxUiRenderer::TextureEntry* GxUiRenderer::load_texture(
 
 GxUiRenderer::TextureEntry* GxUiRenderer::load_text(
     const Node* node, const std::string& text, bool wrap, uint32_t wrap_width,
-    std::string& error) {
+    std::string& error, uint8_t cache_slot) {
 #if PROTEUS_GX_UI_HAS_TTF
     if (font_size_ <= 0) {
         error = "GX UI text requires set_font() before drawing labels or button captions";
@@ -162,7 +162,7 @@ GxUiRenderer::TextureEntry* GxUiRenderer::load_text(
     }
     const std::string source = font_path_ + "#" + std::to_string(font_size_) + ":" +
         (wrap ? "wrap:" + std::to_string(wrap_width) + ":" : "plain:") + text;
-    const Key key{node, 1};
+    const Key key{node, cache_slot};
     auto found = textures_.find(key);
     if (found != textures_.end() && found->second.text && found->second.source == source)
         return &found->second;
@@ -198,6 +198,7 @@ GxUiRenderer::TextureEntry* GxUiRenderer::load_text(
     (void)text;
     (void)wrap;
     (void)wrap_width;
+    (void)cache_slot;
     error = "SDL2_ttf is unavailable for the GX UI target";
     return nullptr;
 #endif
@@ -387,6 +388,57 @@ bool GxUiRenderer::draw(const Node& root, std::string& error) {
                             {text->width * scale, text_height}};
                         if (!draw_quad(&node, 6, text_rect, theme ? theme->text : Color{1,1,1,1},
                                        text, nullptr, error)) { ok = false; return; }
+                    }
+                } else if (const auto* list = node_cast<ItemList>(&node)) {
+                    if (list->row_height <= 0 || !std::isfinite(list->row_height)) {
+                        error = "GX ItemList row_height must be positive"; ok = false; return;
+                    }
+                    Rect2 item_clip{position, child_size};
+                    if (!clip_stack_.empty() && !intersect_rect(item_clip, clip_stack_.back(), item_clip))
+                        item_clip = {{0, 0}, {0, 0}};
+                    const std::size_t first_row = static_cast<std::size_t>(std::max<real_t>(0,
+                        std::floor((item_clip.position.y - position.y) / list->row_height)));
+                    const std::size_t last_row = std::min(list->items.size(), static_cast<std::size_t>(
+                        std::max<real_t>(0, std::ceil((item_clip.position.y + item_clip.size.y - position.y) /
+                            list->row_height))));
+                    if (last_row - std::min(first_row, last_row) > 116) {
+                        error = "GX ItemList viewport exceeds 116 visible rows"; ok = false; return;
+                    }
+                    for (std::size_t index = first_row; index < last_row; ++index) {
+                        const auto row_slot = index - first_row;
+                        const real_t top = position.y + static_cast<real_t>(index) * list->row_height;
+                        const Rect2 row{{position.x, top}, {child_size.x, list->row_height}};
+                        const Color fill = static_cast<int>(index) == list->selected
+                            ? (theme ? theme->focus : Color{0.55f,0.085f,0.12f,1})
+                            : (theme ? theme->button_normal : Color{0.17f,0.175f,0.185f,1});
+                        if (!draw_quad(&node, static_cast<uint8_t>(row_slot), row, fill,
+                                       nullptr, &item_clip, error)) { ok = false; return; }
+                        if (!list->items[index].empty()) {
+                            auto* text = load_text(&node, list->items[index], false, 0, error,
+                                static_cast<uint8_t>(16 + row_slot));
+                            if (!text) { ok = false; return; }
+                            seen.insert(Key{&node, static_cast<uint8_t>(16 + row_slot)});
+                            const real_t height = std::min<real_t>(list->row_height - 4, text->height);
+                            if (height > 0 && text->height > 0) {
+                                const real_t scale = height / text->height;
+                                const Rect2 text_rect{{position.x + 8, top + (list->row_height - height) * .5f},
+                                    {text->width * scale, height}};
+                                if (!draw_quad(&node, static_cast<uint8_t>(128 + row_slot), text_rect,
+                                        theme ? theme->text : Color{1,1,1,1}, text, &item_clip, error)) {
+                                    ok = false; return;
+                                }
+                            }
+                        }
+                    }
+                    if (list->focused) {
+                        const Color focus = theme ? theme->focus : Color{0.55f,0.085f,0.12f,1};
+                        const Rect2 edges[] = {{position,{child_size.x,2}},
+                            {{position.x,position.y+child_size.y-2},{child_size.x,2}},
+                            {position,{2,child_size.y}},
+                            {{position.x+child_size.x-2,position.y},{2,child_size.y}}};
+                        for (uint8_t edge = 0; edge < 4; ++edge)
+                            if (!draw_quad(&node, static_cast<uint8_t>(244 + edge), edges[edge],
+                                    focus, nullptr, &item_clip, error)) { ok = false; return; }
                     }
                 } else if (const auto* button = node_cast<Button>(&node)) {
                     const Color fill = button->hovered || button->focused

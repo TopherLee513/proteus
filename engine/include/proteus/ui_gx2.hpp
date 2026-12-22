@@ -70,7 +70,8 @@ private:
     TextureEntry* load_texture(const Node* node, const std::string& path,
                                SceneDisplayTarget display, std::string& error);
     TextureEntry* load_text(const Node* node, const std::string& text,
-                            SceneDisplayTarget display, std::string& error);
+                            SceneDisplayTarget display, std::string& error,
+                            uint8_t cache_slot = 2);
     void prune(const std::unordered_set<MeshKey, MeshKeyHash>& seen_meshes,
                const std::unordered_set<MeshKey, MeshKeyHash>& seen_textures,
                SceneDisplayTarget display);
