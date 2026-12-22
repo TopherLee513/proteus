@@ -508,12 +508,18 @@ bool GxUiRenderer::draw(const Node& root, std::string& error) {
                         const real_t tab_width = child_size.x / static_cast<real_t>(count);
                         for (std::size_t i = 0; i < count; ++i) {
                             const Rect2 tab{{position.x + tab_width * i, position.y}, {tab_width, bar}};
+                            Color active_tab = theme ? theme->focus : Color{0.72f,0.12f,0.16f,1};
+                            if (tabs->focused) {
+                                active_tab.r = std::min(1.0f, active_tab.r + 0.20f);
+                                active_tab.g = std::min(1.0f, active_tab.g + 0.20f);
+                                active_tab.b = std::min(1.0f, active_tab.b + 0.20f);
+                            }
                             const Color fill = i == tabs->current_tab
-                                ? (theme ? theme->focus : Color{0.72f,0.12f,0.16f,1})
+                                ? active_tab
                                 : (theme ? theme->button_normal : Color{0.17f,0.175f,0.185f,1});
                             if (!draw_quad(&node, static_cast<uint8_t>(i % 200), tab, fill,
                                            nullptr, nullptr, error)) { ok = false; return; }
-                            if (i < 200) {
+                            if (font_size_ > 0 && i < 200) {
                                 if (const auto* page = node.children()[i].get(); page && !page->name.empty()) {
                                     auto* text = load_text(&node, page->name, false, 0, error);
                                     if (!text) { ok = false; return; }

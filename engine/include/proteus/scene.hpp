@@ -289,6 +289,8 @@ public:
     bool is_a(NodeType type) const override { return type == NodeType::TabContainer || NodeUI::is_a(type); }
     std::size_t current_tab = 0;
     real_t tab_bar_height = 28.0f;
+    /** Runtime navigation focus; not serialized as scene content. */
+    bool focused = false;
     Signal<std::size_t> tab_changed;
     /** Select a direct child page. Returns false when index is out of range. */
     bool set_current_tab(std::size_t index);

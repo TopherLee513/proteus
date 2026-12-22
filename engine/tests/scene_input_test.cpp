@@ -377,6 +377,7 @@ int main() {
     event.y = 12;
     require(tabs_tree.dispatch_input(event, {200, 120}) && tabs_ref->current_tab == 1,
         "Clicking the second tab header did not select that page");
+    require(tabs_ref->focused, "Clicking a tab header did not give it navigation focus");
     event = {};
     event.type = PROTEUS_INPUT_KEY_DOWN;
     event.action = PROTEUS_ACTION_LEFT;
@@ -397,6 +398,7 @@ int main() {
         "Tab switching left focus on a hidden page");
     require(tabs_tree.focus_next_control() && second_page_button_ref->focused,
         "Focus traversal did not enter the selected tab page");
+    require(!tabs_ref->focused, "Moving focus to a child control did not clear tab focus");
     event = {};
     event.type = PROTEUS_INPUT_MOUSE_BUTTON_DOWN;
     event.x = 130;

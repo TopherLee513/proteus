@@ -376,14 +376,40 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                         const auto page_count = tabs->children().size();
                         const float left = position.x + child_size.x * static_cast<float>(index) / page_count;
                         const float right = position.x + child_size.x * static_cast<float>(index + 1) / page_count;
+                        Color active_tab = theme ? theme->focus : Color{0.72f,0.18f,0.20f,1};
+                        if (tabs->focused) {
+                            active_tab.r = std::min(1.0f, active_tab.r + 0.20f);
+                            active_tab.g = std::min(1.0f, active_tab.g + 0.20f);
+                            active_tab.b = std::min(1.0f, active_tab.b + 0.20f);
+                        }
                         const Color color = index == tabs->current_tab
-                            ? (theme ? theme->focus : Color{0.72f, 0.18f, 0.20f, 1})
+                            ? active_tab
                             : (theme ? theme->panel_background : Color{0.12f, 0.12f, 0.14f, 1});
                         const auto part = static_cast<std::uint8_t>(4 + index);
                         seen_meshes.insert(MeshKey{&node, part, display});
                         if (!draw_quad(&node, part, Rect2{{left, position.y}, {right - left, header}},
                                        color, nullptr, nullptr, width, height, display, error)) {
                             ok = false; return;
+                        }
+                        if (font_size_ > 0 && index < tabs->children().size()) {
+                            const auto* page = tabs->children()[index].get();
+                            if (page && !page->name.empty()) {
+                                auto* text = load_text(&node, page->name, display, error, 1);
+                                if (!text) { ok = false; return; }
+                                seen_textures.insert(MeshKey{&node, 1, display});
+                                const float pad = 5.0f;
+                                const float scale = text->height > 0
+                                    ? std::min((header - pad * 2) / text->height,
+                                        (right - left - pad * 2) / std::max(1, text->width)) : 0.0f;
+                                const Vector2 size{text->width * scale, text->height * scale};
+                                if (size.x > 0 && size.y > 0 && !draw_quad(&node, 11,
+                                        {{left + ((right - left) - size.x) * .5f,
+                                          position.y + (header - size.y) * .5f}, size},
+                                        theme ? theme->text : Color{1,1,1,1}, text, nullptr,
+                                        width, height, display, error)) {
+                                    ok = false; return;
+                                }
+                            }
                         }
                     }
                 } else if (const auto* list = node_cast<ItemList>(&node)) {

@@ -105,6 +105,39 @@ int main() {
         require(item_selected_pixel.r > 80 && item_selected_pixel.r > item_selected_pixel.g * 2,
                 "ItemList did not render its selected row with the accent color");
 
+        auto tabs_root = std::make_unique<proteus::Control>("TabRenderRoot");
+        auto tabs = std::make_unique<proteus::TabContainer>("RenderTabs");
+        tabs->position = {2, 2};
+        tabs->size = {60, 30};
+        tabs->tab_bar_height = 16;
+        tabs->add_child(std::make_unique<proteus::Control>("Overview"));
+        tabs->add_child(std::make_unique<proteus::Control>("Selected"));
+        auto* tabs_ref = tabs.get();
+        tabs_root->add_child(std::move(tabs));
+        proteus::SceneTree tabs_tree(std::move(tabs_root));
+        require(tabs_tree.pointer_down({46, 8}, {64, 64}) && tabs_ref->focused &&
+                tabs_ref->current_tab == 1,
+                "Tab header click did not select and focus its page");
+        SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
+        SDL_RenderClear(native);
+        require(ui.draw(*tabs_tree.root(), error), error.c_str());
+        const auto focused_tab_border = pixel_at(native, 33, 3);
+        require(focused_tab_border.r > 220 && focused_tab_border.g > 220 && focused_tab_border.b > 210,
+                "Focused tab header did not render a visible focus outline");
+        std::size_t title_pixels = 0;
+        const auto tab_pixels = [&]() {
+            std::size_t count = 0;
+            for (int y = 4; y < 16; ++y) {
+                for (int x = 33; x < 59; ++x) {
+                    const auto pixel = pixel_at(native, x, y);
+                    if (pixel.r > 190 && pixel.g > 190 && pixel.b > 170) ++count;
+                }
+            }
+            return count;
+        };
+        title_pixels = tab_pixels();
+        require(title_pixels > 4, "Tab page name was not rendered in the selected header");
+
         auto focus_root = std::make_unique<proteus::Control>("TextFocusRoot");
         auto focus_button = std::make_unique<proteus::Button>("FocusButton");
         auto first_edit = std::make_unique<proteus::LineEdit>("FirstEdit");

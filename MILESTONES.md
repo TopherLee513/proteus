@@ -620,7 +620,7 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [ ] Split the 2,200-line Workbench screen into functional UI modules beyond the scene preview; keep those modules ImGui-specific until the new Project Manager GUI is working.
 - [ ] Add a project component manifest and per-project link plan so unused image/audio/video/physics/3D dependencies are excluded. Existing Engine modules are separate CMake targets, but several UI translation units still pull their optional media dependencies together.
 - [ ] Add optional SVG rasterization for runtime projects and validate it on console SDKs. The current SVG files are source assets only; console-safe SVG decoding is not yet implemented. PNG icons are the fallback.
-- [ ] Continue NodeUI: tab labels and visible tab-header focus, layout containers, FileDialog, theme resources, and an Engine-backed Editor viewport. ItemList authoring/rendering and pointer-focused tab keyboard/controller switching now have runtime and Workbench slices; NodeUI and the Workbench preview remain incomplete.
+- [ ] Continue NodeUI: layout containers, FileDialog, theme resources, and an Engine-backed Editor viewport. ItemList authoring/rendering and TabContainer page labels/focus/navigation now have runtime and Workbench slices; NodeUI and the Workbench preview remain incomplete.
 
 ## v0.0.22 — Engine-backed Project Manager and installation architecture (2026-12-21)
 
@@ -697,4 +697,11 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 
 - [x] Give a clicked TabContainer keyboard/controller focus. LEFT/RIGHT actions switch pages with wraparound and emit `tab_changed`; focus traversal to another control clears tab focus.
 - [x] Verify Linux scene input/display/JSON tests (4/4) and compile/link the shared scene target with GameCube, Wii, Wii U, and PS3 SDK profiles. Runtime behavior on console remains unverified.
-- [ ] Add tab labels and visible header focus feedback, then continue container layout, FileDialog, theme resources, and Engine-backed Editor viewport work.
+- [ ] Continue container layout, FileDialog, theme resources, and Engine-backed Editor viewport work.
+
+## v0.0.30 — TabContainer visual navigation feedback (2026-12-22)
+
+- [x] Expose TabContainer navigation focus as non-serialized runtime state. Header clicks set focus; pointer activity or tabbing to another control clears it.
+- [x] Render page names on SDL2, GX, GX2, and RSX when a font is configured. Indicate focus with theme text outline on SDL2 and a brighter theme accent on the console adapters.
+- [x] Verify title and focus pixels through the Linux SDL2 software renderer, pass the Linux Engine CTest suite (41/41), and compile/link GX for GameCube/Wii, GX2 for Wii U, and RSX for PS3. Console visual behavior remains unverified.
+- [ ] Continue layout containers, FileDialog, reusable theme assets, and the Engine-backed Editor viewport.

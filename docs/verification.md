@@ -191,6 +191,19 @@ Native CLI compiled; external static C library configured, built and installed i
   no console input or visual behavior was tested on emulator or hardware.
 - Tab labels and visible focus treatment remain incomplete.
 
+## v0.0.30 TabContainer labels and focus rendering (2026-12-22)
+
+- Tab headers render their page names when an SDL2_ttf font is configured.
+  Clicking a header marks it as navigation-focused; SDL2 draws a light outline,
+  while GX, GX2, and RSX use a brighter selected accent. SceneTree clears tab
+  focus when focus moves to another control.
+- `scene_input_dispatch`, `wiiu_scene_input_routing`, and
+  `scene_display_ui_routing` passed (3/3). The SDL2 software-render test checks
+  the selected page title and focused outline pixels.
+- The GameCube/Wii `proteus-ui-gx`, Wii U `proteus-ui-gx2`, and PS3
+  `proteus-ui-rsx` targets compiled and linked with their local SDK profiles.
+  This does not establish console font availability or visual/runtime behavior.
+
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.
 

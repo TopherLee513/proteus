@@ -729,6 +729,8 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size) {
 bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDisplayTarget display) {
     if (display != SceneDisplayTarget::Primary && display != SceneDisplayTarget::WiiUGamePad)
         return false;
+    if (root_ && focused_tab_container_ && contains_node(*root_, focused_tab_container_))
+        focused_tab_container_->focused = false;
     focused_tab_container_ = nullptr;
     dragged_scroll_box_ = nullptr;
     if (root_) {
@@ -838,6 +840,7 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDispl
             focused_item_list_ = nullptr;
             focused_tab_container_ = tabs;
             focused_tab_display_ = display;
+            tabs->focused = true;
             clear_button_focus(*root_);
             focused_button_index_[display == SceneDisplayTarget::WiiUGamePad ? 1 : 0] = -1;
             (void)tabs;
@@ -989,6 +992,10 @@ bool SceneTree::scroll_at(Vector2 position, real_t wheel_x, real_t wheel_y,
 bool SceneTree::focus_next_text_control(SceneDisplayTarget display, bool backwards) {
     if (!root_ || (display != SceneDisplayTarget::Primary &&
                    display != SceneDisplayTarget::WiiUGamePad)) return false;
+    if (focused_tab_container_ && focused_tab_display_ == display) {
+        if (contains_node(*root_, focused_tab_container_)) focused_tab_container_->focused = false;
+        focused_tab_container_ = nullptr;
+    }
     std::vector<LineEdit*> edits;
     collect_line_edits(*root_, display, edits);
     if (edits.empty()) {
@@ -1028,8 +1035,10 @@ bool SceneTree::focus_next_text_control(SceneDisplayTarget display, bool backwar
 bool SceneTree::focus_next_control(SceneDisplayTarget display, bool backwards) {
     if (!root_ || (display != SceneDisplayTarget::Primary &&
                    display != SceneDisplayTarget::WiiUGamePad)) return false;
-    if (focused_tab_container_ && focused_tab_display_ == display)
+    if (focused_tab_container_ && focused_tab_display_ == display) {
+        if (contains_node(*root_, focused_tab_container_)) focused_tab_container_->focused = false;
         focused_tab_container_ = nullptr;
+    }
     std::vector<FocusTarget> targets;
     collect_focus_targets(*root_, display, targets);
     const int display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;

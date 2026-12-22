@@ -275,6 +275,56 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 if (SDL_RenderFillRect(renderer, &tab) != 0) {
                     failure = SDL_GetError(); ok = false; return;
                 }
+                if (tabs->focused && index == tabs->current_tab && tab.w > 3 && tab.h > 3) {
+                    const Color focus = active_theme ? active_theme->text : Color{0.96f, 0.95f, 0.92f, 1};
+                    SDL_SetRenderDrawColor(renderer, color_channel(focus.r), color_channel(focus.g),
+                        color_channel(focus.b), color_channel(focus.a));
+                    SDL_Rect outline{tab.x + 1, tab.y + 1, tab.w - 2, tab.h - 2};
+                    if (SDL_RenderDrawRect(renderer, &outline) != 0) {
+                        failure = SDL_GetError(); ok = false; return;
+                    }
+                }
+#if PROTEUS_UI_HAS_TTF
+                if (font_size_ > 0 && index < tabs->children().size()) {
+                    const std::string& title = tabs->children()[index]->name;
+                    const std::string cache_key = "tab:" + title;
+                    auto text_texture = labels_.find(cache_key);
+                    if (text_texture == labels_.end()) {
+                        ProteusImage image{};
+                        if (proteus_ttf_render(title.c_str(), &image) != 0) {
+                            failure = proteus_ttf_error(); ok = false; return;
+                        }
+                        SDL_Texture* native_text = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                            SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+                        if (!native_text || SDL_UpdateTexture(native_text, nullptr, image.rgba,
+                                                              image.width * 4) != 0) {
+                            if (native_text) SDL_DestroyTexture(native_text);
+                            proteus_image_free(&image);
+                            failure = SDL_GetError(); ok = false; return;
+                        }
+                        SDL_SetTextureBlendMode(native_text, SDL_BLENDMODE_BLEND);
+                        text_texture = labels_.emplace(cache_key, native_text).first;
+                        proteus_image_free(&image);
+                    }
+                    int text_width = 0, text_height = 0;
+                    SDL_QueryTexture(static_cast<SDL_Texture*>(text_texture->second), nullptr, nullptr,
+                                     &text_width, &text_height);
+                    const float scale = std::min(1.0f, std::min(
+                        static_cast<float>(std::max(0, tab.w - 10)) / std::max(1, text_width),
+                        static_cast<float>(std::max(0, tab.h - 4)) / std::max(1, text_height)));
+                    const int width = static_cast<int>(text_width * scale);
+                    const int height = static_cast<int>(text_height * scale);
+                    const Color text_color = active_theme ? active_theme->text : Color{1, 1, 1, 1};
+                    SDL_SetTextureColorMod(static_cast<SDL_Texture*>(text_texture->second),
+                        color_channel(text_color.r), color_channel(text_color.g), color_channel(text_color.b));
+                    SDL_Rect text_rect{tab.x + (tab.w - width) / 2,
+                        tab.y + (tab.h - height) / 2, width, height};
+                    if (width > 0 && height > 0 && SDL_RenderCopy(renderer,
+                            static_cast<SDL_Texture*>(text_texture->second), nullptr, &text_rect) != 0) {
+                        failure = SDL_GetError(); ok = false; return;
+                    }
+                }
+#endif
             }
         } else if (const auto* check_box = node_cast<CheckBox>(&node)) {
             SDL_Rect square{static_cast<int>(position.x),
