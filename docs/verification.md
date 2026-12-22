@@ -5037,3 +5037,22 @@ verify runtime rendering or console behavior.
   both installed `proteus --help` and `proteus-gui --help`; both returned 0.
   This validates a disposable local install and startup, not a system-wide
   installation or interactive display session.
+
+# 2026-12-22 — Installed Project Manager to Linux sample workflow
+
+- Used the installed CLI in a fresh `/tmp` directory to create a project with
+  `proteus --init --title 'Proteus Smoke'`; it wrote `proteus.project`, the
+  CMake starter, scene, and sample assets.
+- Configured `PROTEUS_WORKSPACE` to a separate temporary workspace. Copied the
+  repository's dependency prefix with its matching stamp into that workspace,
+  then ran `proteus engine-project-build linux --name proteus-app --source
+  /tmp/proteus-project-smoke.pOqMRj --jobs 2 --engine-option
+  -DPROTEUS_ENGINE_ENABLE_GLTF=OFF`. The command built and installed the Engine
+  and starter app; the installed `proteus_app --frames 1` exited 0 with SDL
+  dummy video/audio drivers and reported the project scene and sample music.
+- An uncached default run could not fetch JsonCpp/SDL2 or cgltf because this
+  environment cannot resolve `github.com`. The successful run used the
+  already-built native dependency prefix and disabled optional glTF for this
+  starter build. It therefore verifies the installed Linux CLI workflow with
+  prepared dependencies, not an offline first install or the default glTF
+  dependency fetch. The temporary project/workspace are outside the checkout.
