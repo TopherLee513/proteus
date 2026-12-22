@@ -855,6 +855,17 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   cgltf source cannot be fetched, install it into a temporary workspace, and
   pass the Engine suite. The sandbox cannot create loopback sockets, so the
   network test reports skipped; other Engine tests pass.
-- [ ] Add horizontal cursor scrolling for long LineEdit values, and capture
-  desktop and alternate-resolution screenshots in CI when a display backend
-  is available.
+- [x] Add horizontal cursor scrolling for long LineEdit values and verify the
+  end of a long value stays visible after moving the caret to End.
+- [ ] Capture desktop and alternate-resolution screenshots in CI when a
+  display backend is available.
+
+## v0.0.43 — LineEdit horizontal caret scrolling (2026-12-22)
+
+- [x] Derive horizontal text offset from the focused LineEdit caret, crop the
+  cached SDL text texture, and apply the same offset to selection and caret.
+- [x] Keep text, selection, and caret inside the field and its ancestor
+  ScrollBox clip; verify a long Inspector color value remains visible at the
+  right edge after pressing End.
+- [ ] Add mouse-drag selection, IME, and Unicode caret/scroll pixel tests; run
+  pixel parity checks on GX, GX2, and RSX.

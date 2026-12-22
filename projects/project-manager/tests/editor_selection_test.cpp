@@ -53,6 +53,13 @@ void select_all(ProjectEditorScreen& screen) {
     screen.handle_event(&event);
 }
 
+void press_key(ProjectEditorScreen& screen, SDL_Keycode key) {
+    SDL_Event event{};
+    event.type = SDL_KEYDOWN;
+    event.key.keysym.sym = key;
+    screen.handle_event(&event);
+}
+
 void enter_text(ProjectEditorScreen& screen, const char* value) {
     SDL_Event event{};
     event.type = SDL_TEXTINPUT;
@@ -72,6 +79,35 @@ bool save_renderer_capture(SDL_Renderer* renderer, const char* path) {
     const bool saved = read && SDL_SaveBMP(surface, path) == 0;
     SDL_FreeSurface(surface);
     return saved;
+}
+
+bool right_edge_contains_line_edit_text(SDL_Renderer* renderer) {
+    int width = 0;
+    int height = 0;
+    if (SDL_GetRendererOutputSize(renderer, &width, &height) != 0 || width < 1225 || height < 534)
+        return false;
+    auto* surface = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGBA32);
+    if (!surface) return false;
+    if (SDL_RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_RGBA32,
+            surface->pixels, surface->pitch) != 0) {
+        SDL_FreeSurface(surface);
+        return false;
+    }
+    bool found = false;
+    for (int y = 509; y < 533 && !found; ++y) {
+        for (int x = 1175; x < 1222; ++x) {
+            const auto* row = static_cast<const Uint8*>(surface->pixels) + y * surface->pitch;
+            const auto pixel = reinterpret_cast<const Uint32*>(row)[x];
+            Uint8 red = 0, green = 0, blue = 0, alpha = 0;
+            SDL_GetRGBA(pixel, surface->format, &red, &green, &blue, &alpha);
+            if (red > 150 && green > 150 && blue > 150 && alpha > 180) {
+                found = true;
+                break;
+            }
+        }
+    }
+    SDL_FreeSurface(surface);
+    return found;
 }
 
 bool geometry_matches(const std::filesystem::path& project, const char* position_value,
@@ -528,6 +564,19 @@ int main(int argc, char** argv) {
                 if (result == 0 && !screen.render(error)) {
                     std::fprintf(stderr, "Editor render after restoring size failed: %s\n", error.c_str());
                     result = 41;
+                }
+            }
+            if (result == 0) {
+                scroll_inspector(screen, window, -100);
+                click_inspector_field(screen, 10);
+                press_key(screen, SDLK_END);
+                if (!screen.render(error)) {
+                    std::fprintf(stderr, "Editor render with horizontally scrolled field failed: %s\n",
+                        error.c_str());
+                    result = 57;
+                } else if (!right_edge_contains_line_edit_text(renderer)) {
+                    std::fprintf(stderr, "End-of-line text did not remain visible at the right side of the field\n");
+                    result = 58;
                 }
             }
             if (result == 0) {

@@ -4895,3 +4895,25 @@ verify runtime rendering or console behavior.
 - Rebuilt the full native Manager/Project Manager tree in
   `build/proteus-project-manager`; its complete CTest suite passed 36/36,
   including the editor handoff, Inspector save, and native Engine checks.
+
+# 2026-12-22 — Focused LineEdit horizontal scrolling verification
+
+- Updated the SDL2 LineEdit draw path to calculate a horizontal offset from
+  the UTF-8 cursor position, crop the cached text texture, and shift selection
+  and caret drawing by the same amount. No state is cached across edits.
+- Rebuilt the Engine UI target and reran Engine CTest: 42 passed, 1 skipped
+  because socket creation is unavailable in this sandbox. Optional glTF
+  remained disabled in this build because the cgltf fetch is unavailable.
+- Reinstalled the Engine into the local Linux workspace overlay and rebuilt
+  `proteus-project-editor-selection-test`. The test moved to the end of a long
+  Inspector color value, asserted light text pixels near the field's right
+  edge, and passed. A fresh 1280x820 SDL dummy-driver capture showed the final
+  digits visible while the value remained clipped to the field.
+- Rebuilt the full native Workbench tree and reran its three UI-focused CTest
+  cases (`project_manager_ui_smoke`, `project_manager_engine_editor_handoff`,
+  and `project_editor_scene_tree_inspector_save`): 3/3 passed.
+- A second complete Workbench CTest run was interrupted during slow SDK
+  fixtures. The focused Editor test and full Engine suite completed; this run
+  is not recorded as a complete Workbench-suite pass.
+- Console renderer behavior, IME composition, and Unicode cursor pixel
+  behavior remain unverified.

@@ -641,8 +641,28 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                     color_channel(text_color.r), color_channel(text_color.g), color_channel(text_color.b));
                 SDL_SetTextureAlphaMod(static_cast<SDL_Texture*>(text_texture->second),
                     showing_placeholder ? 150 : 255);
+                const auto measure_text = [](const std::string& value) {
+                    if (value.empty()) return 0;
+                    ProteusImage measured{};
+                    if (proteus_ttf_render(value.c_str(), &measured) != 0) return 0;
+                    const int width = measured.width;
+                    proteus_image_free(&measured);
+                    return width;
+                };
+                const int visible_width = std::max(0, rectangle.w - 14);
+                int text_scroll_x = 0;
+                int cursor_pixel = 0;
+                if (line_edit->focused && !showing_placeholder) {
+                    const auto cursor_byte = utf8_byte_offset(line_edit->text,
+                                                               line_edit->cursor_position);
+                    cursor_pixel = measure_text(line_edit->text.substr(0, cursor_byte));
+                    text_scroll_x = std::max(0, cursor_pixel - visible_width + 4);
+                }
+                SDL_Rect source_text{text_scroll_x, 0,
+                    std::max(0, std::min(visible_width, text_width - text_scroll_x)), text_height};
                 SDL_Rect text_rect{rectangle.x + 7,
-                    rectangle.y + std::max(0, (rectangle.h - text_height) / 2), text_width, text_height};
+                    rectangle.y + std::max(0, (rectangle.h - text_height) / 2),
+                    source_text.w, text_height};
                 SDL_Rect text_clip{rectangle.x + 5, rectangle.y + 2,
                     std::max(0, rectangle.w - 10), std::max(0, rectangle.h - 4)};
                 SDL_Rect previous_clip{};
@@ -661,14 +681,6 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 if (SDL_RenderSetClipRect(renderer, &text_clip) != 0) {
                     failure = SDL_GetError(); ok = false; return;
                 }
-                const auto measure_text = [](const std::string& value) {
-                    if (value.empty()) return 0;
-                    ProteusImage measured{};
-                    if (proteus_ttf_render(value.c_str(), &measured) != 0) return 0;
-                    const int width = measured.width;
-                    proteus_image_free(&measured);
-                    return width;
-                };
                 if (line_edit->focused && !showing_placeholder && line_edit->selection_active) {
                     const auto selection_start = std::min(line_edit->cursor_position,
                                                           line_edit->selection_anchor);
@@ -682,19 +694,19 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                     const auto selection_color = active_theme ? active_theme->focus : Color{0.72f, 0.18f, 0.20f, 1};
                     SDL_SetRenderDrawColor(renderer, color_channel(selection_color.r),
                         color_channel(selection_color.g), color_channel(selection_color.b), 210);
-                    SDL_Rect selected_rect{text_rect.x + before_width, text_rect.y,
+                    SDL_Rect selected_rect{text_rect.x + before_width - text_scroll_x, text_rect.y,
                         selected_width, text_height};
                     SDL_RenderFillRect(renderer, &selected_rect);
                 }
-                if (SDL_RenderCopy(renderer, static_cast<SDL_Texture*>(text_texture->second), nullptr,
+                if (source_text.w > 0 && SDL_RenderCopy(renderer,
+                                   static_cast<SDL_Texture*>(text_texture->second), &source_text,
                                    &text_rect) != 0) {
                     failure = SDL_GetError();
                     SDL_RenderSetClipRect(renderer, had_previous_clip ? &previous_clip : nullptr);
                     ok = false; return;
                 }
                 if (line_edit->focused && !showing_placeholder) {
-                    const auto caret_byte = utf8_byte_offset(line_edit->text, line_edit->cursor_position);
-                    const int cursor_x = text_rect.x + measure_text(line_edit->text.substr(0, caret_byte));
+                    const int cursor_x = text_rect.x + cursor_pixel - text_scroll_x;
                     SDL_SetRenderDrawColor(renderer, color_channel(text_color.r), color_channel(text_color.g),
                         color_channel(text_color.b), color_channel(text_color.a));
                     SDL_RenderDrawLine(renderer, cursor_x, text_rect.y,
