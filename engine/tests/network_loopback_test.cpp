@@ -110,6 +110,25 @@ int main() {
         std::fprintf(stderr, "debug welcome receive failed: %s\n", proteus_net_error());
         return 14;
     }
+    ProteusDebugLogRecord log{};
+    log.timestamp_ms = 100;
+    log.severity = PROTEUS_DEBUG_LOG_INFO;
+    std::strcpy(log.category, "sample");
+    std::strcpy(log.message, "debug channel ready");
+    if (proteus_debug_encode_log(&log, control.data(), control.size(), &control_size) !=
+            PROTEUS_DEBUG_PROTOCOL_OK ||
+        proteus_net_send_frame(server, PROTEUS_DEBUG_MESSAGE_LOG, 47,
+                               control.data(), control_size) != 0) return 15;
+    type = 0; sequence = 0; size = 0;
+    if (proteus_net_receive_frame(client, &type, &sequence, received_control.data(),
+            received_control.size(), &size) != 0 || type != PROTEUS_DEBUG_MESSAGE_LOG || sequence != 47) {
+        std::fprintf(stderr, "debug log frame receive failed: %s\n", proteus_net_error());
+        return 16;
+    }
+    ProteusDebugLogRecord received_log{};
+    if (proteus_debug_decode_log(received_control.data(), size, &received_log) !=
+            PROTEUS_DEBUG_PROTOCOL_OK || received_log.timestamp_ms != log.timestamp_ms ||
+        std::strcmp(received_log.message, log.message) != 0) return 17;
 #endif
     proteus_net_close(server); proteus_net_close(client); proteus_net_close(listener); proteus_net_quit();
     return 0;

@@ -88,6 +88,21 @@ bool same_token(const char* actual, const char* expected) {
     return difference == 0;
 }
 
+bool read_u32(const Json::Value& value, uint32_t& output) {
+    if (!value.isUInt()) return false;
+    output = value.asUInt();
+    return true;
+}
+
+bool bounded_text(const char* text, std::size_t capacity, std::size_t limit,
+                  std::size_t& size) {
+    if (!text || capacity == 0) return false;
+    const void* end = std::memchr(text, '\0', capacity);
+    if (!end) return false;
+    size = static_cast<const char*>(end) - text;
+    return size <= limit;
+}
+
 } // namespace
 
 extern "C" {
@@ -221,6 +236,90 @@ ProteusDebugProtocolResult proteus_debug_decode_welcome(
         (!decoded.accepted && decoded.reason[0] == '\0'))
         return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
     *welcome = decoded;
+    return PROTEUS_DEBUG_PROTOCOL_OK;
+}
+
+ProteusDebugProtocolResult proteus_debug_encode_log(
+    const ProteusDebugLogRecord* record, uint8_t* output, uint32_t capacity,
+    uint32_t* written) {
+    if (!record || !output || !written) return PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT;
+    std::size_t category_size = 0, message_size = 0;
+    if (record->severity > PROTEUS_DEBUG_LOG_ERROR ||
+        !bounded_text(record->category, sizeof(record->category), sizeof(record->category) - 1,
+                      category_size) || category_size == 0 ||
+        !bounded_text(record->message, sizeof(record->message), PROTEUS_DEBUG_LOG_TEXT_MAX,
+                      message_size))
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
+    Json::Value root(Json::objectValue);
+    root["kind"] = "log";
+    root["timestamp_ms"] = record->timestamp_ms;
+    root["severity"] = record->severity;
+    root["category"] = record->category;
+    root["message"] = record->message;
+    return write_json(root, output, capacity, written);
+}
+
+ProteusDebugProtocolResult proteus_debug_decode_log(
+    const uint8_t* payload, uint32_t payload_size, ProteusDebugLogRecord* record) {
+    if (!record) return PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT;
+    Json::Value root;
+    const auto parsed = parse_json(payload, payload_size, root);
+    if (parsed != PROTEUS_DEBUG_PROTOCOL_OK) return parsed;
+    if (!has_exact_members(root, {"kind", "timestamp_ms", "severity", "category", "message"}) ||
+        !root["kind"].isString() || root["kind"].asString() != "log")
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
+    uint32_t timestamp = 0, severity = 0;
+    if (!read_u32(root["timestamp_ms"], timestamp) ||
+        !read_u32(root["severity"], severity) || severity > PROTEUS_DEBUG_LOG_ERROR)
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
+    ProteusDebugLogRecord decoded{};
+    decoded.timestamp_ms = timestamp;
+    decoded.severity = static_cast<uint8_t>(severity);
+    if (!copy_string(root["category"], decoded.category) || decoded.category[0] == '\0' ||
+        !copy_string(root["message"], decoded.message))
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
+    *record = decoded;
+    return PROTEUS_DEBUG_PROTOCOL_OK;
+}
+
+ProteusDebugProtocolResult proteus_debug_encode_performance(
+    const ProteusDebugPerformanceSample* sample, uint8_t* output,
+    uint32_t capacity, uint32_t* written) {
+    if (!sample || !output || !written) return PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT;
+    if (sample->memory_budget_bytes != 0 &&
+        sample->memory_used_bytes > sample->memory_budget_bytes)
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
+    Json::Value root(Json::objectValue);
+    root["kind"] = "performance";
+    root["frame_index"] = sample->frame_index;
+    root["frame_time_us"] = sample->frame_time_us;
+    root["draw_calls"] = sample->draw_calls;
+    root["memory_used_bytes"] = sample->memory_used_bytes;
+    root["memory_budget_bytes"] = sample->memory_budget_bytes;
+    return write_json(root, output, capacity, written);
+}
+
+ProteusDebugProtocolResult proteus_debug_decode_performance(
+    const uint8_t* payload, uint32_t payload_size,
+    ProteusDebugPerformanceSample* sample) {
+    if (!sample) return PROTEUS_DEBUG_PROTOCOL_INVALID_ARGUMENT;
+    Json::Value root;
+    const auto parsed = parse_json(payload, payload_size, root);
+    if (parsed != PROTEUS_DEBUG_PROTOCOL_OK) return parsed;
+    if (!has_exact_members(root, {"kind", "frame_index", "frame_time_us", "draw_calls",
+                                  "memory_used_bytes", "memory_budget_bytes"}) ||
+        !root["kind"].isString() || root["kind"].asString() != "performance")
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
+    ProteusDebugPerformanceSample decoded{};
+    if (!read_u32(root["frame_index"], decoded.frame_index) ||
+        !read_u32(root["frame_time_us"], decoded.frame_time_us) ||
+        !read_u32(root["draw_calls"], decoded.draw_calls) ||
+        !read_u32(root["memory_used_bytes"], decoded.memory_used_bytes) ||
+        !read_u32(root["memory_budget_bytes"], decoded.memory_budget_bytes) ||
+        (decoded.memory_budget_bytes != 0 &&
+         decoded.memory_used_bytes > decoded.memory_budget_bytes))
+        return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
+    *sample = decoded;
     return PROTEUS_DEBUG_PROTOCOL_OK;
 }
 

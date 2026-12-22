@@ -49,10 +49,11 @@ the server loop, retries, thread scheduling, and reconnection policy.
   connectivity are still prerequisites for actual communication.
 - `Proteus::proteus-debug-protocol` currently provides bounded JSON hello and
   welcome messages, protocol version negotiation, platform/build/SDK identity,
-  and a caller-supplied pairing-token match. It is built only when both the
-  networking transport and JsonCpp are available. This is a protocol library,
-  not yet a debug service or telemetry stream. It must not expose the host GUI
-  or an arbitrary-command API.
+  a caller-supplied pairing-token match, bounded log records, and compact frame
+  time/draw-call/memory samples. It is built only when both the networking
+  transport and JsonCpp are available. The telemetry codecs do not collect or
+  stream data themselves; a debug service and UI are still absent. It must not
+  expose the host GUI or an arbitrary-command API.
 
 Build the Engine with SDL2_net enabled, then run CTest's `network_tcp_framing`
 and `debug_protocol_schema` cases on the host. Console cross-builds should only

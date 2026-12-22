@@ -11,12 +11,22 @@ extern "C" {
 #define PROTEUS_DEBUG_PROTOCOL_VERSION 1u
 #define PROTEUS_DEBUG_MAX_MESSAGE_SIZE 4096u
 #define PROTEUS_DEBUG_PAIRING_TOKEN_MIN 16u
+#define PROTEUS_DEBUG_LOG_TEXT_MAX 383u
 
 /** Message type values used with proteus_net_send_frame/receive_frame. */
 typedef enum ProteusDebugMessageType {
     PROTEUS_DEBUG_MESSAGE_HELLO = 0x0100,
-    PROTEUS_DEBUG_MESSAGE_WELCOME = 0x0101
+    PROTEUS_DEBUG_MESSAGE_WELCOME = 0x0101,
+    PROTEUS_DEBUG_MESSAGE_LOG = 0x0102,
+    PROTEUS_DEBUG_MESSAGE_PERFORMANCE = 0x0103
 } ProteusDebugMessageType;
+
+typedef enum ProteusDebugLogSeverity {
+    PROTEUS_DEBUG_LOG_TRACE = 0,
+    PROTEUS_DEBUG_LOG_INFO = 1,
+    PROTEUS_DEBUG_LOG_WARNING = 2,
+    PROTEUS_DEBUG_LOG_ERROR = 3
+} ProteusDebugLogSeverity;
 
 typedef enum ProteusDebugProtocolResult {
     PROTEUS_DEBUG_PROTOCOL_OK = 0,
@@ -46,6 +56,23 @@ typedef struct ProteusDebugWelcome {
     char reason[160];
 } ProteusDebugWelcome;
 
+/** One bounded log record. Use timestamp_ms as a process-relative counter. */
+typedef struct ProteusDebugLogRecord {
+    uint32_t timestamp_ms;
+    uint8_t severity;
+    char category[32];
+    char message[PROTEUS_DEBUG_LOG_TEXT_MAX + 1];
+} ProteusDebugLogRecord;
+
+/** Compact frame and memory sample; byte counts are 32-bit for console ABI. */
+typedef struct ProteusDebugPerformanceSample {
+    uint32_t frame_index;
+    uint32_t frame_time_us;
+    uint32_t draw_calls;
+    uint32_t memory_used_bytes;
+    uint32_t memory_budget_bytes;
+} ProteusDebugPerformanceSample;
+
 /** Encode one bounded JSON hello payload for a Proteus network frame. */
 ProteusDebugProtocolResult proteus_debug_encode_hello(
     const ProteusDebugHello *hello, uint8_t *output, uint32_t capacity,
@@ -64,6 +91,20 @@ ProteusDebugProtocolResult proteus_debug_encode_welcome(
     uint32_t *written);
 ProteusDebugProtocolResult proteus_debug_decode_welcome(
     const uint8_t *payload, uint32_t payload_size, ProteusDebugWelcome *welcome);
+/** Encode/decode one bounded log record for PROTEUS_DEBUG_MESSAGE_LOG. */
+ProteusDebugProtocolResult proteus_debug_encode_log(
+    const ProteusDebugLogRecord *record, uint8_t *output, uint32_t capacity,
+    uint32_t *written);
+ProteusDebugProtocolResult proteus_debug_decode_log(
+    const uint8_t *payload, uint32_t payload_size, ProteusDebugLogRecord *record);
+/** Encode/decode one bounded frame/memory sample for
+ * PROTEUS_DEBUG_MESSAGE_PERFORMANCE. */
+ProteusDebugProtocolResult proteus_debug_encode_performance(
+    const ProteusDebugPerformanceSample *sample, uint8_t *output,
+    uint32_t capacity, uint32_t *written);
+ProteusDebugProtocolResult proteus_debug_decode_performance(
+    const uint8_t *payload, uint32_t payload_size,
+    ProteusDebugPerformanceSample *sample);
 
 #ifdef __cplusplus
 }

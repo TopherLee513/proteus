@@ -82,6 +82,47 @@ int main() {
         require(proteus_debug_decode_hello(reinterpret_cast<const uint8_t*>(malformed),
                 sizeof(malformed) - 1, &decoded) == PROTEUS_DEBUG_PROTOCOL_INVALID_JSON,
                 "Malformed debug JSON was accepted");
+
+        ProteusDebugLogRecord log{};
+        log.timestamp_ms = 813;
+        log.severity = PROTEUS_DEBUG_LOG_WARNING;
+        std::strcpy(log.category, "renderer.gx2");
+        std::strcpy(log.message, "texture upload took longer than expected");
+        require(proteus_debug_encode_log(&log, payload.data(), payload.size(), &payload_size) ==
+                    PROTEUS_DEBUG_PROTOCOL_OK,
+                "Could not encode a debug log record");
+        ProteusDebugLogRecord decoded_log{};
+        require(proteus_debug_decode_log(payload.data(), payload_size, &decoded_log) ==
+                    PROTEUS_DEBUG_PROTOCOL_OK && decoded_log.timestamp_ms == log.timestamp_ms &&
+                    decoded_log.severity == log.severity &&
+                    std::strcmp(decoded_log.category, log.category) == 0 &&
+                    std::strcmp(decoded_log.message, log.message) == 0,
+                "Debug log record did not round-trip");
+        log.severity = 99;
+        require(proteus_debug_encode_log(&log, payload.data(), payload.size(), &payload_size) ==
+                    PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE,
+                "Invalid debug log severity was accepted");
+
+        ProteusDebugPerformanceSample performance{900, 16667, 47, 32u * 1024u * 1024u,
+                                                  128u * 1024u * 1024u};
+        require(proteus_debug_encode_performance(&performance, payload.data(), payload.size(),
+                                                  &payload_size) == PROTEUS_DEBUG_PROTOCOL_OK,
+                "Could not encode a performance sample");
+        ProteusDebugPerformanceSample decoded_performance{};
+        require(proteus_debug_decode_performance(payload.data(), payload_size,
+                                                  &decoded_performance) ==
+                    PROTEUS_DEBUG_PROTOCOL_OK &&
+                    decoded_performance.frame_index == performance.frame_index &&
+                    decoded_performance.frame_time_us == performance.frame_time_us &&
+                    decoded_performance.draw_calls == performance.draw_calls &&
+                    decoded_performance.memory_used_bytes == performance.memory_used_bytes &&
+                    decoded_performance.memory_budget_bytes == performance.memory_budget_bytes,
+                "Performance sample did not round-trip");
+        performance.memory_budget_bytes = 1024;
+        require(proteus_debug_encode_performance(&performance, payload.data(), payload.size(),
+                                                  &payload_size) ==
+                    PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE,
+                "Memory usage above the declared budget was accepted");
         return 0;
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());

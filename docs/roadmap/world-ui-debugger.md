@@ -110,15 +110,18 @@ Protocol milestones:
 
 - **D0 (partial):** the in-tree `proteus-debug-protocol` library now has
   bounded JSON HELLO/WELCOME codecs, strict message validation, version-range
-  negotiation, and a per-session pairing-token match. Schema tests and the
-  framed TCP loopback handshake pass on Linux. Wii U and PS3 compile/link
-  probes pass. The token is plaintext and is not cryptographic authentication.
+  negotiation, a per-session pairing-token match, log-record codecs, and a
+  compact frame/memory sample codec. Schema tests and a framed TCP loopback
+  handshake plus log exchange pass on Linux. Wii U and PS3 compile/link probes
+  pass. The token is plaintext and is not cryptographic authentication.
   Disconnect and timeout handling are still open.
 - **D1:** add a target client/session service, logs and platform/build
   handshake; Linux host and Linux target first. The current protocol codec is
   not yet a running debugger client or server.
-- **D2:** UI status, scene tree snapshot, frame timing and memory counters;
-  console SDK transports added only after TCP/API probes.
+- **D2:** UI status, scene tree snapshot, live frame timing and memory counters;
+  console SDK transports added only after TCP/API probes. The current log and
+  performance structures are codecs only; they are not sampled or streamed by
+  an Engine service yet.
 - **D3:** optional frame capture and resource summaries, explicit session
   recording, and reconnect behavior.
 - **D4:** GameCube/Wii, Wii U, PS3, original Xbox, and Xbox 360 adapters, each

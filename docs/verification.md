@@ -4446,9 +4446,10 @@ verify runtime rendering or console behavior.
 - Added the optional `proteus-debug-protocol` Engine library, built only when
   both `proteus-net` and `proteus-scene-json`/JsonCpp are available.
 - Linux schema tests pass, covering HELLO round trips, bounded output buffers,
-  accepted and rejected protocol/token negotiation, unknown JSON keys, and
-  malformed JSON. The Linux TCP loopback test also passed the framed
-  HELLO/WELCOME exchange (`network_tcp_framing`, 1/1).
+  accepted and rejected protocol/token negotiation, log and performance
+  round-trips, invalid severity and memory-budget checks, unknown JSON keys,
+  and malformed JSON. The Linux TCP loopback test also passed the framed
+  HELLO/WELCOME and log exchange (`network_tcp_framing`, 1/1).
 - Wii U (devkitPPC/WUT) and PS3 (PPU/PSL1GHT) debug protocol compile/link probes
   passed. These are cross-link results only; no target was executed and no
   device-to-device networking was tested.

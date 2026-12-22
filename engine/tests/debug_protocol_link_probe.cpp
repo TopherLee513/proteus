@@ -11,7 +11,15 @@ int main() {
     std::strcpy(hello.sdk_id, "selected-sdk");
     std::strcpy(hello.pairing_token, "0123456789abcdef");
     ProteusDebugWelcome welcome{};
-    return proteus_debug_negotiate(&hello, hello.pairing_token,
+    if (proteus_debug_negotiate(&hello, hello.pairing_token,
         PROTEUS_DEBUG_PROTOCOL_VERSION, 1, &welcome) != PROTEUS_DEBUG_PROTOCOL_OK ||
-        !welcome.accepted;
+        !welcome.accepted) return 1;
+    ProteusDebugLogRecord log{};
+    log.severity = PROTEUS_DEBUG_LOG_INFO;
+    std::strcpy(log.category, "probe");
+    std::strcpy(log.message, "linked");
+    uint8_t bytes[PROTEUS_DEBUG_MAX_MESSAGE_SIZE]{};
+    uint32_t written = 0;
+    return proteus_debug_encode_log(&log, bytes, sizeof(bytes), &written) ==
+                   PROTEUS_DEBUG_PROTOCOL_OK && written > 0 ? 0 : 1;
 }
