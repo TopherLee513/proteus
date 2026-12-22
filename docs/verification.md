@@ -4458,6 +4458,9 @@ verify runtime rendering or console behavior.
   `--bind` option for another interface. Configured the Linux Engine with
   examples enabled and built the server. A one-second local startup smoke test
   reached the timeout rather than failing during bind or initialization.
+- Full native Engine CTest passed 39/39 with the Linux POSIX TCP backend and
+  loopback test enabled. Wii U and PS3 network/debug link probes also passed;
+  their target applications were not run.
 - Linux schema tests pass, covering HELLO round trips, bounded output buffers,
   accepted and rejected protocol/token negotiation, log and performance
   round-trips, invalid severity and memory-budget checks, unknown JSON keys,
