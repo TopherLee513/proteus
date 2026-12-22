@@ -17,6 +17,31 @@ int main() {
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto root = fs::temp_directory_path() / ("proteus project manifest " + std::to_string(stamp));
     try {
+        const auto default_button = make_default_scene_node("Button");
+        require(default_button.type == "Button" && default_button.name == "Button" &&
+                default_button.properties.at("size") == "144,44" &&
+                default_button.properties.at("anchors") == "0,0,0,0" &&
+                default_button.properties.at("enabled") == "true",
+            "New Button node does not have visible, editable UI defaults");
+        const auto default_gamepad = make_default_scene_node("WiiUGamePadViewport", "Inventory");
+        require(default_gamepad.name == "Inventory" &&
+                default_gamepad.properties.at("anchors") == "0,0,1,1",
+            "Wii U GamePad viewport does not default to filling its parent");
+        const auto default_mesh = make_default_scene_node("MeshInstance3D");
+        require(default_mesh.properties.at("scale") == "1,1,1" &&
+                default_mesh.properties.at("rotation_quaternion") == "0,0,0,1",
+            "New 3D nodes do not have identity transform defaults");
+        const std::pair<const char*, const char*> ui_sizes[] = {
+            {"Panel", "240,160"}, {"TabContainer", "320,240"},
+            {"ScrollBox", "240,180"}, {"TextureRect", "128,128"},
+            {"Button", "144,44"}, {"CheckBox", "160,36"},
+            {"Label", "160,32"}, {"LineEdit", "200,40"}
+        };
+        for (const auto& expected : ui_sizes) {
+            const auto node = make_default_scene_node(expected.first);
+            require(node.properties.at("size") == expected.second,
+                std::string("New ") + expected.first + " has no useful initial size");
+        }
         fs::create_directories(root / "new project");
         auto metadata = default_project_metadata(root / "new project");
         metadata.title = "Portable Sample";

@@ -154,6 +154,59 @@ ProjectMetadata default_project_metadata(const fs::path& project_root) {
     return metadata;
 }
 
+SceneNode make_default_scene_node(std::string type, std::string name) {
+    SceneNode node;
+    node.type = std::move(type);
+    node.name = name.empty() ? node.type : std::move(name);
+    auto& properties = node.properties;
+    const auto set = [&](const char* key, const char* value) { properties.emplace(key, value); };
+    if (node.type == "Node2D") {
+        set("position", "0,0"); set("scale", "1,1"); set("rotation", "0");
+    } else if (node.type == "Node3D" || node.type == "MeshInstance3D" ||
+               node.type == "Camera3D" || node.type == "DirectionalLight3D") {
+        set("position", "0,0,0"); set("scale", "1,1,1");
+        set("rotation_quaternion", "0,0,0,1");
+    }
+
+    const auto set_control = [&](const char* width, const char* height) {
+        set("position", "0,0");
+        const std::string size = std::string(width) + "," + height;
+        properties["size"] = size;
+        set("anchors", "0,0,0,0"); set("offsets", "0,0,0,0");
+        set("custom_minimum_size", "0,0"); set("enabled", "true");
+    };
+    if (node.type == "Control") set_control("160", "48");
+    else if (node.type == "Panel") set_control("240", "160");
+    else if (node.type == "TabContainer") {
+        set_control("320", "240"); set("current_tab", "0"); set("tab_bar_height", "28");
+    } else if (node.type == "ScrollBox") {
+        set_control("240", "180"); set("vertical_scrolling", "true");
+        set("horizontal_scrolling", "false"); set("show_scrollbar", "true");
+        set("wheel_step", "42");
+    } else if (node.type == "TextureRect") {
+        set_control("128", "128"); set("aspect_mode", "keep"); set("filter", "linear");
+    } else if (node.type == "Button") set_control("144", "44");
+    else if (node.type == "CheckBox") {
+        set_control("160", "36"); set("checked", "false");
+    } else if (node.type == "Label") {
+        set_control("160", "32"); set("autowrap", "false");
+    } else if (node.type == "LineEdit") {
+        set_control("200", "40"); set("editable", "true"); set("max_length", "0");
+    } else if (node.type == "WiiUGamePadViewport") {
+        set_control("0", "0"); properties["anchors"] = "0,0,1,1";
+    }
+
+    if (node.type == "Camera3D") {
+        set("projection", "perspective"); set("field_of_view_degrees", "75");
+        set("near_plane", "0.05"); set("far_plane", "4000");
+    } else if (node.type == "DirectionalLight3D") {
+        set("color", "1,1,1,1"); set("energy", "1");
+    } else if (node.type == "AudioStreamPlayer") {
+        set("autoplay", "false"); set("looping", "false"); set("output_route", "main");
+    } else if (node.type == "VideoStreamPlayer") set("autoplay", "false");
+    return node;
+}
+
 ProjectMetadata load_project_metadata(const fs::path& project_root) {
     std::ifstream input(project_file(project_root));
     if (!input) throw std::runtime_error("No proteus.project file in " + project_root.string());

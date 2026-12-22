@@ -38,6 +38,9 @@ package. It submits Button fills and TextureRect meshes through the existing
 RSX shader pipeline. At the time of that earlier probe, text controls were
 unavailable because the SDK profile had no SDL2_ttf. A newer Proteus-owned
 workspace port now links through the SDL UI adapter; output remains unverified.
+The current GX2 and RSX adapters also consume inherited `Theme` focus, button,
+tab, and text colors. Fresh Wii U GX2 and PS3 RSX builds compile/link this
+change; no target image has yet verified its appearance.
 
 ## Optional OpenSceneGraph evaluation
 

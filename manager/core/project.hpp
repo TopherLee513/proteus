@@ -43,6 +43,9 @@ struct SceneNode {
     std::string id;
 };
 
+/** Create a scene node with the editor's type-specific starting properties. */
+SceneNode make_default_scene_node(std::string type, std::string name = {});
+
 /** Serializable NodePath-to-method edge for the supported UI signal subset. */
 struct SceneSignalConnection {
     std::string source_path;

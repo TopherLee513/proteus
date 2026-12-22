@@ -93,6 +93,16 @@ std::string folded_name(const fs::path& path) {
     return name;
 }
 
+const char* default_child_node_type(const SceneNode& parent) {
+    if (parent.type == "Control" || parent.type == "Panel" || parent.type == "TabContainer" ||
+        parent.type == "ScrollBox" || parent.type == "TextureRect" || parent.type == "Button" ||
+        parent.type == "CheckBox" || parent.type == "Label" || parent.type == "LineEdit" ||
+        parent.type == "WiiUGamePadViewport") return "Control";
+    if (parent.type == "Node3D" || parent.type == "MeshInstance3D" ||
+        parent.type == "Camera3D" || parent.type == "DirectionalLight3D") return "Node3D";
+    return "Node2D";
+}
+
 const std::array<const char*, 5>& editor_targets() {
     static const std::array<const char*, 5> targets{{"linux", "android", "wii", "wiiu", "ps3"}};
     return targets;
@@ -533,9 +543,7 @@ int main(int argc, char** argv) {
                 if (ImGui::MenuItem("Add Child Node", nullptr, false, projectLoaded)) {
                     auto* parent = scene_node_at(activeScene, selectedNodePath);
                     if (parent) {
-                        const auto type = parent->type == "Control" ? "Control" :
-                            (parent->type == "Node3D" || parent->type == "Camera3D" ? "Node3D" : "Node2D");
-                        parent->children.push_back(SceneNode{type, type, {}});
+                        parent->children.push_back(make_default_scene_node(default_child_node_type(*parent)));
                         ensure_scene_node_ids(activeScene);
                         activeScene.requires_save = false;
                         selectedNodePath.push_back(parent->children.size() - 1);
@@ -1024,9 +1032,7 @@ int main(int argc, char** argv) {
                         if (ImGui::SmallButton("Add Child")) {
                             auto* parent = scene_node_at(activeScene, selectedNodePath);
                             if (parent) {
-                                const char* type = parent->type == "Control" ? "Control" :
-                                    (parent->type == "Node3D" ? "Node3D" : "Node2D");
-                                parent->children.push_back(SceneNode{type, type, {}});
+                                parent->children.push_back(make_default_scene_node(default_child_node_type(*parent)));
                                 ensure_scene_node_ids(activeScene);
                                 activeScene.requires_save = false;
                                 selectedNodePath.push_back(parent->children.size() - 1);

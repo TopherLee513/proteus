@@ -25,14 +25,57 @@ Engine-backed Editor.
 | Button | Control layout, text, `pressed` | SDL2 click, keyboard, and controller activation |
 | CheckBox | Control layout, text, checked, `pressed`/`toggled` | SDL2 interaction |
 | LineEdit | Control layout, initial text, placeholder, maximum characters, editable, text signals | SDL2 text input and UTF-8 cursor editing |
-| AudioStreamPlayer | Stream path, autoplay, looping, output route | Main SDL audio route only; controller speaker routes are metadata |
-| VideoStreamPlayer | Stream path, autoplay | Optional host FFmpeg path; console video is unsupported |
+| AudioStreamPlayer | Stream path and project file picker, autoplay, looping, output route | Main SDL audio route only; controller speaker routes are metadata |
+| VideoStreamPlayer | Stream path and project file picker, autoplay | Optional host FFmpeg path; console video is unsupported |
 | WiiUGamePadViewport | Control layout, visibility, enabled | Scene routing exists; native DRC output is not implemented |
 
 `Sprite2D` is deliberately not offered in the node picker: it has no runtime
 class or renderer yet. `TextureRect` is the supported image node. A node type
 should appear in the picker only after its serialized properties load and it
 has an explicit backend status.
+
+New child nodes now receive type-specific starting dimensions, layout fields,
+and identity transforms where applicable. Changing a node type resets its
+properties to that type's defaults; **Reset Properties** restores those same
+defaults while preserving the node's identity, name, and children. Scene-root
+Control nodes keep fill-parent anchors. These defaults are an editing baseline,
+not a layout container: users still position or anchor each child explicitly.
+
+## Theme status
+
+The Engine has a customizable C++ `Theme` resource attached to a `NodeUI`.
+Descendants inherit the nearest assigned theme. Its current tokens cover panel
+background and border, button normal and hover colors, text, focus, border
+width, general padding, and button padding. The SDL2 UI renderer consumes these
+tokens. A default charcoal, gray, ivory, and dark-red palette exists in code.
+
+This is an initial style resource, not a finished theme system. Scene JSON does
+not save theme resources, and there is no Theme Editor or resource picker. GX2
+and RSX now apply inherited focus, button, tab, and text colors; some visual
+details still use fixed geometry and spacing. The current Workbench's ImGui
+theme is separate from the Engine theme. A polished shared
+design system still needs component states, typography and spacing scales,
+icons, accessibility/focus contrast checks, serialized theme assets, and
+visual testing at several resolutions.
+
+## Console status
+
+“Built and linked” below means compile/link evidence from the recorded local
+SDK profile. It does not prove the interface runs correctly on hardware.
+
+| Platform | NodeUI evidence | Runtime/visual evidence | Remaining platform work |
+| --- | --- | --- | --- |
+| Linux | SDL2 UI library and sample menu build/link. | Dummy-driver sample creates and renders UI; no complete visual review. | Layout/interaction polish, screenshot-based regression coverage, and live Editor preview. |
+| GameCube | Scene and SDL2 UI libraries compile/link with devkitPPC. GX has low-level 2D/3D geometry adapters, not a NodeUI renderer. | No console/emulator UI run or GX NodeUI pixels. | Native GX NodeUI backend or validated SDL renderer path; theme support and hardware check. |
+| Wii | Scene and SDL2 UI libraries compile/link with devkitPPC. GX geometry adapters exist, but there is no GX NodeUI backend. | No console/emulator UI run or GX NodeUI pixels. | Native GX NodeUI backend or validated SDL renderer path; theme support and hardware check. |
+| Wii U | SDL2 UI and native GX2 UI targets compile/link. GX2 currently draws the documented basic button, texture, and text subset; inherited theme colors are wired into it. | No TV/GamePad UI rendering or input run on hardware. | Full clipping/scroll parity, remaining widgets, spacing and panel treatment, and TV/DRC visual validation. |
+| PS3 | SDL2 UI and native RSX UI targets compile/link. RSX documents Button, TextureRect, and Label rendering; inherited theme colors are wired into it. | No RSX UI pixels or hardware run. | Remaining widgets, clipping/scroll parity, spacing and panel treatment, and hardware validation. |
+| Xbox (nxdk) | `proteus-ui-sdl2` compiles as an NXDK static library in the recorded build. | No Xbox UI runtime or framebuffer test. | Validate the SDL renderer against NXDK display behavior, then test UI and input on hardware/emulator. |
+| Xbox 360 | No Proteus SDL2/UI build is established for LibXenon or XSDK. | No UI runtime evidence. | Resolve a supported Xbox 360 SDK/SDL renderer first, then implement and verify its NodeUI path. |
+
+The host SDL2 adapter and Wii U/PS3 native adapters are distinct renderers;
+having the same scene nodes compile does not yet guarantee identical visual or
+interaction behavior across them.
 
 ## Layout and workflow direction
 
@@ -65,6 +108,9 @@ the Engine-backed visual scene authoring surface.
   capability indicators only alongside runtime and renderer support.
 - Implement scrollbar thumb dragging and keyboard accessibility for ScrollBox.
 - Bring GX2 and RSX clipping, wrapping, and scroll behavior up to the SDL2 path.
+- Apply shared Theme tokens in GX2/RSX, and save/load project theme resources.
+- Finish a cross-platform style guide and verify contrast, scaling, keyboard and
+  controller focus, and widget states with screenshots and target captures.
 - Finish the Engine-rendered viewport before treating the Project Editor as a
   complete NodeUI authoring tool.
 

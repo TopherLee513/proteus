@@ -25,9 +25,10 @@ bool edit(const char* label, std::string& value, bool multi = false) {
     return changed;
 }
 
-bool edit_vec2(const char* label, std::string& serialized) {
+bool edit_vec2(const char* label, std::string& serialized, const char* fallback = "0,0") {
     float values[2]{};
-    std::sscanf(serialized.c_str(), "%f,%f", &values[0], &values[1]);
+    const std::string current = serialized.empty() ? fallback : serialized;
+    std::sscanf(current.c_str(), "%f,%f", &values[0], &values[1]);
     if (!ImGui::InputFloat2(label, values, "%.1f")) return false;
     char buffer[96];
     std::snprintf(buffer, sizeof(buffer), "%.3f,%.3f", values[0], values[1]);
@@ -35,9 +36,11 @@ bool edit_vec2(const char* label, std::string& serialized) {
     return true;
 }
 
-bool edit_vec3(const char* label, std::string& serialized) {
+bool edit_vec3(const char* label, std::string& serialized,
+               const char* fallback = "0,0,0") {
     float values[3]{};
-    std::sscanf(serialized.c_str(), "%f,%f,%f", &values[0], &values[1], &values[2]);
+    const std::string current = serialized.empty() ? fallback : serialized;
+    std::sscanf(current.c_str(), "%f,%f,%f", &values[0], &values[1], &values[2]);
     if (!ImGui::InputFloat3(label, values, "%.2f")) return false;
     char buffer[128];
     std::snprintf(buffer, sizeof(buffer), "%.3f,%.3f,%.3f", values[0], values[1], values[2]);
@@ -45,9 +48,11 @@ bool edit_vec3(const char* label, std::string& serialized) {
     return true;
 }
 
-bool edit_vec4(const char* label, std::string& serialized) {
+bool edit_vec4(const char* label, std::string& serialized,
+               const char* fallback = "0,0,0,0") {
     float values[4]{};
-    std::sscanf(serialized.c_str(), "%f,%f,%f,%f", &values[0], &values[1], &values[2], &values[3]);
+    const std::string current = serialized.empty() ? fallback : serialized;
+    std::sscanf(current.c_str(), "%f,%f,%f,%f", &values[0], &values[1], &values[2], &values[3]);
     if (!ImGui::InputFloat4(label, values, "%.2f")) return false;
     char buffer[160];
     std::snprintf(buffer, sizeof(buffer), "%.3f,%.3f,%.3f,%.3f", values[0], values[1], values[2], values[3]);
@@ -93,6 +98,11 @@ void collect_scene_node_choices(const SceneNode& node, const std::string& parent
         collect_scene_node_choices(child, parentReference.empty() ? "." : reference, choices);
 }
 
+std::string property_or(const SceneNode& node, const char* key, const char* fallback = "") {
+    const auto found = node.properties.find(key);
+    return found == node.properties.end() ? fallback : found->second;
+}
+
 std::string default_connection_method(const std::string& nodeName,
                                       const std::string& signal) {
     std::string method = "on_";
@@ -131,6 +141,21 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                             auto* node = scene_node_at(activeScene, selectedNodePath);
                             if (node) {
                                 ImGui::TextUnformatted("Node Properties");
+                                ImGui::SameLine();
+                                if (ImGui::SmallButton("Reset Properties")) {
+                                    auto defaults = make_default_scene_node(node->type, node->name);
+                                    if (selectedNodePath.empty() && node->type == "Control") {
+                                        defaults.properties["size"] = "0,0";
+                                        defaults.properties["anchors"] = "0,0,1,1";
+                                    }
+                                    if (node->properties != defaults.properties) {
+                                        node->properties = std::move(defaults.properties);
+                                        markSceneChanged();
+                                        status = "Node properties reset to editor defaults";
+                                    }
+                                }
+                                if (ImGui::IsItemHovered())
+                                    ImGui::SetTooltip("Restore the selected node type's editor defaults");
                                 ImGui::BeginDisabled(selectedNodePath.empty());
                                 auto moveSelectedNode = [&](SceneNodeMove operation) {
                                     const std::string oldReference = scene_node_reference(activeScene, selectedNodePath);
@@ -162,15 +187,61 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     for (int i = 0; i < count; ++i) {
                                         const char* type = rootNode ? rootTypes[i] : childTypes[i];
                                         if (ImGui::Selectable(type, node->type == type)) {
-                                            node->type = type;
+                                            auto replacement = make_default_scene_node(type, node->name);
+                                            if (rootNode && std::string(type) == "Control") {
+                                                replacement.properties["size"] = "0,0";
+                                                replacement.properties["anchors"] = "0,0,1,1";
+                                            }
+                                            node->type = std::move(replacement.type);
+                                            node->properties = std::move(replacement.properties);
                                             markSceneChanged();
                                         }
                                     }
                                     ImGui::EndCombo();
                                 }
                                 auto editSceneProperty = [&](const char* label, const char* key) {
-                                    std::string& value = node->properties[key];
-                                    if (edit(label, value)) markSceneChanged();
+                                    std::string value = property_or(*node, key);
+                                    if (edit(label, value)) {
+                                        node->properties[key] = std::move(value);
+                                        markSceneChanged();
+                                    }
+                                };
+                                auto chooseProjectResource = [&](const char* key, const char* button_label) {
+                                    if (!ImGui::Button(button_label)) return;
+                                    browseTarget = &node->properties[key];
+                                    browseStoreProjectRelative = true;
+                                    folder = false;
+                                    const auto resource = property_or(*node, key);
+                                    const fs::path current = projectRoot / resource;
+                                    const fs::path parent = resource.empty() ? fs::path{} : current.parent_path();
+                                    browse = !parent.empty() && fs::is_directory(parent)
+                                        ? parent.string() : (projectRoot / "assets").string();
+                                    browsePopupRequested = true;
+                                    browsePopupOpen = true;
+                                };
+                                auto editSceneVector2 = [&](const char* label, const char* key,
+                                                            const char* fallback = "0,0") {
+                                    std::string value = property_or(*node, key, fallback);
+                                    if (edit_vec2(label, value, fallback)) {
+                                        node->properties[key] = std::move(value);
+                                        markSceneChanged();
+                                    }
+                                };
+                                auto editSceneVector3 = [&](const char* label, const char* key,
+                                                            const char* fallback = "0,0,0") {
+                                    std::string value = property_or(*node, key, fallback);
+                                    if (edit_vec3(label, value, fallback)) {
+                                        node->properties[key] = std::move(value);
+                                        markSceneChanged();
+                                    }
+                                };
+                                auto editSceneVector4 = [&](const char* label, const char* key,
+                                                            const char* fallback = "0,0,0,0") {
+                                    std::string value = property_or(*node, key, fallback);
+                                    if (edit_vec4(label, value, fallback)) {
+                                        node->properties[key] = std::move(value);
+                                        markSceneChanged();
+                                    }
                                 };
                                 auto editSceneFlag = [&](const char* label, const char* key) {
                                     const auto found = node->properties.find(key);
@@ -235,12 +306,12 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     }
                                 };
                                 if (node->type == "Control" || node->type == "Panel" || node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "TextureRect" || node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "Label" || node->type == "WiiUGamePadViewport") {
-                                    if (edit_vec2("Position (x, y)", node->properties["position"])) markSceneChanged();
-                                    if (edit_vec2("Size (width, height)", node->properties["size"])) markSceneChanged();
+                                    editSceneVector2("Position (x, y)", "position");
+                                    editSceneVector2("Size (width, height)", "size");
                                     if (ImGui::TreeNode("Anchors and offsets")) {
-                                        if (edit_vec4("Anchors (L,T,R,B)", node->properties["anchors"])) markSceneChanged();
-                                        if (edit_vec4("Offsets (L,T,R,B)", node->properties["offsets"])) markSceneChanged();
-                                        if (edit_vec2("Custom minimum size", node->properties["custom_minimum_size"])) markSceneChanged();
+                                        editSceneVector4("Anchors (L,T,R,B)", "anchors");
+                                        editSceneVector4("Offsets (L,T,R,B)", "offsets");
+                                        editSceneVector2("Custom minimum size", "custom_minimum_size");
                                         ImGui::TextDisabled("Anchors are normalized to the parent control; offsets use pixels.");
                                         ImGui::TreePop();
                                     }
@@ -258,16 +329,17 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     ImGui::TextDisabled("ScrollBox clips its children and creates scrollbars when content exceeds its viewport.");
                                 }
                                 if (node->type == "Node2D") {
-                                    if (edit_vec2("Position", node->properties["position"])) markSceneChanged();
-                                    if (edit_vec2("Scale", node->properties["scale"])) markSceneChanged();
+                                    editSceneVector2("Position", "position");
+                                    editSceneVector2("Scale", "scale", "1,1");
                                     editSceneFloat("Rotation (radians)", "rotation", 0.0f);
-                                    auto& shape = node->properties["physics2d_shape"];
+                                    std::string shape = property_or(*node, "physics2d_shape");
                                     const char* shape_names[] = {"None", "Box"};
                                     const char* shape_values[] = {"", "box"};
                                     int shape_index = shape == "box" ? 1 : 0;
                                     if (ImGui::Combo("2D physics collider", &shape_index,
                                                      shape_names, 2)) {
                                         shape = shape_values[shape_index];
+                                        node->properties["physics2d_shape"] = shape;
                                         if (shape_index != 0 && node->properties["physics2d_dimensions"].empty())
                                             node->properties["physics2d_dimensions"] = "0.5,0.5";
                                         if (shape_index != 0 && node->properties["physics2d_density"].empty())
@@ -293,13 +365,13 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 }
                                 if (node->type == "Node3D" || node->type == "MeshInstance3D" ||
                                     node->type == "Camera3D" || node->type == "DirectionalLight3D") {
-                                    if (edit_vec3("Position", node->properties["position"])) markSceneChanged();
-                                    if (edit_vec3("Scale", node->properties["scale"])) markSceneChanged();
-                                    if (edit_vec4("Rotation quaternion (x,y,z,w)", node->properties["rotation_quaternion"])) markSceneChanged();
+                                    editSceneVector3("Position", "position");
+                                    editSceneVector3("Scale", "scale", "1,1,1");
+                                    editSceneVector4("Rotation quaternion (x,y,z,w)", "rotation_quaternion", "0,0,0,1");
                                     ImGui::TextDisabled("Rotation is stored as a quaternion; the default is identity.");
                                 }
                                 if (node->type == "Node3D" || node->type == "MeshInstance3D") {
-                                    auto& physicsShape = node->properties["physics_shape"];
+                                    std::string physicsShape = property_or(*node, "physics_shape");
                                     const char* physicsShapes[] = {"None", "Box", "Sphere", "Capsule"};
                                     const char* physicsValues[] = {"", "box", "sphere", "capsule"};
                                     int physicsShapeIndex = 0;
@@ -307,6 +379,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         if (physicsShape == physicsValues[i]) physicsShapeIndex = i;
                                     if (ImGui::Combo("Physics collider", &physicsShapeIndex, physicsShapes, 4)) {
                                         physicsShape = physicsValues[physicsShapeIndex];
+                                        node->properties["physics_shape"] = physicsShape;
                                         if (physicsShapeIndex == 0) {
                                             for (const char* key : {"physics_joint_type",
                                                     "physics_joint_body", "physics_joint_pivot_a",
@@ -349,7 +422,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         }
                                         ImGui::TextDisabled("Box uses half extents; sphere uses X radius; capsule uses X radius and Y cylinder height. Collision uses Bullet's reciprocal group/mask filtering. Requires a Bullet-enabled runtime.");
 
-                                        auto& jointType = node->properties["physics_joint_type"];
+                                        std::string jointType = property_or(*node, "physics_joint_type");
                                         const char* jointModes[] = {"None", "Hinge"};
                                         int jointMode = jointType == "hinge" ? 1 : 0;
                                         if (ImGui::Combo("3D joint", &jointMode, jointModes, 2)) {
@@ -360,7 +433,8 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                                         "physics_joint_axis_b", "physics_joint_enabled"})
                                                     node->properties.erase(key);
                                             } else {
-                                                node->properties["physics_joint_type"] = "hinge";
+                                                jointType = "hinge";
+                                                node->properties["physics_joint_type"] = jointType;
                                                 node->properties.try_emplace("physics_joint_pivot_a", "0,0,0");
                                                 node->properties.try_emplace("physics_joint_pivot_b", "0,0,0");
                                                 node->properties.try_emplace("physics_joint_axis_a", "0,0,1");
@@ -398,23 +472,23 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                                 }
                                                 ImGui::EndCombo();
                                             }
-                                            if (edit_vec3("Pivot A (local)", node->properties["physics_joint_pivot_a"])) markSceneChanged();
-                                            if (edit_vec3("Pivot B (local)", node->properties["physics_joint_pivot_b"])) markSceneChanged();
-                                            if (edit_vec3("Axis A (local)", node->properties["physics_joint_axis_a"])) markSceneChanged();
-                                            if (edit_vec3("Axis B (local)", node->properties["physics_joint_axis_b"])) markSceneChanged();
+                                            editSceneVector3("Pivot A (local)", "physics_joint_pivot_a");
+                                            editSceneVector3("Pivot B (local)", "physics_joint_pivot_b");
+                                            editSceneVector3("Axis A (local)", "physics_joint_axis_a", "0,0,1");
+                                            editSceneVector3("Axis B (local)", "physics_joint_axis_b", "0,0,1");
                                             editSceneFlag("Hinge enabled", "physics_joint_enabled");
                                             ImGui::TextDisabled("Body A is this node. Local pivots and axes are resolved by the optional Bullet scene driver.");
                                         }
                                     }
                                 }
                                 if (node->type == "Camera3D") {
-                                    auto& projection = node->properties["projection"];
-                                    if (projection.empty()) projection = "perspective";
+                                    std::string projection = property_or(*node, "projection", "perspective");
                                     const char* projectionModes[] = {"perspective", "orthographic"};
                                     int projectionMode = projection == "orthographic" ? 1 : 0;
                                     if (ImGui::Combo("Projection", &projectionMode,
                                             projectionModes, 2)) {
                                         projection = projectionModes[projectionMode];
+                                        node->properties["projection"] = projection;
                                         markSceneChanged();
                                     }
                                     if (projectionMode == 0)
@@ -427,9 +501,11 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     ImGui::TextDisabled("Camera looks along local -Z. First visible Camera3D drives scene rendering.");
                                 }
                                 if (node->type == "DirectionalLight3D") {
-                                    auto& color = node->properties["color"];
-                                    if (color.empty()) color = "1,1,1,1";
-                                    if (edit_vec4("Light color (r,g,b,a)", color)) markSceneChanged();
+                                    std::string color = property_or(*node, "color", "1,1,1,1");
+                                    if (edit_vec4("Light color (r,g,b,a)", color)) {
+                                        node->properties["color"] = std::move(color);
+                                        markSceneChanged();
+                                    }
                                     editSceneFloat("Energy", "energy", 1.0f);
                                     ImGui::TextDisabled("Diffuse light points along local -Z; static glTF meshes use vertex normals and a small ambient floor.");
                                 }
@@ -440,18 +516,10 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 if (node->type == "TextureRect") {
                                     editSceneProperty("Texture resource", "texture");
                                     ImGui::SameLine();
-                                    if (ImGui::Button("Choose image…")) {
-                                        browseTarget = &node->properties["texture"];
-                                        browseStoreProjectRelative = true;
-                                        folder = false;
-                                        const auto current = projectRoot / node->properties["texture"];
-                                        browse = fs::is_directory(current.parent_path()) ? current.parent_path().string() : (projectRoot / "assets").string();
-                                        browsePopupRequested = true;
-                                        browsePopupOpen = true;
-                                    }
+                                    chooseProjectResource("texture", "Choose image…");
                                     const char* aspectModes[] = {"Ignore aspect", "Keep aspect", "Keep aspect centered", "Keep aspect covered"};
                                     int aspectMode = 0;
-                                    const auto& aspect = node->properties["aspect_mode"];
+                                    const auto aspect = property_or(*node, "aspect_mode", "keep");
                                     if (aspect == "keep") aspectMode = 1;
                                     else if (aspect == "centered") aspectMode = 2;
                                     else if (aspect == "covered") aspectMode = 3;
@@ -460,7 +528,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         markSceneChanged();
                                     }
                                     const char* filters[] = {"Linear", "Nearest"};
-                                    int filter = node->properties["filter"] == "nearest" ? 1 : 0;
+                                    int filter = property_or(*node, "filter", "linear") == "nearest" ? 1 : 0;
                                     if (ImGui::Combo("Texture filter", &filter, filters, 2)) {
                                         node->properties["filter"] = filter == 1 ? "nearest" : "linear";
                                         markSceneChanged();
@@ -470,26 +538,20 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 if (node->type == "MeshInstance3D") {
                                     editSceneProperty("Mesh resource", "mesh");
                                     ImGui::SameLine();
-                                    if (ImGui::Button("Choose mesh…")) {
-                                        browseTarget = &node->properties["mesh"];
-                                        browseStoreProjectRelative = true;
-                                        folder = false;
-                                        const auto current = projectRoot / node->properties["mesh"];
-                                        browse = fs::is_directory(current.parent_path()) ? current.parent_path().string() : (projectRoot / "assets").string();
-                                        browsePopupRequested = true;
-                                        browsePopupOpen = true;
-                                    }
+                                    chooseProjectResource("mesh", "Choose mesh…");
                                     ImGui::TextDisabled("Mesh resources accept supported glTF/GLB models.");
                                 }
                                 if (node->type == "AudioStreamPlayer") {
                                     editSceneProperty("Audio path", "stream");
+                                    ImGui::SameLine();
+                                    chooseProjectResource("stream", "Choose audio…");
                                     editSceneFlag("Autoplay", "autoplay");
                                     editSceneFlag("Looping", "looping");
                                     const char* outputLabels[] = {"Main output", "Controller speaker", "Wii Remote speaker", "Wii U GamePad speakers"};
                                     const char* outputValues[] = {"main", "controller", "wiimote", "wiiu_gamepad"};
                                     int output = 0;
                                     for (int i = 1; i < 4; ++i)
-                                        if (node->properties["output_route"] == outputValues[i]) output = i;
+                                        if (property_or(*node, "output_route", "main") == outputValues[i]) output = i;
                                     if (ImGui::Combo("Output route", &output, outputLabels, 4)) {
                                         node->properties["output_route"] = outputValues[output];
                                         markSceneChanged();
@@ -499,6 +561,8 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 }
                                 if (node->type == "VideoStreamPlayer") {
                                     editSceneProperty("Video path", "stream");
+                                    ImGui::SameLine();
+                                    chooseProjectResource("stream", "Choose video…");
                                     editSceneFlag("Autoplay", "autoplay");
                                 }
                                 if (node->type == "Button" || node->type == "CheckBox")

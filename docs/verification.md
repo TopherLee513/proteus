@@ -4279,3 +4279,39 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - The cross-process handoff was compile-verified; interactive launch from the
   Project Manager was not exercised in this headless session. It currently
   opens the Workbench Editor, not a self-hosted Engine/NodeUI Editor.
+
+# v0.0.23 Theme propagation to GX2 and RSX (2026-12-21)
+
+- `Gx2UiRenderer` and `RsxUiRenderer` now resolve the nearest inherited
+  `NodeUI::theme` and apply its focus, normal/hover button, selected/unselected
+  tab, and text colors. Per-node default colors remain in effect without a
+  theme.
+- `ninja -C build/engine/wiiu proteus-ui-gx2` passed with devkitPPC GCC/G++
+  16.2.0 and the Wii U WUT toolchain.
+- `ninja -C build/engine/ps3 proteus-ui-rsx` passed with PS3DEV PPU GCC/G++
+  7.2.0 and the PS3 toolchain.
+- Linux `proteus_scene_display_ui_test` built, and CTest
+  `scene_display_ui_routing` passed (1/1).
+- These are host test and console compile/link results. No Wii U or PS3 theme
+  rendering, palette appearance, typography, spacing, or device input was
+  visually verified. Panel styling and persistent theme resources remain open.
+
+# v0.0.23 Node Inspector default sizing (2026-12-21)
+
+- Added `make_default_scene_node` to the shared host project library. Newly
+  authored UI nodes receive positive starting sizes, layout defaults, and
+  per-type settings; 2D/3D nodes receive identity transforms.
+- The Inspector uses the same defaults when changing a node type or invoking
+  **Reset Properties**. A scene-root Control retains fill-parent anchors.
+- Default reads in the Inspector no longer create serialized property entries;
+  editing a field explicitly writes its override. Child insertion chooses a
+  Control-family node under UI parents and a Node3D under 3D parents.
+- The Inspector's project-relative resource picker is shared by TextureRect,
+  MeshInstance3D, AudioStreamPlayer, and VideoStreamPlayer; an empty resource
+  starts browsing in the project's `assets/` directory.
+- Extended `project_manifest` assertions for Button, Panel, TabContainer,
+  ScrollBox, TextureRect, CheckBox, Label, LineEdit, Wii U GamePad viewport,
+  and 3D identity defaults.
+- `cmake --build build/proteus-gui --target project_manifest_test proteus-gui -j2`
+  passed. CTest `project_manifest` passed (1/1) with assertions for the
+  per-type starting dimensions and identity transforms.

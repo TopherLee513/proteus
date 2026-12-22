@@ -21,6 +21,13 @@ void add_node_offset(const Node& node, Vector2& offset) {
     else if (const auto* node2d = node_cast<Node2D>(&node)) offset = offset + node2d->position;
 }
 
+const Theme* inherited_theme(const Node& node) {
+    for (const Node* owner = &node; owner; owner = owner->parent())
+        if (const auto* control = node_cast<NodeUI>(owner); control && control->theme)
+            return control->theme.get();
+    return nullptr;
+}
+
 ProteusGfxGx2RenderState display_state(uint32_t width, uint32_t height,
                                        uint32_t sx, uint32_t sy,
                                        uint32_t sw, uint32_t sh) {
@@ -287,6 +294,8 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
             return;
         }
 
+        const Theme* theme = inherited_theme(node);
+
         Vector2 position = parent_position;
         Vector2 child_size = parent_size;
         if (const auto* ui = node_cast<NodeUI>(&node)) {
@@ -332,7 +341,8 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                         const float left = position.x + child_size.x * static_cast<float>(index) / page_count;
                         const float right = position.x + child_size.x * static_cast<float>(index + 1) / page_count;
                         const Color color = index == tabs->current_tab
-                            ? Color{0.72f, 0.18f, 0.20f, 1} : Color{0.12f, 0.12f, 0.14f, 1};
+                            ? (theme ? theme->focus : Color{0.72f, 0.18f, 0.20f, 1})
+                            : (theme ? theme->panel_background : Color{0.12f, 0.12f, 0.14f, 1});
                         const auto part = static_cast<std::uint8_t>(4 + index);
                         seen_meshes.insert(MeshKey{&node, part, display});
                         if (!draw_quad(&node, part, Rect2{{left, position.y}, {right - left, header}},
@@ -344,13 +354,15 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                     const float side = std::min(22.0f, child_size.y);
                     const Rect2 square{{position.x, position.y + (child_size.y - side) * 0.5f}, {side, side}};
                     seen_meshes.insert(MeshKey{&node, 0, display});
-                    if (!draw_quad(&node, 0, square, Color{0.12f, 0.13f, 0.15f, 1}, nullptr,
+                    if (!draw_quad(&node, 0, square,
+                                   theme ? theme->button_normal : Color{0.12f, 0.13f, 0.15f, 1}, nullptr,
                                    nullptr, width, height, display, error)) { ok = false; return; }
                     if (check_box->checked && side > 8.0f) {
                         const Rect2 mark{{square.position.x + 5, square.position.y + 5},
                                          {side - 10, side - 10}};
                         seen_meshes.insert(MeshKey{&node, 1, display});
-                        if (!draw_quad(&node, 1, mark, Color{0.92f, 0.28f, 0.22f, 1}, nullptr,
+                        if (!draw_quad(&node, 1, mark,
+                                       theme ? theme->focus : Color{0.92f, 0.28f, 0.22f, 1}, nullptr,
                                        nullptr, width, height, display, error)) { ok = false; return; }
                     }
                     if (!check_box->text.empty()) {
@@ -363,12 +375,15 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                             position.y + (child_size.y - text_height) * 0.5f},
                             {static_cast<float>(texture->width) * scale, text_height}};
                         seen_meshes.insert(MeshKey{&node, 3, display});
-                        if (!draw_quad(&node, 3, text_rect, Color{1, 1, 1, 1}, texture,
+                        if (!draw_quad(&node, 3, text_rect,
+                                       theme ? theme->text : Color{1, 1, 1, 1}, texture,
                                        nullptr, width, height, display, error)) ok = false;
                     }
                 } else if (const auto* button = node_cast<Button>(&node)) {
-                    const Color color = (button->hovered || button->focused)
-                        ? button->hover_color : button->normal_color;
+                    const Color color = button->focused && theme ? theme->focus :
+                        (button->hovered || button->focused)
+                            ? (theme ? theme->button_hover : button->hover_color)
+                            : (theme ? theme->button_normal : button->normal_color);
                     seen_meshes.insert(MeshKey{&node, 0, display});
                     if (!draw_quad(&node, 0, Rect2{position, child_size}, color, nullptr,
                                    nullptr, width, height, display, error)) { ok = false; return; }
@@ -382,7 +397,8 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                         const Rect2 text_rect{{position.x + (child_size.x - text_size.x) * 0.5f,
                                                position.y + (child_size.y - text_size.y) * 0.5f}, text_size};
                         seen_meshes.insert(MeshKey{&node, 1, display});
-                        if (!draw_quad(&node, 1, text_rect, Color{1, 1, 1, 1}, texture,
+                        if (!draw_quad(&node, 1, text_rect,
+                                       theme ? theme->text : Color{1, 1, 1, 1}, texture,
                                        nullptr, width, height, display, error)) ok = false;
                     }
                 } else if (const auto* label = node_cast<Label>(&node)) {
@@ -397,7 +413,8 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
                         draw_height = texture->height * scale;
                         const Rect2 text_rect{position, {draw_width, draw_height}};
                         seen_meshes.insert(MeshKey{&node, 1, display});
-                        if (!draw_quad(&node, 1, text_rect, Color{1, 1, 1, 1}, texture,
+                        if (!draw_quad(&node, 1, text_rect,
+                                       theme ? theme->text : Color{1, 1, 1, 1}, texture,
                                        nullptr, width, height, display, error)) ok = false;
                     }
                 }

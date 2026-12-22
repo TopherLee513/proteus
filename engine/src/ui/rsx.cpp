@@ -34,6 +34,13 @@ void add_node_offset(const Node& node, Vector2& offset) {
     else if (const auto* node2d = node_cast<Node2D>(&node)) offset = offset + node2d->position;
 }
 
+const Theme* inherited_theme(const Node& node) {
+    for (const Node* owner = &node; owner; owner = owner->parent())
+        if (const auto* control = node_cast<NodeUI>(owner); control && control->theme)
+            return control->theme.get();
+    return nullptr;
+}
+
 } // namespace
 
 std::size_t RsxUiRenderer::KeyHash::operator()(const Key& key) const noexcept {
@@ -225,6 +232,7 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
     auto visit = [&](auto&& self, const Node& node, Vector2 parent_position,
                      Vector2 parent_size, bool is_root) -> void {
         if (!ok || !node.visible) return;
+        const Theme* theme = inherited_theme(node);
         Vector2 position = parent_position, child_size = parent_size;
         if (const auto* ui = node_cast<NodeUI>(&node)) {
             const Rect2 rectangle = resolve_control_rect(*ui, parent_position, parent_size);
@@ -261,7 +269,8 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                         const float left = position.x + child_size.x * static_cast<float>(index) / page_count;
                         const float right = position.x + child_size.x * static_cast<float>(index + 1) / page_count;
                         const Color color = index == tabs->current_tab
-                            ? Color{0.72f, 0.18f, 0.20f, 1} : Color{0.12f, 0.12f, 0.14f, 1};
+                            ? (theme ? theme->focus : Color{0.72f, 0.18f, 0.20f, 1})
+                            : (theme ? theme->panel_background : Color{0.12f, 0.12f, 0.14f, 1});
                         const auto part = static_cast<uint8_t>(4 + index);
                         seen_meshes.insert(Key{&node, part});
                         if (!draw_quad(&node, part, Rect2{{left, position.y}, {right - left, header}},
@@ -271,13 +280,15 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                     const float side = std::min(22.0f, child_size.y);
                     const Rect2 square{{position.x, position.y + (child_size.y - side) * 0.5f}, {side, side}};
                     seen_meshes.insert(Key{&node, 0});
-                    if (!draw_quad(&node, 0, square, Color{0.12f, 0.13f, 0.15f, 1}, nullptr,
+                    if (!draw_quad(&node, 0, square,
+                                   theme ? theme->button_normal : Color{0.12f, 0.13f, 0.15f, 1}, nullptr,
                                    nullptr, error)) { ok = false; return; }
                     if (check_box->checked && side > 8.0f) {
                         const Rect2 mark{{square.position.x + 5, square.position.y + 5},
                                          {side - 10, side - 10}};
                         seen_meshes.insert(Key{&node, 1});
-                        if (!draw_quad(&node, 1, mark, Color{0.92f, 0.28f, 0.22f, 1}, nullptr,
+                        if (!draw_quad(&node, 1, mark,
+                                       theme ? theme->focus : Color{0.92f, 0.28f, 0.22f, 1}, nullptr,
                                        nullptr, error)) { ok = false; return; }
                     }
                     if (!check_box->text.empty()) {
@@ -290,11 +301,15 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                             position.y + (child_size.y - text_height) * 0.5f},
                             {static_cast<float>(texture->width) * scale, text_height}};
                         seen_meshes.insert(Key{&node, 3});
-                        if (!draw_quad(&node, 3, text_rect, Color{1, 1, 1, 1}, texture,
+                        if (!draw_quad(&node, 3, text_rect,
+                                       theme ? theme->text : Color{1, 1, 1, 1}, texture,
                                        nullptr, error)) ok = false;
                     }
                 } else if (const auto* button = node_cast<Button>(&node)) {
-                    const Color fill = (button->hovered || button->focused) ? button->hover_color : button->normal_color;
+                    const Color fill = button->focused && theme ? theme->focus :
+                        (button->hovered || button->focused)
+                            ? (theme ? theme->button_hover : button->hover_color)
+                            : (theme ? theme->button_normal : button->normal_color);
                     seen_meshes.insert(Key{&node,0});
                     if (!draw_quad(&node,0,Rect2{position,child_size},fill,nullptr,nullptr,error)) { ok = false; return; }
                     if (!button->text.empty()) {
@@ -306,7 +321,7 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                         const Rect2 text_rect{{position.x+(child_size.x-size.x)*.5f,
                                                position.y+(child_size.y-size.y)*.5f},size};
                         seen_meshes.insert(Key{&node,1});
-                        if (!draw_quad(&node,1,text_rect,Color{1,1,1,1},texture,nullptr,error)) ok = false;
+                        if (!draw_quad(&node,1,text_rect,theme ? theme->text : Color{1,1,1,1},texture,nullptr,error)) ok = false;
                     }
                 } else if (label_node && !label_node->text.empty()) {
                     auto* texture = load_text(&node,label_node->text,error);
@@ -317,7 +332,7 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
                     const float scale = std::min(dw / texture->width,dh / texture->height);
                     seen_meshes.insert(Key{&node,1});
                     if (!draw_quad(&node,1,Rect2{position,{texture->width*scale,texture->height*scale}},
-                                   Color{1,1,1,1},texture,nullptr,error)) ok = false;
+                                   theme ? theme->text : Color{1,1,1,1},texture,nullptr,error)) ok = false;
                 }
             }
             if (is_root && child_size.x <= 0 && child_size.y <= 0) child_size = parent_size;
