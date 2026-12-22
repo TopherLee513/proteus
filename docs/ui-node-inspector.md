@@ -9,6 +9,16 @@ Engine-backed Editor.
 
 ## Current authoring surface
 
+The Engine-rendered Project Editor currently exposes an initial, explicit
+subset of these properties: NodeUI position/size; Button text; CheckBox state;
+Label wrapping; LineEdit text, placeholder, and editable state; and project-
+relative resource paths for TextureRect, MeshInstance3D, AudioStreamPlayer,
+and VideoStreamPlayer. These values save to the scene document and participate
+in bounded undo/redo. The Inspector's resource fields are path authoring only;
+they do not assert that each media format or renderer is available on every
+target. Per-node defaults, help, reset controls, file-browser integration, and
+the rest of the properties in the table remain open work.
+
 | Node | Inspector properties | Runtime status |
 | --- | --- | --- |
 | Node | Name, visibility | Scene hierarchy and visibility traversal |

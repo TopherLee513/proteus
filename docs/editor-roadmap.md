@@ -11,12 +11,13 @@ project's main `.scene.json` document, draws its supported 2D UI nodes through
 `Sdl2UiRenderer`, and routes scene button and line-edit signals to visible
 status text. The project file panel reads the selected root directory through
 the shared resource listing service. A hierarchical Scene Tree selects loaded
-runtime nodes, and the Inspector reflects each selected node's type, UI
-position/size, and resource path. This is an early editor shell: the file panel
-is not expandable, Inspector editing currently covers only UI position and
-size, the build action is Linux-only, and the current 2D renderer does not
-preview 3D meshes. The Manager still uses host-only project/build APIs; it is
-not yet an Android application.
+runtime nodes, and the Inspector edits NodeUI position/size, common text and
+Boolean properties, and selected image/model/audio/video resource paths.
+Changes save to the scene and use bounded undo/redo. This is an early editor
+shell: the file panel is not expandable, the Inspector schema is incomplete,
+the build action is Linux-only, and the current 2D renderer does not preview 3D
+meshes. The Manager still uses host-only project/build APIs; it is not yet an
+Android application.
 The host SDK Manager remains a separate Workbench tool and is intentionally
 excluded from any future Android Project Manager or Editor build.
 
@@ -50,12 +51,14 @@ Implementation order:
   It renders supported 2D NodeUI scene content and reports renderer failures to
   the process exit status. Four-frame SDL dummy-driver tests cover both the
   Manager and the transition path.
-- The Scene Tree selects runtime nodes. The Inspector edits position and size
-  for selected NodeUI nodes and saves those fields through the host scene
-  document model, preserving signal connections and other properties. Other
-  node properties, per-type schema expansion, expanded file navigation, 3D mesh
-  preview, and target selection remain future work. Geometry Inspector edits
-  have bounded save-backed undo/redo.
+- The Scene Tree selects runtime nodes. The Inspector edits position/size for
+  NodeUI nodes, text for Button, Label, and LineEdit, checked state for
+  CheckBox, wrapping for Label, and project-relative resource paths for TextureRect,
+  MeshInstance3D, AudioStreamPlayer, and VideoStreamPlayer. Changes save
+  through the host scene document model, preserving signal connections and
+  unrelated properties, and participate in bounded save-backed undo/redo. The
+  remaining node fields, resource browser integration, expanded file
+  navigation, 3D mesh preview, and target selection remain future work.
 - The current Inspector edits the serialized fields listed in
   [NodeUI Inspector coverage](ui-node-inspector.md), but property metadata,
   validation/reset controls, and undoable property editing are still needed

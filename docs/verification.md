@@ -4788,3 +4788,25 @@ verify runtime rendering or console behavior.
   project scene after each operation, verifies restored values, and checks that
   the Editor still renders the final scene. The focused CTest selection,
   Manager smoke, and handoff suite passed (3/3).
+
+# v0.0.38 Inspector content and resource properties (2026-12-22)
+
+- Added generated controls for Button/Label text, CheckBox state, Label wrapping,
+  LineEdit text/placeholder/editable, and project-relative resource paths for
+  TextureRect, MeshInstance3D, AudioStreamPlayer, and VideoStreamPlayer.
+- Resource paths are validated as project-relative regular files. Parent
+  traversal, absolute paths, missing/non-file resources, and symlink escapes
+  are rejected; empty paths clear a resource. A bad field prevents the full
+  document save and leaves runtime/history unchanged.
+- Scene synchronization and save-backed undo/redo now cover these types. The
+  SDL interaction test checks texture path edits and traversal rejection,
+  Button/Label text, Label Boolean state, LineEdit text/placeholder/editable state,
+  geometry edits, Undo/Redo, and reloaded scene data on a temporary sample.
+- `cmake --build build/proteus-project-manager --target proteus-project-manager
+  proteus-project-editor-selection-test --parallel 2` passed. Focused
+  `project_editor_scene_tree_inspector_save` passed (1/1), then the complete
+  Project Manager suite passed (36/36), including nested native Engine
+  configure/build/test checks. The first full run had one transient
+  `sdk_portlib_root_order` failure; it passed in isolation and on the clean
+  full-suite rerun. Desktop visual interaction remains unchecked. No console
+  runtime or media decoding claim follows from storing a resource path.

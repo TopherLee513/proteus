@@ -781,3 +781,22 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [ ] Expand descriptors and controls across the rest of the NodeUI and scene
   types; add a dirty state and group related property changes.
 - [ ] Confirm geometry editing and undo/redo visually on a desktop display.
+
+## v0.0.38 — Inspector content and resource properties (2026-12-22)
+
+- [x] Add Inspector descriptors and editable controls for Button/Label text,
+  CheckBox state, Label wrapping, and LineEdit text, placeholder, and editable
+  state. Keep values synchronized between the loaded runtime scene and the
+  serialized scene document.
+- [x] Add project-relative TextureRect, MeshInstance3D, AudioStreamPlayer, and
+  VideoStreamPlayer resource fields. Reject absolute paths, parent traversal,
+  non-files, and symlink escapes outside the project root; allow an empty path
+  to clear a resource.
+- [x] Apply property changes through the existing atomic scene save and
+  bounded undo/redo history. The integration test exercises text, Boolean,
+  geometry, resource path validation, disk reload, and undo/redo through SDL
+  events against a temporary Simple Sample copy.
+- [ ] Expand the schema to remaining node properties and expose defaults,
+  validation hints, resource browsing, and dirty-state feedback.
+- [ ] Verify layout and editing visually on desktop; test renderer/resource
+  behavior on target hardware separately.
