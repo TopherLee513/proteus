@@ -331,6 +331,25 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         ui->position = {position[0], position[1]}; ui->size = {size[0], size[1]}; ui->anchors = {anchors[0], anchors[1], anchors[2], anchors[3]}; ui->offsets = {offsets[0], offsets[1], offsets[2], offsets[3]}; ui->custom_minimum_size = {minimum[0], minimum[1]};
         if (!property_bool(node->properties, "enabled", true, name, ui->enabled, error)) return {};
     }
+    if (auto* panel = node_cast<Panel>(node.get())) {
+        if (const auto* value = property(node->properties, "background_color")) {
+            float color[4]{};
+            if (!parse_components(*value, color, 4, "background_color", name, error)) return {};
+            panel->background_color = {color[0], color[1], color[2], color[3]};
+        }
+        if (const auto* value = property(node->properties, "border_color")) {
+            float color[4]{};
+            if (!parse_components(*value, color, 4, "border_color", name, error)) return {};
+            panel->border_color = {color[0], color[1], color[2], color[3]};
+        }
+        float border_width[1]{panel->border_width};
+        if (!load_vector(node->properties, "border_width", border_width, name, error) ||
+            border_width[0] < 0) {
+            set_error(error, "Node '" + name + "' has an invalid panel border_width");
+            return {};
+        }
+        panel->border_width = border_width[0];
+    }
     if (auto* tabs = node_cast<TabContainer>(node.get())) {
         float current[1]{}, bar_height[1]{tabs->tab_bar_height};
         if (!load_vector(node->properties, "current_tab", current, name, error) ||

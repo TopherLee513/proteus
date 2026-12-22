@@ -176,7 +176,10 @@ SceneNode make_default_scene_node(std::string type, std::string name) {
         set("custom_minimum_size", "0,0"); set("enabled", "true");
     };
     if (node.type == "Control") set_control("160", "48");
-    else if (node.type == "Panel") set_control("240", "160");
+    else if (node.type == "Panel") {
+        set_control("240", "160"); set("background_color", "0.105,0.108,0.116,1");
+        set("border_color", "0.28,0.29,0.31,1"); set("border_width", "1");
+    }
     else if (node.type == "TabContainer") {
         set_control("320", "240"); set("current_tab", "0"); set("tab_bar_height", "28");
     } else if (node.type == "ScrollBox") {

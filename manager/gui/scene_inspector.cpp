@@ -513,6 +513,19 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     ImGui::TextDisabled("Wii U only: this subtree is omitted from non-Wii U exports.");
                                     ImGui::TextDisabled("Runtime DRC rendering and GamePad audio routing are not implemented yet.");
                                 }
+                                if (node->type == "Panel") {
+                                    std::string background = property_or(*node, "background_color", "0.105,0.108,0.116,1");
+                                    if (edit_vec4("Background color (r,g,b,a)", background)) {
+                                        node->properties["background_color"] = std::move(background);
+                                        markSceneChanged();
+                                    }
+                                    std::string border = property_or(*node, "border_color", "0.28,0.29,0.31,1");
+                                    if (edit_vec4("Border color (r,g,b,a)", border)) {
+                                        node->properties["border_color"] = std::move(border);
+                                        markSceneChanged();
+                                    }
+                                    editSceneFloatRange("Border width", "border_width", 1.0f, 0.0f, 64.0f);
+                                }
                                 if (node->type == "TextureRect") {
                                     editSceneProperty("Texture resource", "texture");
                                     ImGui::SameLine();

@@ -4315,3 +4315,16 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - `cmake --build build/proteus-gui --target project_manifest_test proteus-gui -j2`
   passed. CTest `project_manifest` passed (1/1) with assertions for the
   per-type starting dimensions and identity transforms.
+
+# v0.0.23 Panel style editing and native rendering (2026-12-21)
+
+- Scene JSON now loads `Panel.background_color`, `Panel.border_color`, and a
+  non-negative `Panel.border_width`. The Inspector edits all three properties.
+- SDL2, GX2, and RSX draw Panel fills and four border edges. GX2/RSX select the
+  nearest inherited Theme colors when a Theme is assigned; otherwise they use
+  the Panel's authored colors. Theme border width overrides the Panel width.
+- Linux `scene_json_runtime_load` and `scene_display_ui_routing` passed (2/2).
+  The JSON test checks color/width loading and rejects a negative border width.
+- Wii U `proteus-ui-gx2` and PS3 `proteus-ui-rsx` compiled and linked. These
+  console results do not verify pixels or hardware behavior.
+- The Workbench `proteus-gui` built, and `project_manifest` passed (1/1).

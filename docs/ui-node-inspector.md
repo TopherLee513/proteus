@@ -14,7 +14,7 @@ Engine-backed Editor.
 | Node | Name, visibility | Scene hierarchy and visibility traversal |
 | Node2D | Position, scale, rotation, visibility, optional 2D box physics | Transform and optional Box2D path |
 | Node3D | Position, scale, quaternion rotation, visibility, optional collider/joint | Transform and optional Bullet path |
-| Control / Panel | Position, size, anchors, offsets, minimum size, visibility, enabled | SDL2 layout and input |
+| Control / Panel | Position, size, anchors, offsets, minimum size, visibility, enabled; Panel background, border, and border width | SDL2 layout; Panel style now loads/renders in SDL2, GX2, and RSX |
 | TabContainer | Control layout, current page, tab height, `tab_changed` | SDL2 tabs and scene routing |
 | ScrollBox | Control layout, horizontal/vertical scrolling, scrollbar visibility, wheel step, `scrolled` | SDL2 clipping, wheel scrolling, automatic scrollbar drawing |
 | TextureRect | Control layout, project-relative image, aspect mode, texture filter | SDL2 image texture path |

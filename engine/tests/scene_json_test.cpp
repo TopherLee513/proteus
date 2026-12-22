@@ -7,6 +7,7 @@
 #endif
 
 #include <cstdio>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -88,13 +89,21 @@ int main() {
         require(root_ui && root_ui->size.x == 640 && root_ui->size.y == 480,
             "Root Control geometry was not loaded");
         require(root->children().size() == 8, "Scene child count changed");
-        auto panel_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"PanelRoot","children":[{"type":"Panel","name":"ThemePanel","size":"40,30"}]}})", error, "/project");
+        auto panel_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"PanelRoot","children":[{"type":"Panel","name":"ThemePanel","size":"40,30","background_color":"0.2,0.3,0.4,0.8","border_color":"1,0.5,0.25,1","border_width":"3"}]}})", error, "/project");
         require(panel_scene != nullptr, error.c_str());
         require(panel_scene->children().size() == 1 &&
                 proteus::node_cast<proteus::Panel>(panel_scene->children().front().get()) != nullptr,
                 "Panel scene node type was not instantiated");
-        require(proteus::node_cast<proteus::NodeUI>(panel_scene->children().front().get())->size.x == 40,
-                "Panel Control geometry was not loaded");
+        const auto* panel_ui = proteus::node_cast<proteus::NodeUI>(panel_scene->children().front().get());
+        const auto* panel_style = proteus::node_cast<proteus::Panel>(panel_scene->children().front().get());
+        require(panel_ui && panel_ui->size.x == 40 && panel_style &&
+                std::abs(panel_style->background_color.g - 0.3f) < 0.0001f &&
+                std::abs(panel_style->border_color.r - 1.0f) < 0.0001f &&
+                panel_style->border_width == 3.0f,
+                "Panel geometry or editable style properties were not loaded");
+        require(!load(R"({"schema_version":1,"root":{"type":"Panel","name":"InvalidPanel","border_width":"-1"}})", error) &&
+                error.find("border_width") != std::string::npos,
+                "Panel accepted a negative border width");
         auto tab_scene = load(R"({"schema_version":1,"root":{"type":"TabContainer","name":"Pages","size":"400,240","current_tab":"1","tab_bar_height":"32","children":[{"type":"Control","name":"Home"},{"type":"Control","name":"Settings"}]}})", error);
         auto* tabs = tab_scene ? proteus::node_cast<proteus::TabContainer>(tab_scene.get()) : nullptr;
         require(tabs && tabs->current_tab == 1 && tabs->tab_bar_height == 32 &&

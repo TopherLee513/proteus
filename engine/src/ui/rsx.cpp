@@ -239,7 +239,28 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
             position = rectangle.position; child_size = rectangle.size;
             const auto* label_node = node_cast<Label>(&node);
             if (ui->enabled && ((child_size.x > 0 && child_size.y > 0) || label_node)) {
-                if (const auto* image_node = node_cast<TextureRect>(&node)) {
+                if (const auto* panel = node_cast<Panel>(&node)) {
+                    const Color background = theme ? theme->panel_background : panel->background_color;
+                    const Color border = theme ? theme->panel_border : panel->border_color;
+                    const float border_width = std::max(0.0f, theme ? theme->border_width : panel->border_width);
+                    seen_meshes.insert(Key{&node, 0});
+                    if (!draw_quad(&node, 0, Rect2{position, child_size}, background, nullptr,
+                                   nullptr, error)) { ok = false; return; }
+                    const float horizontal = std::min(border_width, child_size.y * .5f);
+                    const float vertical = std::min(border_width, child_size.x * .5f);
+                    const Rect2 edges[] = {
+                        {position, {child_size.x, horizontal}},
+                        {{position.x, position.y + child_size.y - horizontal}, {child_size.x, horizontal}},
+                        {position, {vertical, child_size.y}},
+                        {{position.x + child_size.x - vertical, position.y}, {vertical, child_size.y}}
+                    };
+                    for (uint8_t edge = 0; border_width > 0 && edge < 4; ++edge) {
+                        const auto part = static_cast<uint8_t>(1 + edge);
+                        seen_meshes.insert(Key{&node, part});
+                        if (!draw_quad(&node, part, edges[edge], border, nullptr, nullptr,
+                                       error)) { ok = false; return; }
+                    }
+                } else if (const auto* image_node = node_cast<TextureRect>(&node)) {
                     if (!image_node->texture_path.empty()) {
                         auto* texture = load_texture(&node, image_node->texture_path, error);
                         if (!texture) { ok = false; return; }
