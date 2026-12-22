@@ -620,7 +620,7 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [ ] Split the 2,200-line Workbench screen into functional UI modules beyond the scene preview; keep those modules ImGui-specific until the new Project Manager GUI is working.
 - [ ] Add a project component manifest and per-project link plan so unused image/audio/video/physics/3D dependencies are excluded. Existing Engine modules are separate CMake targets, but several UI translation units still pull their optional media dependencies together.
 - [ ] Add optional SVG rasterization for runtime projects and validate it on console SDKs. The current SVG files are source assets only; console-safe SVG decoding is not yet implemented. PNG icons are the fallback.
-- [ ] Continue NodeUI: tab labels/keyboard switching, layout containers, ItemList, FileDialog, theme resources, and an Engine-backed Editor viewport. NodeUI and the Workbench preview remain incomplete.
+- [ ] Continue NodeUI: tab labels and visible tab-header focus, layout containers, FileDialog, theme resources, and an Engine-backed Editor viewport. ItemList authoring/rendering and pointer-focused tab keyboard/controller switching now have runtime and Workbench slices; NodeUI and the Workbench preview remain incomplete.
 
 ## v0.0.22 — Engine-backed Project Manager and installation architecture (2026-12-21)
 
@@ -692,3 +692,9 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   targets are up to date. Target pixels and console input remain untested.
 - [ ] Complete backend parity for text wrapping, the remaining Control widgets,
   and runtime pixel verification on available emulators/hardware.
+
+## v0.0.29 — TabContainer keyboard/controller navigation (2026-12-22)
+
+- [x] Give a clicked TabContainer keyboard/controller focus. LEFT/RIGHT actions switch pages with wraparound and emit `tab_changed`; focus traversal to another control clears tab focus.
+- [x] Verify Linux scene input/display/JSON tests (4/4) and compile/link the shared scene target with GameCube, Wii, Wii U, and PS3 SDK profiles. Runtime behavior on console remains unverified.
+- [ ] Add tab labels and visible header focus feedback, then continue container layout, FileDialog, theme resources, and Engine-backed Editor viewport work.

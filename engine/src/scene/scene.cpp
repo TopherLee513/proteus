@@ -729,6 +729,7 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size) {
 bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDisplayTarget display) {
     if (display != SceneDisplayTarget::Primary && display != SceneDisplayTarget::WiiUGamePad)
         return false;
+    focused_tab_container_ = nullptr;
     dragged_scroll_box_ = nullptr;
     if (root_) {
         struct ScrollHit { ScrollBox* box; Rect2 rect; };
@@ -835,6 +836,8 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDispl
             focused_line_edit_ = nullptr;
             if (focused_item_list_) focused_item_list_->focused = false;
             focused_item_list_ = nullptr;
+            focused_tab_container_ = tabs;
+            focused_tab_display_ = display;
             clear_button_focus(*root_);
             focused_button_index_[display == SceneDisplayTarget::WiiUGamePad ? 1 : 0] = -1;
             (void)tabs;
@@ -1025,6 +1028,8 @@ bool SceneTree::focus_next_text_control(SceneDisplayTarget display, bool backwar
 bool SceneTree::focus_next_control(SceneDisplayTarget display, bool backwards) {
     if (!root_ || (display != SceneDisplayTarget::Primary &&
                    display != SceneDisplayTarget::WiiUGamePad)) return false;
+    if (focused_tab_container_ && focused_tab_display_ == display)
+        focused_tab_container_ = nullptr;
     std::vector<FocusTarget> targets;
     collect_focus_targets(*root_, display, targets);
     const int display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;
@@ -1120,6 +1125,18 @@ bool SceneTree::dispatch_input_for_display(const ProteusInputEvent& event, Vecto
         event.type == PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN ||
         event.type == PROTEUS_INPUT_CONTROLLER_AXIS;
     if (!action_event) return false;
+    if (focused_tab_container_ && contains_node(*root_, focused_tab_container_) &&
+        focused_tab_display_ == display && !focused_tab_container_->children().empty()) {
+        const std::size_t count = focused_tab_container_->children().size();
+        if (event.action == PROTEUS_ACTION_LEFT) {
+            const std::size_t previous = focused_tab_container_->current_tab == 0
+                ? count - 1 : focused_tab_container_->current_tab - 1;
+            return focused_tab_container_->set_current_tab(previous);
+        }
+        if (event.action == PROTEUS_ACTION_RIGHT)
+            return focused_tab_container_->set_current_tab(
+                (focused_tab_container_->current_tab + 1) % count);
+    }
     if (focused_item_list_ && contains_node(*root_, focused_item_list_) &&
         focused_item_list_display_ == display) {
         if (event.action == PROTEUS_ACTION_UP && focused_item_list_->selected > 0)

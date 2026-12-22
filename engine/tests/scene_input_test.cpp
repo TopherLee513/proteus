@@ -367,6 +367,8 @@ int main() {
     auto* tabs_ref = tabs.get();
     tabs_root->add_child(std::move(tabs));
     proteus::SceneTree tabs_tree(std::move(tabs_root));
+    int changed_tabs = 0;
+    tabs_ref->tab_changed.connect([&](std::size_t) { ++changed_tabs; });
     require(first_page_button_ref->focused && !second_page_button_ref->focused,
         "TabContainer focus traversal included an inactive page");
     event = {};
@@ -375,10 +377,28 @@ int main() {
     event.y = 12;
     require(tabs_tree.dispatch_input(event, {200, 120}) && tabs_ref->current_tab == 1,
         "Clicking the second tab header did not select that page");
+    event = {};
+    event.type = PROTEUS_INPUT_KEY_DOWN;
+    event.action = PROTEUS_ACTION_LEFT;
+    require(tabs_tree.dispatch_input(event, {200, 120}) && tabs_ref->current_tab == 0,
+        "Left keyboard input did not switch to the previous tab");
+    event.type = PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN;
+    event.action = PROTEUS_ACTION_RIGHT;
+    require(tabs_tree.dispatch_input(event, {200, 120}) && tabs_ref->current_tab == 1 &&
+            changed_tabs == 3,
+        "Right controller input did not switch tabs or emit tab_changed");
+    require(tabs_tree.dispatch_input(event, {200, 120}) && tabs_ref->current_tab == 0 &&
+            changed_tabs == 4,
+        "Right tab navigation did not wrap to the first page");
+    event.action = PROTEUS_ACTION_RIGHT;
+    require(tabs_tree.dispatch_input(event, {200, 120}) && tabs_ref->current_tab == 1 &&
+            changed_tabs == 5, "Tab focus did not continue after wrapping");
     require(!first_page_button_ref->focused && !second_page_button_ref->focused,
         "Tab switching left focus on a hidden page");
     require(tabs_tree.focus_next_control() && second_page_button_ref->focused,
         "Focus traversal did not enter the selected tab page");
+    event = {};
+    event.type = PROTEUS_INPUT_MOUSE_BUTTON_DOWN;
     event.x = 130;
     event.y = 50;
     require(tabs_tree.dispatch_input(event, {200, 120}) && page_two_presses == 1 &&
@@ -437,6 +457,7 @@ int main() {
     require(scroll_ref->max_scroll_offset().x == 60 &&
             scroll_ref->set_scroll_offset({60, 30}) && scroll_ref->scroll_offset.x == 60,
         "ScrollBox horizontal scrolling toggle did not enable horizontal overflow");
+
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

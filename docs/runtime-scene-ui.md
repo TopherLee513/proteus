@@ -104,7 +104,10 @@ excluded from processing, rendering, pointer hit testing, and keyboard focus.
 Clicking a header segment switches pages and clears focus from controls that
 became hidden. Scene JSON stores both properties and rejects a selected index
 outside the child range. SDL2, GX2, and RSX draw the selected segment using the
-accent color; tab labels and keyboard shortcuts remain pending.
+accent color. After a header is clicked, left/right keyboard or mapped
+controller navigation changes the selected page, wraps at either end, and
+emits `tab_changed`. Tab labels and a visible keyboard-focus treatment remain
+pending.
 
 ### UI interaction and project file dialogs (planned)
 

@@ -175,6 +175,22 @@ Native CLI compiled; external static C library configured, built and installed i
   nested `engine-native-test` then passed (1/1). The 42 other nested Engine
   tests passed in the restricted run.
 
+## v0.0.29 TabContainer keyboard/controller navigation (2026-12-22)
+
+- Clicking a tab header now gives that TabContainer navigation focus. Left and
+  right keyboard or mapped controller actions move between pages, wrap at the
+  ends, and use `set_current_tab`, preserving the `tab_changed` signal path.
+  Moving focus to another control clears the tab navigation focus.
+- Linux `scene_input_dispatch`, `wiiu_scene_input_routing`,
+  `scene_display_ui_routing`, and `scene_json_runtime_load` passed (4/4).
+- The complete Linux Engine CTest suite passed 41/41 with loopback permission
+  enabled. In the restricted run, only the local TCP test failed because the
+  sandbox denied binding; it passed when rerun with that permission.
+- The changed `proteus-scene` target compiled and linked using the installed
+  GameCube, Wii, Wii U, and PS3 SDK profiles. This is cross-compile evidence;
+  no console input or visual behavior was tested on emulator or hardware.
+- Tab labels and visible focus treatment remain incomplete.
+
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.
 

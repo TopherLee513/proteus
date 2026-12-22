@@ -559,6 +559,8 @@ private:
     std::unique_ptr<Node> root_;
     int focused_button_index_[2] = {-1, -1};
     LineEdit* focused_line_edit_ = nullptr;
+    TabContainer* focused_tab_container_ = nullptr;
+    SceneDisplayTarget focused_tab_display_ = SceneDisplayTarget::Primary;
     ItemList* focused_item_list_ = nullptr;
     SceneDisplayTarget focused_item_list_display_ = SceneDisplayTarget::Primary;
     SceneDisplayTarget focused_line_edit_display_ = SceneDisplayTarget::Primary;
