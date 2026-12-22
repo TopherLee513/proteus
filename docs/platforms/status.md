@@ -348,3 +348,15 @@ Current installed-SDK recheck for v0.0.11:
   passed. This caught and fixed an omitted Linux profile in its nested Engine
   test, which had selected SDL_net and failed to bind loopback; the nested test
   now selects POSIX sockets and passes.
+
+## v0.0.25 GX NodeUI control expansion (2026-12-22)
+
+- The GameCube/Wii `proteus-ui-gx` adapter now draws themed Buttons and focus
+  outlines, CheckBoxes, Labels, TextureRects, TabContainer headers, and
+  ScrollBox clipping/scrollbars. Image loading and font rasterization remain
+  optional and are enabled from the linked Engine image/TTF targets.
+- Current GameCube and Wii SDK builds passed for the renderer and link probe.
+  Both packages were installed to temporary prefixes; independent C++ consumer
+  projects found `Proteus::proteus-ui-gx` and linked successfully.
+- These are compile/link results only. No GX framebuffer was rendered or
+  inspected on emulator or hardware.

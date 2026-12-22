@@ -4548,3 +4548,29 @@ verify runtime rendering or console behavior.
   backend. The focused configure/build/test chain passed 3/3, and the complete
   Project Manager suite then passed 34/34, including nested Engine tests and
   TCP loopback. A direct rerun of the nested Engine suite passed 43/43.
+
+## v0.0.25 GX NodeUI control expansion (2026-12-22)
+
+- Extended `proteus-ui-gx` from Panel backgrounds/borders to Button normal,
+  hover, and focused states, CheckBox state and caption, Label text,
+  TextureRect image/aspect modes, TabContainer header/name rendering, and
+  ScrollBox clipping with scrollbars. It uses optional Engine image and TTF
+  targets, retains uploaded textures by scene node, and releases resources when
+  nodes disappear. Focused controls receive a visible two-pixel dark-red ring.
+- `cmake --build build/engine/gamecube --parallel 2` and
+  `cmake --build build/engine/wii --parallel 2` passed, including each GX UI
+  link probe. Installed each Engine to an isolated `/tmp` prefix, configured
+  `engine/tests/consumer` against the installed package with the public
+  Proteus toolchain, and linked the independent GX UI C++ consumer for both
+  targets. The first consumer configure selected the workspace package instead
+  of the requested temporary package; setting `ProteusEngine_DIR` explicitly
+  selected the intended installed package and both checks passed.
+- No GameCube/Wii target was run. Texture upload pixels, text legibility,
+  focus contrast, clipping, and scroll interaction still require runtime
+  validation on an emulator or hardware.
+- CMake installation exports `Proteus::proteus-ui-gx`. The installed consumer
+  selector in `engine/tests/consumer/CMakeLists.txt` now has a dedicated GX UI
+  mode, and it linked the installed GameCube and Wii packages as ELF consumers.
+  The package was selected through explicit `ProteusEngine_DIR`; relying on
+  workspace package discovery selected a different installed prefix and
+  correctly failed because that older package did not export the GX UI target.
