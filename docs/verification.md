@@ -110,6 +110,9 @@ Native CLI compiled; external static C library configured, built and installed i
   keyboard scrolling, scrollbar thumb drag, pointer release, and emitted scroll
   signals. These are host-side scene/UI tests; no console renderer or hardware
   drag behavior was exercised.
+- The full engine suite passed 37/38 after rebuilding its stale core test
+  executable. `network_tcp_framing` could not create its loopback socket in the
+  restricted runner; this is an environment limitation, not a passing result.
 
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.
