@@ -140,7 +140,7 @@ int main() {
         auto invalid_tab_scene = load(R"({"schema_version":1,"root":{"type":"TabContainer","name":"Pages","current_tab":"2","children":[{"type":"Control","name":"Home"}]}})", error);
         require(!invalid_tab_scene && error.find("outside") != std::string::npos,
             "TabContainer accepted a current_tab outside its child page range");
-        auto box_scene = load(R"({"schema_version":1,"root":{"type":"VBoxContainer","name":"Layout","size":"200,100","padding":"10","separation":"5","fill_cross_axis":"true","children":[{"type":"Button","name":"First","size":"80,20"},{"type":"Button","name":"Second","size":"70,30"},{"type":"Button","name":"Hidden","size":"60,40","visible":"false"},{"type":"Button","name":"Last","size":"50,10"}]}})", error);
+        auto box_scene = load(R"({"schema_version":1,"root":{"type":"VBoxContainer","name":"Layout","size":"200,100","padding":"10","separation":"5","fill_cross_axis":"true","children":[{"type":"Button","name":"First","size":"80,20"},{"type":"Button","name":"Second","size":"70,30","expand_vertical":"true"},{"type":"Button","name":"Hidden","size":"60,40","visible":"false"},{"type":"Button","name":"Last","size":"50,10"}]}})", error);
         auto* vertical = box_scene ? proteus::node_cast<proteus::VBoxContainer>(box_scene.get()) : nullptr;
         const auto first_layout = vertical
             ? proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(vertical->children()[0].get()), {}, {200, 100})
@@ -156,17 +156,47 @@ int main() {
                 vertical->fill_cross_axis && first_layout.position.x == 10 && first_layout.position.y == 10 &&
                 first_layout.size.x == 180 && first_layout.size.y == 20 &&
                 second_layout.position.x == 10 && second_layout.position.y == 35 &&
-                second_layout.size.x == 180 && second_layout.size.y == 30 &&
-                last_layout.position.y == 70,
-            "VBoxContainer did not load settings and lay out children in scene order");
-        auto row_scene = load(R"({"schema_version":1,"root":{"type":"HBoxContainer","name":"Toolbar","size":"200,100","padding":"10","separation":"5","children":[{"type":"Button","name":"Build","size":"30,20"},{"type":"Button","name":"Run","size":"40,24"}]}})", error);
+                second_layout.size.x == 180 && second_layout.size.y == 40 &&
+                proteus::node_cast<proteus::NodeUI>(vertical->children()[1].get())->expand_vertical &&
+                last_layout.position.y == 80,
+            "VBoxContainer did not expand a flagged child in scene order");
+        auto row_scene = load(R"({"schema_version":1,"root":{"type":"HBoxContainer","name":"Toolbar","size":"200,100","padding":"10","separation":"5","main_alignment":"end","cross_alignment":"end","children":[{"type":"Button","name":"Build","size":"30,20"},{"type":"Button","name":"Run","size":"40,24"}]}})", error);
         auto* horizontal = row_scene ? proteus::node_cast<proteus::HBoxContainer>(row_scene.get()) : nullptr;
         const auto second_row_layout = horizontal
             ? proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(horizontal->children()[1].get()), {}, {200, 100})
             : proteus::Rect2{};
-        require(horizontal && second_row_layout.position.x == 45 && second_row_layout.position.y == 10 &&
-                second_row_layout.size.x == 40 && second_row_layout.size.y == 80,
-            "HBoxContainer did not lay out children horizontally with cross-axis fill");
+        require(horizontal && horizontal->main_alignment == proteus::BoxMainAlignment::End &&
+                horizontal->cross_alignment == proteus::BoxCrossAlignment::End &&
+                second_row_layout.position.x == 150 && second_row_layout.position.y == 66 &&
+                second_row_layout.size.x == 40 && second_row_layout.size.y == 24,
+            "HBoxContainer did not apply main and cross alignment");
+        auto expanding_row_scene = load(R"({"schema_version":1,"root":{"type":"HBoxContainer","name":"ExpandingToolbar","size":"100,40","padding":"5","separation":"5","children":[{"type":"Button","name":"Flexible","size":"10,20","expand_horizontal":"true"},{"type":"Button","name":"Fixed","size":"10,20"}]}})", error);
+        auto* expanding_row = expanding_row_scene ? proteus::node_cast<proteus::HBoxContainer>(expanding_row_scene.get()) : nullptr;
+        const auto flexible_layout = expanding_row
+            ? proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(expanding_row->children()[0].get()), {}, {100, 40})
+            : proteus::Rect2{};
+        const auto fixed_layout = expanding_row
+            ? proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(expanding_row->children()[1].get()), {}, {100, 40})
+            : proteus::Rect2{};
+        require(expanding_row && flexible_layout.size.x == 75 && fixed_layout.position.x == 85 &&
+                flexible_layout.size.y == 30,
+            "HBoxContainer did not distribute main-axis expansion or fill the cross axis");
+        auto spaced_row_scene = load(R"({"schema_version":1,"root":{"type":"HBoxContainer","name":"SpacedToolbar","size":"200,40","padding":"10","separation":"5","main_alignment":"space_between","children":[{"type":"Button","name":"One","size":"20,20"},{"type":"Button","name":"Two","size":"20,20"},{"type":"Button","name":"Three","size":"20,20"}]}})", error);
+        auto* spaced_row = spaced_row_scene ? proteus::node_cast<proteus::HBoxContainer>(spaced_row_scene.get()) : nullptr;
+        const auto middle_row_layout = spaced_row
+            ? proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(spaced_row->children()[1].get()), {}, {200, 40})
+            : proteus::Rect2{};
+        require(spaced_row && middle_row_layout.position.x == 90,
+            "HBoxContainer space-between alignment did not distribute the remaining gap");
+        auto nested_box_scene = load(R"({"schema_version":1,"root":{"type":"VBoxContainer","name":"Outer","size":"200,100","children":[{"type":"VBoxContainer","name":"Inner","size":"0,0","children":[{"type":"Button","name":"Tall","size":"50,20"},{"type":"Button","name":"Wide","size":"30,40"}]}]}})", error);
+        auto* outer_box = nested_box_scene ? proteus::node_cast<proteus::VBoxContainer>(nested_box_scene.get()) : nullptr;
+        auto* inner_box = outer_box ? proteus::node_cast<proteus::VBoxContainer>(outer_box->children()[0].get()) : nullptr;
+        const auto nested_layout = inner_box
+            ? proteus::resolve_control_rect(*inner_box, {}, {200, 100}) : proteus::Rect2{};
+        require(inner_box && nested_layout.size.x == 184 && nested_layout.size.y == 84 &&
+                proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(inner_box->children()[1].get()),
+                    nested_layout.position, nested_layout.size).position.y == 44,
+            "Nested BoxContainer minimum size did not include children, padding, and separation");
         auto invalid_box_scene = load(R"({"schema_version":1,"root":{"type":"HBoxContainer","name":"InvalidLayout","padding":"-1","children":[{"type":"Button","name":"Play"}]}})", error);
         require(!invalid_box_scene && error.find("box layout") != std::string::npos,
             "BoxContainer accepted negative layout padding");

@@ -226,8 +226,31 @@ Native CLI compiled; external static C library configured, built and installed i
 - Android NDK r30 `proteus-scene-json` compiled/linked. A fresh NXDK configure
   still fails CMake's compiler link check because `nxdk-link` cannot find host
   `lld`; Vita's configured `/opt/vitasdk` root is absent and PSPDEV is unset.
-- Main-axis expansion, nested minimum-size propagation, and alignment modes are
-  still open; this is a first layout-container slice.
+- Follow-up v0.32 adds per-child main-axis expansion, nested BoxContainer
+  minimum-size propagation, and main/cross alignment. Linux/console compile
+  and test evidence for this follow-up is recorded under v0.32 below.
+
+## v0.0.32 NodeUI box sizing and alignment (2026-12-22)
+
+- Added independent horizontal/vertical expansion flags. Expanded children share
+  remaining main-axis space after minimums and separation; main alignment
+  supports begin, center, end, and space-between. Cross alignment supports fill,
+  begin, center, and end. Nested containers propagate content minimums including
+  child minimums, padding, and separation. Inspector and scene preview expose
+  and render the same settings; `fill_cross_axis` remains accepted for older
+  scene files.
+- Focused `scene_json_runtime_load` passed after adding vertical and horizontal
+  expansion, cross fill, end alignment, space-between, and nested minimum-size
+  assertions. Full Linux Engine CTest passed 40/41; only
+  `network_tcp_framing` failed because sandbox policy denies binding a loopback
+  port (`Operation not permitted`).
+- Native Workbench GUI and CLI built successfully. Workbench CTest passed 32/33;
+  its nested Engine test reports the same loopback-only failure. The other 42
+  nested Engine tests passed, including the updated scene JSON test.
+- GameCube and Wii GX UI plus scene JSON, Wii U GX2 UI plus scene JSON, and PS3
+  RSX UI plus scene JSON targets compiled and linked. Android NDK scene JSON
+  compiled and linked. These are cross-compile results only; no console or
+  Android target runtime was launched.
 
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.

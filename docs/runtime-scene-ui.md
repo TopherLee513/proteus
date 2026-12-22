@@ -73,13 +73,16 @@ the viewport and applies the custom minimum size. This is a composition-ready sc
 the complete Godot node lifecycle.
 
 `HBoxContainer` and `VBoxContainer` lay out visible direct `NodeUI` children
-in scene order. `padding` and `separation` set pixel spacing; `fill_cross_axis`
-defaults to true and stretches each child across the available width or height
-while respecting its custom minimum. Children retain their authored main-axis
-size. Their manual position and anchors are ignored while inside a box
-container, and layout does not rewrite those serialized properties. Main-axis
-expansion flags, nested container minimum-size propagation, and container
-alignment modes remain open. The same `resolve_control_rect` result drives
+in scene order. `padding` and `separation` set pixel spacing; `cross_alignment`
+defaults to `fill` and can also place children at the beginning, center, or end
+of the cross axis. `main_alignment` controls spare main-axis space with
+`begin`, `center`, `end`, or `space_between`. The legacy `fill_cross_axis` JSON
+setting remains supported. Per-child `expand_horizontal` and `expand_vertical`
+flags share available main-axis space equally when enabled. Nested boxes
+contribute their content minimum size, including descendant minimums, padding,
+and separation. Manual position and anchors are ignored while a child is
+inside a box container, and layout does not rewrite those serialized
+properties. The same `resolve_control_rect` result drives
 SDL2/GX/GX2/RSX drawing and SceneTree pointer hit testing.
 
 `Signal<...>` is a typed C++ signal primitive with multiple listeners,

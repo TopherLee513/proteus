@@ -266,7 +266,8 @@ SceneNode make_default_scene_node(std::string type, std::string name) {
         const std::string size = std::string(width) + "," + height;
         properties["size"] = size;
         set("anchors", "0,0,0,0"); set("offsets", "0,0,0,0");
-        set("custom_minimum_size", "0,0"); set("enabled", "true");
+        set("custom_minimum_size", "0,0"); set("expand_horizontal", "false");
+        set("expand_vertical", "false"); set("enabled", "true");
     };
     if (node.type == "Control") set_control("160", "48");
     else if (node.type == "Panel") {
@@ -275,6 +276,7 @@ SceneNode make_default_scene_node(std::string type, std::string name) {
     }
     else if (node.type == "HBoxContainer" || node.type == "VBoxContainer") {
         set_control("320", "240"); set("separation", "8"); set("padding", "8");
+        set("main_alignment", "begin"); set("cross_alignment", "fill");
         set("fill_cross_axis", "true");
     }
     else if (node.type == "TabContainer") {

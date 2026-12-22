@@ -264,11 +264,15 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 };
                                 editSceneFlag("Visible", "visible");
                                 if (node->type == "Control" || node->type == "Panel" ||
+                                    node->type == "HBoxContainer" || node->type == "VBoxContainer" ||
                                     node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" ||
                                     node->type == "TextureRect" || node->type == "Button" ||
                                     node->type == "CheckBox" || node->type == "LineEdit" ||
-                                    node->type == "WiiUGamePadViewport")
+                                    node->type == "WiiUGamePadViewport") {
                                     editSceneFlag("Enabled", "enabled");
+                                    editSceneFlag("Expand horizontally in layout", "expand_horizontal");
+                                    editSceneFlag("Expand vertically in layout", "expand_vertical");
+                                }
                                 auto editSceneFloat = [&](const char* label, const char* key, float fallback) {
                                     float value = fallback;
                                     const auto found = node->properties.find(key);
@@ -297,6 +301,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     }
                                 };
                                 const bool uiNode = node->type == "Control" || node->type == "Panel" ||
+                                    node->type == "HBoxContainer" || node->type == "VBoxContainer" ||
                                     node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" ||
                                     node->type == "TextureRect" || node->type == "Button" ||
                                     node->type == "CheckBox" || node->type == "LineEdit" ||
@@ -332,6 +337,22 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         markSceneChanged();
                                     }
                                 };
+                                auto editSceneChoice = [&](const char* label, const char* key,
+                                                           const char* const* values, int count,
+                                                           const char* fallback) {
+                                    const std::string current = property_or(*node, key, fallback);
+                                    if (!ImGui::BeginCombo(label, current.c_str())) return;
+                                    for (int choice = 0; choice < count; ++choice) {
+                                        if (ImGui::Selectable(values[choice], current == values[choice])) {
+                                            node->properties[key] = values[choice];
+                                            if (std::string(key) == "cross_alignment")
+                                                node->properties["fill_cross_axis"] =
+                                                    std::string(values[choice]) == "fill" ? "true" : "false";
+                                            markSceneChanged();
+                                        }
+                                    }
+                                    ImGui::EndCombo();
+                                };
                                 if (node->type == "Control" || node->type == "Panel" || node->type == "HBoxContainer" || node->type == "VBoxContainer" || node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" || node->type == "TextureRect" || node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "Label" || node->type == "WiiUGamePadViewport") {
                                     editSceneVector2("Position (x, y)", "position");
                                     editSceneVector2("Size (width, height)", "size");
@@ -351,8 +372,15 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 if (node->type == "HBoxContainer" || node->type == "VBoxContainer") {
                                     editSceneFloatRange("Child spacing", "separation", 8.0f, 0.0f, 256.0f);
                                     editSceneFloatRange("Content padding", "padding", 8.0f, 0.0f, 256.0f);
-                                    editSceneFlag("Fill cross axis", "fill_cross_axis");
-                                    ImGui::TextDisabled("Direct Control children keep their main-axis size and follow scene order.");
+                                    const char* mainAlignments[] = {"begin", "center", "end", "space_between"};
+                                    const char* crossAlignments[] = {"fill", "begin", "center", "end"};
+                                    editSceneChoice("Main alignment", "main_alignment", mainAlignments,
+                                        static_cast<int>(std::size(mainAlignments)), "begin");
+                                    const char* crossDefault = property_or(*node, "fill_cross_axis") == "false"
+                                        ? "begin" : "fill";
+                                    editSceneChoice("Cross alignment", "cross_alignment", crossAlignments,
+                                        static_cast<int>(std::size(crossAlignments)), crossDefault);
+                                    ImGui::TextDisabled("Expanded children share free main-axis space; nested containers propagate their content minimum.");
                                 }
                                 if (node->type == "ScrollBox") {
                                     editSceneFlag("Vertical scrolling", "vertical_scrolling");

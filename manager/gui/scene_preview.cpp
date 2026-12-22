@@ -30,6 +30,48 @@ bool is_visible(const SceneNode& node) {
     return found == node.properties.end() || found->second != "false";
 }
 
+bool property_enabled(const SceneNode& node, const char* key) {
+    const auto found = node.properties.find(key);
+    return found != node.properties.end() && found->second == "true";
+}
+
+ImVec2 scene_minimum_size(const SceneNode& node) {
+    ImVec2 size = scene_vec2(node, "size", ImVec2(0, 0));
+    const ImVec2 custom = scene_vec2(node, "custom_minimum_size", ImVec2(0, 0));
+    size.x = std::max(0.0f, std::max(size.x, custom.x));
+    size.y = std::max(0.0f, std::max(size.y, custom.y));
+    if (node.type != "HBoxContainer" && node.type != "VBoxContainer") return size;
+
+    float padding = 8.0f, separation = 8.0f;
+    if (const auto value = node.properties.find("padding"); value != node.properties.end())
+        std::sscanf(value->second.c_str(), "%f", &padding);
+    if (const auto value = node.properties.find("separation"); value != node.properties.end())
+        std::sscanf(value->second.c_str(), "%f", &separation);
+    padding = std::max(0.0f, padding);
+    separation = std::max(0.0f, separation);
+    float main = 0.0f, cross = 0.0f;
+    std::size_t count = 0;
+    for (const auto& child : node.children) {
+        if (!is_visible(child) || child.type == "Node" || child.type == "Node2D" || child.type == "Node3D")
+            continue;
+        const ImVec2 child_size = scene_minimum_size(child);
+        main += node.type == "VBoxContainer" ? child_size.y : child_size.x;
+        cross = std::max(cross, node.type == "VBoxContainer" ? child_size.x : child_size.y);
+        ++count;
+    }
+    if (count > 1) main += separation * static_cast<float>(count - 1);
+    main += padding * 2.0f;
+    cross += padding * 2.0f;
+    if (node.type == "VBoxContainer") {
+        size.x = std::max(size.x, cross);
+        size.y = std::max(size.y, main);
+    } else {
+        size.x = std::max(size.x, main);
+        size.y = std::max(size.y, cross);
+    }
+    return size;
+}
+
 
 } // namespace
 
@@ -45,6 +87,8 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
         if (!is_visible(node)) return;
         const ImVec2 position = scene_vec2(node, "position", ImVec2(0, 0));
         ImVec2 size = scene_vec2(node, "size", ImVec2(0, 0));
+        if (node.type == "HBoxContainer" || node.type == "VBoxContainer")
+            size = scene_minimum_size(node);
         if (node.type == "Control") size = ImVec2(640, 360);
         else if (node.type == "TabContainer") size = size.x > 0 && size.y > 0 ? size : ImVec2(360, 220);
         else if (node.type == "ItemList") size = size.x > 0 && size.y > 0 ? size : ImVec2(240, 180);
@@ -172,16 +216,62 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
         }
         if (node.type == "HBoxContainer" || node.type == "VBoxContainer") {
             float padding = 8.0f, separation = 8.0f;
-            bool fillCrossAxis = true;
+            const bool vertical = node.type == "VBoxContainer";
+            std::string mainAlignment = "begin";
+            std::string crossAlignment = "fill";
             if (const auto value = node.properties.find("padding"); value != node.properties.end())
                 std::sscanf(value->second.c_str(), "%f", &padding);
             if (const auto value = node.properties.find("separation"); value != node.properties.end())
                 std::sscanf(value->second.c_str(), "%f", &separation);
             padding = std::max(0.0f, padding);
             separation = std::max(0.0f, separation);
-            if (const auto value = node.properties.find("fill_cross_axis"); value != node.properties.end())
-                fillCrossAxis = value->second == "true";
+            if (const auto value = node.properties.find("main_alignment"); value != node.properties.end())
+                mainAlignment = value->second;
+            if (const auto value = node.properties.find("cross_alignment"); value != node.properties.end())
+                crossAlignment = value->second;
+            else if (const auto value = node.properties.find("fill_cross_axis");
+                     value != node.properties.end() && value->second == "false")
+                crossAlignment = "begin";
+
+            struct PreviewChild { std::size_t index; ImVec2 minimum; bool expands; };
+            std::vector<PreviewChild> children;
+            for (std::size_t index = firstChild; index < lastChild; ++index) {
+                const auto& child = node.children[index];
+                if (!is_visible(child) || child.type == "Node" || child.type == "Node2D" || child.type == "Node3D")
+                    continue;
+                ImVec2 minimumSize = scene_minimum_size(child);
+                if (minimumSize.x <= 0 || minimumSize.y <= 0) {
+                    if (child.type == "Button") minimumSize = ImVec2(std::max(minimumSize.x, 144.0f), std::max(minimumSize.y, 44.0f));
+                    else if (child.type == "CheckBox") minimumSize = ImVec2(std::max(minimumSize.x, 160.0f), std::max(minimumSize.y, 36.0f));
+                    else if (child.type == "Label") minimumSize = ImVec2(std::max(minimumSize.x, 160.0f), std::max(minimumSize.y, 32.0f));
+                    else if (child.type == "LineEdit") minimumSize = ImVec2(std::max(minimumSize.x, 200.0f), std::max(minimumSize.y, 40.0f));
+                    else minimumSize = ImVec2(std::max(minimumSize.x, 160.0f), std::max(minimumSize.y, 48.0f));
+                }
+                children.push_back({index, minimumSize,
+                    property_enabled(child, vertical ? "expand_vertical" : "expand_horizontal")});
+            }
+            float minimumMain = 0.0f;
+            std::size_t expandCount = 0;
+            for (const auto& child : children) {
+                minimumMain += vertical ? child.minimum.y : child.minimum.x;
+                if (child.expands) ++expandCount;
+            }
+            const float availableMain = std::max(0.0f, (vertical ? size.y : size.x) - 2.0f * padding);
+            const float availableCross = std::max(0.0f, (vertical ? size.x : size.y) - 2.0f * padding);
+            const float gaps = children.size() > 1 ? separation * static_cast<float>(children.size() - 1) : 0.0f;
+            const float unused = std::max(0.0f, availableMain - minimumMain - gaps);
+            const float expandShare = expandCount ? unused / static_cast<float>(expandCount) : 0.0f;
             float cursor = padding;
+            float actualSeparation = separation;
+            if (!expandCount) {
+                if (mainAlignment == "center") cursor += unused * 0.5f;
+                else if (mainAlignment == "end") cursor += unused;
+                else if (mainAlignment == "space_between" && children.size() > 1)
+                    actualSeparation += unused / static_cast<float>(children.size() - 1);
+            }
+            if (crossAlignment == "fill" && node.properties.count("fill_cross_axis") &&
+                node.properties.at("fill_cross_axis") == "false")
+                crossAlignment = "begin";
             for (std::size_t index = firstChild; index < lastChild; ++index) {
                 const auto& child = node.children[index];
                 if (!is_visible(child)) continue;
@@ -191,29 +281,32 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
                     path.pop_back();
                     continue;
                 }
-                ImVec2 childSize = scene_vec2(child, "size", ImVec2(0, 0));
-                if (childSize.x <= 0 || childSize.y <= 0) {
-                    if (child.type == "Button") childSize = ImVec2(144, 44);
-                    else if (child.type == "CheckBox") childSize = ImVec2(160, 36);
-                    else if (child.type == "Label") childSize = ImVec2(160, 32);
-                    else if (child.type == "LineEdit") childSize = ImVec2(200, 40);
-                    else childSize = ImVec2(160, 48);
-                }
-                ImVec2 childMinimum = scene_vec2(child, "custom_minimum_size", ImVec2(0, 0));
-                childSize.x = std::max(childSize.x, childMinimum.x);
-                childSize.y = std::max(childSize.y, childMinimum.y);
-                ImVec2 layoutSize = childSize;
+                const auto metric = std::find_if(children.begin(), children.end(),
+                    [index](const PreviewChild& entry) { return entry.index == index; });
+                if (metric == children.end()) continue;
+                ImVec2 layoutSize = metric->minimum;
                 ImVec2 layoutPosition{};
+                const float childMain = (vertical ? metric->minimum.y : metric->minimum.x) +
+                    (metric->expands ? expandShare : 0.0f);
+                const float childCrossMinimum = vertical ? metric->minimum.x : metric->minimum.y;
+                const float childCross = crossAlignment == "fill"
+                    ? std::max(childCrossMinimum, availableCross) : childCrossMinimum;
+                const float crossFree = std::max(0.0f, availableCross - childCross);
+                float crossOffset = 0.0f;
+                if (crossAlignment == "center") crossOffset = crossFree * 0.5f;
+                else if (crossAlignment == "end") crossOffset = crossFree;
                 if (node.type == "VBoxContainer") {
-                    if (fillCrossAxis) layoutSize.x = std::max(childMinimum.x, size.x - padding * 2.0f);
-                    layoutPosition = ImVec2(minimum.x + padding * scale,
+                    layoutSize.x = childCross;
+                    layoutSize.y = childMain;
+                    layoutPosition = ImVec2(minimum.x + (padding + crossOffset) * scale,
                         minimum.y + cursor * scale);
-                    cursor += childSize.y + separation;
+                    cursor += childMain + actualSeparation;
                 } else {
-                    if (fillCrossAxis) layoutSize.y = std::max(childMinimum.y, size.y - padding * 2.0f);
+                    layoutSize.x = childMain;
+                    layoutSize.y = childCross;
                     layoutPosition = ImVec2(minimum.x + cursor * scale,
-                        minimum.y + padding * scale);
-                    cursor += childSize.x + separation;
+                        minimum.y + (padding + crossOffset) * scale);
+                    cursor += childMain + actualSeparation;
                 }
                 path.push_back(index);
                 self(self, child, path, parent, depth + 1, true, layoutPosition,

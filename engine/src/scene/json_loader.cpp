@@ -333,7 +333,9 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         float position[2]{}, size[2]{}, anchors[4]{}, offsets[4]{}, minimum[2]{};
         if (!load_vector(node->properties, "position", position, name, error) || !load_vector(node->properties, "size", size, name, error) || !load_vector(node->properties, "anchors", anchors, name, error) || !load_vector(node->properties, "offsets", offsets, name, error) || !load_vector(node->properties, "custom_minimum_size", minimum, name, error)) return {};
         ui->position = {position[0], position[1]}; ui->size = {size[0], size[1]}; ui->anchors = {anchors[0], anchors[1], anchors[2], anchors[3]}; ui->offsets = {offsets[0], offsets[1], offsets[2], offsets[3]}; ui->custom_minimum_size = {minimum[0], minimum[1]};
-        if (!property_bool(node->properties, "enabled", true, name, ui->enabled, error)) return {};
+        if (!property_bool(node->properties, "enabled", true, name, ui->enabled, error) ||
+            !property_bool(node->properties, "expand_horizontal", false, name, ui->expand_horizontal, error) ||
+            !property_bool(node->properties, "expand_vertical", false, name, ui->expand_vertical, error)) return {};
         bool theme_override = false;
         if (!property_bool(node->properties, "theme_override", false, name, theme_override, error)) return {};
         if (theme_override) {
@@ -407,6 +409,23 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         }
         container->separation = separation[0];
         container->padding = padding[0];
+        if (const auto* alignment = property(node->properties, "main_alignment")) {
+            if (*alignment == "begin") container->main_alignment = BoxMainAlignment::Begin;
+            else if (*alignment == "center") container->main_alignment = BoxMainAlignment::Center;
+            else if (*alignment == "end") container->main_alignment = BoxMainAlignment::End;
+            else if (*alignment == "space_between") container->main_alignment = BoxMainAlignment::SpaceBetween;
+            else { set_error(error, "Node '" + name + "' has an invalid main_alignment"); return {}; }
+        }
+        if (const auto* alignment = property(node->properties, "cross_alignment")) {
+            if (*alignment == "fill") container->cross_alignment = BoxCrossAlignment::Fill;
+            else if (*alignment == "begin") container->cross_alignment = BoxCrossAlignment::Begin;
+            else if (*alignment == "center") container->cross_alignment = BoxCrossAlignment::Center;
+            else if (*alignment == "end") container->cross_alignment = BoxCrossAlignment::End;
+            else { set_error(error, "Node '" + name + "' has an invalid cross_alignment"); return {}; }
+            container->fill_cross_axis = container->cross_alignment == BoxCrossAlignment::Fill;
+        } else if (!container->fill_cross_axis) {
+            container->cross_alignment = BoxCrossAlignment::Begin;
+        }
     }
     if (auto* tabs = node_cast<TabContainer>(node.get())) {
         float current[1]{}, bar_height[1]{tabs->tab_bar_height};

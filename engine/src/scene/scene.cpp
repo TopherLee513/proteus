@@ -373,46 +373,130 @@ bool scene_child_is_active(const Node& parent, std::size_t child_index) {
     return !tabs || tabs->current_tab == child_index;
 }
 
-Rect2 resolve_control_rect(const NodeUI& control, Vector2 parent_position, Vector2 parent_size) {
-    if (const auto* parent = node_cast<BoxContainer>(control.parent())) {
-        const auto& siblings = control.parent()->children();
-        const auto found = std::find_if(siblings.begin(), siblings.end(),
-            [&control](const std::unique_ptr<Node>& sibling) { return sibling.get() == &control; });
-        if (found != siblings.end()) {
-            const real_t padding = std::max<real_t>(0, parent->padding);
-            const real_t separation = std::max<real_t>(0, parent->separation);
-            real_t cursor = padding;
-            for (auto sibling = siblings.begin(); sibling != found; ++sibling) {
-                if (!(*sibling)->visible) continue;
-                const auto* child = node_cast<NodeUI>(sibling->get());
-                if (!child) continue;
-                const real_t main_size = parent->vertical()
-                    ? std::max(child->size.y, child->custom_minimum_size.y)
-                    : std::max(child->size.x, child->custom_minimum_size.x);
-                cursor += std::max<real_t>(0, main_size) + separation;
-            }
-
-            Rect2 rectangle;
-            if (parent->vertical()) {
-                rectangle.position = {parent_position.x + padding,
-                                      parent_position.y + cursor};
-                rectangle.size = {
-                    parent->fill_cross_axis
-                        ? std::max<real_t>(0, std::max(control.custom_minimum_size.x, parent_size.x - padding * 2))
-                        : std::max(control.size.x, control.custom_minimum_size.x),
+namespace {
+Vector2 control_minimum_size(const NodeUI& control) {
+    Vector2 minimum{std::max<real_t>(0, std::max(control.size.x, control.custom_minimum_size.x)),
                     std::max<real_t>(0, std::max(control.size.y, control.custom_minimum_size.y))};
-            } else {
-                rectangle.position = {parent_position.x + cursor,
-                                      parent_position.y + padding};
-                rectangle.size = {
-                    std::max<real_t>(0, std::max(control.size.x, control.custom_minimum_size.x)),
-                    parent->fill_cross_axis
-                        ? std::max<real_t>(0, std::max(control.custom_minimum_size.y, parent_size.y - padding * 2))
-                        : std::max<real_t>(0, std::max(control.size.y, control.custom_minimum_size.y))};
-            }
-            return rectangle;
+    const auto* box = node_cast<BoxContainer>(&control);
+    if (!box) return minimum;
+
+    const real_t padding = std::max<real_t>(0, box->padding);
+    const real_t separation = std::max<real_t>(0, box->separation);
+    real_t main = 0;
+    real_t cross = 0;
+    std::size_t count = 0;
+    for (const auto& child_node : control.children()) {
+        if (!child_node->visible) continue;
+        const auto* child = node_cast<NodeUI>(child_node.get());
+        if (!child) continue;
+        const Vector2 child_minimum = control_minimum_size(*child);
+        main += box->vertical() ? child_minimum.y : child_minimum.x;
+        cross = std::max(cross, box->vertical() ? child_minimum.x : child_minimum.y);
+        ++count;
+    }
+    if (count > 1) main += separation * static_cast<real_t>(count - 1);
+    main += padding * 2;
+    cross += padding * 2;
+    if (box->vertical()) {
+        minimum.x = std::max(minimum.x, cross);
+        minimum.y = std::max(minimum.y, main);
+    } else {
+        minimum.x = std::max(minimum.x, main);
+        minimum.y = std::max(minimum.y, cross);
+    }
+    return minimum;
+}
+
+struct BoxChildMetric {
+    const NodeUI* control = nullptr;
+    Vector2 minimum{};
+};
+
+Rect2 resolve_box_child_rect(const BoxContainer& box, const NodeUI& target,
+                             Vector2 parent_position, Vector2 parent_size) {
+    const real_t padding = std::max<real_t>(0, box.padding);
+    const real_t separation = std::max<real_t>(0, box.separation);
+    std::vector<BoxChildMetric> children;
+    std::size_t target_index = 0;
+    bool target_found = false;
+    for (const auto& child_node : box.children()) {
+        if (!child_node->visible) continue;
+        const auto* child = node_cast<NodeUI>(child_node.get());
+        if (!child) continue;
+        if (child == &target) {
+            target_index = children.size();
+            target_found = true;
+        }
+        children.push_back({child, control_minimum_size(*child)});
+    }
+    if (!target_found) return {parent_position + target.position, target.size};
+
+    const bool vertical = box.vertical();
+    const real_t available_main = std::max<real_t>(0,
+        (vertical ? parent_size.y : parent_size.x) - padding * 2);
+    const real_t available_cross = std::max<real_t>(0,
+        (vertical ? parent_size.x : parent_size.y) - padding * 2);
+    real_t minimum_main = 0;
+    std::size_t expand_count = 0;
+    for (const auto& child : children) {
+        minimum_main += vertical ? child.minimum.y : child.minimum.x;
+        if (vertical ? child.control->expand_vertical : child.control->expand_horizontal)
+            ++expand_count;
+    }
+    const real_t base_gaps = children.size() > 1
+        ? separation * static_cast<real_t>(children.size() - 1) : 0;
+    const real_t free_space = std::max<real_t>(0, available_main - minimum_main - base_gaps);
+    const real_t expand_share = expand_count > 0 ? free_space / static_cast<real_t>(expand_count) : 0;
+    real_t cursor = padding;
+    real_t actual_separation = separation;
+    if (expand_count == 0) {
+        const real_t unused = std::max<real_t>(0, available_main - minimum_main - base_gaps);
+        switch (box.main_alignment) {
+            case BoxMainAlignment::Center: cursor += unused * 0.5f; break;
+            case BoxMainAlignment::End: cursor += unused; break;
+            case BoxMainAlignment::SpaceBetween:
+                if (children.size() > 1)
+                    actual_separation += unused / static_cast<real_t>(children.size() - 1);
+                break;
+            case BoxMainAlignment::Begin: break;
         }
     }
+
+    BoxCrossAlignment cross_alignment = box.cross_alignment;
+    if (!box.fill_cross_axis && cross_alignment == BoxCrossAlignment::Fill)
+        cross_alignment = BoxCrossAlignment::Begin;
+    for (std::size_t index = 0; index < children.size(); ++index) {
+        const auto& metric = children[index];
+        const bool expands = vertical ? metric.control->expand_vertical : metric.control->expand_horizontal;
+        const real_t child_main = (vertical ? metric.minimum.y : metric.minimum.x) +
+            (expands ? expand_share : 0);
+        const real_t minimum_cross = vertical ? metric.minimum.x : metric.minimum.y;
+        const real_t child_cross = cross_alignment == BoxCrossAlignment::Fill
+            ? std::max(minimum_cross, available_cross) : minimum_cross;
+        real_t cross_offset = 0;
+        const real_t cross_free = std::max<real_t>(0, available_cross - child_cross);
+        if (cross_alignment == BoxCrossAlignment::Center) cross_offset = cross_free * 0.5f;
+        else if (cross_alignment == BoxCrossAlignment::End) cross_offset = cross_free;
+
+        if (index == target_index) {
+            if (vertical)
+                return {{parent_position.x + padding + cross_offset, parent_position.y + cursor},
+                        {child_cross, child_main}};
+            return {{parent_position.x + cursor, parent_position.y + padding + cross_offset},
+                    {child_main, child_cross}};
+        }
+        cursor += child_main + actual_separation;
+    }
+    return {};
+}
+} // namespace
+
+Rect2 resolve_control_rect(const NodeUI& control, Vector2 parent_position, Vector2 parent_size) {
+    if (const auto* parent = node_cast<BoxContainer>(control.parent())) {
+        const auto rectangle = resolve_box_child_rect(*parent, control, parent_position, parent_size);
+        return rectangle;
+    }
+
     const auto& a = control.anchors;
     const auto& o = control.offsets;
     const bool anchored = a.x != 0 || a.y != 0 || a.z != 0 || a.w != 0 ||
@@ -429,6 +513,11 @@ Rect2 resolve_control_rect(const NodeUI& control, Vector2 parent_position, Vecto
     }
     rectangle.size.x = std::max(rectangle.size.x, control.custom_minimum_size.x);
     rectangle.size.y = std::max(rectangle.size.y, control.custom_minimum_size.y);
+    if (const auto* box = node_cast<BoxContainer>(&control)) {
+        const auto minimum = control_minimum_size(*box);
+        rectangle.size.x = std::max(rectangle.size.x, minimum.x);
+        rectangle.size.y = std::max(rectangle.size.y, minimum.y);
+    }
     return rectangle;
 }
 

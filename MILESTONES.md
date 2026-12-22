@@ -711,4 +711,11 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Add horizontal and vertical NodeUI layout containers. They place visible direct NodeUI children in scene order, respect custom minimum sizes, apply configurable padding/separation, and optionally fill the cross axis without mutating authored child properties.
 - [x] Load layout settings from scene JSON, expose both types and controls in the Workbench Inspector, and draw their arranged children in the ImGui scene preview.
 - [x] Test row/column geometry, invalid settings, pointer hit routing, and SDL2 child pixels on Linux; pass project manifest and GUI builds. GameCube/Wii GX, Wii U GX2, and PS3 RSX plus scene JSON targets compile/link. No console runtime test.
-- [ ] Add main-axis size flags, nested minimum-size propagation, and alignment modes; then continue FileDialog and the Engine-backed Editor viewport.
+- [x] Add main-axis expansion flags, nested minimum-size propagation, and main/cross alignment modes; Linux scene tests and available console compile/link probes are recorded under v0.32.
+- [ ] Continue FileDialog and the Engine-backed Editor viewport.
+
+## v0.0.32 — NodeUI box sizing and alignment (2026-12-22)
+
+- [x] Add horizontal/vertical per-child expansion, nested BoxContainer minimum propagation, and begin/center/end/space-between plus fill/begin/center/end alignment.
+- [x] Expose sizing and alignment in the Inspector and mirror the layout in the ImGui authoring preview. Preserve legacy `fill_cross_axis` scene data.
+- [x] Verify the Linux Engine and Workbench builds plus GameCube/Wii GX, Wii U GX2, PS3 RSX, and Android scene JSON compile/link; record results and the loopback sandbox limitation in `docs/verification.md`.

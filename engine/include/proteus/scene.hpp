@@ -83,6 +83,9 @@ enum class NodeType : uint8_t {
     AudioStreamPlayer, VideoStreamPlayer
 };
 
+enum class BoxMainAlignment : uint8_t { Begin, Center, End, SpaceBetween };
+enum class BoxCrossAlignment : uint8_t { Fill, Begin, Center, End };
+
 /** Scene-authored typed signal edge. Paths resolve from the scene root. */
 struct SceneSignalConnection {
     NodePath source_path;
@@ -258,6 +261,8 @@ public:
     Vector4 anchors{0, 0, 0, 0};
     Vector4 offsets{0, 0, 0, 0};
     Vector2 custom_minimum_size{};
+    bool expand_horizontal = false;
+    bool expand_vertical = false;
     bool enabled = true;
     /** Optional shared style resource; descendants inherit the nearest Theme. */
     std::shared_ptr<const Theme> theme;
@@ -294,6 +299,9 @@ public:
     }
     real_t separation = 8.0f;
     real_t padding = 8.0f;
+    BoxMainAlignment main_alignment = BoxMainAlignment::Begin;
+    BoxCrossAlignment cross_alignment = BoxCrossAlignment::Fill;
+    /** Legacy scene property; false maps Fill cross alignment to Begin. */
     bool fill_cross_axis = true;
     virtual bool vertical() const noexcept = 0;
 };
