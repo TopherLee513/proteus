@@ -21,7 +21,13 @@ namespace {
 bool is_preview_control(const SceneNode& node) {
     return node.type == "Control" || node.type == "Panel" || node.type == "Button" || node.type == "CheckBox" ||
         node.type == "Label" || node.type == "LineEdit" || node.type == "TextureRect" ||
-        node.type == "Sprite2D" || node.type == "TabContainer" || node.type == "ItemList";
+        node.type == "Sprite2D" || node.type == "TabContainer" || node.type == "ItemList" ||
+        node.type == "HBoxContainer" || node.type == "VBoxContainer";
+}
+
+bool is_visible(const SceneNode& node) {
+    const auto found = node.properties.find("visible");
+    return found == node.properties.end() || found->second != "false";
 }
 
 
@@ -34,7 +40,9 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
     std::vector<Hit> hits;
     auto color = [](ImU32 c) { return c; };
     auto visit = [&](auto&& self, const SceneNode& node, std::vector<std::size_t>& path,
-                     ImVec2 parent, int depth) -> void {
+                     ImVec2 parent, int depth, bool hasLayoutRect,
+                     ImVec2 layoutPosition, ImVec2 layoutSize) -> void {
+        if (!is_visible(node)) return;
         const ImVec2 position = scene_vec2(node, "position", ImVec2(0, 0));
         ImVec2 size = scene_vec2(node, "size", ImVec2(0, 0));
         if (node.type == "Control") size = ImVec2(640, 360);
@@ -47,13 +55,18 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
             else if (node.type == "TextureRect" || node.type == "Sprite2D") size = ImVec2(96, 96);
             else size = ImVec2(76, 38);
         }
-        const ImVec2 minimum(parent.x + position.x * scale, parent.y + position.y * scale);
+        ImVec2 minimum(parent.x + position.x * scale, parent.y + position.y * scale);
+        if (hasLayoutRect) {
+            minimum = layoutPosition;
+            size = layoutSize;
+        }
         const ImVec2 maximum(minimum.x + size.x * scale, minimum.y + size.y * scale);
         if (is_preview_control(node)) {
             hits.push_back({path, minimum, maximum, depth});
             if (node.type != "Control") {
                 ImU32 fill = IM_COL32(90, 42, 45, 255);
                 if (node.type == "Panel") fill = IM_COL32(35, 27, 31, 245);
+                else if (node.type == "HBoxContainer" || node.type == "VBoxContainer") fill = IM_COL32(31, 28, 32, 245);
                 else if (node.type == "CheckBox") fill = IM_COL32(34, 32, 36, 225);
                 else if (node.type == "Label") fill = IM_COL32(42, 40, 43, 200);
                 else if (node.type == "LineEdit") fill = IM_COL32(28, 30, 35, 255);
@@ -157,16 +170,68 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
             firstChild = static_cast<std::size_t>(current);
             lastChild = firstChild + 1;
         }
-        for (std::size_t index = firstChild; index < lastChild; ++index) {
-            path.push_back(index);
-            self(self, node.children[index], path,
-                 node.type == "Control" || node.type == "Panel" || node.type == "TabContainer"
-                    ? minimum : parent, depth + 1);
-            path.pop_back();
+        if (node.type == "HBoxContainer" || node.type == "VBoxContainer") {
+            float padding = 8.0f, separation = 8.0f;
+            bool fillCrossAxis = true;
+            if (const auto value = node.properties.find("padding"); value != node.properties.end())
+                std::sscanf(value->second.c_str(), "%f", &padding);
+            if (const auto value = node.properties.find("separation"); value != node.properties.end())
+                std::sscanf(value->second.c_str(), "%f", &separation);
+            padding = std::max(0.0f, padding);
+            separation = std::max(0.0f, separation);
+            if (const auto value = node.properties.find("fill_cross_axis"); value != node.properties.end())
+                fillCrossAxis = value->second == "true";
+            float cursor = padding;
+            for (std::size_t index = firstChild; index < lastChild; ++index) {
+                const auto& child = node.children[index];
+                if (!is_visible(child)) continue;
+                if (child.type == "Node" || child.type == "Node2D" || child.type == "Node3D") {
+                    path.push_back(index);
+                    self(self, child, path, minimum, depth + 1, false, {}, {});
+                    path.pop_back();
+                    continue;
+                }
+                ImVec2 childSize = scene_vec2(child, "size", ImVec2(0, 0));
+                if (childSize.x <= 0 || childSize.y <= 0) {
+                    if (child.type == "Button") childSize = ImVec2(144, 44);
+                    else if (child.type == "CheckBox") childSize = ImVec2(160, 36);
+                    else if (child.type == "Label") childSize = ImVec2(160, 32);
+                    else if (child.type == "LineEdit") childSize = ImVec2(200, 40);
+                    else childSize = ImVec2(160, 48);
+                }
+                ImVec2 childMinimum = scene_vec2(child, "custom_minimum_size", ImVec2(0, 0));
+                childSize.x = std::max(childSize.x, childMinimum.x);
+                childSize.y = std::max(childSize.y, childMinimum.y);
+                ImVec2 layoutSize = childSize;
+                ImVec2 layoutPosition{};
+                if (node.type == "VBoxContainer") {
+                    if (fillCrossAxis) layoutSize.x = std::max(childMinimum.x, size.x - padding * 2.0f);
+                    layoutPosition = ImVec2(minimum.x + padding * scale,
+                        minimum.y + cursor * scale);
+                    cursor += childSize.y + separation;
+                } else {
+                    if (fillCrossAxis) layoutSize.y = std::max(childMinimum.y, size.y - padding * 2.0f);
+                    layoutPosition = ImVec2(minimum.x + cursor * scale,
+                        minimum.y + padding * scale);
+                    cursor += childSize.x + separation;
+                }
+                path.push_back(index);
+                self(self, child, path, parent, depth + 1, true, layoutPosition,
+                     layoutSize);
+                path.pop_back();
+            }
+        } else {
+            for (std::size_t index = firstChild; index < lastChild; ++index) {
+                path.push_back(index);
+                self(self, node.children[index], path,
+                     node.type == "Control" || node.type == "Panel" || node.type == "TabContainer"
+                        ? minimum : parent, depth + 1, false, {}, {});
+                path.pop_back();
+            }
         }
     };
     std::vector<std::size_t> path;
-    visit(visit, scene.root, path, origin, 0);
+    visit(visit, scene.root, path, origin, 0, false, {}, {});
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     int bestDepth = -1;
     for (const auto& hit : hits) {

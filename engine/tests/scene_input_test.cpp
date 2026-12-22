@@ -407,6 +407,26 @@ int main() {
             page_one_presses == 0,
         "Pointer input was not restricted to the selected tab page");
 
+    auto box_root = std::make_unique<proteus::Control>("BoxRoot");
+    box_root->size = {240, 160};
+    auto menu = std::make_unique<proteus::VBoxContainer>("Menu");
+    menu->position = {20, 10};
+    menu->size = {140, 100};
+    menu->padding = 5;
+    menu->separation = 4;
+    auto menu_first = std::make_unique<proteus::Button>("First");
+    menu_first->size = {100, 20};
+    auto menu_second = std::make_unique<proteus::Button>("Second");
+    menu_second->size = {100, 20};
+    int menu_second_presses = 0;
+    menu_second->pressed = [&]() { ++menu_second_presses; };
+    menu->add_child(std::move(menu_first));
+    menu->add_child(std::move(menu_second));
+    box_root->add_child(std::move(menu));
+    proteus::SceneTree box_tree(std::move(box_root));
+    require(box_tree.pointer_down({30, 42}, {240, 160}) && menu_second_presses == 1,
+        "Pointer routing did not use the VBoxContainer-computed child rectangle");
+
     auto scroll_root = std::make_unique<proteus::Control>("Root");
     scroll_root->size = {240, 160};
     auto scroll = std::make_unique<proteus::ScrollBox>("Viewport");

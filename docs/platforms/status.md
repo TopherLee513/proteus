@@ -17,6 +17,23 @@
 | 3DS | Experimental devkitPro wrapper. Engine core and scene JSON targets compile/link, but the installed package has no SDL2 support target. The SDL2-based Simple Sample therefore stops at configure with `ProteusEngine was installed without the SDL2 support target`; no 3DS application is currently buildable through this sample path. |
 | PS2, PS4, Dreamcast, Windows | Experimental wrappers. Target compilation and linking were not attempted in this audit because no matching SDK/toolchain was resolved. |
 
+## Current NodeUI layout-container evidence (2026-12-22)
+
+- The current `HBoxContainer`/`VBoxContainer` scene and UI changes compiled for
+  GameCube/Wii GX, Wii U GX2, and PS3 RSX; the scene JSON target also compiled
+  for each. Linux Engine CTest passed 41/41, and the complete Workbench CTest
+  suite, including nested Engine configure/build/test, passed 34/34.
+- Android NDK r30 compiled and linked `proteus-scene-json`. This does not
+  establish an Android UI renderer or APK.
+- Fresh NXDK configure resolves the installed toolchain and Clang 18.1.3 but
+  fails CMake's compiler link probe because `nxdk-link` cannot find host `lld`.
+  No Xbox engine target was produced. `lld` and `ld.lld` were not found in the
+  local PATH or NXDK tree during this check.
+- The current shell exposes `VITASDK=/opt/vitasdk`, but the directory is
+  absent. `PSPDEV` is unset. Vita and PSP were not built in this check.
+- No console or Android target was executed. Console visual behavior remains
+  unverified.
+
 The reusable SDL2 consumer now runs the stable C graphics facade's
 capability query, embedded BMP decode, RGBA8 texture create/update, colored and
 textured indexed geometry, mesh lifecycle, present, and queued PCM checks.

@@ -374,6 +374,45 @@ bool scene_child_is_active(const Node& parent, std::size_t child_index) {
 }
 
 Rect2 resolve_control_rect(const NodeUI& control, Vector2 parent_position, Vector2 parent_size) {
+    if (const auto* parent = node_cast<BoxContainer>(control.parent())) {
+        const auto& siblings = control.parent()->children();
+        const auto found = std::find_if(siblings.begin(), siblings.end(),
+            [&control](const std::unique_ptr<Node>& sibling) { return sibling.get() == &control; });
+        if (found != siblings.end()) {
+            const real_t padding = std::max<real_t>(0, parent->padding);
+            const real_t separation = std::max<real_t>(0, parent->separation);
+            real_t cursor = padding;
+            for (auto sibling = siblings.begin(); sibling != found; ++sibling) {
+                if (!(*sibling)->visible) continue;
+                const auto* child = node_cast<NodeUI>(sibling->get());
+                if (!child) continue;
+                const real_t main_size = parent->vertical()
+                    ? std::max(child->size.y, child->custom_minimum_size.y)
+                    : std::max(child->size.x, child->custom_minimum_size.x);
+                cursor += std::max<real_t>(0, main_size) + separation;
+            }
+
+            Rect2 rectangle;
+            if (parent->vertical()) {
+                rectangle.position = {parent_position.x + padding,
+                                      parent_position.y + cursor};
+                rectangle.size = {
+                    parent->fill_cross_axis
+                        ? std::max<real_t>(0, std::max(control.custom_minimum_size.x, parent_size.x - padding * 2))
+                        : std::max(control.size.x, control.custom_minimum_size.x),
+                    std::max<real_t>(0, std::max(control.size.y, control.custom_minimum_size.y))};
+            } else {
+                rectangle.position = {parent_position.x + cursor,
+                                      parent_position.y + padding};
+                rectangle.size = {
+                    std::max<real_t>(0, std::max(control.size.x, control.custom_minimum_size.x)),
+                    parent->fill_cross_axis
+                        ? std::max<real_t>(0, std::max(control.custom_minimum_size.y, parent_size.y - padding * 2))
+                        : std::max<real_t>(0, std::max(control.size.y, control.custom_minimum_size.y))};
+            }
+            return rectangle;
+        }
+    }
     const auto& a = control.anchors;
     const auto& o = control.offsets;
     const bool anchored = a.x != 0 || a.y != 0 || a.z != 0 || a.w != 0 ||

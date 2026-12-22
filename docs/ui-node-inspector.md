@@ -15,6 +15,7 @@ Engine-backed Editor.
 | Node2D | Position, scale, rotation, visibility, optional 2D box physics | Transform and optional Box2D path |
 | Node3D | Position, scale, quaternion rotation, visibility, optional collider/joint | Transform and optional Bullet path |
 | Control / Panel | Position, size, anchors, offsets, minimum size, visibility, enabled; Panel background, border, and border width | SDL2, GX2, and RSX Panel rendering; GX Panel rendering added |
+| HBoxContainer / VBoxContainer | Control layout, child spacing, content padding, cross-axis fill | Shared scene-order child layout; direct children keep their main-axis size |
 | TabContainer | Control layout, current page, tab height, `tab_changed` | SDL2/GX/GX2/RSX selected tabs; page-name labels when fonts are available; shared pointer, keyboard, and controller routing |
 | ScrollBox | Control layout, horizontal/vertical scrolling, scrollbar visibility, wheel step, `scrolled` | SDL2/GX2/RSX child clipping, scroll offsets, and automatic scrollbar drawing; input/drag dispatch is shared in the scene tree |
 | ItemList | Newline-delimited items, selected row, row height, Control layout/anchors, enabled state, theme, and `item_selected` signal | Shared selection model and input; themed row/text drawing in SDL2, GX, GX2, and RSX; maximum 116 simultaneously visible rows on GX/GX2/RSX |

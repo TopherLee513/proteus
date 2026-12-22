@@ -184,11 +184,11 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     markSceneChanged();
                                 }
                                 const bool rootNode = selectedNodePath.empty();
-                                const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control"};
-                const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Panel", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
+                                const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control", "HBoxContainer", "VBoxContainer"};
+                                const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Panel", "HBoxContainer", "VBoxContainer", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
                                 const char* preview = node->type.c_str();
                                 if (ImGui::BeginCombo("Type", preview)) {
-                                    const auto count = rootNode ? 4 : static_cast<int>(std::size(childTypes));
+                                    const auto count = rootNode ? static_cast<int>(std::size(rootTypes)) : static_cast<int>(std::size(childTypes));
                                     for (int i = 0; i < count; ++i) {
                                         const char* type = rootNode ? rootTypes[i] : childTypes[i];
                                         if (ImGui::Selectable(type, node->type == type)) {
@@ -332,7 +332,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         markSceneChanged();
                                     }
                                 };
-                                if (node->type == "Control" || node->type == "Panel" || node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" || node->type == "TextureRect" || node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "Label" || node->type == "WiiUGamePadViewport") {
+                                if (node->type == "Control" || node->type == "Panel" || node->type == "HBoxContainer" || node->type == "VBoxContainer" || node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" || node->type == "TextureRect" || node->type == "Button" || node->type == "CheckBox" || node->type == "LineEdit" || node->type == "Label" || node->type == "WiiUGamePadViewport") {
                                     editSceneVector2("Position (x, y)", "position");
                                     editSceneVector2("Size (width, height)", "size");
                                     if (ImGui::TreeNode("Anchors and offsets")) {
@@ -347,6 +347,12 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     editSceneBitfield("Current tab", "current_tab", 0, 0);
                                     editSceneFloatRange("Tab bar height", "tab_bar_height", 28.0f, 0.0f, 256.0f);
                                     ImGui::TextDisabled("Each direct child is a page; click a tab in the viewport to switch pages.");
+                                }
+                                if (node->type == "HBoxContainer" || node->type == "VBoxContainer") {
+                                    editSceneFloatRange("Child spacing", "separation", 8.0f, 0.0f, 256.0f);
+                                    editSceneFloatRange("Content padding", "padding", 8.0f, 0.0f, 256.0f);
+                                    editSceneFlag("Fill cross axis", "fill_cross_axis");
+                                    ImGui::TextDisabled("Direct Control children keep their main-axis size and follow scene order.");
                                 }
                                 if (node->type == "ScrollBox") {
                                     editSceneFlag("Vertical scrolling", "vertical_scrolling");

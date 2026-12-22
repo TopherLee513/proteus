@@ -79,7 +79,7 @@ private:
 /** Runtime node ancestry tags used by console compilers without RTTI. */
 enum class NodeType : uint8_t {
     Node, Node2D, Node3D, MeshInstance3D, Camera3D, DirectionalLight3D,
-    NodeUI, Control, Panel, TabContainer, ScrollBox, ItemList, WiiUGamePadViewport, TextureRect, Button, CheckBox, Label, LineEdit,
+    NodeUI, Control, Panel, BoxContainer, HBoxContainer, VBoxContainer, TabContainer, ScrollBox, ItemList, WiiUGamePadViewport, TextureRect, Button, CheckBox, Label, LineEdit,
     AudioStreamPlayer, VideoStreamPlayer
 };
 
@@ -281,6 +281,45 @@ public:
     real_t border_width = 1.0f;
 };
 
+/** Base layout container. Children use their explicit main-axis size and are
+ * positioned in scene order; optional cross-axis fill uses the content width
+ * or height. Layout never rewrites the authored child properties.
+ */
+class BoxContainer : public Control {
+public:
+    using Control::Control;
+    const char* class_name() const override { return "BoxContainer"; }
+    bool is_a(NodeType type) const override {
+        return type == NodeType::BoxContainer || Control::is_a(type);
+    }
+    real_t separation = 8.0f;
+    real_t padding = 8.0f;
+    bool fill_cross_axis = true;
+    virtual bool vertical() const noexcept = 0;
+};
+
+/** Lay out direct Control children from left to right. */
+class HBoxContainer final : public BoxContainer {
+public:
+    using BoxContainer::BoxContainer;
+    const char* class_name() const override { return "HBoxContainer"; }
+    bool is_a(NodeType type) const override {
+        return type == NodeType::HBoxContainer || BoxContainer::is_a(type);
+    }
+    bool vertical() const noexcept override { return false; }
+};
+
+/** Lay out direct Control children from top to bottom. */
+class VBoxContainer final : public BoxContainer {
+public:
+    using BoxContainer::BoxContainer;
+    const char* class_name() const override { return "VBoxContainer"; }
+    bool is_a(NodeType type) const override {
+        return type == NodeType::VBoxContainer || BoxContainer::is_a(type);
+    }
+    bool vertical() const noexcept override { return true; }
+};
+
 /** Tabbed Control container. Each direct child is one page, named for its tab. */
 class TabContainer : public NodeUI {
 public:
@@ -477,6 +516,9 @@ PROTEUS_NODE_CAST(DirectionalLight3D, DirectionalLight3D)
 PROTEUS_NODE_CAST(NodeUI, NodeUI)
 PROTEUS_NODE_CAST(Control, Control)
 PROTEUS_NODE_CAST(Panel, Panel)
+PROTEUS_NODE_CAST(BoxContainer, BoxContainer)
+PROTEUS_NODE_CAST(HBoxContainer, HBoxContainer)
+PROTEUS_NODE_CAST(VBoxContainer, VBoxContainer)
 PROTEUS_NODE_CAST(TabContainer, TabContainer)
 PROTEUS_NODE_CAST(ScrollBox, ScrollBox)
 PROTEUS_NODE_CAST(ItemList, ItemList)

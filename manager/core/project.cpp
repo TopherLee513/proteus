@@ -273,6 +273,10 @@ SceneNode make_default_scene_node(std::string type, std::string name) {
         set_control("240", "160"); set("background_color", "0.105,0.108,0.116,1");
         set("border_color", "0.28,0.29,0.31,1"); set("border_width", "1");
     }
+    else if (node.type == "HBoxContainer" || node.type == "VBoxContainer") {
+        set_control("320", "240"); set("separation", "8"); set("padding", "8");
+        set("fill_cross_axis", "true");
+    }
     else if (node.type == "TabContainer") {
         set_control("320", "240"); set("current_tab", "0"); set("tab_bar_height", "28");
     } else if (node.type == "ScrollBox") {
@@ -327,6 +331,7 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
             return found == node.properties.end() ? empty : found->second;
         };
         const bool ui_node = node.type == "Control" || node.type == "Panel" ||
+            node.type == "HBoxContainer" || node.type == "VBoxContainer" ||
             node.type == "TabContainer" || node.type == "ScrollBox" || node.type == "ItemList" ||
             node.type == "TextureRect" || node.type == "Button" ||
             node.type == "CheckBox" || node.type == "Label" ||
@@ -474,7 +479,7 @@ bool scene_node_type(const std::string& type) {
         // Keep legacy document types in the host model so open/save does not
         // erase them; the runtime Inspector picker exposes only implemented nodes.
         "Node", "Node2D", "Node3D", "Control", "Sprite2D", "MeshInstance3D",
-        "Panel", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit",
+        "Panel", "HBoxContainer", "VBoxContainer", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit",
         "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport", "Window"};
     return std::find(types.begin(), types.end(), type) != types.end();
 }

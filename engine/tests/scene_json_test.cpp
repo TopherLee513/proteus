@@ -140,6 +140,36 @@ int main() {
         auto invalid_tab_scene = load(R"({"schema_version":1,"root":{"type":"TabContainer","name":"Pages","current_tab":"2","children":[{"type":"Control","name":"Home"}]}})", error);
         require(!invalid_tab_scene && error.find("outside") != std::string::npos,
             "TabContainer accepted a current_tab outside its child page range");
+        auto box_scene = load(R"({"schema_version":1,"root":{"type":"VBoxContainer","name":"Layout","size":"200,100","padding":"10","separation":"5","fill_cross_axis":"true","children":[{"type":"Button","name":"First","size":"80,20"},{"type":"Button","name":"Second","size":"70,30"},{"type":"Button","name":"Hidden","size":"60,40","visible":"false"},{"type":"Button","name":"Last","size":"50,10"}]}})", error);
+        auto* vertical = box_scene ? proteus::node_cast<proteus::VBoxContainer>(box_scene.get()) : nullptr;
+        const auto first_layout = vertical
+            ? proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(vertical->children()[0].get()), {}, {200, 100})
+            : proteus::Rect2{};
+        const auto second_layout = vertical
+            ? proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(vertical->children()[1].get()), {}, {200, 100})
+            : proteus::Rect2{};
+        const auto last_layout = vertical
+            ? proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(vertical->children()[3].get()), {}, {200, 100})
+            : proteus::Rect2{};
+        require(vertical && proteus::node_cast<proteus::Control>(vertical) &&
+                vertical->padding == 10 && vertical->separation == 5 &&
+                vertical->fill_cross_axis && first_layout.position.x == 10 && first_layout.position.y == 10 &&
+                first_layout.size.x == 180 && first_layout.size.y == 20 &&
+                second_layout.position.x == 10 && second_layout.position.y == 35 &&
+                second_layout.size.x == 180 && second_layout.size.y == 30 &&
+                last_layout.position.y == 70,
+            "VBoxContainer did not load settings and lay out children in scene order");
+        auto row_scene = load(R"({"schema_version":1,"root":{"type":"HBoxContainer","name":"Toolbar","size":"200,100","padding":"10","separation":"5","children":[{"type":"Button","name":"Build","size":"30,20"},{"type":"Button","name":"Run","size":"40,24"}]}})", error);
+        auto* horizontal = row_scene ? proteus::node_cast<proteus::HBoxContainer>(row_scene.get()) : nullptr;
+        const auto second_row_layout = horizontal
+            ? proteus::resolve_control_rect(*proteus::node_cast<proteus::NodeUI>(horizontal->children()[1].get()), {}, {200, 100})
+            : proteus::Rect2{};
+        require(horizontal && second_row_layout.position.x == 45 && second_row_layout.position.y == 10 &&
+                second_row_layout.size.x == 40 && second_row_layout.size.y == 80,
+            "HBoxContainer did not lay out children horizontally with cross-axis fill");
+        auto invalid_box_scene = load(R"({"schema_version":1,"root":{"type":"HBoxContainer","name":"InvalidLayout","padding":"-1","children":[{"type":"Button","name":"Play"}]}})", error);
+        require(!invalid_box_scene && error.find("box layout") != std::string::npos,
+            "BoxContainer accepted negative layout padding");
         auto scroll_scene = load(R"({"schema_version":1,"root":{"type":"ScrollBox","name":"Items","size":"120,48","vertical_scrolling":"true","horizontal_scrolling":"false","show_scrollbar":"false","wheel_step":"30","scroll_offset":"0,30","children":[{"type":"Control","name":"Content","position":"0,0","size":"240,160"}]}})", error);
         auto* scroll_box = scroll_scene ? proteus::node_cast<proteus::ScrollBox>(scroll_scene.get()) : nullptr;
         require(scroll_box && scroll_box->vertical_scrolling && !scroll_box->horizontal_scrolling &&

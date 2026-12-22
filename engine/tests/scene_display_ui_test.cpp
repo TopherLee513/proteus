@@ -138,6 +138,31 @@ int main() {
         title_pixels = tab_pixels();
         require(title_pixels > 4, "Tab page name was not rendered in the selected header");
 
+        auto box_root = std::make_unique<proteus::Control>("BoxRenderRoot");
+        box_root->size = {64, 64};
+        auto menu = std::make_unique<proteus::VBoxContainer>("Menu");
+        menu->position = {2, 18};
+        menu->size = {60, 44};
+        menu->padding = 2;
+        menu->separation = 2;
+        auto first_row = std::make_unique<proteus::Button>("GreenRow");
+        first_row->size = {30, 10};
+        first_row->normal_color = {0, 1, 0, 1};
+        auto second_row = std::make_unique<proteus::Button>("RedRow");
+        second_row->size = {30, 10};
+        second_row->normal_color = {1, 0, 0, 1};
+        menu->add_child(std::move(first_row));
+        menu->add_child(std::move(second_row));
+        box_root->add_child(std::move(menu));
+        SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
+        SDL_RenderClear(native);
+        require(ui.draw(*box_root, error), error.c_str());
+        const auto first_row_pixel = pixel_at(native, 8, 24);
+        const auto second_row_pixel = pixel_at(native, 8, 36);
+        require(first_row_pixel.g > 230 && first_row_pixel.r < 20 &&
+                second_row_pixel.r > 230 && second_row_pixel.g < 20,
+            "SDL2 renderer did not draw BoxContainer children in computed rows");
+
         auto focus_root = std::make_unique<proteus::Control>("TextFocusRoot");
         auto focus_button = std::make_unique<proteus::Button>("FocusButton");
         auto first_edit = std::make_unique<proteus::LineEdit>("FirstEdit");

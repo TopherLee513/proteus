@@ -33,7 +33,7 @@ properties["size"] = proteus::make_vector2(640, 360);
 ## Scene and UI nodes
 
 `proteus/scene.hpp` adds `Node`, `Node2D`, `Node3D`, `NodeUI`, `Control`,
-`Panel`, `TabContainer`, `ScrollBox`, `ItemList`, `TextureRect`, `Button`, `CheckBox`, `Label`, and `LineEdit`, with owned children, parent links, arbitrary
+`Panel`, `HBoxContainer`, `VBoxContainer`, `TabContainer`, `ScrollBox`, `ItemList`, `TextureRect`, `Button`, `CheckBox`, `Label`, and `LineEdit`, with owned children, parent links, arbitrary
 `Component` attachments, and pointer/touch hit dispatch through `SceneTree`.
 `SceneTree::dispatch_input` also handles portable navigation and accept
 actions, tracks an initially focused button, and activates it from keyboard or
@@ -71,6 +71,16 @@ text/editing events, and starts/stops SDL text input for mobile keyboards. Its S
 text and placeholders when SDL2_ttf is available. The SDL2 UI renderer resolves anchors against its parent control or
 the viewport and applies the custom minimum size. This is a composition-ready scene tree, not a full archetype ECS or
 the complete Godot node lifecycle.
+
+`HBoxContainer` and `VBoxContainer` lay out visible direct `NodeUI` children
+in scene order. `padding` and `separation` set pixel spacing; `fill_cross_axis`
+defaults to true and stretches each child across the available width or height
+while respecting its custom minimum. Children retain their authored main-axis
+size. Their manual position and anchors are ignored while inside a box
+container, and layout does not rewrite those serialized properties. Main-axis
+expansion flags, nested container minimum-size propagation, and container
+alignment modes remain open. The same `resolve_control_rect` result drives
+SDL2/GX/GX2/RSX drawing and SceneTree pointer hit testing.
 
 `Signal<...>` is a typed C++ signal primitive with multiple listeners,
 connection IDs, explicit disconnect, and snapshot emission. `Button::pressed`,

@@ -204,6 +204,31 @@ Native CLI compiled; external static C library configured, built and installed i
   `proteus-ui-rsx` targets compiled and linked with their local SDK profiles.
   This does not establish console font availability or visual/runtime behavior.
 
+## v0.0.31 HBoxContainer and VBoxContainer (2026-12-22)
+
+- Added horizontal and vertical Control layout nodes with visible-child scene
+  ordering, configurable padding/separation, custom minimum handling, and
+  optional cross-axis fill. SceneTree hit testing and each renderer use the
+  shared `resolve_control_rect` function; authored child properties are kept.
+- Scene JSON tests cover loaded vertical and horizontal geometry plus invalid
+  negative padding. Scene input verifies a click reaches the button at its
+  container-computed rectangle. SDL2 software rendering checks two rows at
+  their computed pixels. Focused scene input/display/JSON CTests passed (4/4).
+- Workbench `proteus-gui` compiled; `project_manifest` passed (1/1) with the
+  new node defaults and supported types. The Inspector exposes spacing, padding,
+  and cross-axis fill, and the ImGui scene preview uses the layout for children.
+- The complete Workbench CTest suite passed 34/34, including its nested
+  Engine configure, build, and tests. The Linux Engine CTest suite passed
+  41/41.
+- GameCube/Wii `proteus-ui-gx` plus `proteus-scene-json`, Wii U `proteus-ui-gx2`
+  plus `proteus-scene-json`, and PS3 `proteus-ui-rsx` plus `proteus-scene-json`
+  compiled/linked. No console runtime or visual behavior was tested.
+- Android NDK r30 `proteus-scene-json` compiled/linked. A fresh NXDK configure
+  still fails CMake's compiler link check because `nxdk-link` cannot find host
+  `lld`; Vita's configured `/opt/vitasdk` root is absent and PSPDEV is unset.
+- Main-axis expansion, nested minimum-size propagation, and alignment modes are
+  still open; this is a first layout-container slice.
+
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.
 

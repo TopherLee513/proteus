@@ -34,12 +34,19 @@ int main() {
                 default_item_list.properties.at("selected") == "-1" &&
                 default_item_list.properties.at("row_height") == "32",
             "New ItemList does not have useful selection and layout defaults");
+        const auto default_vbox = make_default_scene_node("VBoxContainer", "Menu");
+        require(default_vbox.properties.at("size") == "320,240" &&
+                default_vbox.properties.at("separation") == "8" &&
+                default_vbox.properties.at("padding") == "8" &&
+                default_vbox.properties.at("fill_cross_axis") == "true",
+            "New VBoxContainer does not have useful layout defaults");
         const auto default_mesh = make_default_scene_node("MeshInstance3D");
         require(default_mesh.properties.at("scale") == "1,1,1" &&
                 default_mesh.properties.at("rotation_quaternion") == "0,0,0,1",
             "New 3D nodes do not have identity transform defaults");
         const std::pair<const char*, const char*> ui_sizes[] = {
             {"Panel", "240,160"}, {"TabContainer", "320,240"},
+            {"HBoxContainer", "320,240"}, {"VBoxContainer", "320,240"},
             {"ScrollBox", "240,180"}, {"ItemList", "240,180"}, {"TextureRect", "128,128"},
             {"Button", "144,44"}, {"CheckBox", "160,36"},
             {"Label", "160,32"}, {"LineEdit", "200,40"}

@@ -198,6 +198,8 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "DirectionalLight3D") return std::make_unique<DirectionalLight3D>(name);
     if (type == "Control") return std::make_unique<Control>(name);
     if (type == "Panel") return std::make_unique<Panel>(name);
+    if (type == "HBoxContainer") return std::make_unique<HBoxContainer>(name);
+    if (type == "VBoxContainer") return std::make_unique<VBoxContainer>(name);
     if (type == "TabContainer") return std::make_unique<TabContainer>(name);
     if (type == "ScrollBox") return std::make_unique<ScrollBox>(name);
     if (type == "ItemList") return std::make_unique<ItemList>(name);
@@ -392,6 +394,20 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         }
         panel->border_width = border_width[0];
     }
+    if (auto* container = node_cast<BoxContainer>(node.get())) {
+        float separation[1]{container->separation};
+        float padding[1]{container->padding};
+        if (!load_vector(node->properties, "separation", separation, name, error) ||
+            !load_vector(node->properties, "padding", padding, name, error) ||
+            !property_bool(node->properties, "fill_cross_axis", true, name,
+                           container->fill_cross_axis, error)) return {};
+        if (separation[0] < 0 || separation[0] > 256 || padding[0] < 0 || padding[0] > 256) {
+            set_error(error, "Node '" + name + "' has invalid box layout spacing or padding");
+            return {};
+        }
+        container->separation = separation[0];
+        container->padding = padding[0];
+    }
     if (auto* tabs = node_cast<TabContainer>(node.get())) {
         float current[1]{}, bar_height[1]{tabs->tab_bar_height};
         if (!load_vector(node->properties, "current_tab", current, name, error) ||
@@ -584,10 +600,11 @@ std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& erro
 #endif
     if (root->class_name() != std::string("Node") && root->class_name() != std::string("Node2D") &&
         root->class_name() != std::string("Node3D") && root->class_name() != std::string("Control") &&
-        root->class_name() != std::string("Panel") && root->class_name() != std::string("TabContainer") &&
+        root->class_name() != std::string("Panel") && root->class_name() != std::string("HBoxContainer") &&
+        root->class_name() != std::string("VBoxContainer") && root->class_name() != std::string("TabContainer") &&
         root->class_name() != std::string("ScrollBox") &&
         root->class_name() != std::string("WiiUGamePadViewport")) {
-        set_error(error, "Scene root type must be Node, Node2D, Node3D, Control, Panel, TabContainer, ScrollBox, or WiiUGamePadViewport");
+        set_error(error, "Scene root type must be Node, Node2D, Node3D, Control, Panel, HBoxContainer, VBoxContainer, TabContainer, ScrollBox, or WiiUGamePadViewport");
         return {};
     }
     error.clear(); return root;

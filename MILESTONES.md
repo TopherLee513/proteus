@@ -705,3 +705,10 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Render page names on SDL2, GX, GX2, and RSX when a font is configured. Indicate focus with theme text outline on SDL2 and a brighter theme accent on the console adapters.
 - [x] Verify title and focus pixels through the Linux SDL2 software renderer, pass the Linux Engine CTest suite (41/41), and compile/link GX for GameCube/Wii, GX2 for Wii U, and RSX for PS3. Console visual behavior remains unverified.
 - [ ] Continue layout containers, FileDialog, reusable theme assets, and the Engine-backed Editor viewport.
+
+## v0.0.31 — HBoxContainer and VBoxContainer (2026-12-22)
+
+- [x] Add horizontal and vertical NodeUI layout containers. They place visible direct NodeUI children in scene order, respect custom minimum sizes, apply configurable padding/separation, and optionally fill the cross axis without mutating authored child properties.
+- [x] Load layout settings from scene JSON, expose both types and controls in the Workbench Inspector, and draw their arranged children in the ImGui scene preview.
+- [x] Test row/column geometry, invalid settings, pointer hit routing, and SDL2 child pixels on Linux; pass project manifest and GUI builds. GameCube/Wii GX, Wii U GX2, and PS3 RSX plus scene JSON targets compile/link. No console runtime test.
+- [ ] Add main-axis size flags, nested minimum-size propagation, and alignment modes; then continue FileDialog and the Engine-backed Editor viewport.
