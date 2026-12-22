@@ -16,7 +16,7 @@ Engine-backed Editor.
 | Node3D | Position, scale, quaternion rotation, visibility, optional collider/joint | Transform and optional Bullet path |
 | Control / Panel | Position, size, anchors, offsets, minimum size, visibility, enabled; Panel background, border, and border width | SDL2, GX2, and RSX Panel rendering; GX Panel rendering added |
 | TabContainer | Control layout, current page, tab height, `tab_changed` | SDL2 tabs and scene routing |
-| ScrollBox | Control layout, horizontal/vertical scrolling, scrollbar visibility, wheel step, `scrolled` | SDL2 clipping, wheel scrolling, automatic scrollbar drawing |
+| ScrollBox | Control layout, horizontal/vertical scrolling, scrollbar visibility, wheel step, `scrolled` | SDL2/GX2/RSX child clipping, scroll offsets, and automatic scrollbar drawing; input/drag dispatch is shared in the scene tree |
 | TextureRect | Control layout, project-relative image, aspect mode, texture filter | SDL2 image texture path |
 | MeshInstance3D | 3D transform, project-relative glTF/GLB mesh, optional physics | Static glTF/GLB scene rendering |
 | Camera3D | 3D transform, projection, FOV/orthographic size, near/far planes | SDL 3D camera path |
@@ -74,8 +74,8 @@ SDK profile. It does not prove the interface runs correctly on hardware.
 | Linux | SDL2 UI library and sample menu build/link. | Dummy-driver sample creates and renders UI; no complete visual review. | Layout/interaction polish, screenshot-based regression coverage, and live Editor preview. |
 | GameCube | `proteus-ui-gx` compiles/links over GX and draws Panel backgrounds/borders; scene and SDL2 UI libraries also compile/link. | No console/emulator UI run or GX NodeUI pixels. | Expand beyond Panel, input/focus, clipping, text and image widgets; validate on hardware. |
 | Wii | `proteus-ui-gx` compiles/links over GX and draws Panel backgrounds/borders; scene and SDL2 UI libraries also compile/link. | No console/emulator UI run or GX NodeUI pixels. | Expand beyond Panel, input/focus, clipping, text and image widgets; validate on hardware. |
-| Wii U | SDL2 UI and native GX2 UI targets compile/link. GX2 draws Panel, basic button, texture, and text subsets; inherited colors, border width, and button padding are applied. | No TV/GamePad UI rendering or input run on hardware. | Full clipping/scroll parity, remaining widgets, general spacing, and TV/DRC visual validation. |
-| PS3 | SDL2 UI and native RSX UI targets compile/link. RSX draws Panel, Button, TextureRect, and Label subsets; inherited colors, border width, and button padding are applied. | No RSX UI pixels or hardware run. | Remaining widgets, clipping/scroll parity, general spacing, and hardware validation. |
+| Wii U | SDL2 UI and native GX2 UI targets compile/link. GX2 draws Panel, basic button, texture, and text subsets; ScrollBox now offsets and clips child rendering and draws its scrollbars. | No TV/GamePad UI rendering or input run on hardware. | Text wrapping, remaining widgets, general spacing, and TV/DRC visual validation. |
+| PS3 | SDL2 UI and native RSX UI targets compile/link. RSX draws Panel, Button, TextureRect, and Label subsets; ScrollBox now offsets and clips child rendering and draws its scrollbars. | No RSX UI pixels or hardware run. | Text wrapping, remaining widgets, general spacing, and hardware validation. |
 | Xbox (nxdk) | `proteus-ui-sdl2` compiles as an NXDK static library in the recorded build. | No Xbox UI runtime or framebuffer test. | Validate the SDL renderer against NXDK display behavior, then test UI and input on hardware/emulator. |
 | Xbox 360 | No Proteus SDL2/UI build is established for LibXenon or XSDK. | No UI runtime evidence. | Resolve a supported Xbox 360 SDK/SDL renderer first, then implement and verify its NodeUI path. |
 
@@ -135,7 +135,9 @@ the Engine-backed visual scene authoring surface.
   keyboard directional actions to its enabled scroll axes after wheel or thumb
   interaction. The shared scene input path is tested on Linux; renderer and
   hardware behavior still need platform-specific verification.
-- Bring GX2 and RSX clipping, wrapping, and scroll behavior up to the SDL2 path.
+- Add GX2/RSX ScrollBox clipping, child offsets, and scrollbars (compile/link
+  verified for Wii U and PS3). Text wrapping, runtime pixel parity, and hardware
+  behavior remain open.
 - Apply shared Theme tokens consistently in GX/GX2/RSX, and save/load reusable project theme resources.
 - Finish a cross-platform style guide and verify contrast, scaling, keyboard and
   controller focus, and widget states with screenshots and target captures.

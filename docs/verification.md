@@ -114,6 +114,17 @@ Native CLI compiled; external static C library configured, built and installed i
   executable. `network_tcp_framing` could not create its loopback socket in the
   restricted runner; this is an environment limitation, not a passing result.
 
+## GX2 and RSX ScrollBox rendering (2026-12-22)
+
+- Added native child offsetting and nested scissor intersection for ScrollBox,
+  plus horizontal/vertical track and thumb draws using inherited Theme colors.
+- `ninja -C build/engine/wiiu proteus-ui-gx2` compiled and linked with the local
+  WUT/devkitPPC profile. `ninja -C build/engine/ps3 proteus-ui-rsx` is up to
+  date after compiling and linking the changed RSX adapter. GameCube and Wii
+  `proteus-ui-gx` and scene targets are up to date.
+- This is compile/link evidence. GX2/RSX pixels, clipping precision, scrollbar
+  interaction on console, and target hardware/emulator behavior remain untested.
+
 ## 0.0.3 verification
 Native host CLI and core compiled; CTest core passed. A fixture CMake project configured, built and installed through CLI; registry listed one file and detected its removal. SDL2 headers are absent in this environment, so the SDL2 backend was not compiled. GUI, console builds, and static SDK dependency closure remain unverified. Registry records installs but does not prevent collisions or roll back partial installs.
 

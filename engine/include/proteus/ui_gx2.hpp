@@ -10,6 +10,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace proteus {
 
@@ -18,7 +19,8 @@ namespace proteus {
  * The application owns WHBGfx/GX2 initialization, the current TV or DRC
  * display pass, and the loaded/prepared color and textured shader groups.
  * Draw only while the requested display is bound by
- * proteus_gfx_gx2_wiiu_begin_display(). Buttons and TextureRects are drawn;
+ * proteus_gfx_gx2_wiiu_begin_display(). ScrollBox clips and offsets children
+ * and draws its optional scrollbars. Buttons and TextureRects are drawn;
  * Button and Label text requires an opened SDL2_ttf port and set_font().
  *
  * Resources are cached by scene-node address and refreshed when their
@@ -77,6 +79,7 @@ private:
     void* textured_shader_group_ = nullptr;
     std::unordered_map<MeshKey, MeshEntry, MeshKeyHash> meshes_;
     std::unordered_map<MeshKey, TextureEntry, MeshKeyHash> textures_;
+    std::vector<Rect2> clip_stack_;
     std::string font_path_;
     int font_size_ = 0;
 };

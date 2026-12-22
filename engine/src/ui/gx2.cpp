@@ -43,6 +43,16 @@ ProteusGfxGx2RenderState display_state(uint32_t width, uint32_t height,
     return state;
 }
 
+bool intersect_rect(const Rect2& a, const Rect2& b, Rect2& result) {
+    const real_t left = std::max(a.position.x, b.position.x);
+    const real_t top = std::max(a.position.y, b.position.y);
+    const real_t right = std::min(a.position.x + a.size.x, b.position.x + b.size.x);
+    const real_t bottom = std::min(a.position.y + a.size.y, b.position.y + b.size.y);
+    if (right <= left || bottom <= top) return false;
+    result = {{left, top}, {right - left, bottom - top}};
+    return true;
+}
+
 const char* gx2_error(ProteusGfxGx2Result result) {
     switch (result) {
         case PROTEUS_GFX_GX2_OK: return "success";
@@ -112,10 +122,13 @@ bool Gx2UiRenderer::draw_quad(const Node* node, uint8_t part, const Rect2& recta
     if (!node || rectangle.size.x <= 0 || rectangle.size.y <= 0 ||
         !std::isfinite(rectangle.position.x) || !std::isfinite(rectangle.position.y) ||
         !std::isfinite(rectangle.size.x) || !std::isfinite(rectangle.size.y)) return true;
-    const uint32_t sx = clip ? static_cast<uint32_t>(std::max(0.0f, clip->position.x)) : 0;
-    const uint32_t sy = clip ? static_cast<uint32_t>(std::max(0.0f, clip->position.y)) : 0;
-    const uint32_t sw = clip ? static_cast<uint32_t>(std::max(0.0f, clip->size.x)) : width;
-    const uint32_t sh = clip ? static_cast<uint32_t>(std::max(0.0f, clip->size.y)) : height;
+    Rect2 effective_clip{{0, 0}, {static_cast<real_t>(width), static_cast<real_t>(height)}};
+    if (clip && !intersect_rect(effective_clip, *clip, effective_clip)) return true;
+    if (!clip_stack_.empty() && !intersect_rect(effective_clip, clip_stack_.back(), effective_clip)) return true;
+    const uint32_t sx = static_cast<uint32_t>(std::max(0.0f, effective_clip.position.x));
+    const uint32_t sy = static_cast<uint32_t>(std::max(0.0f, effective_clip.position.y));
+    const uint32_t sw = static_cast<uint32_t>(std::max(0.0f, effective_clip.size.x));
+    const uint32_t sh = static_cast<uint32_t>(std::max(0.0f, effective_clip.size.y));
     auto state = display_state(width, height, sx, sy, sw, sh);
     const auto state_result = proteus_gfx_gx2_set_render_state(&state);
     if (state_result != PROTEUS_GFX_GX2_OK) {
@@ -276,6 +289,7 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
 
     std::unordered_set<MeshKey, MeshKeyHash> seen_meshes;
     std::unordered_set<MeshKey, MeshKeyHash> seen_textures;
+    clip_stack_.clear();
     bool ok = true;
     auto visit = [&](auto&& self, const Node& node, Vector2 parent_position,
                      Vector2 parent_size, bool in_gamepad, bool is_root) -> void {
@@ -449,13 +463,68 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
             }
         } else add_node_offset(node, position);
 
+        Vector2 child_parent_position = position;
+        Vector2 child_parent_size = child_size;
+        const auto* scroll = node_cast<ScrollBox>(&node);
+        if (scroll) {
+            Rect2 scroll_clip{position, child_size};
+            if (!clip_stack_.empty()) {
+                Rect2 intersection{};
+                if (!intersect_rect(scroll_clip, clip_stack_.back(), intersection))
+                    scroll_clip = {{0, 0}, {0, 0}};
+                else scroll_clip = intersection;
+            }
+            clip_stack_.push_back(scroll_clip);
+            child_parent_position = position - scroll->scroll_offset;
+            child_parent_size = scroll->content_size();
+        }
         for (std::size_t index = 0; index < node.children().size(); ++index)
             if (scene_child_is_active(node, index))
-                self(self, *node.children()[index], position, child_size, in_gamepad, false);
+                self(self, *node.children()[index], child_parent_position, child_parent_size, in_gamepad, false);
+        if (scroll) {
+            clip_stack_.pop_back();
+            if (scroll->show_scrollbar) {
+                const auto content = scroll->content_size();
+                const auto maximum = scroll->max_scroll_offset();
+                const Rect2 viewport_clip{position, child_size};
+                const Color track = theme ? theme->panel_border : Color{0.28f, 0.29f, 0.31f, 1};
+                const Color thumb = theme ? theme->focus
+                    : Color{0.55f, 0.085f, 0.12f, 1};
+                if (maximum.y > 0 && content.y > child_size.y && child_size.y > 0) {
+                    const real_t thumb_height = std::min(child_size.y,
+                        std::max<real_t>(18, child_size.y * child_size.y / content.y));
+                    const real_t travel = std::max<real_t>(0, child_size.y - thumb_height);
+                    const real_t thumb_y = position.y + travel * scroll->scroll_offset.y / maximum.y;
+                    if (!draw_quad(&node, 240, {{position.x + child_size.x - 6, position.y}, {6, child_size.y}},
+                                   track, nullptr, &viewport_clip, width, height, display, error) ||
+                        !draw_quad(&node, 241, {{position.x + child_size.x - 6, thumb_y}, {6, thumb_height}},
+                                   thumb, nullptr, &viewport_clip, width, height, display, error)) {
+                        ok = false; return;
+                    }
+                    seen_meshes.insert(MeshKey{&node, 240, display});
+                    seen_meshes.insert(MeshKey{&node, 241, display});
+                }
+                if (maximum.x > 0 && content.x > child_size.x && child_size.x > 0) {
+                    const real_t thumb_width = std::min(child_size.x,
+                        std::max<real_t>(18, child_size.x * child_size.x / content.x));
+                    const real_t travel = std::max<real_t>(0, child_size.x - thumb_width);
+                    const real_t thumb_x = position.x + travel * scroll->scroll_offset.x / maximum.x;
+                    if (!draw_quad(&node, 242, {{position.x, position.y + child_size.y - 6}, {child_size.x, 6}},
+                                   track, nullptr, &viewport_clip, width, height, display, error) ||
+                        !draw_quad(&node, 243, {{thumb_x, position.y + child_size.y - 6}, {thumb_width, 6}},
+                                   thumb, nullptr, &viewport_clip, width, height, display, error)) {
+                        ok = false; return;
+                    }
+                    seen_meshes.insert(MeshKey{&node, 242, display});
+                    seen_meshes.insert(MeshKey{&node, 243, display});
+                }
+            }
+        }
     };
 
     const Vector2 viewport{static_cast<real_t>(width), static_cast<real_t>(height)};
     visit(visit, root, {}, viewport, false, true);
+    clip_stack_.clear();
     if (ok) {
         const auto state = display_state(width, height, 0, 0, width, height);
         const auto reset = proteus_gfx_gx2_set_render_state(&state);

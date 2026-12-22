@@ -662,8 +662,8 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Extract the Inspector into `scene_inspector.cpp`, then build and link the
   v0.0.23 Workbench GUI. Rebuild and pass `project_manifest` after restoring
   legacy Sprite2D document compatibility.
-- [ ] Add schema-driven property descriptors, undoable Inspector edits, thumb
-  dragging, and equivalent GX2/RSX clipping and text wrapping.
+- [ ] Add schema-driven property descriptors, undoable Inspector edits, and
+  equivalent GX2/RSX text wrapping.
 - [ ] Rebuild the Project Manager around the shared charcoal/red UI system,
   expose SDK Manager as a separate manager page/window, and make opening a
   project transfer control to the Editor and close the Manager.
@@ -671,3 +671,15 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   classify ScrollBox/GamePad viewport nodes as UI requirements. Build the
   `proteus-project-manager` target against the freshly installed Linux Engine;
   `project_manager_ui_smoke` and `project_manifest` pass 2/2.
+
+### Follow-up progress (2026-12-22)
+
+- [x] Add shared ScrollBox scrollbar thumb dragging and keyboard directional
+  scrolling after wheel/thumb interaction. Linux scene input, Wii U display
+  routing, and SDL display routing tests pass; no hardware input claim.
+- [x] Bring GX2 and RSX ScrollBox rendering closer to SDL2 with child offsets,
+  inherited nested scissor clipping, and vertical/horizontal scrollbar drawing.
+  Wii U GX2 and PS3 RSX UI targets compile/link; GameCube/Wii GX UI and shared
+  scene targets are up to date. Target pixels and console input remain untested.
+- [ ] Complete backend parity for text wrapping, the remaining Control widgets,
+  and runtime pixel verification on available emulators/hardware.

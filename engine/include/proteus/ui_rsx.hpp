@@ -9,6 +9,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace proteus {
 
@@ -16,7 +17,8 @@ namespace proteus {
  *
  * The application owns the RSX context, pipeline, display/depth surface,
  * frame lifecycle, and viewport dimensions. `draw` changes RSX viewport,
- * scissor, and blend state and does not restore previous state. Buttons,
+ * scissor, and blend state and does not restore previous state. ScrollBox clips
+ * and offsets children and draws its optional scrollbars. Buttons,
  * TextureRects, and Labels are supported. Text requires SDL2_ttf and an
  * explicit `set_font`; image decoding uses the installed Proteus image port.
  * Destroy this object before its context, pipeline, or SDL2_ttf session.
@@ -72,6 +74,7 @@ private:
     uint32_t height_ = 0;
     std::unordered_map<Key, MeshEntry, KeyHash> meshes_;
     std::unordered_map<Key, TextureEntry, KeyHash> textures_;
+    std::vector<Rect2> clip_stack_;
     std::string font_path_;
     int font_size_ = 0;
 };

@@ -41,6 +41,16 @@ const Theme* inherited_theme(const Node& node) {
     return nullptr;
 }
 
+bool intersect_rect(const Rect2& a, const Rect2& b, Rect2& result) {
+    const real_t left = std::max(a.position.x, b.position.x);
+    const real_t top = std::max(a.position.y, b.position.y);
+    const real_t right = std::min(a.position.x + a.size.x, b.position.x + b.size.x);
+    const real_t bottom = std::min(a.position.y + a.size.y, b.position.y + b.size.y);
+    if (right <= left || bottom <= top) return false;
+    result = {{left, top}, {right - left, bottom - top}};
+    return true;
+}
+
 } // namespace
 
 std::size_t RsxUiRenderer::KeyHash::operator()(const Key& key) const noexcept {
@@ -102,12 +112,13 @@ bool RsxUiRenderer::draw_quad(const Node* node, uint8_t part, const Rect2& recta
     float clip_left = 0, clip_top = 0;
     float clip_right = static_cast<float>(std::min(width_, 4096u));
     float clip_bottom = static_cast<float>(std::min(height_, 4096u));
-    if (clip) {
-        clip_left = std::max(clip_left, clip->position.x);
-        clip_top = std::max(clip_top, clip->position.y);
-        clip_right = std::min(clip_right, clip->position.x + clip->size.x);
-        clip_bottom = std::min(clip_bottom, clip->position.y + clip->size.y);
-    }
+    Rect2 effective_clip{{clip_left, clip_top}, {clip_right - clip_left, clip_bottom - clip_top}};
+    if (clip && !intersect_rect(effective_clip, *clip, effective_clip)) return true;
+    if (!clip_stack_.empty() && !intersect_rect(effective_clip, clip_stack_.back(), effective_clip)) return true;
+    clip_left = effective_clip.position.x;
+    clip_top = effective_clip.position.y;
+    clip_right = effective_clip.position.x + effective_clip.size.x;
+    clip_bottom = effective_clip.position.y + effective_clip.size.y;
     const float surface_width = static_cast<float>(std::min(width_, 4096u));
     const float surface_height = static_cast<float>(std::min(height_, 4096u));
     if (clip_right <= 0.0f || clip_bottom <= 0.0f ||
@@ -228,6 +239,7 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
         return false;
     }
     std::unordered_set<Key, KeyHash> seen_meshes, seen_textures;
+    clip_stack_.clear();
     bool ok = true;
     auto visit = [&](auto&& self, const Node& node, Vector2 parent_position,
                      Vector2 parent_size, bool is_root) -> void {
@@ -367,9 +379,62 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
             }
             if (is_root && child_size.x <= 0 && child_size.y <= 0) child_size = parent_size;
         } else add_node_offset(node,position);
+        Vector2 child_parent_position = position;
+        Vector2 child_parent_size = child_size;
+        const auto* scroll = node_cast<ScrollBox>(&node);
+        if (scroll) {
+            Rect2 scroll_clip{position, child_size};
+            if (!clip_stack_.empty()) {
+                Rect2 intersection{};
+                if (!intersect_rect(scroll_clip, clip_stack_.back(), intersection))
+                    scroll_clip = {{0, 0}, {0, 0}};
+                else scroll_clip = intersection;
+            }
+            clip_stack_.push_back(scroll_clip);
+            child_parent_position = position - scroll->scroll_offset;
+            child_parent_size = scroll->content_size();
+        }
         for (std::size_t index = 0; index < node.children().size(); ++index)
             if (scene_child_is_active(node, index))
-                self(self,*node.children()[index],position,child_size,false);
+                self(self,*node.children()[index],child_parent_position,child_parent_size,false);
+        if (scroll) {
+            clip_stack_.pop_back();
+            if (scroll->show_scrollbar) {
+                const auto content = scroll->content_size();
+                const auto maximum = scroll->max_scroll_offset();
+                const Rect2 viewport_clip{position, child_size};
+                const Color track = theme ? theme->panel_border : Color{0.28f, 0.29f, 0.31f, 1};
+                const Color thumb = theme ? theme->focus : Color{0.55f, 0.085f, 0.12f, 1};
+                if (maximum.y > 0 && content.y > child_size.y && child_size.y > 0) {
+                    const real_t thumb_height = std::min(child_size.y,
+                        std::max<real_t>(18, child_size.y * child_size.y / content.y));
+                    const real_t travel = std::max<real_t>(0, child_size.y - thumb_height);
+                    const real_t thumb_y = position.y + travel * scroll->scroll_offset.y / maximum.y;
+                    if (!draw_quad(&node, 240, {{position.x + child_size.x - 6, position.y}, {6, child_size.y}},
+                                   track, nullptr, &viewport_clip, error) ||
+                        !draw_quad(&node, 241, {{position.x + child_size.x - 6, thumb_y}, {6, thumb_height}},
+                                   thumb, nullptr, &viewport_clip, error)) {
+                        ok = false; return;
+                    }
+                    seen_meshes.insert(Key{&node, 240});
+                    seen_meshes.insert(Key{&node, 241});
+                }
+                if (maximum.x > 0 && content.x > child_size.x && child_size.x > 0) {
+                    const real_t thumb_width = std::min(child_size.x,
+                        std::max<real_t>(18, child_size.x * child_size.x / content.x));
+                    const real_t travel = std::max<real_t>(0, child_size.x - thumb_width);
+                    const real_t thumb_x = position.x + travel * scroll->scroll_offset.x / maximum.x;
+                    if (!draw_quad(&node, 242, {{position.x, position.y + child_size.y - 6}, {child_size.x, 6}},
+                                   track, nullptr, &viewport_clip, error) ||
+                        !draw_quad(&node, 243, {{thumb_x, position.y + child_size.y - 6}, {thumb_width, 6}},
+                                   thumb, nullptr, &viewport_clip, error)) {
+                        ok = false; return;
+                    }
+                    seen_meshes.insert(Key{&node, 242});
+                    seen_meshes.insert(Key{&node, 243});
+                }
+            }
+        }
     };
     visit(visit,root,{},Vector2{static_cast<real_t>(width_),static_cast<real_t>(height_)},true);
     if (ok) {
@@ -377,6 +442,7 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
             static_cast<uint16_t>(width_),static_cast<uint16_t>(height_),0,1);
         if (state != PROTEUS_GFX_RSX_OK) { error = rsx_error(state); ok = false; }
     }
+    clip_stack_.clear();
     if (ok) { prune(seen_meshes,seen_textures); error.clear(); }
     return ok;
 }
