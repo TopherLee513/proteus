@@ -81,8 +81,8 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [x] Add an optional SDL2-backed C thread, mutex, condition-variable, and millisecond sleep service with explicit handle ownership and nonblocking try-lock results; host concurrency tests and an installed C consumer pass, and C ABI probes compile/link for GameCube, Wii, Wii U, and PS3. No target binaries were run; cancellation and platform runtime validation remain open.
 - [x] Add a bounded versioned TCP frame protocol and persistent client/listener C API; Linux POSIX loopback exchange passes, Wii U SDL2_net plus PS3 PSL1GHT libnet compile/link probes pass. Short/fragmented transfers, malformed frames, runtime interface setup, and target network behavior remain unverified.
 - [x] Make the Manager's nested native Engine configure explicitly select the Linux profile so it uses the POSIX socket backend. This fixes the prior SDL_net-specific bind failure; the complete Manager CTest suite, including the nested Engine TCP loopback test, now passes 34/34. See the 2026-12-22 entry in `docs/verification.md`.
-- [x] Add the optional `proteus-debug-protocol` JSON HELLO/WELCOME, log-record, and compact performance-sample codecs when networking and JsonCpp are present. It validates bounded messages, negotiates protocol versions, matches a caller-supplied session token, and carries platform/build/SDK identity. Linux schema and TCP-loopback handshake/log exchange tests pass; Wii U and PS3 compile/link probes pass. Token transport is plaintext; codecs do not collect or stream telemetry and this is not a running debugger service.
-- [x] Add target-side debug TCP client and host accepted-session APIs for HELLO/WELCOME and log/performance frame exchange. Linux loopback exercises acceptance, telemetry and token refusal; Wii U/PS3 compile/link probes pass. Add a native `proteus-debug-server` console monitor when Engine examples are enabled; it reads its pairing token from the environment and binds to loopback by default. Network init is caller-owned and operations may block; Workbench integration, timeout/reconnect policy, and UI remain open.
+- [x] Add the optional `proteus-debug-protocol` bounded JSON identity/log/performance codecs and session APIs when networking and JsonCpp are present. Protocol v2 uses a fresh host challenge, HMAC-SHA256 mutual handshake authentication, and authenticated telemetry frames; the pairing secret is not serialized. Linux vector/schema/loopback tests and Wii/Wii U/PS3 compile-link probes pass. Traffic remains unencrypted and Engine telemetry collection/Workbench integration remain open.
+- [x] Add target-side debug TCP client and host accepted-session APIs for HELLO/CHALLENGE/AUTH/WELCOME and authenticated log/performance frame exchange. Linux loopback exercises mutual authentication, telemetry MACs and wrong-secret refusal; Wii/Wii U/PS3 compile/link probes pass. The native `proteus-debug-server` reads its pairing secret from the environment and binds to loopback by default. Network init is caller-owned; traffic is unencrypted and timeout/reconnect policy and UI remain open.
 - [x] Document cache coherency at the graphics backend boundary and reject a generic allocator cache API until allocation and visibility semantics are established on each platform. GX and GX2 use their SDK resource operations; PS3 PPU-to-RSX visibility remains explicitly unverified. See `docs/engine/memory-cache-coherency.md`.
 - [ ] Validate Wii U ↔ PS3 communication on devices, add transports for other platforms, and integrate the debug service with the Workbench.
 - [x] Add a PNG-only libpng image fallback when SDL2_image is unavailable. Forced Linux fallback tests verify file/memory pixel equivalence and reject invalid/truncated inputs; PS3 libpng 1.4 compiles, the installed Engine package discovers PNG/zlib, and an independent C ABI consumer links. JPEG/WebP decoding and PS3 runtime output are not provided by this fallback.
@@ -887,16 +887,16 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 
 ## M22 — Proteus Companion and Debugger (planned)
 
-- [x] Add a versioned, bounded JSON HELLO/WELCOME, log, and performance codec,
-  plus blocking TCP session APIs and Linux schema/loopback tests. Wii U and PS3
-  compile/link probes pass; token transport is plaintext and this is not yet a
-  running service.
+- [x] Add a versioned, bounded JSON identity/log/performance codec and TCP
+  session APIs. Protocol v2 removes the pairing secret from HELLO, authenticates
+  a fresh nonce challenge and WELCOME with HMAC-SHA256, and authenticates
+  telemetry frames. Linux RFC-vector, schema, and loopback tests pass; traffic
+  is still unencrypted and the service remains a sample, not a usable viewer.
 - [x] Add a Wii libogc/lwIP TCP transport and compile/link the network and
   debug-protocol probes against the current devkitPro Wii SDK. This remains
   compile/link evidence; no target session was run.
-- [ ] Document/harden the existing protocol with protected authentication,
-  rate/timeout handling, redaction, a simulator, and disconnect tests before
-  exposing it on a LAN.
+- [ ] Add rate/timeout handling, redaction, a simulator, and disconnect tests
+  before exposing the authenticated but unencrypted protocol on a LAN.
 - [ ] Build a desktop Workbench connection/session viewer with logs, capability
   reporting, runtime metrics, recording, and report export.
 - [ ] Build minimal Wii/libogc and Wii U/WUT companion apps with bounded local

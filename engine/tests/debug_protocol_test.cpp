@@ -32,6 +32,9 @@ int main() {
         require(proteus_debug_encode_hello(&source, payload.data(), payload.size(), &payload_size) ==
                     PROTEUS_DEBUG_PROTOCOL_OK && payload_size > 0,
                 "Could not encode debug hello JSON");
+        require(std::strstr(reinterpret_cast<const char*>(payload.data()),
+                            source.pairing_token) == nullptr,
+                "Pairing secret was serialized in the HELLO payload");
         uint32_t required_size = 0;
         require(proteus_debug_encode_hello(&source, payload.data(), 4, &required_size) ==
                     PROTEUS_DEBUG_PROTOCOL_BUFFER_TOO_SMALL && required_size == payload_size,
@@ -43,14 +46,21 @@ int main() {
                     decoded.maximum_version == 3 && std::strcmp(decoded.platform, "linux") == 0 &&
                     std::strcmp(decoded.build_id, source.build_id) == 0 &&
                     std::strcmp(decoded.sdk_id, source.sdk_id) == 0 &&
-                    std::strcmp(decoded.pairing_token, source.pairing_token) == 0,
+                    decoded.pairing_token[0] == '\0',
                 "Debug hello did not round-trip its validated identity");
 
+        std::array<uint8_t, PROTEUS_DEBUG_CHALLENGE_SIZE> nonce{};
+        nonce.fill(0xa5);
+        std::array<uint8_t, PROTEUS_DEBUG_AUTH_PROOF_SIZE> proof{};
+        require(proteus_debug_make_auth_proof(&source, source.pairing_token, nonce.data(),
+                    proof.data()) == PROTEUS_DEBUG_PROTOCOL_OK,
+                "Could not create an HMAC challenge proof");
         ProteusDebugWelcome welcome{};
-        require(proteus_debug_negotiate(&decoded, source.pairing_token, 2, 77, &welcome) ==
+        require(proteus_debug_negotiate(&decoded, source.pairing_token, nonce.data(),
+                    proof.data(), 2, 77, &welcome) ==
                     PROTEUS_DEBUG_PROTOCOL_OK && welcome.accepted &&
                     welcome.protocol_version == 2 && welcome.session_id == 77,
-                "Compatible protocol and matching pairing token were not accepted");
+                "Compatible protocol and valid challenge proof were not accepted");
         std::array<uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> response{};
         uint32_t response_size = 0;
         require(proteus_debug_encode_welcome(&welcome, response.data(), response.size(),
@@ -63,10 +73,17 @@ int main() {
                 "Debug welcome did not round-trip session negotiation");
 
         require(proteus_debug_negotiate(&decoded, "different-pairing-token-0123456789",
-                                        2, 78, &welcome) == PROTEUS_DEBUG_PROTOCOL_OK &&
-                    !welcome.accepted && std::strstr(welcome.reason, "token") != nullptr,
-                "Mismatched pairing token did not produce a refusal response");
-        require(proteus_debug_negotiate(&decoded, source.pairing_token, 4, 78, &welcome) ==
+                    nonce.data(), proof.data(), 2, 78, &welcome) ==
+                    PROTEUS_DEBUG_PROTOCOL_OK && !welcome.accepted,
+                "Mismatched pairing secret did not produce an authentication refusal");
+        proof[0] ^= 1;
+        require(proteus_debug_negotiate(&decoded, source.pairing_token, nonce.data(),
+                    proof.data(), 2, 78, &welcome) == PROTEUS_DEBUG_PROTOCOL_OK &&
+                    !welcome.accepted,
+                "Tampered challenge proof was accepted");
+        proof[0] ^= 1;
+        require(proteus_debug_negotiate(&decoded, source.pairing_token, nonce.data(),
+                    proof.data(), 4, 78, &welcome) ==
                     PROTEUS_DEBUG_PROTOCOL_OK && !welcome.accepted &&
                     std::strstr(welcome.reason, "version") != nullptr,
                 "Incompatible protocol range did not produce a refusal response");
@@ -74,7 +91,7 @@ int main() {
         constexpr char unknown_member[] =
             "{\"kind\":\"hello\",\"minimum_version\":1,\"maximum_version\":1,"
             "\"platform\":\"linux\",\"build_id\":\"x\",\"sdk_id\":\"y\","
-            "\"pairing_token\":\"1234567890123456\",\"command\":\"run\"}";
+            "\"admin\":true}";
         require(proteus_debug_decode_hello(reinterpret_cast<const uint8_t*>(unknown_member),
                 sizeof(unknown_member) - 1, &decoded) == PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE,
                 "Unknown debug control fields were accepted");

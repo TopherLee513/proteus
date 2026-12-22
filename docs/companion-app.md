@@ -10,15 +10,18 @@ frame timing, memory counters when available, and explicit capability data.
 Remote file installation, process control, and live scene editing are later
 features and must require a user action in the desktop UI.
 
-This is a plan, not an implemented application. The Engine already has a v1
-bounded JSON protocol codec and a blocking TCP client/session handshake with
-logs and performance samples. Linux schema and loopback tests pass, and Wii U
-and PS3 compile/link probes exist. It is not yet a usable companion service:
-the pairing token is sent in plaintext, the host UI and console client app are
-missing, telemetry collection is not wired up, and protocol session handling
-has not been validated on Wii. Current Wii WPAD and Wii U VPAD adapters read
-input data, but they do not grant general Bluetooth access to the companion
-application.
+This is a plan, not an implemented application. The Engine now has a v2
+bounded JSON protocol with a server-generated nonce, HMAC-SHA256 client proof,
+server-authenticated acceptance, and HMAC-protected log/performance frames.
+The local pairing token is not serialized. Linux schema, RFC 4231 HMAC, and
+loopback handshake/telemetry tests pass. Wii, Wii U, and PS3 protocol archives
+compile/link against their current network backends. No console session or
+hardware behavior has been tested. The transport does not encrypt telemetry;
+logs and metrics remain readable to a network observer. The desktop viewer and
+console client applications are missing, telemetry collection is not wired up,
+and protocol timeouts/rate limits remain open work. Current Wii WPAD and Wii U
+VPAD adapters read input data, but they do not grant general Bluetooth access
+to the companion application.
 
 ## Target order
 
@@ -40,14 +43,16 @@ GUI, Git, package managers, or host dependencies.
 
 ## Protocol and safety boundary
 
-Harden the existing versioned, length-bounded JSON protocol before connecting
-a real console. Keep the current explicit version/build/platform handshake,
-but replace plaintext token authentication with a protected challenge or
-authenticated transport, and show a fresh per-session pairing code on both
-ends. Bind the desktop listener to loopback by default; require the user to
-select a LAN interface to accept remote devices. Apply message-size/rate
-limits, timeout behavior, and close cleanly on malformed input. Do not accept
-arbitrary shell commands or execute transferred content.
+Keep the explicit version/build/platform handshake and HMAC challenge exchange.
+The server uses the operating system RNG on the Linux host, Windows, and the
+BSD-family builds currently handled in source; unsupported server platforms
+fail closed instead of substituting a timestamp or weak PRNG. Use a fresh
+per-session pairing secret, bind the desktop listener to loopback by default,
+and require interface selection before accepting remote devices. The HMACs
+authenticate the peers and telemetry but do not encrypt it. Apply message-size
+and rate limits, timeout behavior, and close cleanly on malformed input before
+opening the service to a LAN. Do not accept arbitrary shell commands or execute
+transferred content.
 
 Initial messages should be limited to `hello`, `heartbeat`, `log_batch`,
 `metric_sample`, `capability_report`, and `session_end`. The protocol should
@@ -116,9 +121,10 @@ with system pairing or Wiimote/GamePad operation.
 
 ## Milestones
 
-- **C0 — protocol fixture:** preserve the existing schema/version codec and
-  tests, document the wire protocol, remove plaintext token exposure, then add
-  redaction, rate/timeout handling, disconnect tests, and a simulator.
+- **C0 — protocol fixture:** preserve the versioned schema codec and tests,
+  remove plaintext token exposure with challenge/response HMAC and authenticated
+  telemetry, then add redaction, rate/timeout handling, disconnect tests, and a
+  simulator.
 - **C1 — desktop viewer:** add a Workbench connection/session panel, log stream,
   capability table, metrics chart, recording, export, and clear disconnect
   state. Use the existing process/network service layer rather than a second
@@ -145,7 +151,8 @@ console SDK should be required to configure the desktop Workbench.
 - Proteus's current input state and limits are documented in
   [the input roadmap](engine-input-roadmap.md).
 - Existing generic network code and debug-server sample are listed in
-  [platform status](platforms/status.md); they are not yet a debugger protocol.
+  [platform status](platforms/status.md). The v2 protocol authenticates session
+  setup and telemetry but does not encrypt data and is not a full debugger UI.
 - libogc exposes its Wiimote interface through WPAD and includes its Wii-use
   implementation: [devkitPro libogc WPAD header](https://github.com/devkitPro/libogc/blob/master/gc/wiiuse/wpad.h).
 - WUT documents Wii U Wiimote/extension status in

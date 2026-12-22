@@ -417,8 +417,10 @@ Current installed-SDK recheck for v0.0.11:
   `proteus_debug_protocol_link_probe.elf` also exist as statically linked
   target artifacts. Neither ELF was executed; no Wii network session or
   physical device was tested. Wii U uses its existing SDL2_net adapter and PS3
-  uses PSL1GHT libnet. A desktop GUI/CLI debug flow and validated pairing/session
-  operation remain open.
+  uses PSL1GHT libnet. Protocol v2 now uses a Linux host-generated HMAC
+  challenge, authenticates the server's accepted WELCOME, and HMAC-protects
+  telemetry. No desktop GUI or console app exists; telemetry is not encrypted,
+  and timeouts/rate limits remain open.
 - The Project Manager rebuilt with no work required. A CTest run passed the
   first 25 of 36 tests before the runner session ended without a final summary.
   Its three UI-focused tests passed: project startup, Editor handoff, and
@@ -430,3 +432,19 @@ Current installed-SDK recheck for v0.0.11:
   joystick backend and XInput headers are available. The Proteus Windows build
   has not been run. A parallel raw XInput API is not justified unless SDL is
   shown to omit a needed capability.
+
+## v0.0.27 Debug protocol v2 and authenticated telemetry (2026-12-22)
+
+- Protocol v2 removes the pairing secret from HELLO. The Linux host supplies a
+  fresh OS-random nonce; the client proves possession of the pairing secret
+  with HMAC-SHA256. The accepted WELCOME is authenticated, and subsequent log
+  and performance frames use an HMAC bound to the message type and sequence.
+- The RFC 4231 HMAC vector and bounded schema tests passed. The loopback test
+  passed outside the sandbox, exercising the mutual challenge exchange,
+  authenticated log/performance frames, and wrong-secret refusal.
+- Wii and Wii U probes linked statically as 32-bit big-endian PowerPC ELFs;
+  PS3 linked as a 64-bit big-endian PPU ELF. No target was executed. The debug
+  server's OS-random challenge is implemented for Linux, Windows, and selected
+  BSD-family hosts; only Linux was built/tested here. Target traffic remains
+  unencrypted, and rate limits, timeouts, redaction, and UI integration remain
+  open.

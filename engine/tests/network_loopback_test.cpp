@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 
 int main() {
     if (proteus_net_init() != 0) {
@@ -93,13 +94,20 @@ int main() {
     server = proteus_net_accept(listener);
     if (!server) return 12;
     ProteusDebugWelcome welcome{};
+    ProteusDebugWelcome server_welcome{};
     ProteusDebugSession *debug_session = nullptr;
-    const auto accept_result = proteus_debug_session_accept(server, hello.pairing_token,
-        PROTEUS_DEBUG_PROTOCOL_VERSION, 1234, &welcome, &debug_session);
+    ProteusDebugProtocolResult accept_result = PROTEUS_DEBUG_PROTOCOL_IO_ERROR;
+    std::thread accept_thread([&] {
+        accept_result = proteus_debug_session_accept(server, hello.pairing_token,
+            PROTEUS_DEBUG_PROTOCOL_VERSION, 1234, &server_welcome, &debug_session);
+    });
+    const auto client_result = proteus_debug_client_await_welcome(debug_client, &welcome);
+    accept_thread.join();
     server = nullptr;
     if (accept_result != PROTEUS_DEBUG_PROTOCOL_OK || !debug_session) return 13;
-    if (proteus_debug_client_await_welcome(debug_client, &welcome) !=
-            PROTEUS_DEBUG_PROTOCOL_OK || !welcome.accepted || welcome.session_id != 1234) return 14;
+    if (client_result != PROTEUS_DEBUG_PROTOCOL_OK || !welcome.accepted ||
+        welcome.session_id != 1234 || !server_welcome.accepted ||
+        server_welcome.session_id != 1234) return 14;
     ProteusDebugLogRecord log{};
     log.timestamp_ms = 100;
     log.severity = PROTEUS_DEBUG_LOG_INFO;
@@ -125,14 +133,20 @@ int main() {
     server = proteus_net_accept(listener);
     if (!server) return 20;
     ProteusDebugSession *rejected_session = nullptr;
-    const auto rejected = proteus_debug_session_accept(server,
-        "different-pairing-token-0123456789", PROTEUS_DEBUG_PROTOCOL_VERSION, 1235,
-        &welcome, &rejected_session);
+    ProteusDebugWelcome rejected_server_welcome{};
+    ProteusDebugProtocolResult rejected = PROTEUS_DEBUG_PROTOCOL_IO_ERROR;
+    std::thread reject_thread([&] {
+        rejected = proteus_debug_session_accept(server,
+            "different-pairing-token-0123456789", PROTEUS_DEBUG_PROTOCOL_VERSION, 1235,
+            &rejected_server_welcome, &rejected_session);
+    });
+    const auto rejected_client_result =
+        proteus_debug_client_await_welcome(rejected_client, &welcome);
+    reject_thread.join();
     server = nullptr;
     if (rejected != PROTEUS_DEBUG_PROTOCOL_SESSION_REJECTED ||
-        welcome.accepted || rejected_session != nullptr ||
-        proteus_debug_client_await_welcome(rejected_client, &welcome) !=
-            PROTEUS_DEBUG_PROTOCOL_SESSION_REJECTED) return 21;
+        rejected_server_welcome.accepted || rejected_session != nullptr ||
+        rejected_client_result != PROTEUS_DEBUG_PROTOCOL_SESSION_REJECTED) return 21;
     proteus_debug_client_close(rejected_client);
 #endif
     proteus_net_close(server); proteus_net_close(client); proteus_net_close(listener); proteus_net_quit();

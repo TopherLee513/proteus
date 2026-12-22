@@ -4974,3 +4974,24 @@ verify runtime rendering or console behavior.
   native SDL2 dependency recipe now explicitly requests joystick support;
   SDL 2.32.10's Windows build compiles XInput support when the joystick backend
   and XInput headers are present. No Windows build/device test has been run.
+
+# 2026-12-22 — Debug protocol v2 authentication
+
+- Raised the debug protocol version to 2. HELLO no longer serializes the local
+  pairing secret. A host OS-generated 32-byte nonce is followed by an
+  HMAC-SHA256 client proof, an HMAC-authenticated accepted WELCOME, and
+  HMAC-protected log/performance frames bound to type and sequence. The TCP
+  stream is not encrypted; telemetry content remains visible to network
+  observers. Unsupported server RNG platforms fail closed.
+- Added an HMAC-SHA256 RFC 4231 test vector. The focused native tests
+  `debug_protocol_schema` and `debug_hmac_sha256_rfc4231` passed 2/2.
+- Built the native protocol test, loopback test, and debug-server example.
+  Ran `network_tcp_framing` outside the sandbox after local bind was permitted;
+  the challenge handshake, server proof, log/performance MACs, and wrong-secret
+  refusal passed 1/1.
+- Rebuilt the Wii and Wii U debug-protocol link probes with HMAC support; both
+  statically linked. Enabled the existing cross-build probe options in the PS3
+  Engine cache and linked `proteus_debug_protocol_link_probe` as a static
+  big-endian PPU ELF. No console target was executed.
+- Timeouts, rate limits, redaction, transport encryption, GUI integration, and
+  a runnable Wii/Wii U companion app remain open.

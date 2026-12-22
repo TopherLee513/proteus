@@ -65,7 +65,7 @@ int main(int argc, char** argv) {
     if (std::strcmp(bind_address, "127.0.0.1") != 0 &&
         std::strcmp(bind_address, "::1") != 0) {
         std::fprintf(stderr,
-            "Warning: listener is bound to %s; traffic is unencrypted and the token is plaintext.\n",
+            "Warning: listener is bound to %s; traffic is unencrypted. HMAC authenticates the session, but log/metric contents remain readable on the network.\n",
             bind_address);
     }
     std::printf("Proteus debug server listening on %s:%d\n", bind_address, port);

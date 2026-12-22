@@ -108,17 +108,18 @@ loopback by default and require a user action to listen on the LAN.
 
 Protocol milestones:
 
-- **D0 (partial):** the in-tree `proteus-debug-protocol` library now has
-  bounded JSON HELLO/WELCOME codecs, strict message validation, version-range
-  negotiation, a per-session pairing-token match, log-record codecs, and a
-  compact frame/memory sample codec. Schema tests and a framed TCP loopback
-  handshake plus log exchange pass on Linux. Wii U and PS3 compile/link probes
-  pass. The token is plaintext and is not cryptographic authentication.
-  Disconnect and timeout handling are still open.
-- **D1 (partial):** target TCP client and host accepted-session APIs now
-  negotiate HELLO/WELCOME and exchange validated log/performance frames. Linux
-  loopback covers acceptance and token refusal; Wii U/PS3 compile/link probes
-  pass. A native single-peer console monitor binds to loopback by default.
+- **D0 (partial):** the in-tree `proteus-debug-protocol` library has bounded
+  JSON identity/WELCOME codecs, strict message validation, version-range
+  negotiation, HMAC-SHA256 nonce challenge authentication, authenticated
+  welcome and telemetry frames, log-record codecs, and a compact frame/memory
+  sample codec. RFC 4231, schema, and framed TCP loopback tests pass on Linux.
+  Wii, Wii U, and PS3 compile/link probes pass. Traffic remains unencrypted;
+  disconnect and timeout handling remain open.
+- **D1 (partial):** target TCP client and host accepted-session APIs negotiate
+  HELLO/CHALLENGE/AUTH/WELCOME and exchange authenticated log/performance
+  frames. Linux loopback covers acceptance and wrong-secret refusal; Wii,
+  Wii U, and PS3 compile/link probes pass. A native single-peer console monitor
+  binds to loopback by default.
   Workbench integration, listener scheduling, timeouts, and reconnect remain
   open.
 - **D2:** UI status, scene tree snapshot, live frame timing and memory counters;

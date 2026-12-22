@@ -10,8 +10,12 @@ int main() {
     std::strcpy(hello.build_id, "link-probe");
     std::strcpy(hello.sdk_id, "selected-sdk");
     std::strcpy(hello.pairing_token, "0123456789abcdef");
+    uint8_t nonce[PROTEUS_DEBUG_CHALLENGE_SIZE]{};
+    uint8_t proof[PROTEUS_DEBUG_AUTH_PROOF_SIZE]{};
+    if (proteus_debug_make_auth_proof(&hello, hello.pairing_token, nonce, proof) !=
+            PROTEUS_DEBUG_PROTOCOL_OK) return 1;
     ProteusDebugWelcome welcome{};
-    if (proteus_debug_negotiate(&hello, hello.pairing_token,
+    if (proteus_debug_negotiate(&hello, hello.pairing_token, nonce, proof,
         PROTEUS_DEBUG_PROTOCOL_VERSION, 1, &welcome) != PROTEUS_DEBUG_PROTOCOL_OK ||
         !welcome.accepted) return 1;
     ProteusDebugLogRecord log{};

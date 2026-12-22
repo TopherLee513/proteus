@@ -10,17 +10,21 @@ extern "C" {
 #endif
 
 /** Version of the JSON control schema carried inside Proteus TCP frames. */
-#define PROTEUS_DEBUG_PROTOCOL_VERSION 1u
+#define PROTEUS_DEBUG_PROTOCOL_VERSION 2u
 #define PROTEUS_DEBUG_MAX_MESSAGE_SIZE 4096u
 #define PROTEUS_DEBUG_PAIRING_TOKEN_MIN 16u
 #define PROTEUS_DEBUG_LOG_TEXT_MAX 383u
+#define PROTEUS_DEBUG_CHALLENGE_SIZE 32u
+#define PROTEUS_DEBUG_AUTH_PROOF_SIZE 32u
 
 /** Message type values used with proteus_net_send_frame/receive_frame. */
 typedef enum ProteusDebugMessageType {
     PROTEUS_DEBUG_MESSAGE_HELLO = 0x0100,
     PROTEUS_DEBUG_MESSAGE_WELCOME = 0x0101,
     PROTEUS_DEBUG_MESSAGE_LOG = 0x0102,
-    PROTEUS_DEBUG_MESSAGE_PERFORMANCE = 0x0103
+    PROTEUS_DEBUG_MESSAGE_PERFORMANCE = 0x0103,
+    PROTEUS_DEBUG_MESSAGE_CHALLENGE = 0x0104,
+    PROTEUS_DEBUG_MESSAGE_AUTH = 0x0105
 } ProteusDebugMessageType;
 
 typedef enum ProteusDebugLogSeverity {
@@ -47,7 +51,7 @@ typedef struct ProteusDebugClient ProteusDebugClient;
 typedef struct ProteusDebugSession ProteusDebugSession;
 
 /** Client identity and supported protocol range. String arrays must be NUL
- * terminated. Pairing tokens are per-session values of 16 to 128 bytes.
+ * terminated. pairing_token is a local client secret and is never serialized.
  */
 typedef struct ProteusDebugHello {
     uint16_t minimum_version;
@@ -100,18 +104,27 @@ typedef struct ProteusDebugTelemetryMessage {
     } data;
 } ProteusDebugTelemetryMessage;
 
-/** Encode one bounded JSON hello payload for a Proteus network frame. */
+/** Encode one bounded JSON hello payload. The local pairing token is excluded. */
 ProteusDebugProtocolResult proteus_debug_encode_hello(
     const ProteusDebugHello *hello, uint8_t *output, uint32_t capacity,
     uint32_t *written);
 /** Decode and validate one hello payload. Unknown JSON members are rejected. */
 ProteusDebugProtocolResult proteus_debug_decode_hello(
     const uint8_t *payload, uint32_t payload_size, ProteusDebugHello *hello);
-/** Select a mutually supported version and compare the session pairing token.
- * A valid but incompatible or unauthorized hello returns OK with accepted=0.
+/** Create a session proof over nonce and bounded client identity using HMAC-SHA256.
+ * The proof is domain-separated and binds the advertised protocol range.
+ */
+ProteusDebugProtocolResult proteus_debug_make_auth_proof(
+    const ProteusDebugHello *hello, const char *pairing_token,
+    const uint8_t nonce[PROTEUS_DEBUG_CHALLENGE_SIZE],
+    uint8_t proof[PROTEUS_DEBUG_AUTH_PROOF_SIZE]);
+/** Select a mutually supported version and validate a challenge proof. A valid
+ * but incompatible or unauthorized hello returns OK with accepted=0.
  */
 ProteusDebugProtocolResult proteus_debug_negotiate(
     const ProteusDebugHello *hello, const char *expected_pairing_token,
+    const uint8_t nonce[PROTEUS_DEBUG_CHALLENGE_SIZE],
+    const uint8_t proof[PROTEUS_DEBUG_AUTH_PROOF_SIZE],
     uint16_t host_version, uint32_t session_id, ProteusDebugWelcome *welcome);
 ProteusDebugProtocolResult proteus_debug_encode_welcome(
     const ProteusDebugWelcome *welcome, uint8_t *output, uint32_t capacity,
@@ -134,8 +147,8 @@ ProteusDebugProtocolResult proteus_debug_decode_performance(
     ProteusDebugPerformanceSample *sample);
 
 /** Connect and send HELLO. Network initialization must already be complete.
- * This call can block while opening the TCP connection. The caller must then
- * accept the socket and send WELCOME before calling await_welcome.
+ * This call can block while opening the TCP connection. await_welcome handles
+ * the challenge/proof exchange and receives the final WELCOME.
  */
 ProteusDebugProtocolResult proteus_debug_client_start(
     const char *host, int port, const ProteusDebugHello *hello,
