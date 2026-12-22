@@ -1,0 +1,90 @@
+#include <proteus/debug_protocol.h>
+
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
+
+namespace {
+
+void require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+ProteusDebugHello sample_hello() {
+    ProteusDebugHello hello{};
+    hello.minimum_version = 1;
+    hello.maximum_version = 3;
+    std::strcpy(hello.platform, "linux");
+    std::strcpy(hello.build_id, "proteus-0.0.23-test");
+    std::strcpy(hello.sdk_id, "gcc-12.2");
+    std::strcpy(hello.pairing_token, "local-pairing-token-0123456789");
+    return hello;
+}
+
+} // namespace
+
+int main() {
+    try {
+        std::array<uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> payload{};
+        uint32_t payload_size = 0;
+        const auto source = sample_hello();
+        require(proteus_debug_encode_hello(&source, payload.data(), payload.size(), &payload_size) ==
+                    PROTEUS_DEBUG_PROTOCOL_OK && payload_size > 0,
+                "Could not encode debug hello JSON");
+        uint32_t required_size = 0;
+        require(proteus_debug_encode_hello(&source, payload.data(), 4, &required_size) ==
+                    PROTEUS_DEBUG_PROTOCOL_BUFFER_TOO_SMALL && required_size == payload_size,
+                "Debug hello did not report the required output size");
+
+        ProteusDebugHello decoded{};
+        require(proteus_debug_decode_hello(payload.data(), payload_size, &decoded) ==
+                    PROTEUS_DEBUG_PROTOCOL_OK && decoded.minimum_version == 1 &&
+                    decoded.maximum_version == 3 && std::strcmp(decoded.platform, "linux") == 0 &&
+                    std::strcmp(decoded.build_id, source.build_id) == 0 &&
+                    std::strcmp(decoded.sdk_id, source.sdk_id) == 0 &&
+                    std::strcmp(decoded.pairing_token, source.pairing_token) == 0,
+                "Debug hello did not round-trip its validated identity");
+
+        ProteusDebugWelcome welcome{};
+        require(proteus_debug_negotiate(&decoded, source.pairing_token, 2, 77, &welcome) ==
+                    PROTEUS_DEBUG_PROTOCOL_OK && welcome.accepted &&
+                    welcome.protocol_version == 2 && welcome.session_id == 77,
+                "Compatible protocol and matching pairing token were not accepted");
+        std::array<uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> response{};
+        uint32_t response_size = 0;
+        require(proteus_debug_encode_welcome(&welcome, response.data(), response.size(),
+                                              &response_size) == PROTEUS_DEBUG_PROTOCOL_OK,
+                "Could not encode debug welcome JSON");
+        ProteusDebugWelcome decoded_welcome{};
+        require(proteus_debug_decode_welcome(response.data(), response_size, &decoded_welcome) ==
+                    PROTEUS_DEBUG_PROTOCOL_OK && decoded_welcome.accepted &&
+                    decoded_welcome.protocol_version == 2 && decoded_welcome.session_id == 77,
+                "Debug welcome did not round-trip session negotiation");
+
+        require(proteus_debug_negotiate(&decoded, "different-pairing-token-0123456789",
+                                        2, 78, &welcome) == PROTEUS_DEBUG_PROTOCOL_OK &&
+                    !welcome.accepted && std::strstr(welcome.reason, "token") != nullptr,
+                "Mismatched pairing token did not produce a refusal response");
+        require(proteus_debug_negotiate(&decoded, source.pairing_token, 4, 78, &welcome) ==
+                    PROTEUS_DEBUG_PROTOCOL_OK && !welcome.accepted &&
+                    std::strstr(welcome.reason, "version") != nullptr,
+                "Incompatible protocol range did not produce a refusal response");
+
+        constexpr char unknown_member[] =
+            "{\"kind\":\"hello\",\"minimum_version\":1,\"maximum_version\":1,"
+            "\"platform\":\"linux\",\"build_id\":\"x\",\"sdk_id\":\"y\","
+            "\"pairing_token\":\"1234567890123456\",\"command\":\"run\"}";
+        require(proteus_debug_decode_hello(reinterpret_cast<const uint8_t*>(unknown_member),
+                sizeof(unknown_member) - 1, &decoded) == PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE,
+                "Unknown debug control fields were accepted");
+        constexpr char malformed[] = "{\"kind\":\"hello\"";
+        require(proteus_debug_decode_hello(reinterpret_cast<const uint8_t*>(malformed),
+                sizeof(malformed) - 1, &decoded) == PROTEUS_DEBUG_PROTOCOL_INVALID_JSON,
+                "Malformed debug JSON was accepted");
+        return 0;
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "%s\n", error.what());
+        return 1;
+    }
+}

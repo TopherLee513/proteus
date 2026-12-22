@@ -108,10 +108,15 @@ loopback by default and require a user action to listen on the LAN.
 
 Protocol milestones:
 
-- **D0:** shared message schema, protocol version negotiation, bounded packet
-  validation, local loopback server/client, disconnect and timeout handling.
-- **D1:** target client library, logs and platform/build handshake; Linux host
-  and Linux target first.
+- **D0 (partial):** the in-tree `proteus-debug-protocol` library now has
+  bounded JSON HELLO/WELCOME codecs, strict message validation, version-range
+  negotiation, and a per-session pairing-token match. Schema tests and the
+  framed TCP loopback handshake pass on Linux. Wii U and PS3 compile/link
+  probes pass. The token is plaintext and is not cryptographic authentication.
+  Disconnect and timeout handling are still open.
+- **D1:** add a target client/session service, logs and platform/build
+  handshake; Linux host and Linux target first. The current protocol codec is
+  not yet a running debugger client or server.
 - **D2:** UI status, scene tree snapshot, frame timing and memory counters;
   console SDK transports added only after TCP/API probes.
 - **D3:** optional frame capture and resource summaries, explicit session

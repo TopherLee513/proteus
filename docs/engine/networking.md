@@ -26,9 +26,11 @@ the server loop, retries, thread scheduling, and reconnection policy.
 
 ## Current limits
 
-- There is no encryption, peer authentication, lobby/discovery service,
+- There is no encryption or cryptographic peer authentication, lobby/discovery service,
   reliability layer beyond TCP, or application-level RPC policy. Do not send
-  secrets over an untrusted network.
+  secrets over an untrusted network. The debug pairing token is sent in
+  plaintext and is only a session-matching check; it does not protect the
+  connection from interception or impersonation.
 - TCP operations can block. SDL_net 2.x has no portable per-socket timeout in
   this API; callers must put work on an appropriate thread and provide
   cancellation at the application layer.
@@ -36,8 +38,8 @@ the server loop, retries, thread scheduling, and reconnection policy.
   firewall policy and avoid opening listeners on untrusted networks unless
   they add authentication at the application layer.
 - The host loopback test validates framing, sequence/type fields, client/server
-  exchange, and too-small receive buffers. It does not establish console
-  availability or compatibility.
+  exchange, debug hello/welcome negotiation, and too-small receive buffers. It
+  does not establish console availability or compatibility.
 - Wii U SDL2_net and PS3 libnet compile/link probes pass. Wii/GameCube have no
   recorded SDL2_net port. None of these target transports has been run on
   hardware.
@@ -45,11 +47,14 @@ the server loop, retries, thread scheduling, and reconnection policy.
   unavailable in this first libnet adapter. `netInitialize()` starts the
   PSL1GHT network library; a configured network interface and device-side
   connectivity are still prerequisites for actual communication.
-- The upcoming debug service should use a separate opt-in endpoint and a
-  versioned telemetry message set (logs, frame timing, memory, and capabilities).
-  It must not expose the host GUI or an unauthenticated arbitrary-command API.
+- `Proteus::proteus-debug-protocol` currently provides bounded JSON hello and
+  welcome messages, protocol version negotiation, platform/build/SDK identity,
+  and a caller-supplied pairing-token match. It is built only when both the
+  networking transport and JsonCpp are available. This is a protocol library,
+  not yet a debug service or telemetry stream. It must not expose the host GUI
+  or an arbitrary-command API.
 
 Build the Engine with SDL2_net enabled, then run CTest's `network_tcp_framing`
-case on the host. Console cross-builds should only compile/link the target
-adapter; actual network interoperability needs two devices and a recorded
-test topology.
+and `debug_protocol_schema` cases on the host. Console cross-builds should only
+compile/link the target adapter and debug protocol; actual network
+interoperability needs two devices and a recorded test topology.

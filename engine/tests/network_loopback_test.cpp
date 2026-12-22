@@ -1,4 +1,7 @@
 #include <proteus/net.h>
+#if PROTEUS_TEST_DEBUG_PROTOCOL
+#include <proteus/debug_protocol.h>
+#endif
 
 #include <array>
 #include <cstdio>
@@ -61,6 +64,53 @@ int main() {
         std::fprintf(stderr, "server response failed: %s\n", proteus_net_error());
         return 10;
     }
+#if PROTEUS_TEST_DEBUG_PROTOCOL
+    ProteusDebugHello hello{};
+    hello.minimum_version = PROTEUS_DEBUG_PROTOCOL_VERSION;
+    hello.maximum_version = PROTEUS_DEBUG_PROTOCOL_VERSION;
+    std::strcpy(hello.platform, "linux");
+    std::strcpy(hello.build_id, "loopback-test");
+    std::strcpy(hello.sdk_id, "host");
+    std::strcpy(hello.pairing_token, "loopback-pairing-token-012345");
+    std::array<uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> control{};
+    uint32_t control_size = 0;
+    if (proteus_debug_encode_hello(&hello, control.data(), control.size(), &control_size) !=
+            PROTEUS_DEBUG_PROTOCOL_OK ||
+        proteus_net_send_frame(client, PROTEUS_DEBUG_MESSAGE_HELLO, 45,
+                               control.data(), control_size) != 0) {
+        std::fprintf(stderr, "debug hello send failed: %s\n", proteus_net_error());
+        return 11;
+    }
+    std::array<uint8_t, PROTEUS_DEBUG_MAX_MESSAGE_SIZE> received_control{};
+    type = 0; sequence = 0; size = 0;
+    if (proteus_net_receive_frame(server, &type, &sequence, received_control.data(),
+            received_control.size(), &size) != 0 || type != PROTEUS_DEBUG_MESSAGE_HELLO || sequence != 45) {
+        std::fprintf(stderr, "debug hello frame receive failed: %s\n", proteus_net_error());
+        return 12;
+    }
+    ProteusDebugHello decoded_hello{};
+    ProteusDebugWelcome welcome{};
+    if (proteus_debug_decode_hello(received_control.data(), size, &decoded_hello) !=
+            PROTEUS_DEBUG_PROTOCOL_OK ||
+        proteus_debug_negotiate(&decoded_hello, hello.pairing_token,
+            PROTEUS_DEBUG_PROTOCOL_VERSION, 1234, &welcome) != PROTEUS_DEBUG_PROTOCOL_OK ||
+        !welcome.accepted ||
+        proteus_debug_encode_welcome(&welcome, control.data(), control.size(), &control_size) !=
+            PROTEUS_DEBUG_PROTOCOL_OK ||
+        proteus_net_send_frame(server, PROTEUS_DEBUG_MESSAGE_WELCOME, 46,
+                               control.data(), control_size) != 0) {
+        std::fprintf(stderr, "debug session negotiation failed: %s\n", proteus_net_error());
+        return 13;
+    }
+    type = 0; sequence = 0; size = 0;
+    if (proteus_net_receive_frame(client, &type, &sequence, received_control.data(),
+            received_control.size(), &size) != 0 || type != PROTEUS_DEBUG_MESSAGE_WELCOME || sequence != 46 ||
+        proteus_debug_decode_welcome(received_control.data(), size, &welcome) !=
+            PROTEUS_DEBUG_PROTOCOL_OK || !welcome.accepted || welcome.session_id != 1234) {
+        std::fprintf(stderr, "debug welcome receive failed: %s\n", proteus_net_error());
+        return 14;
+    }
+#endif
     proteus_net_close(server); proteus_net_close(client); proteus_net_close(listener); proteus_net_quit();
     return 0;
 }
