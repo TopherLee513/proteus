@@ -679,7 +679,8 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   routing, and SDL display routing tests pass; no hardware input claim.
 - [x] Bring GX2 and RSX ScrollBox rendering closer to SDL2 with child offsets,
   inherited nested scissor clipping, and vertical/horizontal scrollbar drawing.
-  Wii U GX2 and PS3 RSX UI targets compile/link; GameCube/Wii GX UI and shared
-  scene targets are up to date. Target pixels and console input remain untested.
+  Wii U GX2 and PS3 RSX UI targets compile/link, and independent consumers link
+  against fresh installed Engine packages. GameCube/Wii GX UI and shared scene
+  targets are up to date. Target pixels and console input remain untested.
 - [ ] Complete backend parity for text wrapping, the remaining Control widgets,
   and runtime pixel verification on available emulators/hardware.

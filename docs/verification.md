@@ -122,6 +122,10 @@ Native CLI compiled; external static C library configured, built and installed i
   WUT/devkitPPC profile. `ninja -C build/engine/ps3 proteus-ui-rsx` is up to
   date after compiling and linking the changed RSX adapter. GameCube and Wii
   `proteus-ui-gx` and scene targets are up to date.
+- Installed fresh Engine packages under `build/install/wiiu-gx2-ui-scroll` and
+  `build/install/ps3-rsx-ui-scroll`, then configured independent
+  `engine/tests/consumer` projects with the Proteus toolchain. Both the GX2 and
+  RSX consumer executables compiled and linked.
 - This is compile/link evidence. GX2/RSX pixels, clipping precision, scrollbar
   interaction on console, and target hardware/emulator behavior remain untested.
 
