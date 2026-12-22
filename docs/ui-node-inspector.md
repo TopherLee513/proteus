@@ -43,17 +43,19 @@ not a layout container: users still position or anchor each child explicitly.
 
 ## Theme status
 
-The Engine has a customizable C++ `Theme` resource attached to a `NodeUI`.
-Descendants inherit the nearest assigned theme. Its current tokens cover panel
+The Engine has a customizable C++ `Theme` attached to a `NodeUI`. Descendants
+inherit the nearest assigned theme. Scene JSON now stores per-node Theme
+overrides, and the Inspector can edit them. Its current tokens cover panel
 background and border, button normal and hover colors, text, focus, border
-width, general padding, and button padding. The SDL2 UI renderer consumes these
-tokens. A default charcoal, gray, ivory, and dark-red palette exists in code.
+width, general padding, and button padding. SDL2 consumes these tokens; GX2 and
+RSX apply the colors and border width. A default charcoal, gray, ivory, and
+dark-red palette exists in code.
 
 This is an initial style resource, not a finished theme system. Scene JSON does
-not save theme resources, and there is no Theme Editor or resource picker. GX2
-and RSX now apply inherited focus, button, tab, and text colors; some visual
-details still use fixed geometry and spacing. The current Workbench's ImGui
-theme is separate from the Engine theme. A polished shared
+not yet reference reusable external theme assets, and there is no dedicated
+Theme Editor. GX2 and RSX still use fixed widget geometry and spacing; the
+padding tokens are not applied there. The current Workbench's ImGui theme is
+separate from the Engine theme. A polished shared
 design system still needs component states, typography and spacing scales,
 icons, accessibility/focus contrast checks, serialized theme assets, and
 visual testing at several resolutions.

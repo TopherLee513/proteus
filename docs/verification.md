@@ -4328,3 +4328,19 @@ toolchain fixtures remain discovery/install-planning evidence only.
 - Wii U `proteus-ui-gx2` and PS3 `proteus-ui-rsx` compiled and linked. These
   console results do not verify pixels or hardware behavior.
 - The Workbench `proteus-gui` built, and `project_manifest` passed (1/1).
+
+# v0.0.23 Serialized NodeUI theme overrides (2026-12-21)
+
+- Scene JSON accepts `theme_override` and per-node theme color/spacing
+  properties. Enabled overrides construct the shared runtime `Theme`; child
+  controls inherit the nearest enabled override. The Inspector exposes these
+  fields in a collapsed Theme section.
+- Theme colors are validated as finite channels in the range 0 to 1; spacing
+  and border width are constrained to 0 through 256. Invalid serialized values
+  reject scene loading.
+- `scene_json_runtime_load` now covers persisted theme creation and invalid
+  color rejection and passed (1/1) on Linux. The Workbench `proteus-gui`
+  rebuilt with the Inspector Theme section.
+- Wii U `proteus-scene-json` compiled/linked with devkitPPC/WUT and PS3
+  `proteus-scene-json` compiled/linked with PS3DEV PPU GCC 7.2.0. No console
+  execution or visual test was performed.

@@ -291,6 +291,28 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         markSceneChanged();
                                     }
                                 };
+                                const bool uiNode = node->type == "Control" || node->type == "Panel" ||
+                                    node->type == "TabContainer" || node->type == "ScrollBox" ||
+                                    node->type == "TextureRect" || node->type == "Button" ||
+                                    node->type == "CheckBox" || node->type == "LineEdit" ||
+                                    node->type == "Label" || node->type == "WiiUGamePadViewport";
+                                if (uiNode && ImGui::TreeNode("Theme")) {
+                                    editSceneFlag("Override inherited theme", "theme_override");
+                                    if (property_or(*node, "theme_override") == "true") {
+                                        editSceneVector4("Panel background", "theme_panel_background", "0.105,0.108,0.116,1");
+                                        editSceneVector4("Panel border", "theme_panel_border", "0.28,0.29,0.31,1");
+                                        editSceneVector4("Button normal", "theme_button_normal", "0.17,0.175,0.185,1");
+                                        editSceneVector4("Button hover", "theme_button_hover", "0.25,0.255,0.27,1");
+                                        editSceneVector4("Text", "theme_text", "0.95,0.95,0.94,1");
+                                        editSceneVector4("Focus", "theme_focus", "0.55,0.085,0.12,1");
+                                        editSceneFloatRange("Border width", "theme_border_width", 1.0f, 0.0f, 256.0f);
+                                        editSceneFloatRange("Padding", "theme_padding", 8.0f, 0.0f, 256.0f);
+                                        editSceneFloatRange("Button padding", "theme_button_padding", 12.0f, 0.0f, 256.0f);
+                                    } else {
+                                        ImGui::TextDisabled("Uses the nearest parent Control theme or renderer defaults.");
+                                    }
+                                    ImGui::TreePop();
+                                }
                                 auto editSceneBitfield = [&](const char* label, const char* key,
                                                              int fallback, int minimum) {
                                     int value = fallback;

@@ -330,6 +330,46 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
         if (!load_vector(node->properties, "position", position, name, error) || !load_vector(node->properties, "size", size, name, error) || !load_vector(node->properties, "anchors", anchors, name, error) || !load_vector(node->properties, "offsets", offsets, name, error) || !load_vector(node->properties, "custom_minimum_size", minimum, name, error)) return {};
         ui->position = {position[0], position[1]}; ui->size = {size[0], size[1]}; ui->anchors = {anchors[0], anchors[1], anchors[2], anchors[3]}; ui->offsets = {offsets[0], offsets[1], offsets[2], offsets[3]}; ui->custom_minimum_size = {minimum[0], minimum[1]};
         if (!property_bool(node->properties, "enabled", true, name, ui->enabled, error)) return {};
+        bool theme_override = false;
+        if (!property_bool(node->properties, "theme_override", false, name, theme_override, error)) return {};
+        if (theme_override) {
+            auto theme = std::make_shared<Theme>();
+            const struct { const char* key; Color* color; } colors[] = {
+                {"theme_panel_background", &theme->panel_background},
+                {"theme_panel_border", &theme->panel_border},
+                {"theme_button_normal", &theme->button_normal},
+                {"theme_button_hover", &theme->button_hover},
+                {"theme_text", &theme->text}, {"theme_focus", &theme->focus}
+            };
+            for (const auto& field : colors) {
+                if (const auto* value = property(node->properties, field.key)) {
+                    float color[4]{};
+                    if (!parse_components(*value, color, 4, field.key, name, error)) return {};
+                    for (const float channel : color)
+                        if (channel < 0.0f || channel > 1.0f) {
+                            set_error(error, "Node '" + name + "' theme colors must be in the range 0 to 1");
+                            return {};
+                        }
+                    *field.color = {color[0], color[1], color[2], color[3]};
+                }
+            }
+            const struct { const char* key; real_t* value; } metrics[] = {
+                {"theme_border_width", &theme->border_width},
+                {"theme_padding", &theme->padding},
+                {"theme_button_padding", &theme->button_padding}
+            };
+            for (const auto& field : metrics) {
+                float value[1]{*field.value};
+                if (load_vector(node->properties, field.key, value, name, error)) {
+                    if (value[0] < 0.0f || value[0] > 256.0f) {
+                        set_error(error, "Node '" + name + "' theme spacing must be in the range 0 to 256");
+                        return {};
+                    }
+                    *field.value = value[0];
+                } else return {};
+            }
+            ui->theme = std::move(theme);
+        }
     }
     if (auto* panel = node_cast<Panel>(node.get())) {
         if (const auto* value = property(node->properties, "background_color")) {

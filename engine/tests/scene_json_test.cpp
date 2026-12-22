@@ -104,6 +104,16 @@ int main() {
         require(!load(R"({"schema_version":1,"root":{"type":"Panel","name":"InvalidPanel","border_width":"-1"}})", error) &&
                 error.find("border_width") != std::string::npos,
                 "Panel accepted a negative border width");
+        auto themed_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"ThemedRoot","theme_override":"true","theme_panel_background":"0.12,0.13,0.14,1","theme_focus":"0.8,0.1,0.2,1","theme_padding":"10","children":[{"type":"Button","name":"Child","text":"Apply"}]}})", error);
+        const auto* themed_root = themed_scene ? proteus::node_cast<proteus::NodeUI>(themed_scene.get()) : nullptr;
+        require(themed_root && themed_root->theme &&
+                std::abs(themed_root->theme->panel_background.r - 0.12f) < 0.0001f &&
+                std::abs(themed_root->theme->focus.r - 0.8f) < 0.0001f &&
+                themed_root->theme->padding == 10.0f,
+                "Serialized NodeUI theme override was not loaded");
+        require(!load(R"({"schema_version":1,"root":{"type":"Control","name":"InvalidTheme","theme_override":"true","theme_text":"1.2,1,1,1"}})", error) &&
+                error.find("theme colors") != std::string::npos,
+                "Scene loader accepted an invalid theme color channel");
         auto tab_scene = load(R"({"schema_version":1,"root":{"type":"TabContainer","name":"Pages","size":"400,240","current_tab":"1","tab_bar_height":"32","children":[{"type":"Control","name":"Home"},{"type":"Control","name":"Settings"}]}})", error);
         auto* tabs = tab_scene ? proteus::node_cast<proteus::TabContainer>(tab_scene.get()) : nullptr;
         require(tabs && tabs->current_tab == 1 && tabs->tab_bar_height == 32 &&
