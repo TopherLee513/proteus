@@ -13,6 +13,15 @@ callback, or asynchronous queue.
 
 The Linux core test checks monotonic nondecreasing samples and valid/invalid
 logging inputs. The same C test compiles and links with the Wii U and PS3
-toolchains. The target executables were not run. These services do not yet
-provide sleep, threads, synchronization, allocator selection, or platform
-memory telemetry.
+toolchains. The target executables were not run.
+
+The optional aligned-memory API in `proteus/memory.h` returns allocations using
+a caller-selected power-of-two alignment and frees them through the matching
+Engine function. It avoids `posix_memalign`, which is missing from some console
+SDK environments. It does not flush or invalidate GPU caches, select memory
+heaps, report free system RAM, or impose a global budget.
+
+`memory_aligned_alloc` covers pointer, 16-, 32-, 64-, 256-, and 4096-byte
+alignment on the host, zero-size allocation, invalid alignment, and overflow.
+The GameCube, Wii, Wii U, and PS3 C probes compile and link; an independent
+installed C consumer links and runs on Linux.

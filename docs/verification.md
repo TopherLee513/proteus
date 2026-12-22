@@ -4473,6 +4473,18 @@ verify runtime rendering or console behavior.
 - C link probes compiled and linked with devkitPPC for GameCube, Wii, and Wii U,
   and with PPU GCC for PS3. These are compile/link checks only; endian helpers
   need no runtime hardware test to validate the explicit byte sequences.
+
+## Aligned Engine memory API (2026-12-22)
+
+- Added `proteus/memory.h` C ABI and Engine-owned aligned allocation/free
+  functions without relying on platform `posix_memalign` or `aligned_alloc`.
+- The native `memory_aligned_alloc` test passed for pointer alignment and
+  16/32/64/256/4096-byte boundaries, data write/read, zero-size allocation,
+  invalid alignments, size overflow, and release. A C-only consumer configured
+  against the staged Engine package, linked, and passed CTest.
+- The GameCube, Wii, Wii U, and PS3 cross consumer probes compiled and linked.
+  No target executable was run. GPU cache maintenance, memory heaps, and
+  platform free-memory reporting are still not implemented by this helper.
 - Linux schema tests pass, covering HELLO round trips, bounded output buffers,
   accepted and rejected protocol/token negotiation, log and performance
   round-trips, invalid severity and memory-budget checks, unknown JSON keys,
