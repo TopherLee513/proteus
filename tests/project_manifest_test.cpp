@@ -150,6 +150,14 @@ int main() {
         meshNode.properties["mesh"] = "assets/model.GLB";
         featureScene.root.children.push_back(std::move(meshNode));
         featureScene.root.children.push_back(make_default_scene_node("Button", "UseController"));
+        auto body2d = make_default_scene_node("Node2D", "Body2D");
+        body2d.properties["physics2d_shape"] = "box";
+        body2d.properties["physics2d_enabled"] = "true";
+        featureScene.root.children.push_back(std::move(body2d));
+        auto body3d = make_default_scene_node("Node3D", "Body3D");
+        body3d.properties["physics_shape"] = "sphere";
+        featureScene.root.children.push_back(std::move(body3d));
+        featureScene.root.children.push_back(make_default_scene_node("VideoStreamPlayer", "Cutscene"));
         auto listNode = make_default_scene_node("ItemList", "Targets");
         listNode.properties["items"] = "Linux\nWii U";
         featureScene.root.children.push_back(std::move(listNode));
@@ -169,8 +177,10 @@ int main() {
         require(feature("proteus-image").required && feature("proteus-image").linked &&
                 feature("proteus-audio").required && feature("proteus-audio").linked &&
                 feature("proteus-gltf").required && feature("proteus-gltf").linked &&
+                feature("proteus-physics2d").required && feature("proteus-physics3d").required &&
+                feature("proteus-video").required &&
                 feature("proteus-font").required && feature("proteus-input").required,
-            "Project feature table missed scene resource requirements or root CMake links");
+            "Project feature table missed media, physics, or renderer requirements");
         require(feature("proteus-wiiu-gamepad").required &&
                 feature("proteus-wiiu-gamepad").target.empty() &&
                 !feature("proteus-wiiu-gamepad").linked &&

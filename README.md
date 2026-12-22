@@ -62,6 +62,9 @@ project under `~/.local/proteus/platforms/linux`. The first build fetches the
 pinned native dependency bundle and optional cgltf source when those packages
 are not already prepared, so it needs network access. The Manager can prepare
 the native bundle ahead of time; see [dependency discovery](docs/dependencies.md).
+For `engine-project-build` and `engine-sample-build`, glTF, Box2D, Bullet, and
+FFmpeg are selected from scene nodes when possible; explicit `--engine-option`
+values take precedence. Native Engine tests and examples are opt-in.
 
 ## Build a project with the Workbench
 

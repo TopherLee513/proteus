@@ -40,13 +40,13 @@ static nlohmann::json portlib_plan_json(const std::vector<PortlibPlanItem>& plan
 }
 static std::map<std::string,std::string> envs(const std::string& text){std::map<std::string,std::string> r;std::istringstream in(text);std::string l;while(std::getline(in,l)){if(l.empty())continue;auto n=l.find('=');if(n==0||n==std::string::npos)throw std::runtime_error("Expected NAME=value");r[l.substr(0,n)]=l.substr(n+1);}return r;}
 static bool has_engine_option(const std::string& options,const std::string& name){std::istringstream in(options);std::string line;const auto prefix="-D"+name;while(std::getline(in,line))if(line.rfind(prefix,0)==0&&(line.size()==prefix.size()||line[prefix.size()]=='='||line[prefix.size()]==':'))return true;return false;}
-static bool scene_requires_gltf(const std::string& source,const std::string& platform){
+static bool scene_requires_feature(const std::string& source,const std::string& platform,const std::string& id){
  const auto root=project_source(source);
  if(!fs::is_regular_file(root/"proteus.project"))return false;
  const auto metadata=load_project_metadata(root);
  const auto scene=load_scene_document(root,metadata.main_scene);
  for(const auto& feature:inspect_project_features(scene,platform,{},false))
-  if(feature.id=="proteus-gltf")return feature.required;
+  if(feature.id==id)return feature.required;
  return false;
 }
 static std::string env_value(const std::map<std::string,std::string>& overrides,const char* key){auto it=overrides.find(key);if(it!=overrides.end())return it->second;auto value=std::getenv(key);return value?value:"";}
@@ -712,13 +712,20 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
   const auto downloadedEngine=root/"sources"/"proteus"/"engine";
   const auto engineSource=fs::is_regular_file(downloadedEngine/"CMakeLists.txt")?downloadedEngine:proteus_data_dir()/"engine";
   Project eng=j;eng.name="proteus-engine";eng.source=engineSource.string();eng.options=j.engine_options;
-  if(action=="engine-sample-build"&&!has_engine_option(eng.options,"PROTEUS_ENGINE_ENABLE_GLTF")){
-   eng.options+="\n-DPROTEUS_ENGINE_ENABLE_GLTF=ON";
-   log("Engine glTF dependency enabled for the bundled media sample.\n");
-  }else if(action=="engine-project-build"&&!has_engine_option(eng.options,"PROTEUS_ENGINE_ENABLE_GLTF")){
-   const bool needs_gltf=scene_requires_gltf(j.source,p.platform);
-   eng.options+=std::string("\n-DPROTEUS_ENGINE_ENABLE_GLTF=")+(needs_gltf?"ON":"OFF");
-   log(std::string("Engine glTF dependency ")+(needs_gltf?"enabled by the project scene.\n":"disabled because the project scene does not require glTF.\n"));
+  if(action=="engine-sample-build"||action=="engine-project-build"){
+   const auto feature_source=action=="engine-sample-build"
+    ?(proteus_data_dir()/"templates"/"proteus-game-testbed").string():j.source;
+   const auto set_scene_option=[&](const char* feature_id,const char* option_name){
+    if(has_engine_option(eng.options,option_name))return;
+    const bool required=scene_requires_feature(feature_source,p.platform,feature_id);
+    eng.options+=std::string("\n-D")+option_name+"="+(required?"ON":"OFF");
+    log(std::string("Engine ")+feature_id+" dependency "+
+        (required?"enabled by the project scene.\n":"disabled because the project scene does not require it.\n"));
+   };
+   set_scene_option("proteus-gltf","PROTEUS_ENGINE_ENABLE_GLTF");
+   set_scene_option("proteus-physics2d","PROTEUS_ENGINE_ENABLE_BOX2D");
+   set_scene_option("proteus-physics3d","PROTEUS_ENGINE_ENABLE_BULLET");
+   set_scene_option("proteus-video","PROTEUS_ENGINE_ENABLE_FFMPEG_VIDEO");
   }
   if(p.platform!="linux"&&!compiler_runs(p,log))return 1;
   int rc=execute("configure",p,eng,log);if(rc)return rc;
