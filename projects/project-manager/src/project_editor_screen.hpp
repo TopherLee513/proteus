@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,10 @@ private:
     void relayout();
     void select_node(proteus::Node* node);
     void apply_inspector_fields();
+    void undo_scene_change();
+    void redo_scene_change();
+    void update_history_controls();
+    bool restore_document(const proteus::host::SceneDocument& document, std::string& error);
 
     std::filesystem::path project_root_;
     void* native_renderer_ = nullptr;
@@ -50,16 +55,18 @@ private:
     proteus::Control* project_scene_root_ = nullptr;
     proteus::Node* selected_node_ = nullptr;
     proteus::host::SceneDocument project_document_;
+    proteus::host::SceneHistory scene_history_;
     proteus::host::SceneNode* selected_document_node_ = nullptr;
     std::string main_scene_path_;
     proteus::Button* build_button_ = nullptr;
     proteus::Button* apply_button_ = nullptr;
+    proteus::Button* undo_button_ = nullptr;
+    proteus::Button* redo_button_ = nullptr;
     proteus::Label* status_label_ = nullptr;
     proteus::Label* selected_node_label_ = nullptr;
     proteus::Label* node_type_label_ = nullptr;
     proteus::Label* node_resource_label_ = nullptr;
-    proteus::LineEdit* node_position_edit_ = nullptr;
-    proteus::LineEdit* node_size_edit_ = nullptr;
+    std::map<std::string, proteus::LineEdit*> inspector_fields_;
     std::vector<proteus::Node*> scene_tree_nodes_;
     std::vector<std::vector<std::size_t>> scene_tree_paths_;
     std::vector<std::size_t> selected_scene_path_;

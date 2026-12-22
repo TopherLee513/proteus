@@ -36,6 +36,16 @@ void enter_text(ProjectEditorScreen& screen, const char* value) {
     SDL_strlcpy(event.text.text, value, sizeof(event.text.text));
     screen.handle_event(&event);
 }
+
+bool geometry_matches(const std::filesystem::path& project, const char* position_value,
+                      const char* size_value) {
+    const auto saved = proteus::host::load_scene_document(project, "scenes/main.scene.json");
+    const auto& player_name = saved.root.children.at(5);
+    const auto position = player_name.properties.find("position");
+    const auto size = player_name.properties.find("size");
+    return position != player_name.properties.end() && position->second == position_value &&
+           size != player_name.properties.end() && size->second == size_value;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -91,27 +101,30 @@ int main(int argc, char** argv) {
                 select_all(screen);
                 enter_text(screen, "1, 2, extra");
                 click(screen, 920, 280);
+                click(screen, 1106, 280);
+                if (!geometry_matches(test_project, "260,195", "280,44")) {
+                    std::fprintf(stderr, "Undo did not restore the initial scene geometry\n");
+                    result = 7;
+                }
+                click(screen, 1192, 280);
+                if (result == 0 && !geometry_matches(test_project,
+                        "271.25, 205.75", "280.25, 44.5")) {
+                    std::fprintf(stderr, "Redo did not restore the edited scene geometry\n");
+                    result = 8;
+                }
             }
             if (result == 0 && !screen.render(error)) {
                 std::fprintf(stderr, "Engine Editor render failed: %s\n", error.c_str());
-                result = 7;
+                result = 9;
             }
         }
-        if (result == 0) {
-            const auto saved = proteus::host::load_scene_document(test_project,
-                "scenes/main.scene.json");
-            const auto& player_name = saved.root.children.at(5);
-            const auto position = player_name.properties.find("position");
-            const auto size = player_name.properties.find("size");
-            if (position == player_name.properties.end() || position->second != "271.25, 205.75" ||
-                size == player_name.properties.end() || size->second != "280.25, 44.5") {
-                std::fprintf(stderr, "saved scene did not preserve edited geometry\n");
-                result = 8;
-            }
+        if (result == 0 && !geometry_matches(test_project, "271.25, 205.75", "280.25, 44.5")) {
+            std::fprintf(stderr, "saved scene did not preserve edited geometry\n");
+            result = 10;
         }
     } catch (const std::exception& error) {
         std::fprintf(stderr, "Editor selection test failed: %s\n", error.what());
-        result = 9;
+        result = 11;
     }
     std::error_code remove_error;
     std::filesystem::remove_all(test_project, remove_error);

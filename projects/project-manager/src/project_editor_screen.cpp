@@ -7,6 +7,7 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <iterator>
@@ -17,6 +18,19 @@
 
 namespace {
 using namespace proteus;
+
+enum class InspectorPropertyKind { Vector2 };
+
+struct InspectorPropertyDescriptor {
+    const char* key;
+    const char* label;
+    InspectorPropertyKind kind;
+};
+
+constexpr std::array<InspectorPropertyDescriptor, 2> node_ui_properties{{
+    {"position", "Position", InspectorPropertyKind::Vector2},
+    {"size", "Size", InspectorPropertyKind::Vector2}
+}};
 
 Label* add_label(Node& parent, const char* name, std::string text,
                  Vector2 position, Vector2 size) {
@@ -139,6 +153,7 @@ ProjectEditorScreen::ProjectEditorScreen(void* sdl_renderer,
     const auto metadata = proteus::host::load_project_metadata(project_root_);
     main_scene_path_ = metadata.main_scene;
     project_document_ = proteus::host::load_scene_document(project_root_, main_scene_path_);
+    scene_history_.reset(project_document_);
     std::string font_error;
     std::filesystem::path font = std::filesystem::path(PROTEUS_PROJECT_MANAGER_SOURCE_DIR) /
         "assets/DejaVuSansMono.ttf";
@@ -216,13 +231,23 @@ void ProjectEditorScreen::build_scene() {
     add_label(*inspector_panel_, "InspectorTitle", "NODE INSPECTOR", {14, 12}, {240, 22});
     selected_node_label_ = add_label(*inspector_panel_, "SelectedNode", "MainMenu", {14, 48}, {330, 24});
     node_type_label_ = add_label(*inspector_panel_, "NodeType", "Type  Control", {14, 80}, {330, 22});
-    add_label(*inspector_panel_, "PositionLabel", "Position", {14, 120}, {78, 32});
-    node_position_edit_ = add_line_edit(*inspector_panel_, "NodePosition", "0, 0", {96, 120}, {232, 32});
-    add_label(*inspector_panel_, "SizeLabel", "Size", {14, 160}, {78, 32});
-    node_size_edit_ = add_line_edit(*inspector_panel_, "NodeSize", "640, 410", {96, 160}, {232, 32});
+    float property_y = 120;
+    for (const auto& descriptor : node_ui_properties) {
+        add_label(*inspector_panel_, (std::string(descriptor.key) + "Label").c_str(),
+            descriptor.label, {14, property_y}, {78, 32});
+        auto* field = add_line_edit(*inspector_panel_,
+            (std::string("Inspector_") + descriptor.key).c_str(), "0, 0",
+            {96, property_y}, {232, 32});
+        inspector_fields_[descriptor.key] = field;
+        property_y += 40;
+    }
     apply_button_ = add_button(*inspector_panel_, "ApplyNodeGeometry", "Apply & Save",
-        {14, 208}, {314, 40});
+        {14, 208}, {150, 40});
     apply_button_->pressed.connect([this] { apply_inspector_fields(); });
+    undo_button_ = add_button(*inspector_panel_, "UndoSceneEdit", "Undo", {174, 208}, {72, 40});
+    redo_button_ = add_button(*inspector_panel_, "RedoSceneEdit", "Redo", {256, 208}, {72, 40});
+    undo_button_->pressed.connect([this] { undo_scene_change(); });
+    redo_button_->pressed.connect([this] { redo_scene_change(); });
     node_resource_label_ = add_label(*inspector_panel_, "NodeResource", "Resource  —", {14, 262}, {330, 48});
     node_resource_label_->autowrap = true;
     add_label(*inspector_panel_, "InspectorHint",
@@ -274,24 +299,24 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
     selected_node_label_->text = node->name;
     node_type_label_->text = "Type  " + std::string(node->class_name());
     if (const auto* ui = proteus::node_cast<proteus::NodeUI>(node)) {
-        node_position_edit_->text = format_vector(ui->position);
-        node_size_edit_->text = format_vector(ui->size);
-        node_position_edit_->editable = true;
-        node_size_edit_->editable = true;
-        node_position_edit_->enabled = true;
-        node_size_edit_->enabled = true;
+        inspector_fields_.at("position")->text = format_vector(ui->position);
+        inspector_fields_.at("size")->text = format_vector(ui->size);
+        for (auto& field : inspector_fields_) {
+            field.second->editable = true;
+            field.second->enabled = true;
+        }
         apply_button_->enabled = selected_document_node_ != nullptr;
     } else {
-        node_position_edit_->text.clear();
-        node_size_edit_->text.clear();
-        node_position_edit_->editable = false;
-        node_size_edit_->editable = false;
-        node_position_edit_->enabled = false;
-        node_size_edit_->enabled = false;
+        for (auto& field : inspector_fields_) {
+            field.second->text.clear();
+            field.second->editable = false;
+            field.second->enabled = false;
+        }
         apply_button_->enabled = false;
     }
     const auto resource = node_resource(*node);
     node_resource_label_->text = resource.empty() ? "Resource  —" : "Resource  " + resource;
+    update_history_controls();
     set_status("Selected " + node->name + " (" + node->class_name() + ")");
 }
 
@@ -322,6 +347,8 @@ bool ProjectEditorScreen::apply_selected_ui_geometry(proteus::Vector2 position,
     }
     updated_node->properties["position"] = serialize_vector(position);
     updated_node->properties["size"] = serialize_vector(size);
+    auto updated_history = scene_history_;
+    updated_history.record(updated_document);
     try {
         proteus::host::save_scene_document(project_root_, main_scene_path_, updated_document);
     } catch (const std::exception& exception) {
@@ -330,27 +357,102 @@ bool ProjectEditorScreen::apply_selected_ui_geometry(proteus::Vector2 position,
     }
 
     project_document_ = std::move(updated_document);
+    scene_history_ = std::move(updated_history);
     selected_document_node_ = document_node_at_path(project_document_, selected_scene_path_);
     node->position = position;
     node->size = size;
-    node_position_edit_->text = format_vector(position);
-    node_size_edit_->text = format_vector(size);
+    inspector_fields_.at("position")->text = format_vector(position);
+    inspector_fields_.at("size")->text = format_vector(size);
+    update_history_controls();
     error.clear();
     set_status("Saved geometry for " + node->name);
     return true;
 }
 
 void ProjectEditorScreen::apply_inspector_fields() {
-    proteus::Vector2 position{};
-    proteus::Vector2 size{};
-    if (!parse_vector(node_position_edit_->text, position) ||
-        !parse_vector(node_size_edit_->text, size)) {
-        set_status("Use numeric x, y values for position and size.");
-        return;
+    proteus::Vector2 position{}, size{};
+    for (const auto& descriptor : node_ui_properties) {
+        const auto field = inspector_fields_.find(descriptor.key);
+        if (field == inspector_fields_.end()) {
+            set_status("Inspector schema is missing a property field.");
+            return;
+        }
+        proteus::Vector2 parsed{};
+        const bool valid = descriptor.kind == InspectorPropertyKind::Vector2 &&
+            parse_vector(field->second->text, parsed);
+        if (!valid) {
+            set_status("Use numeric x, y values for " + std::string(descriptor.label) + ".");
+            return;
+        }
+        if (std::string(descriptor.key) == "position") position = parsed;
+        else if (std::string(descriptor.key) == "size") size = parsed;
     }
     std::string error;
     if (!apply_selected_ui_geometry(position, size, error))
         set_status("Cannot save Inspector values: " + error);
+}
+
+void ProjectEditorScreen::update_history_controls() {
+    if (undo_button_) undo_button_->enabled = scene_history_.can_undo();
+    if (redo_button_) redo_button_->enabled = scene_history_.can_redo();
+}
+
+bool ProjectEditorScreen::restore_document(const proteus::host::SceneDocument& document,
+                                           std::string& error) {
+    auto restored_document = document;
+    try {
+        proteus::host::save_scene_document(project_root_, main_scene_path_, restored_document);
+    } catch (const std::exception& exception) {
+        error = exception.what();
+        return false;
+    }
+
+    project_document_ = std::move(restored_document);
+    for (std::size_t index = 0; index < scene_tree_nodes_.size() &&
+                                index < scene_tree_paths_.size(); ++index) {
+        auto* runtime_node = proteus::node_cast<proteus::NodeUI>(scene_tree_nodes_[index]);
+        auto* document_node = document_node_at_path(project_document_, scene_tree_paths_[index]);
+        if (!runtime_node || !document_node) continue;
+        const auto position = document_node->properties.find("position");
+        const auto size = document_node->properties.find("size");
+        proteus::Vector2 parsed{};
+        if (position != document_node->properties.end() && parse_vector(position->second, parsed))
+            runtime_node->position = parsed;
+        if (size != document_node->properties.end() && parse_vector(size->second, parsed))
+            runtime_node->size = parsed;
+    }
+    selected_document_node_ = document_node_at_path(project_document_, selected_scene_path_);
+    if (selected_node_) select_node(selected_node_);
+    error.clear();
+    return true;
+}
+
+void ProjectEditorScreen::undo_scene_change() {
+    auto updated_history = scene_history_;
+    auto updated_document = project_document_;
+    if (!updated_history.undo(updated_document)) return;
+    std::string error;
+    if (!restore_document(updated_document, error)) {
+        set_status("Undo could not save the scene: " + error);
+        return;
+    }
+    scene_history_ = std::move(updated_history);
+    update_history_controls();
+    set_status("Undid the last Inspector change.");
+}
+
+void ProjectEditorScreen::redo_scene_change() {
+    auto updated_history = scene_history_;
+    auto updated_document = project_document_;
+    if (!updated_history.redo(updated_document)) return;
+    std::string error;
+    if (!restore_document(updated_document, error)) {
+        set_status("Redo could not save the scene: " + error);
+        return;
+    }
+    scene_history_ = std::move(updated_history);
+    update_history_controls();
+    set_status("Redid the last Inspector change.");
 }
 
 void ProjectEditorScreen::resize(int width, int height) {

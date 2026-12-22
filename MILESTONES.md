@@ -768,6 +768,16 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Test pointer selection, LineEdit text replacement, Apply & Save, disk
   reload, and malformed-input rejection against a temporary copy of the Simple
   Sample. Focused Project Manager/Editor tests pass.
-- [ ] Add property descriptors and controls for each node class, plus undo/redo
-  integration and a visible dirty state for multi-edit workflows.
 - [ ] Confirm geometry editing and persistence visually on a desktop display.
+
+## v0.0.37 — Inspector property schema and persistent undo/redo (2026-12-22)
+
+- [x] Define descriptors for NodeUI position and size and generate their
+  Inspector labels/LineEdit fields from the descriptors.
+- [x] Add bounded undo/redo controls. Candidate documents are saved before the
+  runtime geometry or history cursor changes; failed saves leave both intact.
+- [x] Exercise malformed-input rejection and click Undo/Redo through SDL input.
+  Reload the saved document at each step and verify the runtime Editor renders.
+- [ ] Expand descriptors and controls across the rest of the NodeUI and scene
+  types; add a dirty state and group related property changes.
+- [ ] Confirm geometry editing and undo/redo visually on a desktop display.

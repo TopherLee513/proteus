@@ -4776,3 +4776,15 @@ verify runtime rendering or console behavior.
   target builds, and focused CTest for Manager startup, Editor handoff, and
   Scene Tree/Inspector save passed (3/3). Tests run with SDL dummy drivers and
   do not establish desktop visual quality or console UI behavior.
+
+# v0.0.37 Inspector schema and save-backed undo/redo (2026-12-22)
+
+- Defined NodeUI geometry descriptors for position and size and use them to
+  create Inspector labels and LineEdit controls.
+- Added Undo/Redo buttons backed by the existing bounded `SceneHistory`.
+  Candidate scene documents are saved before replacing runtime node geometry
+  and history state, so a failed save does not move the history cursor.
+- The Editor interaction test now clicks Undo and Redo, reloads the temporary
+  project scene after each operation, verifies restored values, and checks that
+  the Editor still renders the final scene. The focused CTest selection,
+  Manager smoke, and handoff suite passed (3/3).
