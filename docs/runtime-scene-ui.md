@@ -33,11 +33,18 @@ properties["size"] = proteus::make_vector2(640, 360);
 ## Scene and UI nodes
 
 `proteus/scene.hpp` adds `Node`, `Node2D`, `Node3D`, `NodeUI`, `Control`,
-`Panel`, `TabContainer`, `TextureRect`, `Button`, `CheckBox`, `Label`, and `LineEdit`, with owned children, parent links, arbitrary
+`Panel`, `TabContainer`, `ScrollBox`, `ItemList`, `TextureRect`, `Button`, `CheckBox`, `Label`, and `LineEdit`, with owned children, parent links, arbitrary
 `Component` attachments, and pointer/touch hit dispatch through `SceneTree`.
 `SceneTree::dispatch_input` also handles portable navigation and accept
 actions, tracks an initially focused button, and activates it from keyboard or
 mapped controller input. The SDL2 renderer highlights the focused button.
+`ItemList` owns its row strings, enforces selection bounds, and emits
+`item_selected(size_t)` when selection changes. Scene JSON stores newline-
+delimited `items`, `selected`, and `row_height` strings. Pointer/touch selects a
+visible row; after pointer focus, up/down keyboard and mapped controller input
+changes the selection. Serialized scene connections invoke a bound no-argument
+method; direct C++ signal listeners receive the selected index. SDL2 draws
+themed rows and clipped text. GX, GX2, and RSX do not yet draw ItemList rows.
 `NodeUI` exposes logical-pixel `position`, `size`, custom minimum size,
 normalized left/top/right/bottom anchors, and pixel offsets. `CheckBox` extends
 Button, toggles on pointer/controller activation, serializes its checked state,
@@ -81,8 +88,8 @@ white text and a restrained dark-red focus accent. The native SDL2 renderer draw
 and outlines and applies inherited palette colors to buttons, labels, and
 LineEdit; when no
 theme is attached, per-control Button/Panel colors remain in effect. Theme
-serialization, typography/font resources, and `ItemList` are still pending, as
-are equivalent theme rendering in GX2 and RSX. The Project Manager currently
+serialization and typography/font resources are still pending, as are
+equivalent theme rendering in GX2 and RSX. The Project Manager currently
 uses the default palette. User-editable theme resources and a theme editor are
 planned, not implemented.
 

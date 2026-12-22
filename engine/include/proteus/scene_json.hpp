@@ -10,8 +10,8 @@ namespace proteus {
 /**
  * Load Proteus scene schema version 1 from a JSON string.
  *
- * Supported runtime classes are Node, Node2D, Node3D, Control,
- * WiiUGamePadViewport, TextureRect, TabContainer, Button, Label, AudioStreamPlayer, and
+ * Supported runtime classes include Node, Node2D, Node3D, Control,
+ * WiiUGamePadViewport, TextureRect, TabContainer, ItemList, Button, Label, AudioStreamPlayer, and
  * VideoStreamPlayer. Other editor node types fail with an explicit error.
  * The GamePad viewport is retained for display routing; non-Wii-U exports
  * should strip that subtree. String properties not consumed by these types
@@ -19,6 +19,8 @@ namespace proteus {
  * `resource_root`; parent traversal and absolute media paths are rejected.
  * Optional schema-v1 editor UUIDs are validated, checked for uniqueness, and
  * preserved as `Node::editor_id`; legacy documents without IDs remain valid.
+ * ItemList's newline-delimited `items`, integer `selected`, and positive
+ * `row_height` properties are validated during loading.
  */
 std::unique_ptr<Node> load_scene_json(const std::string& json,
                                       std::string& error,

@@ -105,6 +105,63 @@ TabContainer* hit_tab_header(Node& node, Vector2 point, Vector2 parent_position,
     return nullptr;
 }
 
+ItemList* hit_item_list(Node& node, Vector2 point, Vector2 parent_position,
+                       Vector2 parent_size, std::size_t& item_index,
+                       SceneDisplayTarget display, bool in_gamepad = false,
+                       bool is_root = false) {
+    if (!node.visible) return nullptr;
+    if (node_cast<WiiUGamePadViewport>(&node)) {
+        if (display == SceneDisplayTarget::Primary || in_gamepad) return nullptr;
+        for (std::size_t i = node.children().size(); i > 0; --i)
+            if (auto* hit = hit_item_list(*node.children()[i - 1], point, {}, parent_size,
+                    item_index, display, true, false)) return hit;
+        return nullptr;
+    }
+    if (display == SceneDisplayTarget::WiiUGamePad && !in_gamepad) {
+        const auto& children = node.children();
+        for (std::size_t i = children.size(); i > 0; --i)
+            if (scene_child_is_active(node, i - 1))
+                if (auto* hit = hit_item_list(*children[i - 1], point, parent_position,
+                        parent_size, item_index, display, false, false)) return hit;
+        return nullptr;
+    }
+    Vector2 position = parent_position;
+    Vector2 size = parent_size;
+    if (auto* ui = node_cast<NodeUI>(&node)) {
+        if (!ui->enabled) return nullptr;
+        const auto rectangle = resolve_control_rect(*ui, parent_position, parent_size);
+        position = rectangle.position;
+        size = rectangle.size;
+        if (is_root && rectangle.size.x <= 0 && rectangle.size.y <= 0) size = parent_size;
+    } else if (auto* node2d = node_cast<Node2D>(&node)) {
+        position = position + node2d->position;
+    }
+    if (auto* list = node_cast<ItemList>(&node); list && list->row_height > 0 &&
+        point.x >= position.x && point.x < position.x + size.x &&
+        point.y >= position.y && point.y < position.y + size.y) {
+        const auto index = static_cast<std::size_t>((point.y - position.y) / list->row_height);
+        if (index < list->items.size()) {
+            item_index = index;
+            return list;
+        }
+    }
+    Vector2 child_position = position;
+    Vector2 child_size = size;
+    if (auto* scroll = node_cast<ScrollBox>(&node)) {
+        if (point.x < position.x || point.y < position.y ||
+            point.x >= position.x + size.x || point.y >= position.y + size.y) return nullptr;
+        child_position = position - scroll->scroll_offset;
+        child_size = scroll->content_size();
+    }
+    const auto& children = node.children();
+    for (std::size_t i = children.size(); i > 0; --i) {
+        if (scene_child_is_active(node, i - 1))
+            if (auto* hit = hit_item_list(*children[i - 1], point, child_position, child_size,
+                    item_index, display, in_gamepad, false)) return hit;
+    }
+    return nullptr;
+}
+
 LineEdit* hit_line_edit(Node& node, Vector2 point, Vector2 parent_position,
                         Vector2 parent_size, SceneDisplayTarget display,
                         bool in_gamepad = false, bool is_root = false,
@@ -373,6 +430,15 @@ bool ScrollBox::scroll_by(Vector2 amount) {
     return set_scroll_offset({scroll_offset.x + amount.x, scroll_offset.y + amount.y});
 }
 
+bool ItemList::select(std::size_t index) {
+    if (index >= items.size() || index > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+        return false;
+    if (selected == static_cast<int>(index)) return true;
+    selected = static_cast<int>(index);
+    item_selected(index);
+    return true;
+}
+
 namespace {
 Button* hit_button(Node& node, Vector2 point, Vector2 parent_position, Vector2 parent_size,
                    SceneDisplayTarget display, bool in_gamepad = false, bool is_root = false,
@@ -632,6 +698,13 @@ bool SceneTree::connect_scene_signals(std::string& error) {
             scroll->scrolled.connect([this, target_path, method](const Vector2&) {
                 invoke_bound_method(target_path, method, nullptr);
             });
+        } else if (auto* list = node_cast<ItemList>(source);
+                   list && connection.signal == "item_selected") {
+            const auto target_path = connection.target_path;
+            const auto method = connection.method;
+            list->item_selected.connect([this, target_path, method](std::size_t) {
+                invoke_bound_method(target_path, method, nullptr);
+            });
         } else {
             error = "Scene signal '" + connection.signal + "' is not supported by source node '" +
                 source->name + "'";
@@ -760,6 +833,8 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDispl
             if (focused_line_edit_ && contains_node(*root_, focused_line_edit_))
                 focused_line_edit_->focused = false;
             focused_line_edit_ = nullptr;
+            if (focused_item_list_) focused_item_list_->focused = false;
+            focused_item_list_ = nullptr;
             clear_button_focus(*root_);
             focused_button_index_[display == SceneDisplayTarget::WiiUGamePad ? 1 : 0] = -1;
             (void)tabs;
@@ -771,6 +846,8 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDispl
         if (focused_line_edit_) focused_line_edit_->focused = false;
         focused_line_edit_ = clicked_line_edit;
         if (focused_line_edit_) {
+            if (focused_item_list_) focused_item_list_->focused = false;
+            focused_item_list_ = nullptr;
             focused_line_edit_display_ = display;
             initialize_line_edit_caret(*focused_line_edit_);
             focused_line_edit_->focused = true;
@@ -781,6 +858,23 @@ bool SceneTree::pointer_down(Vector2 position, Vector2 viewport_size, SceneDispl
             focused_button_index_[display_index] = -1;
             return true;
         }
+        std::size_t selected_index = 0;
+        if (auto* clicked_list = hit_item_list(*root_, position, {}, viewport_size,
+                                               selected_index, display, false, true)) {
+            if (focused_line_edit_ && contains_node(*root_, focused_line_edit_))
+                focused_line_edit_->focused = false;
+            focused_line_edit_ = nullptr;
+            if (focused_item_list_) focused_item_list_->focused = false;
+            focused_item_list_ = clicked_list;
+            focused_item_list_display_ = display;
+            clicked_list->focused = true;
+            clear_button_focus(*root_);
+            focused_button_index_[display == SceneDisplayTarget::WiiUGamePad ? 1 : 0] = -1;
+            clicked_list->select(selected_index);
+            return true;
+        }
+        if (focused_item_list_) focused_item_list_->focused = false;
+        focused_item_list_ = nullptr;
     }
     if (!root_) return false;
     Button* clicked_button = hit_button(*root_, position, {}, viewport_size, display, false, true);
@@ -1026,6 +1120,14 @@ bool SceneTree::dispatch_input_for_display(const ProteusInputEvent& event, Vecto
         event.type == PROTEUS_INPUT_CONTROLLER_BUTTON_DOWN ||
         event.type == PROTEUS_INPUT_CONTROLLER_AXIS;
     if (!action_event) return false;
+    if (focused_item_list_ && contains_node(*root_, focused_item_list_) &&
+        focused_item_list_display_ == display) {
+        if (event.action == PROTEUS_ACTION_UP && focused_item_list_->selected > 0)
+            return focused_item_list_->select(static_cast<std::size_t>(focused_item_list_->selected - 1));
+        if (event.action == PROTEUS_ACTION_DOWN &&
+            focused_item_list_->selected + 1 < static_cast<int>(focused_item_list_->items.size()))
+            return focused_item_list_->select(static_cast<std::size_t>(focused_item_list_->selected + 1));
+    }
     const int display_index = display == SceneDisplayTarget::WiiUGamePad ? 1 : 0;
     auto* focused_scroll = focused_scroll_box_[display_index];
     if (focused_scroll && !contains_node(*root_, focused_scroll)) {

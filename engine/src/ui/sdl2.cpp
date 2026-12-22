@@ -331,6 +331,80 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 return;
 #endif
             }
+        } else if (const auto* list = node_cast<ItemList>(&node)) {
+            SDL_Rect viewport{static_cast<int>(position.x), static_cast<int>(position.y),
+                std::max(0, static_cast<int>(child_size.x)), std::max(0, static_cast<int>(child_size.y))};
+            SDL_Rect old_clip{};
+            const bool had_clip = SDL_RenderIsClipEnabled(renderer) == SDL_TRUE;
+            if (had_clip) {
+                SDL_RenderGetClipRect(renderer, &old_clip);
+                const int right = std::min(viewport.x + viewport.w, old_clip.x + old_clip.w);
+                const int bottom = std::min(viewport.y + viewport.h, old_clip.y + old_clip.h);
+                viewport.x = std::max(viewport.x, old_clip.x);
+                viewport.y = std::max(viewport.y, old_clip.y);
+                viewport.w = std::max(0, right - viewport.x);
+                viewport.h = std::max(0, bottom - viewport.y);
+            }
+            SDL_RenderSetClipRect(renderer, &viewport);
+            const Color normal = active_theme ? active_theme->button_normal : Color{0.17f, 0.175f, 0.185f, 1};
+            const Color selected = active_theme ? active_theme->focus : Color{0.55f, 0.085f, 0.12f, 1};
+            const Color foreground = active_theme ? active_theme->text : Color{0.95f, 0.95f, 0.94f, 1};
+            for (std::size_t index = 0; index < list->items.size(); ++index) {
+                const int top = static_cast<int>(position.y + index * list->row_height);
+                if (top >= position.y + child_size.y || top + list->row_height <= position.y) continue;
+                SDL_Rect row{static_cast<int>(position.x), top,
+                    std::max(0, static_cast<int>(child_size.x)), std::max(1, static_cast<int>(list->row_height))};
+                const Color fill = static_cast<int>(index) == list->selected ? selected : normal;
+                SDL_SetRenderDrawColor(renderer, color_channel(fill.r), color_channel(fill.g),
+                    color_channel(fill.b), color_channel(fill.a));
+                SDL_RenderFillRect(renderer, &row);
+#if PROTEUS_UI_HAS_TTF
+                if (!list->items[index].empty()) {
+                    if (font_size_ <= 0) {
+                        failure = "ItemList has text but Sdl2UiRenderer::set_font was not called";
+                        ok = false; SDL_RenderSetClipRect(renderer, had_clip ? &old_clip : nullptr); return;
+                    }
+                    auto label = labels_.find(list->items[index]);
+                    if (label == labels_.end()) {
+                        ProteusImage image{};
+                        if (proteus_ttf_render(list->items[index].c_str(), &image) != 0) {
+                            failure = proteus_ttf_error(); ok = false;
+                            SDL_RenderSetClipRect(renderer, had_clip ? &old_clip : nullptr); return;
+                        }
+                        SDL_Texture* texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
+                            SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+                        if (!texture || SDL_UpdateTexture(texture, nullptr, image.rgba, image.width * 4) != 0) {
+                            if (texture) SDL_DestroyTexture(texture);
+                            proteus_image_free(&image); failure = SDL_GetError(); ok = false;
+                            SDL_RenderSetClipRect(renderer, had_clip ? &old_clip : nullptr); return;
+                        }
+                        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+                        label = labels_.emplace(list->items[index], texture).first;
+                        proteus_image_free(&image);
+                    }
+                    int text_width = 0, text_height = 0;
+                    SDL_QueryTexture(static_cast<SDL_Texture*>(label->second), nullptr, nullptr,
+                        &text_width, &text_height);
+                    SDL_SetTextureColorMod(static_cast<SDL_Texture*>(label->second),
+                        color_channel(foreground.r), color_channel(foreground.g), color_channel(foreground.b));
+                    SDL_Rect text{row.x + 8, row.y + (row.h - text_height) / 2,
+                        std::min(text_width, std::max(0, row.w - 16)), text_height};
+                    SDL_RenderCopy(static_cast<SDL_Renderer*>(renderer),
+                        static_cast<SDL_Texture*>(label->second), nullptr, &text);
+                }
+#else
+                if (!list->items[index].empty()) {
+                    failure = "SDL2_ttf is unavailable; ItemList text cannot be rendered on this target";
+                    ok = false; SDL_RenderSetClipRect(renderer, had_clip ? &old_clip : nullptr); return;
+                }
+#endif
+            }
+            SDL_RenderSetClipRect(renderer, had_clip ? &old_clip : nullptr);
+            if (list->focused) {
+                SDL_SetRenderDrawColor(renderer, color_channel(selected.r), color_channel(selected.g),
+                    color_channel(selected.b), color_channel(selected.a));
+                SDL_RenderDrawRect(renderer, &viewport);
+            }
         } else if (const auto* button = node_cast<Button>(&node)) {
             SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
                 static_cast<int>(child_size.x), static_cast<int>(child_size.y)};

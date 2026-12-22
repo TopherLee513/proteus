@@ -67,19 +67,27 @@ int main() {
         secondary->position = {36, 36};
         secondary->size = {24, 24};
         secondary->normal_color = {0, 0, 1, 1};
+        auto list = std::make_unique<proteus::ItemList>("Items");
+        list->position = {32, 36};
+        list->size = {24, 24};
+        list->items = {"One", "Two"};
+        list->row_height = 12;
+        list->selected = 0;
         gamepad->add_child(std::move(secondary));
         root->add_child(std::move(primary));
         root->add_child(std::move(logo));
         root->add_child(std::move(panel));
+        root->add_child(std::move(list));
         root->add_child(std::move(gamepad));
 
         proteus::Sdl2UiRenderer ui(native);
         std::string error;
+        require(ui.set_font(std::string(PROTEUS_TEST_ASSET_DIR) + "/DejaVuSans.ttf", 10, error), error.c_str());
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);
         require(ui.draw(*root, error), error.c_str());
         auto main_pixel = pixel_at(native, 12, 12);
-        auto hidden_gamepad_pixel = pixel_at(native, 44, 44);
+        auto hidden_gamepad_pixel = pixel_at(native, 60, 60);
         require(main_pixel.r > 240 && main_pixel.b < 16,
                 "Primary display did not draw its own button");
         require(hidden_gamepad_pixel.r < 16 && hidden_gamepad_pixel.b < 16,
@@ -93,6 +101,9 @@ int main() {
                 "Panel did not render its inherited theme background");
         require(themed_panel_border_pixel.r > 240 && themed_panel_border_pixel.g > 240,
                 "Panel did not render its theme border");
+        const auto item_selected_pixel = pixel_at(native, 36, 40);
+        require(item_selected_pixel.r > 80 && item_selected_pixel.r > item_selected_pixel.g * 2,
+                "ItemList did not render its selected row with the accent color");
 
         auto focus_root = std::make_unique<proteus::Control>("TextFocusRoot");
         auto focus_button = std::make_unique<proteus::Button>("FocusButton");

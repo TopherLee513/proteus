@@ -79,7 +79,7 @@ private:
 /** Runtime node ancestry tags used by console compilers without RTTI. */
 enum class NodeType : uint8_t {
     Node, Node2D, Node3D, MeshInstance3D, Camera3D, DirectionalLight3D,
-    NodeUI, Control, Panel, TabContainer, ScrollBox, WiiUGamePadViewport, TextureRect, Button, CheckBox, Label, LineEdit,
+    NodeUI, Control, Panel, TabContainer, ScrollBox, ItemList, WiiUGamePadViewport, TextureRect, Button, CheckBox, Label, LineEdit,
     AudioStreamPlayer, VideoStreamPlayer
 };
 
@@ -312,6 +312,28 @@ public:
     bool scroll_by(Vector2 amount);
 };
 
+/** Selectable, vertically arranged text items for menus and project browsers. */
+class ItemList : public NodeUI {
+public:
+    using NodeUI::NodeUI;
+    const char* class_name() const override { return "ItemList"; }
+    bool is_a(NodeType type) const override { return type == NodeType::ItemList || NodeUI::is_a(type); }
+    /** Display strings in visual row order. */
+    std::vector<std::string> items;
+    /** Selected row index, or -1 when no item is selected. */
+    int selected = -1;
+    /** Height of each row in logical pixels. */
+    real_t row_height = 32.0f;
+    /** True while this list owns pointer or keyboard/controller focus. */
+    bool focused = false;
+    /** Emits the index when a valid selection changes. */
+    Signal<std::size_t> item_selected;
+    /** Select a row and emit `item_selected` when the selection changes. */
+    bool select(std::size_t index);
+    /** Clear selection without emitting `item_selected`. */
+    void clear_selection() { selected = -1; }
+};
+
 /** True when a child participates in the current scene traversal. TabContainer
  * exposes only its selected direct child; all ordinary nodes expose all children.
  */
@@ -455,6 +477,7 @@ PROTEUS_NODE_CAST(Control, Control)
 PROTEUS_NODE_CAST(Panel, Panel)
 PROTEUS_NODE_CAST(TabContainer, TabContainer)
 PROTEUS_NODE_CAST(ScrollBox, ScrollBox)
+PROTEUS_NODE_CAST(ItemList, ItemList)
 PROTEUS_NODE_CAST(WiiUGamePadViewport, WiiUGamePadViewport)
 PROTEUS_NODE_CAST(TextureRect, TextureRect)
 PROTEUS_NODE_CAST(Button, Button)
@@ -536,6 +559,8 @@ private:
     std::unique_ptr<Node> root_;
     int focused_button_index_[2] = {-1, -1};
     LineEdit* focused_line_edit_ = nullptr;
+    ItemList* focused_item_list_ = nullptr;
+    SceneDisplayTarget focused_item_list_display_ = SceneDisplayTarget::Primary;
     SceneDisplayTarget focused_line_edit_display_ = SceneDisplayTarget::Primary;
     ScrollBox* dragged_scroll_box_ = nullptr;
     ScrollBox* focused_scroll_box_[2] = {nullptr, nullptr};

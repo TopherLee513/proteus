@@ -59,6 +59,7 @@ bool supported_signal(const Node& source, const std::string& signal) {
         return signal == "text_changed" || signal == "text_submitted";
     if (node_cast<TabContainer>(&source)) return signal == "tab_changed";
     if (node_cast<ScrollBox>(&source)) return signal == "scrolled";
+    if (node_cast<ItemList>(&source)) return signal == "item_selected";
     return false;
 }
 
@@ -199,6 +200,7 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "Panel") return std::make_unique<Panel>(name);
     if (type == "TabContainer") return std::make_unique<TabContainer>(name);
     if (type == "ScrollBox") return std::make_unique<ScrollBox>(name);
+    if (type == "ItemList") return std::make_unique<ItemList>(name);
     if (type == "WiiUGamePadViewport") return std::make_unique<WiiUGamePadViewport>(name);
     if (type == "TextureRect") return std::make_unique<TextureRect>(name);
     if (type == "CheckBox") return std::make_unique<CheckBox>(name);
@@ -420,6 +422,29 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
             return {};
         }
         scroll->wheel_step = wheel_step[0];
+    }
+    if (auto* list = node_cast<ItemList>(node.get())) {
+        if (const auto* items = property(node->properties, "items"); items && !items->empty()) {
+            std::size_t start = 0;
+            while (start <= items->size()) {
+                const auto end = items->find('\n', start);
+                list->items.push_back(items->substr(start,
+                    end == std::string::npos ? std::string::npos : end - start));
+                if (end == std::string::npos) break;
+                start = end + 1;
+            }
+        }
+        float selected[1]{-1}, row_height[1]{list->row_height};
+        if (!load_vector(node->properties, "selected", selected, name, error) ||
+            !load_vector(node->properties, "row_height", row_height, name, error)) return {};
+        if (list->items.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+            selected[0] < -1 || std::floor(selected[0]) != selected[0] ||
+            selected[0] >= static_cast<float>(list->items.size()) || row_height[0] <= 0) {
+            set_error(error, "Node '" + name + "' has invalid ItemList selection or row_height");
+            return {};
+        }
+        list->selected = static_cast<int>(selected[0]);
+        list->row_height = row_height[0];
     }
     if (auto* texture = node_cast<TextureRect>(node.get())) {
         if (const auto* p = property(node->properties, "texture")) if (!resolve_resource(resource_root, *p, name, "texture", texture->texture_path, error)) return {};

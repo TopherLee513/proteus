@@ -57,6 +57,24 @@ int main() {
         require(line_edit && line_edit->text == "Ada" && line_edit->placeholder == "Player name" &&
                 line_edit->max_length == 20 && line_edit->editable,
             "LineEdit JSON properties were not loaded");
+        auto item_list_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"Root","size":"200,120","children":[{"type":"ItemList","name":"Items","position":"10,10","size":"160,80","items":"First\nSecond\nThird","row_height":"24"}]},"connections":[{"source":"Items","signal":"item_selected","target":".","method":"on_item_selected"}]})", error);
+        auto* loaded_list = item_list_scene && !item_list_scene->children().empty()
+            ? proteus::node_cast<proteus::ItemList>(item_list_scene->children()[0].get()) : nullptr;
+        require(loaded_list && loaded_list->items.size() == 3 && loaded_list->row_height == 24 &&
+                loaded_list->selected == -1, "ItemList JSON properties were not loaded");
+        proteus::SceneTree item_list_tree(std::move(item_list_scene));
+        int selections = 0;
+        require(item_list_tree.bind_method(".", "on_item_selected", [&]() { ++selections; }) &&
+                item_list_tree.connect_scene_signals(error), "ItemList scene signal did not connect");
+        require(item_list_tree.pointer_down({20, 40}, {200, 120}) && loaded_list->selected == 1 &&
+                loaded_list->focused && selections == 1, "ItemList pointer selection or signal failed");
+        ProteusInputEvent down{};
+        down.type = PROTEUS_INPUT_KEY_DOWN;
+        down.action = PROTEUS_ACTION_DOWN;
+        require(item_list_tree.dispatch_input(down, {200, 120}) && loaded_list->selected == 2 &&
+                selections == 2 && !loaded_list->select(3), "ItemList keyboard selection bounds failed");
+        require(!load(R"({"schema_version":1,"root":{"type":"ItemList","name":"Bad","items":"One","selected":"1"}})", error),
+                "Out-of-range ItemList selection was accepted");
         auto connected_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"Form","size":"320,200","children":[{"type":"Button","name":"Start","text":"Start","size":"100,40"},{"type":"LineEdit","name":"Name","position":"0,50","size":"180,36"},{"type":"CheckBox","name":"Music","text":"Music enabled","checked":"true","position":"0,100","size":"180,32"}]},"connections":[{"source":"Start","signal":"pressed","target":".","method":"start_game"},{"source":"Name","signal":"text_submitted","target":".","method":"save_name"},{"source":"Music","signal":"toggled","target":".","method":"set_music_enabled"}]})", error);
         require(connected_scene && connected_scene->signal_connections.size() == 3,
                 connected_scene ? "Scene signal connection count changed" : error.c_str());
