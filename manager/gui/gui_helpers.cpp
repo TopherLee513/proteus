@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
 #include <cstring>
+#include <utility>
 
 namespace proteus::gui {
 
@@ -48,6 +50,28 @@ bool toolbar_icon_button(const char* id, const char* tooltip, ToolbarIcon icon, 
         draw->AddRect(ImVec2(center.x - 3.0f, center.y + 1.0f),
                       ImVec2(center.x + 3.0f, center.y + half), color, 0.0f, 0, 1.4f);
         break;
+    case ToolbarIcon::Up:
+    case ToolbarIcon::Down: {
+        const float direction = icon == ToolbarIcon::Up ? -1.0f : 1.0f;
+        const float tipY = center.y + direction * half;
+        line(ImVec2(center.x, center.y - direction * half), ImVec2(center.x, tipY));
+        line(ImVec2(center.x, tipY), ImVec2(center.x - 4.0f, tipY - direction * 3.0f));
+        line(ImVec2(center.x, tipY), ImVec2(center.x + 4.0f, tipY - direction * 3.0f));
+        break;
+    }
+    case ToolbarIcon::Indent:
+    case ToolbarIcon::Outdent: {
+        const float direction = icon == ToolbarIcon::Indent ? 1.0f : -1.0f;
+        line(ImVec2(center.x - half, center.y - 4.0f), ImVec2(center.x + half, center.y - 4.0f));
+        line(ImVec2(center.x - half, center.y + 4.0f), ImVec2(center.x + half, center.y + 4.0f));
+        line(ImVec2(center.x + direction * 5.0f, center.y),
+             ImVec2(center.x - direction * 3.0f, center.y));
+        line(ImVec2(center.x - direction * 3.0f, center.y),
+             ImVec2(center.x - direction * 0.5f, center.y - 3.0f));
+        line(ImVec2(center.x - direction * 3.0f, center.y),
+             ImVec2(center.x - direction * 0.5f, center.y + 3.0f));
+        break;
+    }
     case ToolbarIcon::Build:
         draw->AddRect(ImVec2(center.x - half, center.y - 4.0f),
                       ImVec2(center.x + half, center.y + 4.0f), color, 1.0f, 0, stroke);
@@ -180,6 +204,79 @@ host::SceneNode* scene_node_at(host::SceneDocument& scene, const std::vector<std
         node = &node->children[index];
     }
     return node;
+}
+
+const host::SceneNode* scene_node_at(const host::SceneDocument& scene,
+                                     const std::vector<std::size_t>& path) {
+    const host::SceneNode* node = &scene.root;
+    for (const auto index : path) {
+        if (index >= node->children.size()) return nullptr;
+        node = &node->children[index];
+    }
+    return node;
+}
+
+bool can_move_scene_node(const host::SceneDocument& scene,
+                         const std::vector<std::size_t>& path, SceneNodeMove move) {
+    if (path.empty()) return false;
+    auto parentPath = path;
+    const auto index = parentPath.back();
+    parentPath.pop_back();
+    const auto* parent = scene_node_at(scene, parentPath);
+    if (!parent || index >= parent->children.size()) return false;
+    switch (move) {
+    case SceneNodeMove::Up: return index > 0;
+    case SceneNodeMove::Down: return index + 1 < parent->children.size();
+    case SceneNodeMove::Indent: return index > 0;
+    case SceneNodeMove::Outdent: return path.size() > 1;
+    }
+    return false;
+}
+
+bool move_scene_node(host::SceneDocument& scene, std::vector<std::size_t>& path,
+                     SceneNodeMove move) {
+    if (!can_move_scene_node(scene, path, move)) return false;
+    auto parentPath = path;
+    auto index = parentPath.back();
+    parentPath.pop_back();
+    auto* parent = scene_node_at(scene, parentPath);
+    if (!parent) return false;
+
+    switch (move) {
+    case SceneNodeMove::Up:
+        std::swap(parent->children[index], parent->children[index - 1]);
+        path.back() = index - 1;
+        return true;
+    case SceneNodeMove::Down:
+        std::swap(parent->children[index], parent->children[index + 1]);
+        path.back() = index + 1;
+        return true;
+    case SceneNodeMove::Indent: {
+        auto node = std::move(parent->children[index]);
+        parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(index));
+        auto& previous = parent->children[index - 1];
+        previous.children.push_back(std::move(node));
+        path.back() = index - 1;
+        path.push_back(previous.children.size() - 1);
+        return true;
+    }
+    case SceneNodeMove::Outdent: {
+        const auto insertionIndex = parentPath.back() + 1;
+        auto grandparentPath = parentPath;
+        grandparentPath.pop_back();
+        auto* grandparent = scene_node_at(scene, grandparentPath);
+        if (!grandparent || insertionIndex > grandparent->children.size()) return false;
+        auto node = std::move(parent->children[index]);
+        parent->children.erase(parent->children.begin() + static_cast<std::ptrdiff_t>(index));
+        grandparent->children.insert(grandparent->children.begin() +
+                                         static_cast<std::ptrdiff_t>(insertionIndex),
+                                     std::move(node));
+        path = std::move(grandparentPath);
+        path.push_back(insertionIndex);
+        return true;
+    }
+    }
+    return false;
 }
 
 } // namespace proteus::gui

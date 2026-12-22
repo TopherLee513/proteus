@@ -239,6 +239,19 @@ int main(int argc, char** argv) {
         sceneRecoveryPending = true;
         status = sceneDirty ? "Scene edit redone" : "Scene restored to saved state";
     };
+    auto saveScene = [&]() {
+        if (!projectLoaded || !sceneError.empty() || !sceneDirty) return;
+        try {
+            save_scene_document(projectRoot, metadata.main_scene, activeScene);
+            clear_scene_recovery(sceneRecoveryFile);
+            sceneRecoveryError.clear();
+            sceneRequiresMigrationSave = false;
+            savedScene = activeScene;
+            sceneDirty = false;
+            sceneRecoveryPending = false;
+            status = "Scene saved: " + metadata.main_scene;
+        } catch (const std::exception& error) { status = error.what(); }
+    };
     auto markSceneChanged = [&]() {
         sceneDirty = true;
         sceneEditedThisFrame = true;
@@ -343,6 +356,7 @@ int main(int argc, char** argv) {
             !ImGui::GetIO().WantTextInput) {
             if (ImGui::IsKeyPressed(ImGuiKey_Z, false)) undoScene();
             else if (ImGui::IsKeyPressed(ImGuiKey_Y, false)) redoScene();
+            else if (ImGui::IsKeyPressed(ImGuiKey_S, false)) saveScene();
         }
 
         const bool compilerVerified = verifiedProfile == profile_key(profile) && !verifiedProfile.empty();
@@ -431,16 +445,7 @@ int main(int argc, char** argv) {
                     showNewScene = true;
                 }
                 if (ImGui::MenuItem("Save Scene", nullptr, false, projectLoaded && sceneDirty)) {
-                    try {
-                        save_scene_document(projectRoot, metadata.main_scene, activeScene);
-                        clear_scene_recovery(sceneRecoveryFile);
-                        sceneRecoveryError.clear();
-                        sceneRequiresMigrationSave = false;
-                        savedScene = activeScene;
-                        sceneDirty = false;
-                        sceneRecoveryPending = false;
-                        status = "Scene saved: " + metadata.main_scene;
-                    } catch (const std::exception& error) { status = error.what(); }
+                    saveScene();
                 }
                 if (!sceneRecoveryError.empty() &&
                     ImGui::MenuItem("Delete Unreadable Recovery Snapshot")) {
@@ -950,18 +955,35 @@ int main(int argc, char** argv) {
                             }
                         }
                         ImGui::SameLine();
-                        if (proteus::gui::toolbar_icon_button("save-scene", "Save scene", proteus::gui::ToolbarIcon::Save) && sceneDirty) {
-                            try {
-                                save_scene_document(projectRoot, metadata.main_scene, activeScene);
-                                clear_scene_recovery(sceneRecoveryFile);
-                                sceneRecoveryError.clear();
-                                sceneRequiresMigrationSave = false;
-                                savedScene = activeScene;
-                                sceneDirty = false;
-                                sceneRecoveryPending = false;
-                                status = "Scene saved";
-                            } catch (const std::exception& error) { status = error.what(); }
-                        }
+                        ImGui::BeginDisabled(!sceneDirty || !sceneError.empty());
+                        if (proteus::gui::toolbar_icon_button("save-scene", "Save scene (Ctrl+S)", proteus::gui::ToolbarIcon::Save)) saveScene();
+                        ImGui::EndDisabled();
+                        ImGui::SameLine();
+                        const auto moveNode = [&](proteus::gui::SceneNodeMove move) {
+                            if (proteus::gui::move_scene_node(activeScene, selectedNodePath, move)) {
+                                activeScene.requires_save = false;
+                                markSceneChanged();
+                            }
+                        };
+                        const auto moveButton = [&](const char* id, const char* tooltip,
+                                                    proteus::gui::ToolbarIcon icon,
+                                                    proteus::gui::SceneNodeMove move) {
+                            ImGui::BeginDisabled(!sceneError.empty() ||
+                                !proteus::gui::can_move_scene_node(activeScene, selectedNodePath, move));
+                            if (proteus::gui::toolbar_icon_button(id, tooltip, icon)) moveNode(move);
+                            ImGui::EndDisabled();
+                        };
+                        moveButton("node-up", "Move node up", proteus::gui::ToolbarIcon::Up,
+                                   proteus::gui::SceneNodeMove::Up);
+                        ImGui::SameLine();
+                        moveButton("node-down", "Move node down", proteus::gui::ToolbarIcon::Down,
+                                   proteus::gui::SceneNodeMove::Down);
+                        ImGui::SameLine();
+                        moveButton("node-indent", "Indent into previous sibling", proteus::gui::ToolbarIcon::Indent,
+                                   proteus::gui::SceneNodeMove::Indent);
+                        ImGui::SameLine();
+                        moveButton("node-outdent", "Move out to parent level", proteus::gui::ToolbarIcon::Outdent,
+                                   proteus::gui::SceneNodeMove::Outdent);
                         ImGui::Separator();
                         std::vector<std::size_t> nodePath;
                         auto drawNode = [&](auto&& self, SceneNode& node, std::vector<std::size_t>& path) -> void {

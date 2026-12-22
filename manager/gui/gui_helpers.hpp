@@ -9,7 +9,8 @@
 
 namespace proteus::gui {
 
-enum class ToolbarIcon { Add, Save, Build, Run, Export };
+enum class ToolbarIcon { Add, Save, Up, Down, Indent, Outdent, Build, Run, Export };
+enum class SceneNodeMove { Up, Down, Indent, Outdent };
 
 bool edit(const char* label, std::string& value, bool multi = false);
 bool toolbar_icon_button(const char* id, const char* tooltip, ToolbarIcon icon,
@@ -24,5 +25,11 @@ const std::array<const char*, 5>& editor_targets();
 bool engine_installed(const host::Workspace& workspace, const host::Profile& profile,
                       const std::string& android_abi = {});
 host::SceneNode* scene_node_at(host::SceneDocument& scene, const std::vector<std::size_t>& path);
+const host::SceneNode* scene_node_at(const host::SceneDocument& scene,
+                                     const std::vector<std::size_t>& path);
+bool can_move_scene_node(const host::SceneDocument& scene, const std::vector<std::size_t>& path,
+                         SceneNodeMove move);
+bool move_scene_node(host::SceneDocument& scene, std::vector<std::size_t>& path,
+                     SceneNodeMove move);
 
 } // namespace proteus::gui

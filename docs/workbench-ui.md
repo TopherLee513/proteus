@@ -5,7 +5,9 @@
 - The default charcoal/red theme now gives input hover/active states, text
   selection, keyboard navigation, and resize grips distinct colors. Compact
   vector toolbar buttons now handle scene add/save and project build/run/export
-  actions; hover or keyboard focus shows each action's name.
+  actions; hover or keyboard focus shows each action's name. Scene Tree
+  controls move selected nodes between siblings, indent under the previous
+  sibling, and outdent to the parent level. `Ctrl+S` saves the active scene.
 - Dock settings live at `$XDG_CONFIG_HOME/proteus/editor.ini` or
   `~/.config/proteus/editor.ini`, outside project folders and the build tree.
 - Existing `<workspace>/config/editor-layout.ini` settings are copied to the

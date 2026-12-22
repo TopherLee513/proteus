@@ -5091,9 +5091,12 @@ verify runtime rendering or console behavior.
   resize-grip colors to the default charcoal/red theme.
 - Replaced the Scene Tree add/save text buttons and Project Editor build/run/
   export buttons with compact vector icons and descriptive hover/focus
-  tooltips. Updated the Workbench UI audit to describe the current ImGui scene
-  preview and its remaining gap from a live Engine viewport.
+  tooltips. Added Scene Tree sibling reorder, indent, and outdent controls, and
+  Ctrl+S scene saving. Updated the Workbench UI audit to describe the current
+  ImGui scene preview and its remaining gap from a live Engine viewport.
 - `cmake --build build/proteus-gui --target proteus-gui --parallel 2`
   reconfigured and compiled the GUI helper, scene preview, scene inspector,
-  and main screen, then linked `proteus-gui` successfully. No interactive
-  screenshot or input session was run.
+  and main screen, then linked `proteus-gui` successfully. The new
+  `gui_helpers` CTest covers sibling movement, indent/outdent, selection path
+  updates, and boundary checks; it passed 1/1. No interactive screenshot or
+  input session was run.
