@@ -3,11 +3,11 @@
 #include "backend.hpp"
 #include "scene_preview.hpp"
 #include "scene_inspector.hpp"
+#include "gui_helpers.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
 
 #include <algorithm>
-#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -21,135 +21,7 @@
 #include <sstream>
 
 using namespace proteus::host;
-
-namespace {
-bool edit(const char* label, std::string& value, bool multi = false) {
-    ImGui::PushID(&value);
-    std::array<char, 16384> buffer{};
-    std::strncpy(buffer.data(), value.c_str(), buffer.size() - 1);
-    const bool changed = multi
-        ? ImGui::InputTextMultiline(label, buffer.data(), buffer.size(), ImVec2(-1, 78))
-        : ImGui::InputText(label, buffer.data(), buffer.size());
-    if (changed) value = buffer.data();
-    ImGui::PopID();
-    return changed;
-}
-
-void red_theme() {
-    ImGui::StyleColorsDark();
-    auto& style = ImGui::GetStyle();
-    auto& colors = style.Colors;
-    colors[ImGuiCol_WindowBg] = ImVec4(.075f, .078f, .086f, 1.f);
-    colors[ImGuiCol_ChildBg] = ImVec4(.060f, .063f, .070f, 1.f);
-    colors[ImGuiCol_PopupBg] = ImVec4(.095f, .080f, .085f, .98f);
-    colors[ImGuiCol_Border] = ImVec4(.55f, .13f, .16f, .72f);
-    colors[ImGuiCol_BorderShadow] = ImVec4(.08f, .02f, .02f, .25f);
-    colors[ImGuiCol_CheckMark] = ImVec4(1.f, .30f, .24f, 1.f);
-    colors[ImGuiCol_SliderGrab] = ImVec4(.78f, .19f, .19f, 1.f);
-    colors[ImGuiCol_SliderGrabActive] = ImVec4(1.f, .32f, .24f, 1.f);
-    colors[ImGuiCol_Button] = ImVec4(.30f, .08f, .09f, 1.f);
-    colors[ImGuiCol_ButtonHovered] = ImVec4(.55f, .12f, .13f, 1.f);
-    colors[ImGuiCol_ButtonActive] = ImVec4(.72f, .17f, .16f, 1.f);
-    colors[ImGuiCol_Header] = ImVec4(.36f, .09f, .11f, 1.f);
-    colors[ImGuiCol_HeaderHovered] = ImVec4(.57f, .14f, .15f, 1.f);
-    colors[ImGuiCol_HeaderActive] = ImVec4(.72f, .17f, .16f, 1.f);
-    colors[ImGuiCol_Separator] = ImVec4(.34f, .12f, .14f, .8f);
-    colors[ImGuiCol_SeparatorHovered] = ImVec4(.72f, .20f, .19f, 1.f);
-    colors[ImGuiCol_SeparatorActive] = ImVec4(.92f, .26f, .22f, 1.f);
-    colors[ImGuiCol_Tab] = ImVec4(.26f, .07f, .08f, 1.f);
-    colors[ImGuiCol_TabHovered] = ImVec4(.68f, .15f, .16f, 1.f);
-    colors[ImGuiCol_TabActive] = ImVec4(.45f, .11f, .12f, 1.f);
-    colors[ImGuiCol_TabUnfocused] = ImVec4(.17f, .06f, .07f, 1.f);
-    colors[ImGuiCol_TabUnfocusedActive] = ImVec4(.31f, .09f, .10f, 1.f);
-    colors[ImGuiCol_TitleBgActive] = ImVec4(.32f, .07f, .08f, 1.f);
-    style.WindowPadding = ImVec2(10.f, 9.f);
-    style.FramePadding = ImVec2(7.f, 5.f);
-    style.ItemSpacing = ImVec2(8.f, 7.f);
-    style.WindowRounding = 5.f;
-    style.FrameRounding = 3.f;
-    style.ScrollbarRounding = 4.f;
-}
-
-std::string profile_key(const Profile& profile) {
-    return profile.platform + "\n" + profile.sdk + "\n" + profile.toolchain + "\n" +
-        profile.c_compiler + "\n" + profile.cxx_compiler + "\n" + profile.environment;
-}
-
-void feature_dot(bool enabled, const std::string& tooltip) {
-    const ImVec2 position = ImGui::GetCursorScreenPos();
-    const ImVec2 center(position.x + 6.0f, position.y + ImGui::GetFrameHeight() * 0.5f);
-    const ImU32 color = enabled ? IM_COL32(104, 205, 132, 255) : IM_COL32(190, 78, 72, 255);
-    ImGui::GetWindowDrawList()->AddCircleFilled(center, 4.0f, color, 12);
-    ImGui::Dummy(ImVec2(12.0f, ImGui::GetFrameHeight()));
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tooltip.c_str());
-}
-
-std::string project_build_name(const fs::path& root) {
-    std::string name;
-    for (const unsigned char c : root.filename().string()) {
-        if (std::isalnum(c)) name.push_back(static_cast<char>(std::tolower(c)));
-        else if (!name.empty() && name.back() != '-') name.push_back('-');
-    }
-    while (!name.empty() && name.back() == '-') name.pop_back();
-    return name.empty() ? "proteus-project" : name;
-}
-
-std::string folded_name(const fs::path& path) {
-    auto name = path.filename().string();
-    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-    });
-    return name;
-}
-
-const char* default_child_node_type(const SceneNode& parent) {
-    if (parent.type == "Control" || parent.type == "Panel" || parent.type == "TabContainer" ||
-        parent.type == "ScrollBox" || parent.type == "TextureRect" || parent.type == "Button" ||
-        parent.type == "CheckBox" || parent.type == "Label" || parent.type == "LineEdit" ||
-        parent.type == "WiiUGamePadViewport") return "Control";
-    if (parent.type == "Node3D" || parent.type == "MeshInstance3D" ||
-        parent.type == "Camera3D" || parent.type == "DirectionalLight3D") return "Node3D";
-    return "Node2D";
-}
-
-const std::array<const char*, 5>& editor_targets() {
-    static const std::array<const char*, 5> targets{{"linux", "android", "wii", "wiiu", "ps3"}};
-    return targets;
-}
-
-bool engine_installed(const Workspace& workspace, const Profile& profile,
-                      const std::string& android_abi = {}) {
-    const auto prefix = workspace.prefix(profile, android_abi);
-    return fs::is_regular_file(prefix / "include/proteus/core.h") &&
-        fs::is_regular_file(prefix / "lib/libproteus-engine.a") &&
-        fs::is_regular_file(prefix / "lib/cmake/ProteusEngine/ProteusEngineConfig.cmake");
-}
-
-SceneNode* scene_node_at(SceneDocument& scene, const std::vector<std::size_t>& path) {
-    SceneNode* node = &scene.root;
-    for (const auto index : path) {
-        if (index >= node->children.size()) return nullptr;
-        node = &node->children[index];
-    }
-    return node;
-}
-
-std::string scene_node_reference(const SceneDocument& scene,
-                                 const std::vector<std::size_t>& path) {
-    if (path.empty()) return ".";
-    const SceneNode* node = &scene.root;
-    std::string reference;
-    for (const auto index : path) {
-        if (index >= node->children.size()) return {};
-        node = &node->children[index];
-        if (!reference.empty()) reference.push_back('/');
-        reference += node->name;
-    }
-    return reference;
-}
-
-
-}
+using namespace proteus::gui;
 
 int main(int argc, char** argv) {
     fs::path requestedProject;
@@ -438,7 +310,7 @@ int main(int argc, char** argv) {
     }
     const std::string layoutFilename = layoutPath.string();
     ImGui::GetIO().IniFilename = layoutError ? nullptr : layoutFilename.c_str();
-    red_theme();
+    apply_red_theme();
 
     while (backend.frame()) {
         sceneEditedThisFrame = false;

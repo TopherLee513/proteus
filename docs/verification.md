@@ -4993,7 +4993,7 @@ verify runtime rendering or console behavior.
   statically linked. Enabled the existing cross-build probe options in the PS3
   Engine cache and linked `proteus_debug_protocol_link_probe` as a static
   big-endian PPU ELF. No console target was executed.
-- Timeouts, rate limits, redaction, transport encryption, GUI integration, and
+- Timeouts, redaction, transport encryption, GUI integration, and
   a runnable Wii/Wii U companion app remain open.
 
 # 2026-12-22 — Desktop debug protocol simulator
@@ -5009,3 +5009,29 @@ verify runtime rendering or console behavior.
   It now also sends valid log JSON without an HMAC after authenticating and
   confirms the server rejects the frame. No LAN connection, encryption,
   console runtime, or GUI integration was tested in this slice.
+- Added a 120 telemetry-frame/second session cap. The loopback test accepts
+  120 authenticated log/performance frames within the rate window and confirms
+  the next frame is rejected with the rate-limit result. Focused protocol,
+  HMAC, and loopback tests pass; timeout and redaction handling remain open.
+
+# 2026-12-22 — Workbench source organization
+
+- Extracted reusable ImGui text editing, default theme, SDK/profile display,
+  feature indicator, project naming, and scene helper functions from the
+  1,877-line GUI entry point into `manager/gui/gui_helpers.*`, exposed through
+  the `Proteus::gui-common` static library target. Project Manager and Editor
+  frontends can link the shared theme, field, and project helper code. The
+  panels and frame loop remain in `main.cpp` for later focused extraction.
+- `cmake --build build/proteus-gui --target proteus-gui --parallel 2`
+  completed, including the extracted helper translation unit and final GUI
+  link. This verifies compilation/linking only; the UI was not opened here.
+- The Workbench CTest harness configured the standalone Engine build; its
+  direct `cmake --build build/proteus-gui/engine-native --parallel 2` build
+  completed, then `ctest --test-dir build/proteus-gui/engine-native
+  --output-on-failure` passed 46/46. The manager's enclosing CTest session was
+  interrupted during its redundant Engine build step, so a complete 33/33
+  manager-suite pass is not claimed.
+- Installed the Debug manager to `/tmp/proteus-organization-install` and ran
+  both installed `proteus --help` and `proteus-gui --help`; both returned 0.
+  This validates a disposable local install and startup, not a system-wide
+  installation or interactive display session.

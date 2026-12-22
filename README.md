@@ -2,6 +2,9 @@
 
 See the [feature list](docs/features.md), [Node Inspector coverage and UI plan](docs/ui-node-inspector.md), [Project Manager and Editor roadmap](docs/editor-roadmap.md), [world rendering and Proteus Debugger roadmap](docs/roadmap/world-ui-debugger.md), and [installation layout plan](docs/architecture/install-layout.md) for current capabilities and planned frontend work.
 
+Use the [documentation map](docs/README.md) to find platform, runtime, CLI,
+architecture, and roadmap references.
+
 Proteus is an engine-independent C/C++ portability project. The Workbench manages SDK profiles and builds CMake projects. The standalone toolchain selects target SDKs and dependency roots. Proteus Engine provides a small portable C API and SDL2 support libraries for applications that opt in.
 
 **Status:** v0.0.23 development preview. Linux is the reference host. Console wrappers and SDK recipes are experimental. See the [platform status](docs/platforms/status.md), [verification record](docs/verification.md), and [alpha gates](MILESTONES.md).

@@ -16,6 +16,7 @@ extern "C" {
 #define PROTEUS_DEBUG_LOG_TEXT_MAX 383u
 #define PROTEUS_DEBUG_CHALLENGE_SIZE 32u
 #define PROTEUS_DEBUG_AUTH_PROOF_SIZE 32u
+#define PROTEUS_DEBUG_MAX_TELEMETRY_MESSAGES_PER_SECOND 120u
 
 /** Message type values used with proteus_net_send_frame/receive_frame. */
 typedef enum ProteusDebugMessageType {
@@ -42,7 +43,8 @@ typedef enum ProteusDebugProtocolResult {
     PROTEUS_DEBUG_PROTOCOL_BUFFER_TOO_SMALL = 4,
     PROTEUS_DEBUG_PROTOCOL_IO_ERROR = 5,
     PROTEUS_DEBUG_PROTOCOL_SESSION_REJECTED = 6,
-    PROTEUS_DEBUG_PROTOCOL_INVALID_STATE = 7
+    PROTEUS_DEBUG_PROTOCOL_INVALID_STATE = 7,
+    PROTEUS_DEBUG_PROTOCOL_RATE_LIMITED = 8
 } ProteusDebugProtocolResult;
 
 /** Opaque target-side debug client. It owns its network socket. */

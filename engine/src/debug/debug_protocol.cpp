@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <climits>
 #include <cstring>
 #include <memory>
@@ -35,6 +36,8 @@ struct ProteusDebugSession {
     bool active = false;
     ProteusDebugIdentity identity{};
     std::array<std::uint8_t, 32> session_key{};
+    std::chrono::steady_clock::time_point rate_window_start{};
+    std::uint32_t rate_window_messages = 0;
 };
 
 namespace {
@@ -708,6 +711,7 @@ ProteusDebugProtocolResult proteus_debug_session_accept(
     }
     result->socket = socket;
     result->active = true;
+    result->rate_window_start = std::chrono::steady_clock::now();
     if (!derive_session_key(expected_pairing_token, nonce.data(), result->session_key.data())) {
         proteus_debug_session_close(result);
         return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
@@ -742,6 +746,19 @@ ProteusDebugProtocolResult proteus_debug_session_receive(
         session->active = false;
         return PROTEUS_DEBUG_PROTOCOL_INVALID_MESSAGE;
     }
+    const auto now = std::chrono::steady_clock::now();
+    if (now - session->rate_window_start >= std::chrono::seconds(1)) {
+        session->rate_window_start = now;
+        session->rate_window_messages = 0;
+    }
+    if (session->rate_window_messages >=
+        PROTEUS_DEBUG_MAX_TELEMETRY_MESSAGES_PER_SECOND) {
+        proteus_net_close(session->socket);
+        session->socket = nullptr;
+        session->active = false;
+        return PROTEUS_DEBUG_PROTOCOL_RATE_LIMITED;
+    }
+    ++session->rate_window_messages;
     if (payload_size < PROTEUS_DEBUG_AUTH_PROOF_SIZE ||
         payload_size > PROTEUS_DEBUG_MAX_MESSAGE_SIZE + PROTEUS_DEBUG_AUTH_PROOF_SIZE) {
         proteus_net_close(session->socket);

@@ -895,8 +895,10 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 - [x] Add a Wii libogc/lwIP TCP transport and compile/link the network and
   debug-protocol probes against the current devkitPro Wii SDK. This remains
   compile/link evidence; no target session was run.
-- [ ] Add rate/timeout handling, redaction, and disconnect tests
-  before exposing the authenticated but unencrypted protocol on a LAN.
+- [x] Enforce a 120 telemetry-message/second per-session limit and test that
+  the next authenticated frame closes with an explicit rate-limited result.
+  Timeout behavior and redaction remain open before exposing the authenticated
+  but unencrypted protocol on a LAN.
 - [x] Add an installable Linux `proteus-debug-simulator` that performs the
   v2 handshake and sends a synthetic log/performance sample. Build and run the
   installed simulator against the installed loopback debug server; this is a

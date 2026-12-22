@@ -125,6 +125,23 @@ int main() {
     if (proteus_debug_session_receive(debug_session, &telemetry) != PROTEUS_DEBUG_PROTOCOL_OK ||
         telemetry.type != PROTEUS_DEBUG_MESSAGE_PERFORMANCE ||
         telemetry.data.performance.frame_index != performance.frame_index) return 18;
+    ProteusDebugLogRecord burst_log{};
+    burst_log.severity = PROTEUS_DEBUG_LOG_TRACE;
+    std::strcpy(burst_log.category, "rate-test");
+    std::strcpy(burst_log.message, "bounded protocol-rate probe");
+    for (uint32_t index = 0; index <
+         PROTEUS_DEBUG_MAX_TELEMETRY_MESSAGES_PER_SECOND - 2; ++index) {
+        burst_log.timestamp_ms = index + 1;
+        if (proteus_debug_client_send_log(debug_client, &burst_log) !=
+                PROTEUS_DEBUG_PROTOCOL_OK ||
+            proteus_debug_session_receive(debug_session, &telemetry) !=
+                PROTEUS_DEBUG_PROTOCOL_OK || telemetry.type != PROTEUS_DEBUG_MESSAGE_LOG)
+            return 31;
+    }
+    if (proteus_debug_client_send_log(debug_client, &burst_log) !=
+        PROTEUS_DEBUG_PROTOCOL_OK ||
+        proteus_debug_session_receive(debug_session, &telemetry) !=
+            PROTEUS_DEBUG_PROTOCOL_RATE_LIMITED) return 32;
     proteus_debug_client_close(debug_client);
     proteus_debug_session_close(debug_session);
     ProteusDebugClient *rejected_client = nullptr;

@@ -19,7 +19,9 @@ compile/link against their current network backends. No console session or
 hardware behavior has been tested. The transport does not encrypt telemetry;
 logs and metrics remain readable to a network observer. The desktop viewer and
 console client applications are missing, telemetry collection is not wired up,
-and protocol timeouts/rate limits remain open work. Current Wii WPAD and Wii U
+and protocol timeouts/redaction remain open work. A per-session limit of 120
+telemetry messages per second is enforced; excess traffic closes the session.
+Current Wii WPAD and Wii U
 VPAD adapters read input data, but they do not grant general Bluetooth access
 to the companion application.
 
@@ -68,7 +70,8 @@ fail closed instead of substituting a timestamp or weak PRNG. Use a fresh
 per-session pairing secret, bind the desktop listener to loopback by default,
 and require interface selection before accepting remote devices. The HMACs
 authenticate the peers and telemetry but do not encrypt it. Apply message-size
-and rate limits, timeout behavior, and close cleanly on malformed input before
+and rate limits (currently 120 telemetry frames per second per session),
+timeout behavior, and close cleanly on malformed input before
 opening the service to a LAN. Do not accept arbitrary shell commands or execute
 transferred content.
 
