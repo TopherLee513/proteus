@@ -13,5 +13,5 @@ if(NOT CMAKE_CROSSCOMPILING)
   get_filename_component(PROTEUS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
   enable_testing()
   add_test(NAME libpng_decode
-    COMMAND proteus-libpng-consumer "${PROTEUS_ROOT}/templates/proteus-game-testbed/assets/mascot.png")
+    COMMAND proteus-libpng-consumer "${PROTEUS_ROOT}/templates/proteus-game-testbed/assets/images/mascot.png")
 endif()

@@ -45,7 +45,7 @@ int main() {
                 default_mesh.properties.at("rotation_quaternion") == "0,0,0,1",
             "New 3D nodes do not have identity transform defaults");
         const std::pair<const char*, const char*> ui_sizes[] = {
-            {"Panel", "240,160"}, {"TabContainer", "320,240"},
+            {"Panel", "240,160"}, {"ColorRect", "160,64"}, {"TabContainer", "320,240"},
             {"HBoxContainer", "320,240"}, {"VBoxContainer", "320,240"},
             {"ScrollBox", "240,180"}, {"ItemList", "240,180"}, {"TextureRect", "128,128"},
             {"Button", "144,44"}, {"CheckBox", "160,36"},
@@ -56,6 +56,9 @@ int main() {
             require(node.properties.at("size") == expected.second,
                 std::string("New ") + expected.first + " has no useful initial size");
         }
+        const auto default_color_rect = make_default_scene_node("ColorRect", "Accent");
+        require(default_color_rect.properties.at("color") == "0.8,0.2,0.25,1",
+            "New ColorRect does not have a serialized default color");
         fs::create_directories(root / "new project");
         auto metadata = default_project_metadata(root / "new project");
         metadata.title = "Portable Sample";
@@ -85,9 +88,9 @@ int main() {
         for (const auto& relative : {"proteus.project", "CMakeLists.txt", "src/main.cpp",
                                      "assets", "scenes/main.scene.json"})
             require(fs::exists(projectRoot / relative), "Missing generated project file: " + std::string(relative));
-        for (const auto& relative : {"assets/mascot.png", "assets/icon.png", "assets/sound.wav",
-                                     "assets/DejaVuSans.ttf", "assets/config.json",
-                                     "assets/model.gltf"})
+        for (const auto& relative : {"assets/images/mascot.png", "assets/icon.png", "assets/audio/sound.wav",
+                                     "assets/fonts/DejaVuSans.ttf", "assets/data/config.json",
+                                     "assets/models/model.gltf"})
             require(fs::is_regular_file(projectRoot / relative), "Missing bundled sample asset: " + std::string(relative));
         fs::create_directories(projectRoot / "assets" / "z folder");
         fs::create_directories(projectRoot / "assets" / "A folder");
@@ -101,20 +104,24 @@ int main() {
         std::string image_listing;
         for (const auto& image : images)
             image_listing += (image.directory ? "[dir] " : "[file] ") + image.name + " ";
-        require(images.size() == 7 && images[0].directory && images[0].name == "A folder" &&
-                images[1].directory && images[1].name == "brand" &&
-                images[2].directory && images[2].name == "z folder" &&
-                images[3].name == "hero-atlas.png" && images[4].name == "icon.png" &&
-                images[5].name == "mascot.png" && images[6].name == "poster.PNG",
+        require(images.size() == 10 && images[0].directory && images[0].name == "A folder" &&
+                images[1].directory && images[1].name == "audio" &&
+                images[2].directory && images[2].name == "brand" &&
+                images[3].directory && images[3].name == "data" &&
+                images[4].directory && images[4].name == "fonts" &&
+                images[5].directory && images[5].name == "images" &&
+                images[6].directory && images[6].name == "models" &&
+                images[7].directory && images[7].name == "z folder" &&
+                images[8].name == "icon.png" && images[9].name == "poster.PNG",
             "Project resource picker did not filter, hide, or sort image entries as expected: " + image_listing);
         require(symlinkError || std::none_of(images.begin(), images.end(), [](const ProjectResourceEntry& entry) {
                     return entry.name == "outside-link.png";
                 }), "Project resource picker included a symlink to a resource outside the project");
-        const auto models = list_project_resources(projectRoot, "assets", ProjectResourceFilter::Model);
+        const auto models = list_project_resources(projectRoot, "assets/models", ProjectResourceFilter::Model);
         std::string model_listing;
         for (const auto& model : models) model_listing += model.relative_path + " ";
-        require(models.size() == 4 && models[0].directory && models[1].directory &&
-                models[2].directory && models[3].relative_path == "assets/model.gltf",
+        require(models.size() == 2 && models[0].relative_path == "assets/models/model.gltf" &&
+                models[1].relative_path == "assets/models/model.obj",
             "Project resource picker did not filter model files: " + model_listing);
         bool rejected_escape = false;
         try { (void)list_project_resources(projectRoot, "../outside", ProjectResourceFilter::Any); }
@@ -132,8 +139,8 @@ int main() {
         require(initialScene.root.type == "Control" && initialScene.root.children.size() == 5,
             "Initialized sample scene is not a supported UI scene");
         require(initialScene.root.children[0].type == "TextureRect" &&
-                initialScene.root.children[0].properties.at("texture") == "assets/mascot.png" &&
-                initialScene.root.children[1].properties.at("stream") == "assets/sound.wav" &&
+                initialScene.root.children[0].properties.at("texture") == "assets/images/mascot.png" &&
+                initialScene.root.children[1].properties.at("stream") == "assets/audio/sound.wav" &&
                 initialScene.root.children[2].type == "Label" &&
                 initialScene.root.children[3].type == "Button" &&
                 initialScene.root.children[4].name == "Exit",

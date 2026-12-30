@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img" aria-labelledby="title desc">
+  <title id="title">Proteus Engine</title>
+  <desc id="desc">A red-eyed armored serpent emblem and Proteus Engine wordmark.</desc>
+  <rect width="960" height="300" rx="30" fill="#111318"/>
+  <path d="M151 27 255 83v85c0 58-41 94-104 119-63-25-104-61-104-119V83z" fill="#22252b" stroke="#e6e1d9" stroke-width="8" stroke-linejoin="round"/>
+  <path d="m151 38 13 93-13 37-13-37z" fill="#e21d35"/>
+  <path d="m66 91 60 12 25 39-51-15-35 18 19-28zM236 91l-60 12-25 39 51-15 35 18-19-28z" fill="#e21d35" stroke="#111318" stroke-width="6" stroke-linejoin="round"/>
+  <path d="m90 137 34-18 27 15 27-15 34 18-21 61-40 39-40-39z" fill="#e9e5dd" stroke="#111318" stroke-width="8" stroke-linejoin="round"/>
+  <path d="m112 156 30 6-20 13zM190 156l-30 6 20 13z" fill="#e21d35"/>
+  <path d="m132 196 19-9 19 9-19 11z" fill="#272a30"/>
+  <text x="310" y="145" fill="#f1eee8" font-family="sans-serif" font-size="78" font-weight="750" letter-spacing="3">PROTEUS</text>
+  <text x="316" y="205" fill="#e21d35" font-family="sans-serif" font-size="31" font-weight="700" letter-spacing="11">ENGINE</text>
+  <path d="M316 228h555" stroke="#e21d35" stroke-width="4" stroke-linecap="round"/>
+</svg>

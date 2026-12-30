@@ -112,6 +112,61 @@ if(NOT _profile_result EQUAL 0)
   message(FATAL_ERROR "CMake Release and Proteus release profiles should be equivalent\n${_profile_stdout}\n${_profile_stderr}")
 endif()
 
+# Older prefixes stored the CMake build-type spelling. A case-only profile
+# difference must be accepted and rewritten when ABI and toolchain id match.
+set(_prefix_marker "${_workspace}/platforms/wiiu/.proteus-abi")
+if(NOT EXISTS "${_prefix_marker}")
+  message(FATAL_ERROR "Dispatcher did not write the platform prefix identity")
+endif()
+file(READ "${_prefix_marker}" _prefix_signature)
+string(STRIP "${_prefix_signature}" _prefix_signature)
+if(NOT _prefix_signature MATCHES "^[^|]+\\|[^|]+\\|release$")
+  message(FATAL_ERROR "Prefix identity was not stored with a normalized profile: '${_prefix_signature}'")
+endif()
+string(REGEX REPLACE "\\|release$" "|Release" _legacy_signature "${_prefix_signature}")
+file(WRITE "${_prefix_marker}" "${_legacy_signature}")
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  -S "${_project}" -B "${_build}"
+  "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"
+  -DPROTEUS_PLATFORM=wiiu
+  "-DPROTEUS_SDK_ROOT=${_sdk}"
+  "-DPROTEUS_SDK_TOOLCHAIN=${_vendor_toolchain}"
+  "-DPROTEUS_WORKSPACE=${_workspace}"
+  "-DEXPECTED_HOST_PREFIX=${_host_prefix}"
+  "-DEXPECTED_SDK=${_sdk}"
+  "-DEXPECTED_VENDOR_TOOLCHAIN=${_vendor_toolchain}"
+  "-DEXPECTED_WORKSPACE=${_workspace}"
+  "-DCMAKE_PROJECT_INCLUDE=${_project_hook}"
+  -DCMAKE_BUILD_TYPE=Release -DPROTEUS_PROFILE=release
+  RESULT_VARIABLE _legacy_result OUTPUT_VARIABLE _legacy_stdout ERROR_VARIABLE _legacy_stderr)
+if(NOT _legacy_result EQUAL 0)
+  message(FATAL_ERROR "Legacy Release prefix profile should be accepted\n${_legacy_stdout}\n${_legacy_stderr}")
+endif()
+file(READ "${_prefix_marker}" _rewritten_signature)
+string(STRIP "${_rewritten_signature}" _rewritten_signature)
+if(NOT _rewritten_signature STREQUAL _prefix_signature)
+  message(FATAL_ERROR "Legacy prefix profile was not rewritten to '${_prefix_signature}': '${_rewritten_signature}'")
+endif()
+
+file(WRITE "${_prefix_marker}" "powerpc|deadbeefdeadbeef|release")
+execute_process(COMMAND "${CMAKE_COMMAND}"
+  -S "${_project}" -B "${_build}"
+  "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"
+  -DPROTEUS_PLATFORM=wiiu
+  "-DPROTEUS_SDK_ROOT=${_sdk}"
+  "-DPROTEUS_SDK_TOOLCHAIN=${_vendor_toolchain}"
+  "-DPROTEUS_WORKSPACE=${_workspace}"
+  -DCMAKE_BUILD_TYPE=Release -DPROTEUS_PROFILE=release
+  RESULT_VARIABLE _abi_mismatch_result OUTPUT_VARIABLE _abi_mismatch_stdout ERROR_VARIABLE _abi_mismatch_stderr)
+if(_abi_mismatch_result EQUAL 0)
+  message(FATAL_ERROR "Dispatcher accepted a prefix that belongs to another toolchain identity")
+endif()
+string(CONCAT _abi_mismatch_output "${_abi_mismatch_stdout}" "${_abi_mismatch_stderr}")
+if(NOT _abi_mismatch_output MATCHES "Platform prefix already belongs to another ABI/toolchain/profile")
+  message(FATAL_ERROR "Foreign prefix identity was not rejected explicitly\n${_abi_mismatch_output}")
+endif()
+file(WRITE "${_prefix_marker}" "${_prefix_signature}")
+
 execute_process(COMMAND "${CMAKE_COMMAND}"
   -S "${_project}" -B "${_build}"
   "-DCMAKE_TOOLCHAIN_FILE=${PROTEUS_TOOLCHAIN}"

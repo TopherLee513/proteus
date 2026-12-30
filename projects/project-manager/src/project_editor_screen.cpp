@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cctype>
 #include <cmath>
+#include <cstddef>
 #include <iomanip>
 #include <iterator>
 #include <limits>
@@ -216,6 +218,44 @@ std::string node_resource(const Node& node) {
     return {};
 }
 
+std::unique_ptr<proteus::Node> make_runtime_node(const proteus::host::SceneNode& document) {
+    const auto& type = document.type;
+    const auto& name = document.name;
+    if (type == "Control") return std::make_unique<proteus::Control>(name);
+    if (type == "Panel") return std::make_unique<proteus::Panel>(name);
+    if (type == "ColorRect") return std::make_unique<proteus::ColorRect>(name);
+    if (type == "TextureRect") return std::make_unique<proteus::TextureRect>(name);
+    if (type == "Label") return std::make_unique<proteus::Label>(name);
+    if (type == "Button") return std::make_unique<proteus::Button>(name);
+    if (type == "CheckBox") return std::make_unique<proteus::CheckBox>(name);
+    if (type == "LineEdit") return std::make_unique<proteus::LineEdit>(name);
+    if (type == "VBoxContainer") return std::make_unique<proteus::VBoxContainer>(name);
+    if (type == "HBoxContainer") return std::make_unique<proteus::HBoxContainer>(name);
+    if (type == "ScrollBox") return std::make_unique<proteus::ScrollBox>(name);
+    if (type == "TabContainer") return std::make_unique<proteus::TabContainer>(name);
+    if (type == "ItemList") return std::make_unique<proteus::ItemList>(name);
+    return {};
+}
+
+bool control_rect_in_scene(const proteus::Node& root, const proteus::Node* target,
+                           proteus::Vector2 parent_position, proteus::Vector2 parent_size,
+                           proteus::Rect2& result) {
+    proteus::Vector2 position = parent_position;
+    proteus::Vector2 child_size = parent_size;
+    if (const auto* ui = proteus::node_cast<proteus::NodeUI>(&root)) {
+        const auto rectangle = proteus::resolve_control_rect(*ui, parent_position, parent_size);
+        position = rectangle.position;
+        child_size = rectangle.size;
+        if (&root == target) {
+            result = rectangle;
+            return true;
+        }
+    }
+    for (const auto& child : root.children())
+        if (control_rect_in_scene(*child, target, position, child_size, result)) return true;
+    return false;
+}
+
 } // namespace
 
 ProjectEditorScreen::ProjectEditorScreen(void* sdl_renderer,
@@ -251,38 +291,60 @@ void ProjectEditorScreen::build_scene() {
     build_button_ = add_button(*header_panel_, "BuildProject", "Build Linux", {1114, 11}, {150, 40});
     build_button_->pressed.connect([this] { if (build_callback_) build_callback_(); });
 
-    files_panel_ = add_panel(*root, "ProjectFiles", {16, 72}, {216, 210});
+    files_panel_ = add_panel(*root, "ProjectFiles", {16, 72}, {216, 232});
     add_label(*files_panel_, "ProjectFilesTitle", "PROJECT FILES", {14, 12}, {180, 22});
-    const auto project_entries = proteus::host::list_project_resources(
-        project_root_, {}, proteus::host::ProjectResourceFilter::Any);
-    constexpr std::size_t visible_project_entries = 22;
-    const auto visible_count = std::min(project_entries.size(), visible_project_entries);
-    for (std::size_t index = 0; index < visible_count; ++index) {
-        const auto& entry = project_entries[index];
-        const auto text = entry.directory ? "▸ " + entry.name : entry.name;
-        add_label(*files_panel_, ("ProjectFile" + std::to_string(index)).c_str(), text,
-            {14, 48.0f + static_cast<float>(index) * 26.0f}, {186, 22});
-    }
-    if (project_entries.size() > visible_count) {
-        add_label(*files_panel_, "ProjectFilesMore",
-            "+ " + std::to_string(project_entries.size() - visible_count) + " more entries",
-            {14, 48.0f + static_cast<float>(visible_count) * 26.0f}, {186, 22});
-    }
+    project_file_location_ = add_label(*files_panel_, "ProjectFileLocation", "/", {10, 40}, {156, 24});
+    project_file_up_button_ = add_button(*files_panel_, "ProjectFileUp", "↑", {168, 36}, {38, 30});
+    project_file_up_button_->pressed.connect([this] {
+        if (project_file_directory_.empty()) return;
+        project_file_directory_ = project_file_directory_.parent_path();
+        refresh_project_files();
+    });
+    project_file_search_ = add_line_edit(*files_panel_, "ProjectFileSearch", "", {8, 68}, {200, 28});
+    project_file_search_->placeholder = "Filter this folder";
+    project_file_search_->text_changed.connect([this](const std::string&) { refresh_project_files(); });
+    auto project_files = std::make_unique<proteus::ItemList>("ProjectFileEntries");
+    project_files->position = {8, 100};
+    project_files->size = {200, 122};
+    project_files->row_height = 22;
+    project_file_list_ = static_cast<proteus::ItemList*>(files_panel_->add_child(std::move(project_files)));
+    project_file_list_->item_selected.connect([this](std::size_t index) {
+        if (index >= project_file_entries_.size()) return;
+        const auto entry = project_file_entries_[index];
+        if (entry.directory) {
+            project_file_directory_ = entry.relative_path;
+            refresh_project_files();
+        } else {
+            set_status("Project file: " + entry.relative_path);
+        }
+    });
 
-    scene_tree_panel_ = add_panel(*root, "SceneTree", {16, 294}, {216, 510});
+    scene_tree_panel_ = add_panel(*root, "SceneTree", {16, 316}, {216, 488});
     add_label(*scene_tree_panel_, "SceneTreeTitle", "SCENE TREE", {14, 12}, {180, 22});
 
+    add_label_button_ = add_button(*scene_tree_panel_, "AddLabel", "Label +", {8, 42}, {94, 30});
+    add_button_button_ = add_button(*scene_tree_panel_, "AddButton", "Button +", {106, 42}, {102, 30});
+    add_texture_button_ = add_button(*scene_tree_panel_, "AddTexture", "Image +", {8, 76}, {94, 30});
+    add_panel_button_ = add_button(*scene_tree_panel_, "AddPanel", "Panel +", {106, 76}, {102, 30});
+    add_checkbox_button_ = add_button(*scene_tree_panel_, "AddCheckBox", "CheckBox +", {8, 110}, {94, 30});
+    add_line_edit_button_ = add_button(*scene_tree_panel_, "AddLineEdit", "LineEdit +", {106, 110}, {102, 30});
+    add_color_rect_button_ = add_button(*scene_tree_panel_, "AddColorRect", "ColorRect +", {8, 144}, {200, 30});
+    remove_node_button_ = add_button(*scene_tree_panel_, "RemoveNode", "Remove selected", {8, 178}, {200, 30});
+    add_label_button_->pressed.connect([this] { add_node("Label"); });
+    add_button_button_->pressed.connect([this] { add_node("Button"); });
+    add_texture_button_->pressed.connect([this] { add_node("TextureRect"); });
+    add_panel_button_->pressed.connect([this] { add_node("Panel"); });
+    add_checkbox_button_->pressed.connect([this] { add_node("CheckBox"); });
+    add_line_edit_button_->pressed.connect([this] { add_node("LineEdit"); });
+    add_color_rect_button_->pressed.connect([this] { add_node("ColorRect"); });
+    remove_node_button_->pressed.connect([this] { remove_selected_node(); });
+
     viewport_panel_ = add_panel(*root, "Viewport", {244, 72}, {640, 486});
-    add_label(*viewport_panel_, "ViewportTitle", "2D VIEWPORT  ·  ENGINE RUNTIME", {14, 8}, {420, 22});
+    add_label(*viewport_panel_, "ViewportTitle", "2D VIEWPORT  ·  drag to move  ·  lower-right handle to resize", {14, 8}, {610, 22});
     auto project_scene = load_project_scene(project_root_);
-    std::vector<std::string> scene_tree_items;
-    std::vector<std::size_t> path;
-    collect_scene_nodes(*project_scene, 0, scene_tree_nodes_, scene_tree_items,
-                        scene_tree_paths_, path);
     auto scene_tree_list = std::make_unique<proteus::ItemList>("SceneNodeList");
-    scene_tree_list->items = std::move(scene_tree_items);
-    scene_tree_list->position = {8, 42};
-    scene_tree_list->size = {200, 450};
+    scene_tree_list->position = {8, 214};
+    scene_tree_list->size = {200, 330};
     scene_tree_list->row_height = 28;
     scene_tree_list_ = static_cast<proteus::ItemList*>(
         scene_tree_panel_->add_child(std::move(scene_tree_list)));
@@ -293,11 +355,13 @@ void ProjectEditorScreen::build_scene() {
     });
     project_scene_root_ = node_cast<Control>(project_scene.get());
     if (project_scene_root_) {
+        sync_runtime_node(*project_scene_root_, project_document_.root);
         project_scene_root_->position = {0, 32};
         project_scene_root_->size = {640, 410};
     }
-    connect_scene_feedback(*project_scene, *add_label(*viewport_panel_, "SceneFeedback",
-        "Click scene controls to test their signals.", {14, 454}, {610, 22}));
+    scene_feedback_label_ = add_label(*viewport_panel_, "SceneFeedback",
+        "Click controls to test them; drag to edit the selected NodeUI.", {14, 454}, {610, 22});
+    connect_scene_feedback(*project_scene, *scene_feedback_label_);
     viewport_panel_->add_child(std::move(project_scene));
 
     inspector_panel_ = add_panel(*root, "Inspector", {896, 72}, {368, 732});
@@ -325,15 +389,95 @@ void ProjectEditorScreen::build_scene() {
         "Anchors use normalized L,T,R,B. Offsets use pixels. Apply & Save keeps other scene data.",
         {14, 648}, {330, 54});
     inspector_hint_label_->autowrap = true;
-    if (!scene_tree_nodes_.empty()) {
-        scene_tree_list_->select(0);
-        select_node(scene_tree_nodes_.front());
-    }
+    if (!scene_tree_nodes_.empty()) scene_tree_list_->select(0);
 
     output_panel_ = add_panel(*root, "Output", {244, 658}, {1020, 146});
     add_label(*output_panel_, "OutputTitle", "OUTPUT", {14, 10}, {120, 22});
     status_label_ = add_label(*output_panel_, "OutputStatus", "Engine scene loaded.",
         {14, 42}, {980, 84});
+
+    resource_picker_panel_ = add_panel(*root, "ProjectResourcePicker", {350, 150}, {580, 520});
+    resource_picker_panel_->visible = false;
+    resource_picker_title_ = add_label(*resource_picker_panel_, "ResourcePickerTitle", "SELECT PROJECT RESOURCE", {18, 14}, {360, 26});
+    resource_picker_location_ = add_label(*resource_picker_panel_, "ResourcePickerLocation", "/", {18, 46}, {390, 24});
+    resource_picker_up_button_ = add_button(*resource_picker_panel_, "ResourcePickerUp", "Up", {488, 42}, {76, 30});
+    resource_picker_list_ = static_cast<proteus::ItemList*>(resource_picker_panel_->add_child(
+        std::make_unique<proteus::ItemList>("ResourcePickerEntries")));
+    resource_picker_list_->position = {14, 82};
+    resource_picker_list_->size = {552, 350};
+    resource_picker_list_->row_height = 26;
+    resource_picker_list_->item_selected.connect([this](std::size_t index) {
+        resource_picker_selected_entry_ = index < resource_picker_entries_.size()
+            ? index : static_cast<std::size_t>(-1);
+        const bool is_directory = resource_picker_selected_entry_ < resource_picker_entries_.size() &&
+            resource_picker_entries_[resource_picker_selected_entry_].directory;
+        resource_picker_open_button_->enabled = is_directory;
+        resource_picker_choose_button_->enabled = resource_picker_selected_entry_ < resource_picker_entries_.size() &&
+            !is_directory;
+    });
+    resource_picker_open_button_ = add_button(*resource_picker_panel_, "ResourcePickerOpen", "Open folder", {14, 454}, {118, 38});
+    resource_picker_quick_button_ = add_button(*resource_picker_panel_, "ResourcePickerQuick", "Quick Select", {142, 454}, {118, 38});
+    resource_picker_choose_button_ = add_button(*resource_picker_panel_, "ResourcePickerChoose", "Choose", {394, 454}, {78, 38});
+    resource_picker_cancel_button_ = add_button(*resource_picker_panel_, "ResourcePickerCancel", "Cancel", {482, 454}, {82, 38});
+    resource_picker_up_button_->pressed.connect([this] {
+        if (resource_picker_quick_mode_) {
+            resource_picker_quick_mode_ = false;
+            resource_picker_directory_.clear();
+        } else if (!resource_picker_directory_.empty()) {
+            resource_picker_directory_ = resource_picker_directory_.parent_path();
+        }
+        refresh_resource_picker();
+    });
+    resource_picker_open_button_->pressed.connect([this] {
+        if (resource_picker_selected_entry_ >= resource_picker_entries_.size()) return;
+        const auto& entry = resource_picker_entries_[resource_picker_selected_entry_];
+        if (!entry.directory) return;
+        resource_picker_directory_ = entry.relative_path;
+        refresh_resource_picker();
+    });
+    resource_picker_quick_button_->pressed.connect([this] {
+        resource_picker_quick_mode_ = !resource_picker_quick_mode_;
+        resource_picker_directory_.clear();
+        refresh_resource_picker();
+    });
+    resource_picker_choose_button_->pressed.connect([this] { choose_resource_picker_entry(); });
+    resource_picker_cancel_button_->pressed.connect([this] { resource_picker_panel_->visible = false; });
+
+    color_picker_panel_ = add_panel(*root, "InspectorColorPicker", {430, 248}, {420, 320});
+    color_picker_panel_->visible = false;
+    add_label(*color_picker_panel_, "ColorPickerTitle", "COLOR PICKER  ·  RGBA 0–1", {18, 14}, {360, 24});
+    color_picker_rgba_ = add_line_edit(*color_picker_panel_, "ColorPickerRGBA", "1, 1, 1, 1", {18, 44}, {384, 34});
+    add_label(*color_picker_panel_, "ColorPickerPaletteTitle", "QUICK COLORS", {18, 88}, {220, 22});
+    const std::array<proteus::Color, 12> palette{{
+        {0.98f, 0.98f, 0.98f, 1}, {0.08f, 0.09f, 0.11f, 1}, {0.85f, 0.12f, 0.15f, 1},
+        {0.12f, 0.72f, 0.3f, 1}, {0.12f, 0.36f, 0.9f, 1}, {0.95f, 0.78f, 0.12f, 1},
+        {0.12f, 0.8f, 0.82f, 1}, {0.8f, 0.2f, 0.76f, 1}, {0.94f, 0.42f, 0.12f, 1},
+        {0.42f, 0.24f, 0.75f, 1}, {0.22f, 0.55f, 0.48f, 1}, {0.48f, 0.5f, 0.54f, 1}
+    }};
+    for (std::size_t index = 0; index < palette.size(); ++index) {
+        const auto column = static_cast<float>(index % 6);
+        const auto row = static_cast<float>(index / 6);
+        auto* swatch = add_button(*color_picker_panel_, ("ColorSwatch" + std::to_string(index)).c_str(), "",
+            {18 + column * 62, 116 + row * 48}, {54, 38});
+        auto theme = std::make_shared<proteus::Theme>();
+        theme->button_normal = palette[index];
+        theme->button_hover = palette[index];
+        theme->panel_border = {0.82f, 0.82f, 0.82f, 1};
+        swatch->theme = std::move(theme);
+        swatch->pressed.connect([this, color = palette[index]] {
+            set_color_picker_value(format_vector({color.r, color.g, color.b, color.a}));
+        });
+        color_picker_swatches_.push_back(swatch);
+    }
+    color_picker_apply_button_ = add_button(*color_picker_panel_, "ColorPickerApply", "Use RGBA", {202, 262}, {104, 40});
+    color_picker_cancel_button_ = add_button(*color_picker_panel_, "ColorPickerCancel", "Cancel", {316, 262}, {86, 40});
+    color_picker_apply_button_->pressed.connect([this] { set_color_picker_value(color_picker_rgba_->text); });
+    color_picker_cancel_button_->pressed.connect([this] { color_picker_panel_->visible = false; });
+
+    initialize_inspector_controllers();
+
+    refresh_scene_tree();
+    refresh_project_files();
 
     auto tree_root = std::make_unique<proteus::Control>("EditorRoot");
     tree_root->size = {static_cast<float>(width_), static_cast<float>(height_)};
@@ -349,11 +493,11 @@ void ProjectEditorScreen::relayout() {
     const float output_y = static_cast<float>(height_ - 162);
     header_panel_->size = {static_cast<float>(width_), 60};
     build_button_->position = {static_cast<float>(width_ - 166), 11};
-    files_panel_->size = {216, 210};
-    scene_tree_panel_->position = {16, 294};
-    scene_tree_panel_->size = {216, static_cast<float>(height_ - 310)};
+    files_panel_->size = {216, 232};
+    scene_tree_panel_->position = {16, 316};
+    scene_tree_panel_->size = {216, static_cast<float>(height_ - 332)};
     if (scene_tree_list_)
-        scene_tree_list_->size = {200, std::max(180.0f, static_cast<float>(height_ - 370))};
+        scene_tree_list_->size = {200, std::max(120.0f, static_cast<float>(height_ - 546))};
     viewport_panel_->size = {center_width, std::max(400.0f, output_y - 88.0f)};
     inspector_panel_->position = {inspector_x, 72};
     const float inspector_height = std::max(480.0f, static_cast<float>(height_ - 88));
@@ -379,6 +523,456 @@ void ProjectEditorScreen::relayout() {
         project_scene_root_->position = {(center_width - 640.0f) * 0.5f, 32};
 }
 
+void ProjectEditorScreen::refresh_scene_tree() {
+    if (!project_scene_root_ || !scene_tree_list_) return;
+    scene_tree_nodes_.clear();
+    scene_tree_paths_.clear();
+    std::vector<std::string> items;
+    std::vector<std::size_t> path;
+    collect_scene_nodes(*project_scene_root_, 0, scene_tree_nodes_, items,
+                        scene_tree_paths_, path);
+    scene_tree_list_->items = std::move(items);
+    scene_tree_list_->clear_selection();
+    while (!selected_scene_path_.empty() &&
+           !document_node_at_path(project_document_, selected_scene_path_))
+        selected_scene_path_.pop_back();
+    if (!document_node_at_path(project_document_, selected_scene_path_))
+        selected_scene_path_.clear();
+    std::size_t selected_index = 0;
+    for (std::size_t index = 0; index < scene_tree_paths_.size(); ++index) {
+        if (scene_tree_paths_[index] == selected_scene_path_) {
+            selected_index = index;
+            break;
+        }
+    }
+    if (!scene_tree_nodes_.empty()) scene_tree_list_->select(selected_index);
+}
+
+void ProjectEditorScreen::refresh_project_files() {
+    if (!project_file_list_ || !project_file_location_) return;
+    try {
+        project_file_entries_ = proteus::host::list_project_resources(
+            project_root_, project_file_directory_, proteus::host::ProjectResourceFilter::Any);
+    } catch (const std::exception& exception) {
+        project_file_entries_.clear();
+        project_file_list_->items.clear();
+        set_status("Cannot list project files: " + std::string(exception.what()));
+        return;
+    }
+    auto query = project_file_search_ ? project_file_search_->text : std::string{};
+    std::transform(query.begin(), query.end(), query.begin(),
+        [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+    std::vector<proteus::host::ProjectResourceEntry> visible_entries;
+    std::vector<std::string> items;
+    for (const auto& entry : project_file_entries_) {
+        auto folded = entry.name;
+        std::transform(folded.begin(), folded.end(), folded.begin(),
+            [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+        if (!query.empty() && folded.find(query) == std::string::npos) continue;
+        visible_entries.push_back(entry);
+        items.push_back((entry.directory ? "▸  " : "   ") + entry.name);
+    }
+    project_file_entries_ = std::move(visible_entries);
+    project_file_list_->items = std::move(items);
+    project_file_list_->clear_selection();
+    const auto directory = project_file_directory_.generic_string();
+    project_file_location_->text = directory.empty() ? "/" : "/" + directory + "/";
+    project_file_up_button_->enabled = !project_file_directory_.empty();
+}
+
+void ProjectEditorScreen::refresh_resource_picker() {
+    if (!resource_picker_list_) return;
+    resource_picker_entries_.clear();
+    try {
+        if (resource_picker_quick_mode_) {
+            const auto collect = [this](auto&& self, const std::filesystem::path& directory) -> void {
+                const auto entries = proteus::host::list_project_resources(
+                    project_root_, directory, resource_picker_filter_);
+                for (const auto& entry : entries) {
+                    if (entry.directory) self(self, entry.relative_path);
+                    else resource_picker_entries_.push_back(entry);
+                }
+            };
+            collect(collect, {});
+        } else {
+            resource_picker_entries_ = proteus::host::list_project_resources(
+                project_root_, resource_picker_directory_, resource_picker_filter_);
+        }
+    } catch (const std::exception& exception) {
+        resource_picker_entries_.clear();
+        set_status("Cannot list resources: " + std::string(exception.what()));
+    }
+    std::vector<std::string> items;
+    items.reserve(resource_picker_entries_.size());
+    for (const auto& entry : resource_picker_entries_) {
+        const auto path = resource_picker_quick_mode_ ? entry.relative_path : entry.name;
+        items.push_back((entry.directory ? "▸  " : "   ") + path);
+    }
+    resource_picker_list_->items = std::move(items);
+    resource_picker_list_->clear_selection();
+    resource_picker_selected_entry_ = static_cast<std::size_t>(-1);
+    resource_picker_open_button_->enabled = false;
+    resource_picker_choose_button_->enabled = false;
+    resource_picker_quick_button_->visible = resource_picker_filter_ == proteus::host::ProjectResourceFilter::Image;
+    resource_picker_quick_button_->text = resource_picker_quick_mode_ ? "Browse folders" : "Quick Select";
+    resource_picker_up_button_->text = resource_picker_quick_mode_ ? "Browse" : "Up";
+    resource_picker_up_button_->enabled = resource_picker_quick_mode_ || !resource_picker_directory_.empty();
+    if (resource_picker_quick_mode_) resource_picker_location_->text = "All project textures";
+    else {
+        const auto directory = resource_picker_directory_.generic_string();
+        resource_picker_location_->text = directory.empty() ? "/" : "/" + directory + "/";
+    }
+}
+
+void ProjectEditorScreen::open_resource_picker(std::size_t inspector_field) {
+    if (inspector_field >= inspector_descriptors_.size() ||
+        inspector_descriptors_[inspector_field].kind != InspectorPropertyKind::ResourcePath) return;
+    if (proteus::node_cast<proteus::TextureRect>(selected_node_))
+        resource_picker_filter_ = proteus::host::ProjectResourceFilter::Image;
+    else if (proteus::node_cast<proteus::AudioStreamPlayer>(selected_node_))
+        resource_picker_filter_ = proteus::host::ProjectResourceFilter::Audio;
+    else if (proteus::node_cast<proteus::VideoStreamPlayer>(selected_node_))
+        resource_picker_filter_ = proteus::host::ProjectResourceFilter::Video;
+    else return; // Mesh picking waits for the Editor's 3D scene viewport.
+    resource_picker_inspector_field_ = inspector_field;
+    resource_picker_directory_.clear();
+    resource_picker_quick_mode_ = false;
+    resource_picker_title_->text = resource_picker_filter_ == proteus::host::ProjectResourceFilter::Image
+        ? "SELECT TEXTURE" : resource_picker_filter_ == proteus::host::ProjectResourceFilter::Audio
+        ? "SELECT AUDIO STREAM" : "SELECT VIDEO STREAM";
+    resource_picker_panel_->visible = true;
+    refresh_resource_picker();
+}
+
+void ProjectEditorScreen::choose_resource_picker_entry() {
+    if (resource_picker_inspector_field_ >= inspector_fields_.size() ||
+        resource_picker_selected_entry_ >= resource_picker_entries_.size()) return;
+    const auto& entry = resource_picker_entries_[resource_picker_selected_entry_];
+    if (entry.directory) return;
+    auto& field = inspector_fields_[resource_picker_inspector_field_];
+    field.text->text = entry.relative_path;
+    field.validation_error.clear();
+    field.error->text.clear();
+    field.error->visible = false;
+    resource_picker_panel_->visible = false;
+    reflow_inspector_fields();
+    set_status("Selected project resource " + entry.relative_path + "; choose Apply & Save to write it.");
+}
+
+void ProjectEditorScreen::open_color_picker(std::size_t inspector_field) {
+    if (inspector_field >= inspector_descriptors_.size() ||
+        inspector_descriptors_[inspector_field].kind != InspectorPropertyKind::ColorPicker) return;
+    resource_picker_panel_->visible = false;
+    color_picker_rgba_->text = inspector_fields_[inspector_field].text->text;
+    resource_picker_inspector_field_ = inspector_field;
+    color_picker_panel_->visible = true;
+}
+
+void ProjectEditorScreen::set_color_picker_value(const std::string& value) {
+    if (resource_picker_inspector_field_ >= inspector_fields_.size()) return;
+    proteus::Vector4 parsed{};
+    if (!parse_vector(value, parsed) || parsed.x < 0 || parsed.x > 1 || parsed.y < 0 || parsed.y > 1 ||
+        parsed.z < 0 || parsed.z > 1 || parsed.w < 0 || parsed.w > 1) {
+        set_status("Color channels must be RGBA values from 0 to 1.");
+        return;
+    }
+    auto& field = inspector_fields_[resource_picker_inspector_field_];
+    const auto formatted = format_vector(parsed);
+    field.text->text = formatted;
+    field.color_theme->button_normal = field.color_theme->button_hover =
+        {parsed.x, parsed.y, parsed.z, parsed.w};
+    color_picker_panel_->visible = false;
+    set_status("Color selected; choose Apply & Save to write it to the scene.");
+}
+
+void ProjectEditorScreen::initialize_inspector_controllers() {
+    const auto descriptor = [](const char* key, const char* serialized_key,
+                               const char* label, InspectorPropertyKind kind) {
+        return InspectorPropertyDescriptor{key, serialized_key, label, kind};
+    };
+    inspector_controllers_.push_back({"NodeUI", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::NodeUI>(&node) != nullptr;
+    }, {
+        descriptor("position", "position", "Position", InspectorPropertyKind::Vector2),
+        descriptor("size", "size", "Size", InspectorPropertyKind::Vector2),
+        descriptor("anchors", "anchors", "Anchors", InspectorPropertyKind::Vector4),
+        descriptor("offsets", "offsets", "Offsets", InspectorPropertyKind::Vector4),
+        descriptor("custom_minimum_size", "custom_minimum_size", "Min size", InspectorPropertyKind::Vector2),
+        descriptor("enabled", "enabled", "Enabled", InspectorPropertyKind::Boolean),
+        descriptor("expand_horizontal", "expand_horizontal", "Expand H", InspectorPropertyKind::Boolean),
+        descriptor("expand_vertical", "expand_vertical", "Expand V", InspectorPropertyKind::Boolean)
+    }});
+    inspector_controllers_.push_back({"Node", [](const proteus::Node&) { return true; }, {
+        descriptor("visible", "visible", "Visible", InspectorPropertyKind::Boolean)
+    }});
+    inspector_controllers_.push_back({"NodeUIState", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::NodeUI>(&node) != nullptr;
+    }, {
+        descriptor("theme_override", "theme_override", "Theme override", InspectorPropertyKind::Boolean)
+    }});
+    inspector_controllers_.push_back({"Theme", [](const proteus::Node& node) {
+        const auto* ui = proteus::node_cast<proteus::NodeUI>(&node);
+        return ui && ui->theme;
+    }, {
+        descriptor("theme_panel_background", "theme_panel_background", "Panel fill", InspectorPropertyKind::Color),
+        descriptor("theme_panel_border", "theme_panel_border", "Panel edge", InspectorPropertyKind::Color),
+        descriptor("theme_button_normal", "theme_button_normal", "Button", InspectorPropertyKind::Color),
+        descriptor("theme_button_hover", "theme_button_hover", "Hover", InspectorPropertyKind::Color),
+        descriptor("theme_text", "theme_text", "Text color", InspectorPropertyKind::Color),
+        descriptor("theme_focus", "theme_focus", "Focus", InspectorPropertyKind::Color),
+        descriptor("theme_border_width", "theme_border_width", "Border width", InspectorPropertyKind::Scalar),
+        descriptor("theme_padding", "theme_padding", "Padding", InspectorPropertyKind::Scalar),
+        descriptor("theme_button_padding", "theme_button_padding", "Button padding", InspectorPropertyKind::Scalar)
+    }});
+    inspector_controllers_.push_back({"Panel", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::Panel>(&node) != nullptr;
+    }, {
+        descriptor("background_color", "background_color", "Background", InspectorPropertyKind::Color),
+        descriptor("border_color", "border_color", "Border", InspectorPropertyKind::Color),
+        descriptor("border_width", "border_width", "Border width", InspectorPropertyKind::Scalar)
+    }});
+    inspector_controllers_.push_back({"ColorRect", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::ColorRect>(&node) != nullptr;
+    }, {
+        descriptor("color", "color", "Color", InspectorPropertyKind::ColorPicker)
+    }});
+    inspector_controllers_.push_back({"Button", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::Button>(&node) &&
+            !proteus::node_cast<proteus::CheckBox>(&node);
+    }, {descriptor("text", "text", "Text", InspectorPropertyKind::Text)}});
+    inspector_controllers_.push_back({"CheckBox", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::CheckBox>(&node) != nullptr;
+    }, {
+        descriptor("checked", "checked", "Checked", InspectorPropertyKind::Boolean),
+        descriptor("text", "text", "Caption", InspectorPropertyKind::Text)
+    }});
+    inspector_controllers_.push_back({"Label", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::Label>(&node) != nullptr;
+    }, {
+        descriptor("text", "text", "Text", InspectorPropertyKind::Text),
+        descriptor("autowrap", "autowrap", "Wrap text", InspectorPropertyKind::Boolean)
+    }});
+    inspector_controllers_.push_back({"LineEdit", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::LineEdit>(&node) != nullptr;
+    }, {
+        descriptor("text", "text", "Text", InspectorPropertyKind::Text),
+        descriptor("placeholder", "placeholder", "Placeholder", InspectorPropertyKind::Text),
+        descriptor("max_length", "max_length", "Max length", InspectorPropertyKind::UnsignedInteger),
+        descriptor("editable", "editable", "Editable", InspectorPropertyKind::Boolean)
+    }});
+    inspector_controllers_.push_back({"TextureRect", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::TextureRect>(&node) != nullptr;
+    }, {descriptor("texture_path", "texture", "Texture", InspectorPropertyKind::ResourcePath)}});
+    inspector_controllers_.push_back({"MeshInstance3D", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::MeshInstance3D>(&node) != nullptr;
+    }, {descriptor("mesh_path", "mesh", "Mesh", InspectorPropertyKind::ResourcePath)}});
+    inspector_controllers_.push_back({"AudioStreamPlayer", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::AudioStreamPlayer>(&node) != nullptr;
+    }, {descriptor("stream_path", "stream", "Stream", InspectorPropertyKind::ResourcePath)}});
+    inspector_controllers_.push_back({"VideoStreamPlayer", [](const proteus::Node& node) {
+        return proteus::node_cast<proteus::VideoStreamPlayer>(&node) != nullptr;
+    }, {descriptor("stream_path", "stream", "Stream", InspectorPropertyKind::ResourcePath)}});
+}
+
+void ProjectEditorScreen::add_node(const std::string& type) {
+    if (!selected_node_ || !project_scene_root_) return;
+    auto updated_document = project_document_;
+    auto* parent_document = document_node_at_path(updated_document, selected_scene_path_);
+    if (!parent_document) return;
+    std::size_t suffix = 1;
+    std::string name = type;
+    const auto name_exists = [&](const std::string& candidate) {
+        return std::any_of(scene_tree_nodes_.begin(), scene_tree_nodes_.end(),
+            [&](const proteus::Node* node) { return node->name == candidate; });
+    };
+    while (name_exists(name)) name = type + std::to_string(++suffix);
+
+    auto child_document = proteus::host::make_default_scene_node(type, name);
+    child_document.properties["position"] = "32, 32";
+    if (type == "TextureRect") {
+        child_document.properties["texture"] = "assets/images/mascot.png";
+        child_document.properties["aspect_mode"] = "centered";
+    } else if (type == "Label") {
+        child_document.properties["text"] = "New label";
+    } else if (type == "Button") {
+        child_document.properties["text"] = "New button";
+    } else if (type == "CheckBox") {
+        child_document.properties["text"] = "New option";
+    } else if (type == "LineEdit") {
+        child_document.properties["placeholder"] = "Enter text";
+    }
+    const auto child_index = parent_document->children.size();
+    parent_document->children.push_back(child_document);
+
+    try {
+        proteus::host::save_scene_document(project_root_, main_scene_path_, updated_document);
+    } catch (const std::exception& exception) {
+        set_status("Cannot add " + type + ": " + exception.what());
+        return;
+    }
+
+    scene_history_.record(updated_document);
+    project_document_ = std::move(updated_document);
+    auto runtime_child = make_runtime_node(child_document);
+    if (!runtime_child) {
+        set_status("Node type is not available in the Engine Editor: " + type);
+        return;
+    }
+    runtime_child->editor_id = child_document.id;
+    sync_runtime_node(*runtime_child, child_document);
+    auto* added = selected_node_->add_child(std::move(runtime_child));
+    selected_scene_path_.push_back(child_index);
+    refresh_scene_tree();
+    for (std::size_t index = 0; index < scene_tree_nodes_.size(); ++index)
+        if (scene_tree_nodes_[index] == added) {
+            scene_tree_list_->select(index);
+            break;
+        }
+    update_history_controls();
+    set_status("Added " + type + " to the scene and saved " + main_scene_path_);
+}
+
+void ProjectEditorScreen::remove_selected_node() {
+    if (!selected_node_ || selected_scene_path_.empty()) {
+        set_status("Select a child node before removing it.");
+        return;
+    }
+    auto updated_document = project_document_;
+    const auto child_index = selected_scene_path_.back();
+    auto parent_path = selected_scene_path_;
+    parent_path.pop_back();
+    auto* parent_document = document_node_at_path(updated_document, parent_path);
+    if (!parent_document || child_index >= parent_document->children.size()) {
+        set_status("The selected node is no longer in the scene document.");
+        return;
+    }
+    parent_document->children.erase(parent_document->children.begin() +
+        static_cast<std::ptrdiff_t>(child_index));
+    try {
+        proteus::host::save_scene_document(project_root_, main_scene_path_, updated_document);
+    } catch (const std::exception& exception) {
+        set_status("Cannot remove node: " + std::string(exception.what()));
+        return;
+    }
+    proteus::Node* runtime_parent = nullptr;
+    for (std::size_t index = 0; index < scene_tree_paths_.size(); ++index)
+        if (scene_tree_paths_[index] == parent_path) {
+            runtime_parent = scene_tree_nodes_[index];
+            break;
+        }
+    if (!runtime_parent) {
+        set_status("Could not find the selected node's runtime parent.");
+        return;
+    }
+    auto removed_node = runtime_parent->remove_child(selected_node_);
+    if (!removed_node) {
+        set_status("Could not remove the selected runtime node.");
+        return;
+    }
+    scene_history_.record(updated_document);
+    project_document_ = std::move(updated_document);
+    selected_scene_path_ = std::move(parent_path);
+    refresh_scene_tree();
+    update_history_controls();
+    set_status("Removed the selected node and saved " + main_scene_path_);
+}
+
+bool ProjectEditorScreen::selected_canvas_rect(proteus::Rect2& rectangle) const {
+    if (!project_scene_root_ || !selected_node_ ||
+        !proteus::node_cast<proteus::NodeUI>(selected_node_)) return false;
+    return control_rect_in_scene(*project_scene_root_, selected_node_, {}, {640, 410}, rectangle);
+}
+
+void ProjectEditorScreen::begin_canvas_drag(float x, float y) {
+    const float center_width = std::max(640.0f, static_cast<float>(width_ - 640));
+    const float origin_x = 244.0f + (center_width - 640.0f) * 0.5f;
+    const float origin_y = 104.0f;
+    const float scene_x = x - origin_x;
+    const float scene_y = y - origin_y;
+    if (scene_x < 0 || scene_y < 0 || scene_x >= 640 || scene_y >= 410) return;
+
+    for (std::size_t reverse = scene_tree_nodes_.size(); reverse > 0; --reverse) {
+        const auto index = reverse - 1;
+        auto* ui = proteus::node_cast<proteus::NodeUI>(scene_tree_nodes_[index]);
+        if (!ui) continue;
+        proteus::Rect2 rectangle{};
+        if (!control_rect_in_scene(*project_scene_root_, ui, {}, {640, 410}, rectangle)) continue;
+        if (scene_x < rectangle.position.x || scene_y < rectangle.position.y ||
+            scene_x > rectangle.position.x + rectangle.size.x ||
+            scene_y > rectangle.position.y + rectangle.size.y) continue;
+        selected_scene_path_ = scene_tree_paths_[index];
+        select_node(ui);
+        canvas_drag_node_ = ui;
+        canvas_drag_start_ = {scene_x, scene_y};
+        canvas_drag_position_ = ui->position;
+        canvas_drag_size_ = ui->size;
+        canvas_drag_offsets_ = ui->offsets;
+        canvas_drag_resize_ = scene_x >= rectangle.position.x + rectangle.size.x - 12.0f &&
+            scene_y >= rectangle.position.y + rectangle.size.y - 12.0f;
+        return;
+    }
+}
+
+void ProjectEditorScreen::update_canvas_drag(float x, float y) {
+    if (!canvas_drag_node_) return;
+    const float center_width = std::max(640.0f, static_cast<float>(width_ - 640));
+    const float origin_x = 244.0f + (center_width - 640.0f) * 0.5f;
+    const proteus::Vector2 delta{x - origin_x - canvas_drag_start_.x,
+                                 y - 104.0f - canvas_drag_start_.y};
+    const auto& anchors = canvas_drag_node_->anchors;
+    const bool anchored = anchors.x != 0 || anchors.y != 0 || anchors.z != 0 || anchors.w != 0;
+    if (canvas_drag_resize_) {
+        if (anchored) {
+            canvas_drag_node_->offsets = {canvas_drag_offsets_.x, canvas_drag_offsets_.y,
+                canvas_drag_offsets_.z + delta.x, canvas_drag_offsets_.w + delta.y};
+        } else {
+            canvas_drag_node_->size = {std::max<proteus::real_t>(8, canvas_drag_size_.x + delta.x),
+                                       std::max<proteus::real_t>(8, canvas_drag_size_.y + delta.y)};
+        }
+    } else if (anchored) {
+        canvas_drag_node_->offsets = {canvas_drag_offsets_.x + delta.x,
+            canvas_drag_offsets_.y + delta.y, canvas_drag_offsets_.z + delta.x,
+            canvas_drag_offsets_.w + delta.y};
+    } else {
+        canvas_drag_node_->position = {canvas_drag_position_.x + delta.x,
+                                       canvas_drag_position_.y + delta.y};
+    }
+    select_node(canvas_drag_node_);
+}
+
+void ProjectEditorScreen::finish_canvas_drag() {
+    if (!canvas_drag_node_) return;
+    auto* changed_node = canvas_drag_node_;
+    canvas_drag_node_ = nullptr;
+    const auto* ui = proteus::node_cast<proteus::NodeUI>(changed_node);
+    if (!ui) return;
+    auto updated_document = project_document_;
+    auto* updated_node = document_node_at_path(updated_document, selected_scene_path_);
+    if (!updated_node) {
+        set_status("Cannot save viewport edit: selected node is missing from the scene document.");
+        return;
+    }
+    const bool anchored = ui->anchors.x != 0 || ui->anchors.y != 0 ||
+        ui->anchors.z != 0 || ui->anchors.w != 0;
+    if (anchored) updated_node->properties["offsets"] = format_vector(ui->offsets);
+    else if (canvas_drag_resize_) updated_node->properties["size"] = serialize_vector(ui->size);
+    else updated_node->properties["position"] = serialize_vector(ui->position);
+    auto updated_history = scene_history_;
+    updated_history.record(updated_document);
+    try {
+        proteus::host::save_scene_document(project_root_, main_scene_path_, updated_document);
+    } catch (const std::exception& exception) {
+        set_status("Cannot save viewport edit: " + std::string(exception.what()));
+        return;
+    }
+    project_document_ = std::move(updated_document);
+    scene_history_ = std::move(updated_history);
+    selected_document_node_ = document_node_at_path(project_document_, selected_scene_path_);
+    select_node(changed_node);
+    update_history_controls();
+    set_status("Saved viewport layout for " + changed_node->name);
+}
+
 void ProjectEditorScreen::select_node(proteus::Node* node) {
     if (!node) return;
     selected_node_ = node;
@@ -386,64 +980,18 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
     selected_node_label_->text = node->name;
     node_type_label_->text = "Type  " + std::string(node->class_name());
     inspector_descriptors_.clear();
-    const auto add_property = [this](const char* key, const char* serialized_key,
-                                     const char* label, InspectorPropertyKind kind) {
-        inspector_descriptors_.push_back({key, serialized_key, label, kind});
-    };
-    if (proteus::node_cast<proteus::NodeUI>(node)) {
-        add_property("position", "position", "Position", InspectorPropertyKind::Vector2);
-        add_property("size", "size", "Size", InspectorPropertyKind::Vector2);
-        add_property("anchors", "anchors", "Anchors", InspectorPropertyKind::Vector4);
-        add_property("offsets", "offsets", "Offsets", InspectorPropertyKind::Vector4);
-        add_property("custom_minimum_size", "custom_minimum_size", "Min size", InspectorPropertyKind::Vector2);
-        add_property("enabled", "enabled", "Enabled", InspectorPropertyKind::Boolean);
-        add_property("expand_horizontal", "expand_horizontal", "Expand H", InspectorPropertyKind::Boolean);
-        add_property("expand_vertical", "expand_vertical", "Expand V", InspectorPropertyKind::Boolean);
-    }
-    add_property("visible", "visible", "Visible", InspectorPropertyKind::Boolean);
-    if (const auto* ui = proteus::node_cast<proteus::NodeUI>(node)) {
-        add_property("theme_override", "theme_override", "Theme override", InspectorPropertyKind::Boolean);
-        if (ui->theme) {
-            add_property("theme_panel_background", "theme_panel_background", "Panel fill", InspectorPropertyKind::Color);
-            add_property("theme_panel_border", "theme_panel_border", "Panel edge", InspectorPropertyKind::Color);
-            add_property("theme_button_normal", "theme_button_normal", "Button", InspectorPropertyKind::Color);
-            add_property("theme_button_hover", "theme_button_hover", "Hover", InspectorPropertyKind::Color);
-            add_property("theme_text", "theme_text", "Text color", InspectorPropertyKind::Color);
-            add_property("theme_focus", "theme_focus", "Focus", InspectorPropertyKind::Color);
-            add_property("theme_border_width", "theme_border_width", "Border width", InspectorPropertyKind::Scalar);
-            add_property("theme_padding", "theme_padding", "Padding", InspectorPropertyKind::Scalar);
-            add_property("theme_button_padding", "theme_button_padding", "Button padding", InspectorPropertyKind::Scalar);
-        }
-    }
-    if (proteus::node_cast<proteus::Button>(node) && !proteus::node_cast<proteus::CheckBox>(node))
-        add_property("text", "text", "Text", InspectorPropertyKind::Text);
-    if (proteus::node_cast<proteus::CheckBox>(node)) {
-        add_property("checked", "checked", "Checked", InspectorPropertyKind::Boolean);
-        add_property("text", "text", "Caption", InspectorPropertyKind::Text);
-    }
-    if (proteus::node_cast<proteus::Label>(node)) {
-        add_property("text", "text", "Text", InspectorPropertyKind::Text);
-        add_property("autowrap", "autowrap", "Wrap text", InspectorPropertyKind::Boolean);
-    }
-    if (proteus::node_cast<proteus::LineEdit>(node)) {
-        add_property("text", "text", "Text", InspectorPropertyKind::Text);
-        add_property("placeholder", "placeholder", "Placeholder", InspectorPropertyKind::Text);
-        add_property("max_length", "max_length", "Max length", InspectorPropertyKind::UnsignedInteger);
-        add_property("editable", "editable", "Editable", InspectorPropertyKind::Boolean);
-    }
-    if (proteus::node_cast<proteus::TextureRect>(node))
-        add_property("texture_path", "texture", "Texture", InspectorPropertyKind::ResourcePath);
-    else if (proteus::node_cast<proteus::MeshInstance3D>(node))
-        add_property("mesh_path", "mesh", "Mesh", InspectorPropertyKind::ResourcePath);
-    else if (proteus::node_cast<proteus::AudioStreamPlayer>(node) ||
-             proteus::node_cast<proteus::VideoStreamPlayer>(node))
-        add_property("stream_path", "stream", "Stream", InspectorPropertyKind::ResourcePath);
+    for (const auto& controller : inspector_controllers_)
+        if (controller.matches(*node))
+            inspector_descriptors_.insert(inspector_descriptors_.end(),
+                controller.properties.begin(), controller.properties.end());
 
     ensure_inspector_fields(inspector_descriptors_.size());
     for (auto& field : inspector_fields_) {
         field.label->visible = false;
         field.text->visible = false;
         field.boolean->visible = false;
+        field.color->visible = false;
+        field.browse->visible = false;
         field.validation_error.clear();
         field.error->text.clear();
         field.error->visible = false;
@@ -457,6 +1005,23 @@ void ProjectEditorScreen::select_node(proteus::Node* node) {
         if (descriptor.kind == InspectorPropertyKind::Boolean) {
             field.boolean->checked = value == "true";
             field.boolean->visible = true;
+        } else if (descriptor.kind == InspectorPropertyKind::ColorPicker) {
+            field.text->text = value;
+            field.color->visible = true;
+            proteus::Vector4 channels{1, 1, 1, 1};
+            (void)parse_vector(value, channels);
+            field.color_theme->button_normal = field.color_theme->button_hover =
+                {channels.x, channels.y, channels.z, channels.w};
+            field.color_theme->panel_border = {0.82f, 0.82f, 0.82f, 1};
+            field.color->text = "Choose";
+        } else if (descriptor.kind == InspectorPropertyKind::ResourcePath) {
+            field.text->text = value;
+            field.text->editable = true;
+            field.text->enabled = true;
+            field.text->visible = true;
+            field.browse->visible = proteus::node_cast<proteus::TextureRect>(node) ||
+                proteus::node_cast<proteus::AudioStreamPlayer>(node) ||
+                proteus::node_cast<proteus::VideoStreamPlayer>(node);
         } else {
             field.text->text = value;
             field.text->editable = true;
@@ -486,6 +1051,12 @@ void ProjectEditorScreen::ensure_inspector_fields(std::size_t count) {
             "", {94, 0}, {230, 28});
         field.boolean = add_check_box(*inspector_scroll_, ("InspectorBool" + suffix).c_str(),
             {94, 0}, {230, 28});
+        field.color = add_button(*inspector_scroll_, ("InspectorColor" + suffix).c_str(),
+            "Choose", {94, 0}, {230, 28});
+        field.color_theme = std::make_shared<proteus::Theme>();
+        field.color->theme = field.color_theme;
+        field.browse = add_button(*inspector_scroll_, ("InspectorBrowse" + suffix).c_str(),
+            "Browse…", {282, 0}, {56, 28});
         field.error = add_label(*inspector_scroll_, ("InspectorError" + suffix).c_str(),
             "", {6, 0}, {318, 36});
         field.error->autowrap = true;
@@ -495,6 +1066,8 @@ void ProjectEditorScreen::ensure_inspector_fields(std::size_t count) {
         field.label->visible = false;
         field.text->visible = false;
         field.boolean->visible = false;
+        field.color->visible = false;
+        field.browse->visible = false;
         field.error->visible = false;
         inspector_fields_.push_back(field);
         field.text->text_changed.connect([this, index](const std::string&) {
@@ -511,6 +1084,8 @@ void ProjectEditorScreen::ensure_inspector_fields(std::size_t count) {
             inspector_fields_[index].error->visible = false;
             reflow_inspector_fields();
         });
+        field.color->pressed.connect([this, index] { open_color_picker(index); });
+        field.browse->pressed.connect([this, index] { open_resource_picker(index); });
     }
     reflow_inspector_fields();
 }
@@ -520,7 +1095,13 @@ void ProjectEditorScreen::reflow_inspector_fields() {
     for (auto& field : inspector_fields_) {
         field.label->position = {6, property_y};
         field.text->position = {94, property_y};
+        field.text->size = {field.browse->visible ? 182.0f : 230.0f, 28};
         field.boolean->position = {94, property_y};
+        field.boolean->size = {230, 28};
+        field.color->position = {94, property_y};
+        field.color->size = {230, 28};
+        field.browse->position = {282, property_y};
+        field.browse->size = {56, 28};
         field.error->position = {6, property_y + 29.0f};
         field.error->visible = !field.validation_error.empty();
         if (field.error->visible) field.error->text = "Error: " + field.validation_error;
@@ -591,10 +1172,25 @@ std::string ProjectEditorScreen::runtime_property_value(
             if (const auto* line_edit = proteus::node_cast<proteus::LineEdit>(selected_node_))
                 return std::to_string(line_edit->max_length);
         }
+    } else if (descriptor.kind == InspectorPropertyKind::ColorPicker) {
+        if (const auto* color_rect = proteus::node_cast<proteus::ColorRect>(selected_node_))
+            return format_vector({color_rect->color.r, color_rect->color.g,
+                                  color_rect->color.b, color_rect->color.a});
     } else if (descriptor.kind == InspectorPropertyKind::Color ||
                descriptor.kind == InspectorPropertyKind::Scalar) {
-        if (const auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_); ui && ui->theme)
-            return theme_property_value(*ui->theme, descriptor.key);
+        if (const auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_); ui && ui->theme) {
+            const auto value = theme_property_value(*ui->theme, descriptor.key);
+            if (!value.empty()) return value;
+        }
+        if (const auto* panel = proteus::node_cast<proteus::Panel>(selected_node_)) {
+            if (descriptor.key == "background_color")
+                return format_vector({panel->background_color.r, panel->background_color.g,
+                                      panel->background_color.b, panel->background_color.a});
+            if (descriptor.key == "border_color")
+                return format_vector({panel->border_color.r, panel->border_color.g,
+                                      panel->border_color.b, panel->border_color.a});
+            if (descriptor.key == "border_width") return format_scalar(panel->border_width);
+        }
     }
     return {};
 }
@@ -635,7 +1231,8 @@ bool ProjectEditorScreen::validate_property_value(const InspectorPropertyDescrip
             return false;
         }
         value = format_vector(parsed);
-    } else if (descriptor.kind == InspectorPropertyKind::Color) {
+    } else if (descriptor.kind == InspectorPropertyKind::Color ||
+               descriptor.kind == InspectorPropertyKind::ColorPicker) {
         proteus::Vector4 parsed{};
         if (!parse_vector(value, parsed) || parsed.x < 0 || parsed.x > 1 ||
             parsed.y < 0 || parsed.y > 1 || parsed.z < 0 || parsed.z > 1 ||
@@ -774,12 +1371,29 @@ void ProjectEditorScreen::set_runtime_property(const InspectorPropertyDescriptor
                     line_edit->max_length = parsed;
             }
         }
+    } else if (descriptor.kind == InspectorPropertyKind::ColorPicker) {
+        proteus::Vector4 parsed{};
+        if (auto* color_rect = proteus::node_cast<proteus::ColorRect>(selected_node_);
+            color_rect && parse_vector(value, parsed))
+            color_rect->color = {parsed.x, parsed.y, parsed.z, parsed.w};
     } else if (descriptor.kind == InspectorPropertyKind::Color ||
                descriptor.kind == InspectorPropertyKind::Scalar) {
         if (auto* ui = proteus::node_cast<proteus::NodeUI>(selected_node_)) {
             auto theme = ui->theme ? std::make_shared<proteus::Theme>(*ui->theme) :
                 std::make_shared<proteus::Theme>();
             if (set_theme_property(*theme, descriptor.key, value)) ui->theme = std::move(theme);
+        }
+        if (auto* panel = proteus::node_cast<proteus::Panel>(selected_node_)) {
+            proteus::Vector4 parsed{};
+            if (parse_vector(value, parsed)) {
+                if (descriptor.key == "background_color") panel->background_color =
+                    {parsed.x, parsed.y, parsed.z, parsed.w};
+                else if (descriptor.key == "border_color") panel->border_color =
+                    {parsed.x, parsed.y, parsed.z, parsed.w};
+            }
+            proteus::real_t scalar = 0;
+            if (descriptor.key == "border_width" && parse_scalar(value, scalar))
+                panel->border_width = scalar;
         }
     } else if (descriptor.kind == InspectorPropertyKind::ResourcePath) {
         std::string resolved;
@@ -902,6 +1516,20 @@ void ProjectEditorScreen::sync_runtime_node(proteus::Node& runtime,
         }
     }
     runtime.visible = boolean("visible", true);
+    if (auto* panel = proteus::node_cast<proteus::Panel>(&runtime)) {
+        proteus::Vector4 color{};
+        if (parse_vector(value("background_color", "0.105,0.108,0.116,1"), color))
+            panel->background_color = {color.x, color.y, color.z, color.w};
+        if (parse_vector(value("border_color", "0.28,0.29,0.31,1"), color))
+            panel->border_color = {color.x, color.y, color.z, color.w};
+        proteus::real_t border_width = panel->border_width;
+        if (parse_scalar(value("border_width", "1"), border_width)) panel->border_width = border_width;
+    }
+    if (auto* color_rect = proteus::node_cast<proteus::ColorRect>(&runtime)) {
+        proteus::Vector4 color{1, 1, 1, 1};
+        if (parse_vector(value("color", "1,1,1,1"), color))
+            color_rect->color = {color.x, color.y, color.z, color.w};
+    }
     if (auto* button = proteus::node_cast<proteus::Button>(&runtime))
         button->text = value("text");
     if (auto* checkbox = proteus::node_cast<proteus::CheckBox>(&runtime))
@@ -953,9 +1581,33 @@ bool ProjectEditorScreen::restore_document(const proteus::host::SceneDocument& d
     }
 
     project_document_ = std::move(restored_document);
-    if (!scene_tree_nodes_.empty()) sync_runtime_node(*scene_tree_nodes_.front(), project_document_.root);
+    if (viewport_panel_ && project_scene_root_) {
+        auto old_scene = viewport_panel_->remove_child(project_scene_root_);
+        try {
+            auto new_scene = load_project_scene(project_root_);
+            project_scene_root_ = node_cast<Control>(new_scene.get());
+            if (project_scene_root_) {
+                sync_runtime_node(*project_scene_root_, project_document_.root);
+                project_scene_root_->position = {0, 32};
+                project_scene_root_->size = {640, 410};
+            }
+            if (scene_feedback_label_) connect_scene_feedback(*new_scene, *scene_feedback_label_);
+            viewport_panel_->add_child(std::move(new_scene));
+            refresh_scene_tree();
+        } catch (const std::exception& exception) {
+            error = exception.what();
+            project_scene_root_ = nullptr;
+            return false;
+        }
+    }
     selected_document_node_ = document_node_at_path(project_document_, selected_scene_path_);
-    if (selected_node_) select_node(selected_node_);
+    if (selected_document_node_) {
+        for (std::size_t index = 0; index < scene_tree_paths_.size(); ++index)
+            if (scene_tree_paths_[index] == selected_scene_path_) {
+                select_node(scene_tree_nodes_[index]);
+                break;
+            }
+    }
     error.clear();
     return true;
 }
@@ -996,6 +1648,31 @@ void ProjectEditorScreen::resize(int width, int height) {
 
 void ProjectEditorScreen::handle_event(const void* event) {
     if (!scene_) return;
+    if (event) {
+        const auto& input = *static_cast<const SDL_Event*>(event);
+        if (input.type == SDL_MOUSEBUTTONDOWN && input.button.button == SDL_BUTTON_LEFT) {
+            const float center_width = std::max(640.0f, static_cast<float>(width_ - 640));
+            const float origin_x = 244.0f + (center_width - 640.0f) * 0.5f;
+            if (input.button.x >= origin_x && input.button.x < origin_x + 640.0f &&
+                input.button.y >= 104.0f && input.button.y < 514.0f) {
+                begin_canvas_drag(static_cast<float>(input.button.x),
+                                  static_cast<float>(input.button.y));
+                return;
+            }
+        }
+        if (input.type == SDL_MOUSEMOTION && canvas_drag_node_) {
+            update_canvas_drag(static_cast<float>(input.motion.x),
+                               static_cast<float>(input.motion.y));
+            return;
+        }
+        if (input.type == SDL_MOUSEBUTTONUP && input.button.button == SDL_BUTTON_LEFT &&
+            canvas_drag_node_) {
+            update_canvas_drag(static_cast<float>(input.button.x),
+                               static_cast<float>(input.button.y));
+            finish_canvas_drag();
+            return;
+        }
+    }
     renderer_.handle_event(event, *scene_, {static_cast<float>(width_), static_cast<float>(height_)});
 }
 
@@ -1014,6 +1691,26 @@ bool ProjectEditorScreen::render(std::string& error) {
     const bool rendered = renderer_.draw(*scene_->root(), error);
     if (!rendered)
         set_status("Engine viewport error: " + error);
+    proteus::Rect2 selected_rectangle{};
+    if (selected_canvas_rect(selected_rectangle)) {
+        const float center_width = std::max(640.0f, static_cast<float>(width_ - 640));
+        const int x = static_cast<int>(244.0f + (center_width - 640.0f) * 0.5f + selected_rectangle.position.x);
+        const int y = static_cast<int>(104.0f + selected_rectangle.position.y);
+        SDL_Rect bounds{x, y, std::max(1, static_cast<int>(selected_rectangle.size.x)),
+                        std::max(1, static_cast<int>(selected_rectangle.size.y))};
+        SDL_SetRenderDrawColor(native, 230, 86, 96, 255);
+        SDL_RenderDrawRect(native, &bounds);
+        const int handles[][2] = {
+            {bounds.x, bounds.y}, {bounds.x + bounds.w / 2, bounds.y}, {bounds.x + bounds.w, bounds.y},
+            {bounds.x, bounds.y + bounds.h / 2}, {bounds.x + bounds.w, bounds.y + bounds.h / 2},
+            {bounds.x, bounds.y + bounds.h}, {bounds.x + bounds.w / 2, bounds.y + bounds.h},
+            {bounds.x + bounds.w, bounds.y + bounds.h}
+        };
+        for (const auto& handle : handles) {
+            SDL_Rect marker{handle[0] - 3, handle[1] - 3, 7, 7};
+            SDL_RenderFillRect(native, &marker);
+        }
+    }
     SDL_RenderPresent(native);
     return rendered;
 }

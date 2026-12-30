@@ -257,6 +257,17 @@ static std::string sample_asset(const char *name) {
 #endif
 }
 
+static std::string sample_scene_path() {
+#if defined(__ANDROID__)
+    return sample_asset("scenes/main.scene.json");
+#else
+    char* base = SDL_GetBasePath();
+    std::string path = base ? base : "";
+    if (base) SDL_free(base);
+    return path + "scenes/main.scene.json";
+#endif
+}
+
 #if PROTEUS_TESTBED_HAS_UI
 static ProteusInputEvent scene_input_event(const SDL_Event& source) {
     ProteusInputEvent event{};
@@ -633,6 +644,10 @@ int main(int argc, char **argv) {
 
     if (parsed > 0) return 0;
     if (parsed < 0) return 2;
+    // A packaged project launched by a homebrew launcher or desktop shortcut
+    // has no command-line arguments. Start with the declared sample UI scene
+    // so a successful export has a visible, usable first frame.
+    if (argc <= 1) options.menu = 1;
 #if !PROTEUS_TESTBED_HAS_UI
     if (options.menu) {
         fprintf(stderr, "Main menu requested, but this Engine install has no proteus-ui-sdl2 target\n");
@@ -669,25 +684,25 @@ int main(int argc, char **argv) {
     }
     if (argc <= 1 || options.sample) {
 #if PROTEUS_TESTBED_HAS_GFX3D && !PROTEUS_TESTBED_HAS_GLTF_IMPORT
-        default_model_path = sample_asset("model.obj");
+        default_model_path = sample_asset("models/model.obj");
         options.model = default_model_path.c_str();
 #endif
 #if PROTEUS_TESTBED_HAS_IMAGE
-        default_image_path = sample_asset("mascot.png");
+        default_image_path = sample_asset("images/mascot.png");
         options.image = default_image_path.c_str();
 #endif
-        default_sound_path = sample_asset("music.wav");
+        default_sound_path = sample_asset("audio/music.wav");
         if (!options.menu) options.sound = default_sound_path.c_str();
 #if PROTEUS_TESTBED_HAS_SCENE_JSON
-        default_json_path = sample_asset("scenes/main.scene.json");
+        default_json_path = sample_scene_path();
         options.json = default_json_path.c_str();
 #endif
 #if PROTEUS_TESTBED_HAS_GLTF_IMPORT
-        default_gltf_path = sample_asset("model.gltf");
+        default_gltf_path = sample_asset("models/model.gltf");
         options.gltf = default_gltf_path.c_str();
 #endif
 #if PROTEUS_TESTBED_HAS_TTF
-        default_font_path = sample_asset("DejaVuSans.ttf");
+        default_font_path = sample_asset("fonts/DejaVuSans.ttf");
         options.font = default_font_path.c_str();
 #endif
     }
@@ -747,7 +762,7 @@ int main(int argc, char **argv) {
 #endif
     if (options.platformer) {
 #if PROTEUS_TESTBED_HAS_IMAGE
-        const std::string atlas_path = sample_asset("hero-atlas.png");
+        const std::string atlas_path = sample_asset("images/hero-atlas.png");
         if (proteus_image_load(atlas_path.c_str(), &hero_atlas_image) == 0 &&
             hero_atlas_image.width == 1280 && hero_atlas_image.height == 1280) {
             hero_atlas_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
@@ -977,7 +992,7 @@ int main(int argc, char **argv) {
         const std::string base = base_path ? base_path : "";
         if (base_path) SDL_free(base_path);
 #endif
-        const std::string scene_path = options.scene ? options.scene : sample_asset("scenes/main.scene.json");
+        const std::string scene_path = options.scene ? options.scene : sample_scene_path();
         const std::string resource_root = options.resource_root ? options.resource_root : base;
         std::string scene_error;
         root = load_scene_document(scene_path, resource_root, scene_error);
@@ -988,12 +1003,12 @@ int main(int argc, char **argv) {
 #else
         root = std::make_unique<proteus::Node>("MainMenu");
         auto logo = std::make_unique<proteus::TextureRect>("ProteusLogo");
-        logo->texture_path = sample_asset("mascot.png");
+        logo->texture_path = sample_asset("images/mascot.png");
         logo->position = proteus::make_vector2(330, 28);
         logo->size = proteus::make_vector2(140, 140);
         root->add_child(std::move(logo));
         auto audio = std::make_unique<proteus::AudioStreamPlayer>("MenuMusic");
-        audio->stream.path = options.sound ? options.sound : sample_asset("music.wav");
+        audio->stream.path = options.sound ? options.sound : sample_asset("audio/music.wav");
         audio->autoplay = true;
         root->add_child(std::move(audio));
         auto start = std::make_unique<proteus::Button>("StartButton");
@@ -1034,7 +1049,13 @@ int main(int argc, char **argv) {
                 root->signal_connections.push_back({"MusicEnabled", "toggled", ".", "set_music_enabled"});
             }
             menu_tree = std::make_unique<proteus::SceneTree>(std::move(root));
-            menu_tree->bind_method(".", "start_game", [&]() { menu_active = false; observed_input = 1; });
+            menu_tree->bind_method(".", "start_game", [&]() {
+                menu_active = false;
+                options.platformer = 1;
+                platformer = PlatformerState{};
+                platformer_last_ticks = SDL_GetTicks();
+                observed_input = 1;
+            });
             menu_tree->bind_method(".", "exit_game", [&]() { running = 0; observed_input = 1; });
             menu_tree->bind_method(".", "save_player_name", [&](const std::string& player_name) {
                 printf("Player name submitted: %s\n", player_name.c_str());
@@ -1071,7 +1092,7 @@ int main(int argc, char **argv) {
             }
 #endif
             std::string ui_error;
-            if (!ui_renderer->set_font(options.font ? options.font : sample_asset("DejaVuSans.ttf"), 24, ui_error)) {
+            if (!ui_renderer->set_font(options.font ? options.font : sample_asset("fonts/DejaVuSans.ttf"), 24, ui_error)) {
                 fprintf(stderr, "Main menu font setup failed: %s\n", ui_error.c_str());
                 failed = 1;
             } else {
@@ -1093,7 +1114,7 @@ int main(int argc, char **argv) {
     }
 #endif
 #if PROTEUS_TESTBED_HAS_UI
-    jump_audio.stream.path = sample_asset("jump.wav");
+    jump_audio.stream.path = sample_asset("audio/jump.wav");
 #endif
 
     while (running) {

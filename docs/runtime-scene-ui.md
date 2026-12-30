@@ -171,7 +171,7 @@ joystick, mouse, and touch events to the same SceneTree dispatch path.
 ```cpp
 auto root = std::make_unique<proteus::Control>("MainMenu");
 auto logo = std::make_unique<proteus::TextureRect>("Logo");
-logo->texture_path = "assets/mascot.png";
+logo->texture_path = "assets/images/mascot.png";
 logo->position = proteus::make_vector2(320, 32);
 logo->size = proteus::make_vector2(160, 160);
 logo->anchors = {0.5f, 0, 0.5f, 0}; // centered horizontally

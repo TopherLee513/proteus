@@ -76,7 +76,7 @@ std::filesystem::path icon_path_for(const proteus::host::ProjectLibraryEntry& pr
 void collect_project_features(const proteus::host::SceneNode& node,
                               std::set<std::string>& features) {
     const auto& type = node.type;
-    if (type == "Control" || type == "Panel" || type == "TabContainer" ||
+    if (type == "Control" || type == "Panel" || type == "ColorRect" || type == "TabContainer" ||
         type == "ScrollBox" || type == "WiiUGamePadViewport" ||
         type == "TextureRect" || type == "Button" || type == "CheckBox" ||
         type == "Label" || type == "LineEdit") features.insert("proteus-ui");

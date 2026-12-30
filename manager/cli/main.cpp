@@ -25,6 +25,8 @@ void usage(std::ostream& output) {
         "proteus.project, sample assets, and an SDL2 windowed CMake app linked to Proteus Engine.\n"
         "Build actions include configure, build, run (native Linux), install, clean, engine-build, and\n"
         "engine-project-build. Use 'proteus ACTION PLATFORM' for SDK and build services.\n"
+        "Engine SDL2 selection: --engine-option -DPROTEUS_SDL2_PROVIDER=auto|sdk|overlay\n"
+        "  and optional --engine-option -DPROTEUS_SDL2_ROOT=/path/to/sdl2-prefix.\n"
         "Native development dependencies: engine-deps-plan linux, then engine-deps-install linux.\n"
         "Exports: export-homebrew, export-ps3-pkg, export-desktop, and export-android-apk.\n"
         "Android APK export currently builds the bundled sample template.\n"

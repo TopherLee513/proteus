@@ -31,6 +31,16 @@ int main() {
         const auto installed_registry = workspace.toolchain_file().parent_path() / "platform-registry.json";
         require(fs::is_regular_file(installed_registry) && fs::file_size(installed_registry) > 0,
             "Workspace toolchain install omitted its versioned platform registry");
+        const auto stale = workspace.root / "sources" / "proteus" / "proteus-toolchain";
+        fs::create_directories(stale / "toolchains");
+        fs::create_directories(stale / "modules");
+        fs::remove(installed_registry);
+        output.clear();
+        workspace.install_toolchain(capture);
+        require(fs::is_regular_file(installed_registry) && fs::file_size(installed_registry) > 0,
+            "Stale downloaded toolchain without a platform registry blocked install");
+        require(output.find("missing platform-registry.json") != std::string::npos,
+            "Stale downloaded toolchain did not report the registry fallback");
         Profile profile;
         profile.platform = "linux";
 

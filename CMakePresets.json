@@ -58,6 +58,17 @@
         "PROTEUS_BUILD_PROJECT_MANAGER": true,
         "ProteusEngine_DIR": "${sourceDir}/build/proteus-workspace/platforms/linux/lib/cmake/ProteusEngine"
       }
+    },
+    {
+      "name": "host-engine-gui",
+      "inherits": "host-base",
+      "binaryDir": "${sourceDir}/build/proteus-engine-gui",
+      "cacheVariables": {
+        "PROTEUS_BUILD_GUI": false,
+        "PROTEUS_BUILD_PROJECT_MANAGER": true,
+        "PROTEUS_BUILD_TESTS": true,
+        "ProteusEngine_DIR": "${sourceDir}/build/proteus-workspace/platforms/linux/lib/cmake/ProteusEngine"
+      }
     }
   ],
   "buildPresets": [
@@ -66,6 +77,7 @@
     { "name": "host-gui", "configurePreset": "host-gui", "jobs": 2 },
     { "name": "host-gui-sdl", "configurePreset": "host-gui-sdl", "jobs": 2 },
     { "name": "host-gui-opengl", "configurePreset": "host-gui-opengl", "jobs": 2 },
-    { "name": "host-project-manager", "configurePreset": "host-project-manager", "jobs": 2 }
+    { "name": "host-project-manager", "configurePreset": "host-project-manager", "jobs": 2 },
+    { "name": "host-engine-gui", "configurePreset": "host-engine-gui", "jobs": 2 }
   ]
 }

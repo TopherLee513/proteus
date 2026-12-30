@@ -23,6 +23,27 @@ void click(ProjectEditorScreen& screen, int x, int y) {
     screen.handle_event(&event);
 }
 
+void drag(ProjectEditorScreen& screen, int from_x, int from_y, int to_x, int to_y) {
+    SDL_Event event{};
+    event.type = SDL_MOUSEBUTTONDOWN;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.x = from_x;
+    event.button.y = from_y;
+    screen.handle_event(&event);
+    event = SDL_Event{};
+    event.type = SDL_MOUSEMOTION;
+    event.motion.state = SDL_BUTTON_LMASK;
+    event.motion.x = to_x;
+    event.motion.y = to_y;
+    screen.handle_event(&event);
+    event = SDL_Event{};
+    event.type = SDL_MOUSEBUTTONUP;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.x = to_x;
+    event.button.y = to_y;
+    screen.handle_event(&event);
+}
+
 void click_inspector_field(ProjectEditorScreen& screen, std::size_t row) {
     click(screen, 1000, 190 + static_cast<int>(row) * 33);
 }
@@ -114,7 +135,7 @@ bool geometry_matches(const std::filesystem::path& project, const char* position
                       const char* size_value, const char* text_value,
                       const char* placeholder_value, const char* editable_value) {
     const auto saved = proteus::host::load_scene_document(project, "scenes/main.scene.json");
-    const auto& player_name = saved.root.children.at(5);
+    const auto& player_name = saved.root.children.at(6);
     const auto get = [&player_name](const char* key, const char* fallback) {
         const auto found = player_name.properties.find(key);
         return found == player_name.properties.end() ? std::string(fallback) : found->second;
@@ -195,13 +216,37 @@ int main(int argc, char** argv) {
             std::filesystem::copy_options::recursive);
         {
             ProjectEditorScreen screen(renderer, test_project);
-            // Scene Tree starts at (24, 336) in the 1280x820 Editor. PlayerName
-            // is row six in the sample scene's depth-first order.
-            click(screen, 32, 336 + 6 * 28 + 14);
+            // Scene Tree starts below its Add/Remove actions. PlayerName is
+            // row seven in the expanded sample scene's depth-first order.
+            click(screen, 32, 530 + 7 * 28 + 14);
             if (screen.selected_node_name() != "PlayerName") {
                 std::fprintf(stderr, "scene tree selected '%s', expected PlayerName\n",
                     screen.selected_node_name().c_str());
                 result = 6;
+            }
+            if (result == 0) {
+                drag(screen, 326, 414, 346, 429);
+                if (!property_matches(test_project, "PlayerName", "position", "92, 275")) {
+                    std::fprintf(stderr, "Viewport drag did not save NodeUI position\n");
+                    result = 59;
+                }
+                click_inspector_undo(screen);
+                if (result == 0 && !property_matches(test_project,
+                        "PlayerName", "position", "72,260")) {
+                    std::fprintf(stderr, "Undo did not restore viewport drag\n");
+                    result = 60;
+                }
+                drag(screen, 805, 438, 830, 448);
+                if (result == 0 && !property_matches(test_project, "PlayerName", "size", "521, 54")) {
+                    std::fprintf(stderr, "Viewport resize handle did not save NodeUI size\n");
+                    result = 61;
+                }
+                click_inspector_undo(screen);
+                if (result == 0 && !property_matches(test_project,
+                        "PlayerName", "size", "496,44")) {
+                    std::fprintf(stderr, "Undo did not restore viewport resize\n");
+                    result = 62;
+                }
             }
             std::string error;
             if (result == 0) {
@@ -227,7 +272,7 @@ int main(int argc, char** argv) {
                 enter_text(screen, "1, 2, extra");
                 click_inspector_apply(screen);
                 click_inspector_undo(screen);
-                if (!geometry_matches(test_project, "260,195", "280,44", "", "Player name", "true")) {
+                if (!geometry_matches(test_project, "72,260", "496,44", "", "Player name", "true")) {
                     std::fprintf(stderr, "Undo did not restore the initial scene geometry\n");
                     result = 7;
                 }
@@ -330,7 +375,7 @@ int main(int argc, char** argv) {
                         break;
                     }
                 }
-                click(screen, 32, 336 + 1 * 28 + 14);
+                click(screen, 32, 530 + 2 * 28 + 14);
                 if (screen.selected_node_name() != "ProteusLogo") {
                     std::fprintf(stderr, "texture node selection failed\n");
                     result = 9;
@@ -359,7 +404,7 @@ int main(int argc, char** argv) {
                     }
                     click_inspector_undo(screen);
                     if (result == 0 && !property_matches(test_project,
-                            "ProteusLogo", "texture", "assets/mascot.png")) {
+                            "ProteusLogo", "texture", "assets/images/mascot.png")) {
                         std::fprintf(stderr, "TextureRect Undo did not restore its asset\n");
                         result = 12;
                     }
@@ -370,8 +415,8 @@ int main(int argc, char** argv) {
                         result = 13;
                     }
                 }
-                click(screen, 32, 336 + 5 * 28 + 14);
-                if (screen.selected_node_name() != "PlatformAndEngine") {
+                click(screen, 32, 530 + 3 * 28 + 14);
+                if (screen.selected_node_name() != "Title") {
                     std::fprintf(stderr, "Label node selection failed\n");
                     result = 14;
                 }
@@ -381,42 +426,42 @@ int main(int argc, char** argv) {
                     enter_text(screen, "Proteus Engine Test");
                     click_inspector_apply(screen);
                     if (!property_matches(test_project,
-                            "PlatformAndEngine", "text", "Proteus Engine Test")) {
+                            "Title", "text", "Proteus Engine Test")) {
                         std::fprintf(stderr, "Label text property was not saved\n");
                         result = 15;
                     }
                     click_inspector_undo(screen);
                     if (result == 0 && !property_matches(test_project,
-                            "PlatformAndEngine", "text", "Proteus Engine")) {
+                            "Title", "text", "PROTEUS ENGINE")) {
                         std::fprintf(stderr, "Label text Undo did not restore its value\n");
                         result = 16;
                     }
                     click_inspector_redo(screen);
                     if (result == 0 && !property_matches(test_project,
-                            "PlatformAndEngine", "text", "Proteus Engine Test")) {
+                            "Title", "text", "Proteus Engine Test")) {
                         std::fprintf(stderr, "Label text Redo failed\n");
                         result = 17;
                     }
                     click_inspector_field(screen, 11);
                     click_inspector_apply(screen);
                     if (result == 0 && !property_matches(test_project,
-                            "PlatformAndEngine", "autowrap", "true")) {
+                            "Title", "autowrap", "true")) {
                         std::fprintf(stderr, "Label autowrap property was not saved\n");
                         result = 18;
                     }
                     click_inspector_undo(screen);
-                    if (result == 0 && !property_is_missing(test_project, "PlatformAndEngine", "autowrap")) {
+                    if (result == 0 && !property_is_missing(test_project, "Title", "autowrap")) {
                         std::fprintf(stderr, "Label autowrap Undo did not restore the default\n");
                         result = 19;
                     }
                     click_inspector_redo(screen);
                     if (result == 0 && !property_matches(test_project,
-                            "PlatformAndEngine", "autowrap", "true")) {
+                            "Title", "autowrap", "true")) {
                         std::fprintf(stderr, "Label autowrap Redo failed\n");
                         result = 20;
                     }
                 }
-                click(screen, 32, 336 + 8 * 28 + 14);
+                click(screen, 32, 530 + 9 * 28 + 14);
                 if (screen.selected_node_name() != "StartButton") {
                     std::fprintf(stderr, "button node selection failed\n");
                     result = 21;
@@ -431,7 +476,7 @@ int main(int argc, char** argv) {
                         result = 22;
                     }
                     click_inspector_undo(screen);
-                    if (result == 0 && !property_matches(test_project, "StartButton", "text", "Start")) {
+                    if (result == 0 && !property_matches(test_project, "StartButton", "text", "Start Sample")) {
                         std::fprintf(stderr, "Button text Undo failed\n");
                         result = 23;
                     }
@@ -442,7 +487,7 @@ int main(int argc, char** argv) {
                         result = 24;
                     }
                 }
-                click(screen, 32, 336 + 7 * 28 + 14);
+                click(screen, 32, 530 + 8 * 28 + 14);
                 if (screen.selected_node_name() != "MusicEnabled") {
                     std::fprintf(stderr, "CheckBox node selection failed\n");
                     result = 31;
@@ -474,7 +519,7 @@ int main(int argc, char** argv) {
                         result = 35;
                     }
                 }
-                click(screen, 32, 336 + 0 * 28 + 14);
+                click(screen, 32, 530 + 0 * 28 + 14);
                 if (screen.selected_node_name() != "MainMenu") {
                     std::fprintf(stderr, "root Control selection failed\n");
                     result = 46;
@@ -577,6 +622,36 @@ int main(int argc, char** argv) {
                 } else if (!right_edge_contains_line_edit_text(renderer)) {
                     std::fprintf(stderr, "End-of-line text did not remain visible at the right side of the field\n");
                     result = 58;
+                }
+            }
+            if (result == 0) {
+                click(screen, 32, 530 + 14);
+                click(screen, 50, 373); // Add Label in the Scene Tree toolbar.
+                if (!find_scene_node(proteus::host::load_scene_document(
+                        test_project, "scenes/main.scene.json").root, "Label")) {
+                    std::fprintf(stderr, "Scene Tree did not add a Label node\n");
+                    result = 63;
+                }
+                click(screen, 50, 509); // Remove selected.
+                auto after_remove = proteus::host::load_scene_document(
+                    test_project, "scenes/main.scene.json");
+                if (result == 0 && find_scene_node(after_remove.root, "Label")) {
+                    std::fprintf(stderr, "Scene Tree did not remove its selected node\n");
+                    result = 64;
+                }
+                click_inspector_undo(screen);
+                auto after_undo = proteus::host::load_scene_document(
+                    test_project, "scenes/main.scene.json");
+                if (result == 0 && !find_scene_node(after_undo.root, "Label")) {
+                    std::fprintf(stderr, "Undo did not restore the removed NodeUI\n");
+                    result = 65;
+                }
+                click_inspector_redo(screen);
+                auto after_redo = proteus::host::load_scene_document(
+                    test_project, "scenes/main.scene.json");
+                if (result == 0 && find_scene_node(after_redo.root, "Label")) {
+                    std::fprintf(stderr, "Redo did not remove the NodeUI again\n");
+                    result = 66;
                 }
             }
             if (result == 0) {

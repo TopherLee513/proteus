@@ -198,6 +198,7 @@ std::unique_ptr<Node> make_node(const std::string& type, const std::string& name
     if (type == "DirectionalLight3D") return std::make_unique<DirectionalLight3D>(name);
     if (type == "Control") return std::make_unique<Control>(name);
     if (type == "Panel") return std::make_unique<Panel>(name);
+    if (type == "ColorRect") return std::make_unique<ColorRect>(name);
     if (type == "HBoxContainer") return std::make_unique<HBoxContainer>(name);
     if (type == "VBoxContainer") return std::make_unique<VBoxContainer>(name);
     if (type == "TabContainer") return std::make_unique<TabContainer>(name);
@@ -395,6 +396,19 @@ std::unique_ptr<Node> node_from_json(const Json::Value& value, std::size_t depth
             return {};
         }
         panel->border_width = border_width[0];
+    }
+    if (auto* color_rect = node_cast<ColorRect>(node.get())) {
+        if (const auto* value = property(node->properties, "color")) {
+            float color[4]{};
+            if (!parse_components(*value, color, 4, "color", name, error)) return {};
+            for (const auto channel : color) {
+                if (channel < 0.0f || channel > 1.0f) {
+                    set_error(error, "Node '" + name + "' color channels must be from 0 to 1");
+                    return {};
+                }
+            }
+            color_rect->color = {color[0], color[1], color[2], color[3]};
+        }
     }
     if (auto* container = node_cast<BoxContainer>(node.get())) {
         float separation[1]{container->separation};

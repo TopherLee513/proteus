@@ -19,7 +19,7 @@ ImVec2 scene_vec2(const SceneNode& node, const char* key, ImVec2 fallback) {
 
 namespace {
 bool is_preview_control(const SceneNode& node) {
-    return node.type == "Control" || node.type == "Panel" || node.type == "Button" || node.type == "CheckBox" ||
+    return node.type == "Control" || node.type == "Panel" || node.type == "ColorRect" || node.type == "Button" || node.type == "CheckBox" ||
         node.type == "Label" || node.type == "LineEdit" || node.type == "TextureRect" ||
         node.type == "Sprite2D" || node.type == "TabContainer" || node.type == "ItemList" ||
         node.type == "HBoxContainer" || node.type == "VBoxContainer";
@@ -33,6 +33,17 @@ bool is_visible(const SceneNode& node) {
 bool property_enabled(const SceneNode& node, const char* key) {
     const auto found = node.properties.find(key);
     return found != node.properties.end() && found->second == "true";
+}
+
+ImU32 scene_color(const SceneNode& node, const char* key, ImU32 fallback) {
+    const auto found = node.properties.find(key);
+    if (found == node.properties.end()) return fallback;
+    float values[4]{1, 1, 1, 1};
+    if (std::sscanf(found->second.c_str(), "%f,%f,%f,%f",
+            &values[0], &values[1], &values[2], &values[3]) != 4) return fallback;
+    for (float& value : values) value = std::clamp(value, 0.0f, 1.0f);
+    return IM_COL32(static_cast<int>(values[0] * 255), static_cast<int>(values[1] * 255),
+        static_cast<int>(values[2] * 255), static_cast<int>(values[3] * 255));
 }
 
 ImVec2 scene_minimum_size(const SceneNode& node) {
@@ -110,6 +121,7 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
             if (node.type != "Control") {
                 ImU32 fill = IM_COL32(90, 42, 45, 255);
                 if (node.type == "Panel") fill = IM_COL32(35, 27, 31, 245);
+                else if (node.type == "ColorRect") fill = scene_color(node, "color", IM_COL32(204, 51, 64, 255));
                 else if (node.type == "HBoxContainer" || node.type == "VBoxContainer") fill = IM_COL32(31, 28, 32, 245);
                 else if (node.type == "CheckBox") fill = IM_COL32(34, 32, 36, 225);
                 else if (node.type == "Label") fill = IM_COL32(42, 40, 43, 200);

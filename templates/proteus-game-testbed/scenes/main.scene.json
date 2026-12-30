@@ -10,15 +10,17 @@
     "type": "Control",
     "name": "MainMenu",
     "children": [
-      { "type": "TextureRect", "name": "ProteusLogo", "texture": "assets/mascot.png", "position": "330,28", "size": "140,140" },
-      { "type": "AudioStreamPlayer", "name": "MenuMusic", "stream": "assets/music.wav", "autoplay": "true" },
-      { "type": "Camera3D", "name": "MainCamera", "position": "0,0,2", "field_of_view_degrees": "60", "near_plane": "0.1", "far_plane": "100" },
-      { "type": "MeshInstance3D", "name": "SampleMesh", "mesh": "assets/model.gltf", "position": "-0.6,0,0" },
-      { "type": "Label", "name": "PlatformAndEngine", "text": "Proteus Engine", "position": "280,160", "size": "240,32" },
-      { "type": "LineEdit", "name": "PlayerName", "placeholder": "Player name", "position": "260,195", "size": "280,44", "max_length": "32" },
-      { "type": "CheckBox", "name": "MusicEnabled", "text": "Music enabled", "checked": "true", "position": "280,244", "size": "240,32" },
-      { "type": "Button", "name": "StartButton", "text": "Start", "position": "280,284", "size": "240,54" },
-      { "type": "Button", "name": "ExitButton", "text": "Exit", "position": "280,348", "size": "240,54" }
+      { "type": "Panel", "name": "MenuCard", "position": "24,24", "size": "592,432", "background_color": "0.07,0.085,0.12,1", "border_color": "0.32,0.4,0.5,1", "border_width": "2" },
+      { "type": "TextureRect", "name": "ProteusLogo", "texture": "assets/images/mascot.png", "position": "48,48", "size": "128,128", "aspect_mode": "centered" },
+      { "type": "Label", "name": "Title", "text": "PROTEUS ENGINE", "position": "196,52", "size": "380,42" },
+      { "type": "Label", "name": "Subtitle", "text": "A small portable runtime sample", "position": "198,100", "size": "360,34" },
+      { "type": "AudioStreamPlayer", "name": "MenuMusic", "stream": "assets/audio/music.wav", "autoplay": "true" },
+      { "type": "Label", "name": "FeatureSummary", "text": "Input  |  Audio  |  Scene JSON  |  Textures", "position": "48,204", "size": "544,34" },
+      { "type": "LineEdit", "name": "PlayerName", "placeholder": "Player name", "position": "72,260", "size": "496,44", "max_length": "32" },
+      { "type": "CheckBox", "name": "MusicEnabled", "text": "Music enabled", "checked": "true", "position": "72,318", "size": "240,32" },
+      { "type": "Button", "name": "StartButton", "text": "Start Sample", "position": "72,368", "size": "232,48" },
+      { "type": "Button", "name": "ExitButton", "text": "Exit", "position": "328,368", "size": "240,48" },
+      { "type": "Label", "name": "ControlsHint", "text": "Move: A/D or arrows    Jump: Space, W, Up, or controller A", "position": "48,424", "size": "544,24" }
     ]
   }
 }

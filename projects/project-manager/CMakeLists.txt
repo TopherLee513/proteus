@@ -60,7 +60,7 @@ if(PROTEUS_BUILD_TESTS)
   set_tests_properties(project_manager_ui_smoke PROPERTIES
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
   add_test(NAME project_manager_engine_editor_handoff
-    COMMAND $<TARGET_FILE:proteus-project-manager> --open
+    COMMAND $<TARGET_FILE:proteus-project-manager> --editor
       "${PROTEUS_REPOSITORY_ROOT}/templates/proteus-game-testbed" --frames 4)
   set_tests_properties(project_manager_engine_editor_handoff PROPERTIES
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")

@@ -1,10 +1,19 @@
 # Find the SDL2 port for the selected Proteus target.
 #
-# Resolution order: explicit and discovered SDK/community portlib roots,
-# remaining SDK root, then Proteus-managed overlay. Native builds may then use
-# normal CMake/pkg-config discovery. Cross builds never fall back to host
-# package discovery.
+# Resolution order: explicit PROTEUS_SDL2_ROOT, then the selected provider.
+# PROTEUS_SDL2_PROVIDER is auto (default), sdk, or overlay. Auto keeps the
+# historical SDK-first order unless the SDK SDL2 is missing or older than
+# 2.0.18 and the Proteus overlay has SDL2 2.0.18 or newer. That is the PS3
+# case: the SDK package is 2.0.13 and has no SDL_RenderGeometry, while a
+# staged Proteus SDL2 2.32.10 overlay does. Native builds may then use normal
+# CMake/pkg-config discovery. Cross builds never fall back to host package
+# discovery.
 include(FindPackageHandleStandardArgs)
+
+if(NOT DEFINED PROTEUS_SDL2_PROVIDER OR "${PROTEUS_SDL2_PROVIDER}" STREQUAL "")
+  set(PROTEUS_SDL2_PROVIDER "auto" CACHE STRING "SDL2 provider: auto, sdk, or overlay")
+endif()
+set(PROTEUS_SDL2_ROOT "" CACHE PATH "Explicit SDL2 prefix with include/SDL2 and lib")
 
 # NXDK advertises an MSVC-compatible compiler version, so SDL headers enable
 # Microsoft SAL annotations even though NXDK does not ship <sal.h>. SDL's
@@ -111,12 +120,131 @@ endif()
 include("${CMAKE_CURRENT_LIST_DIR}/ProteusPortlibs.cmake")
 proteus_get_dependency_roots(_proteus_sdl2_roots)
 
+function(_proteus_sdl2_root_version root out_var)
+  set(_version "")
+  foreach(_header "${root}/include/SDL2/SDL_version.h" "${root}/include/SDL_version.h")
+    if(EXISTS "${_header}")
+      file(STRINGS "${_header}" _major REGEX "^#define SDL_MAJOR_VERSION[ \t]+[0-9]+")
+      file(STRINGS "${_header}" _minor REGEX "^#define SDL_MINOR_VERSION[ \t]+[0-9]+")
+      file(STRINGS "${_header}" _patch REGEX "^#define SDL_PATCHLEVEL[ \t]+[0-9]+")
+      if(_major AND _minor AND _patch)
+        string(REGEX REPLACE "^#define SDL_MAJOR_VERSION[ \t]+" "" _major "${_major}")
+        string(REGEX REPLACE "^#define SDL_MINOR_VERSION[ \t]+" "" _minor "${_minor}")
+        string(REGEX REPLACE "^#define SDL_PATCHLEVEL[ \t]+" "" _patch "${_patch}")
+        string(STRIP "${_major}" _major)
+        string(STRIP "${_minor}" _minor)
+        string(STRIP "${_patch}" _patch)
+        math(EXPR _encoded "${_major} * 1000000 + ${_minor} * 1000 + ${_patch}")
+        set(_version "${_encoded}")
+      endif()
+      break()
+    endif()
+  endforeach()
+  set(${out_var} "${_version}" PARENT_SCOPE)
+endfunction()
+
+function(_proteus_sdl2_root_has_library root out_var)
+  set(_found FALSE)
+  foreach(_candidate "${root}/lib/libSDL2.a" "${root}/lib/libSDL2-static.a"
+                     "${root}/lib64/libSDL2.a" "${root}/lib/cmake/SDL2/SDL2Config.cmake"
+                     "${root}/lib/cmake/SDL2/sdl2-config.cmake")
+    if(EXISTS "${_candidate}")
+      set(_found TRUE)
+      break()
+    endif()
+  endforeach()
+  set(${out_var} "${_found}" PARENT_SCOPE)
+endfunction()
+
+set(_proteus_sdl2_provider "${PROTEUS_SDL2_PROVIDER}")
+string(TOLOWER "${_proteus_sdl2_provider}" _proteus_sdl2_provider)
+if(NOT _proteus_sdl2_provider MATCHES "^(auto|sdk|overlay)$")
+  message(FATAL_ERROR "PROTEUS_SDL2_PROVIDER must be auto, sdk, or overlay")
+endif()
+
+set(_proteus_sdl2_overlay "")
+if(PROTEUS_PREFIX AND IS_DIRECTORY "${PROTEUS_PREFIX}")
+  file(REAL_PATH "${PROTEUS_PREFIX}" _proteus_sdl2_overlay)
+elseif(PROTEUS_SYSROOT AND IS_DIRECTORY "${PROTEUS_SYSROOT}")
+  file(REAL_PATH "${PROTEUS_SYSROOT}" _proteus_sdl2_overlay)
+endif()
+
+set(_proteus_sdl2_sdk_roots ${_proteus_sdl2_roots})
+foreach(_overlay_alias "${_proteus_sdl2_overlay}" "${PROTEUS_PREFIX}" "${PROTEUS_SYSROOT}")
+  if(_overlay_alias)
+    list(REMOVE_ITEM _proteus_sdl2_sdk_roots "${_overlay_alias}")
+  endif()
+endforeach()
+
+if(PROTEUS_SDL2_ROOT)
+  if(NOT IS_DIRECTORY "${PROTEUS_SDL2_ROOT}")
+    message(FATAL_ERROR "PROTEUS_SDL2_ROOT does not exist: ${PROTEUS_SDL2_ROOT}")
+  endif()
+  file(REAL_PATH "${PROTEUS_SDL2_ROOT}" _proteus_sdl2_explicit)
+  set(_proteus_sdl2_roots "${_proteus_sdl2_explicit}")
+  message(STATUS "Proteus SDL2: using explicit root ${_proteus_sdl2_explicit}")
+elseif(_proteus_sdl2_provider STREQUAL "overlay")
+  if(NOT _proteus_sdl2_overlay)
+    message(FATAL_ERROR "PROTEUS_SDL2_PROVIDER=overlay requires a Proteus overlay prefix")
+  endif()
+  _proteus_sdl2_root_has_library("${_proteus_sdl2_overlay}" _proteus_sdl2_overlay_present)
+  if(NOT _proteus_sdl2_overlay_present)
+    message(FATAL_ERROR "PROTEUS_SDL2_PROVIDER=overlay found no SDL2 package in ${_proteus_sdl2_overlay}")
+  endif()
+  set(_proteus_sdl2_roots "${_proteus_sdl2_overlay}")
+  message(STATUS "Proteus SDL2: using overlay ${_proteus_sdl2_overlay}")
+elseif(_proteus_sdl2_provider STREQUAL "sdk")
+  set(_proteus_sdl2_roots ${_proteus_sdl2_sdk_roots})
+  message(STATUS "Proteus SDL2: using SDK portlibs")
+else()
+  set(_proteus_sdl2_sdk_version "")
+  foreach(_root IN LISTS _proteus_sdl2_sdk_roots)
+    _proteus_sdl2_root_has_library("${_root}" _proteus_sdl2_sdk_present)
+    if(_proteus_sdl2_sdk_present)
+      _proteus_sdl2_root_version("${_root}" _proteus_sdl2_sdk_version)
+      break()
+    endif()
+  endforeach()
+  set(_proteus_sdl2_overlay_version "")
+  set(_proteus_sdl2_overlay_present FALSE)
+  if(_proteus_sdl2_overlay)
+    _proteus_sdl2_root_has_library("${_proteus_sdl2_overlay}" _proteus_sdl2_overlay_present)
+    if(_proteus_sdl2_overlay_present)
+      _proteus_sdl2_root_version("${_proteus_sdl2_overlay}" _proteus_sdl2_overlay_version)
+    endif()
+  endif()
+  # 2.0.18 is the first SDL2 release with SDL_RenderGeometry.
+  set(_proteus_sdl2_geometry_min 2000018)
+  if(_proteus_sdl2_overlay_present AND _proteus_sdl2_overlay_version
+     AND _proteus_sdl2_overlay_version GREATER_EQUAL _proteus_sdl2_geometry_min
+     AND (NOT _proteus_sdl2_sdk_version OR _proteus_sdl2_sdk_version LESS _proteus_sdl2_geometry_min))
+    set(_proteus_sdl2_roots "${_proteus_sdl2_overlay}" ${_proteus_sdl2_sdk_roots})
+    message(STATUS "Proteus SDL2: auto selected overlay ${_proteus_sdl2_overlay} (${_proteus_sdl2_overlay_version}) because SDK SDL2 is missing or older than 2.0.18")
+  else()
+    message(STATUS "Proteus SDL2: auto kept SDK-first discovery")
+  endif()
+endif()
+
 set(_proteus_sdl2_config_paths)
 foreach(_root IN LISTS _proteus_sdl2_roots)
   list(APPEND _proteus_sdl2_config_paths
     "${_root}/lib/cmake/SDL2" "${_root}/lib64/cmake/SDL2"
     "${_root}/share/SDL2/cmake" "${_root}/cmake")
 endforeach()
+
+# Cross builds search CMAKE_PREFIX_PATH and CMAKE_FIND_ROOT_PATH before PATHS,
+# and those lists keep SDK portlibs ahead of the Proteus overlay. Pin SDL2_DIR
+# to the selected provider so a staged overlay can win over SDK SDL2 2.0.13.
+set(_proteus_sdl2_selected_dir "")
+foreach(_config_dir IN LISTS _proteus_sdl2_config_paths)
+  if(EXISTS "${_config_dir}/SDL2Config.cmake" OR EXISTS "${_config_dir}/sdl2-config.cmake")
+    set(_proteus_sdl2_selected_dir "${_config_dir}")
+    break()
+  endif()
+endforeach()
+if(_proteus_sdl2_selected_dir)
+  set(SDL2_DIR "${_proteus_sdl2_selected_dir}" CACHE PATH "Selected SDL2 CMake package" FORCE)
+endif()
 
 if(_proteus_sdl2_roots)
   find_package(SDL2 CONFIG QUIET NO_MODULE PATHS ${_proteus_sdl2_config_paths} NO_DEFAULT_PATH)

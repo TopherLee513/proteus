@@ -58,6 +58,10 @@ int main() {
         auto panel = std::make_unique<proteus::Panel>("ThemedPanel");
         panel->position = {32, 4};
         panel->size = {24, 24};
+        auto color_rect = std::make_unique<proteus::ColorRect>("AccentRect");
+        color_rect->position = {4, 60};
+        color_rect->size = {24, 4};
+        color_rect->color = {0, 0.4f, 1, 1};
         auto theme = std::make_shared<proteus::Theme>();
         theme->panel_background = {0, 1, 0, 1};
         theme->panel_border = {1, 1, 0, 1};
@@ -77,6 +81,7 @@ int main() {
         root->add_child(std::move(primary));
         root->add_child(std::move(logo));
         root->add_child(std::move(panel));
+        root->add_child(std::move(color_rect));
         root->add_child(std::move(list));
         root->add_child(std::move(gamepad));
 
@@ -101,6 +106,9 @@ int main() {
                 "Panel did not render its inherited theme background");
         require(themed_panel_border_pixel.r > 240 && themed_panel_border_pixel.g > 240,
                 "Panel did not render its theme border");
+        const auto color_rect_pixel = pixel_at(native, 12, 62);
+        require(color_rect_pixel.b > 240 && color_rect_pixel.r < 16,
+                "ColorRect did not render its authored color");
         const auto item_selected_pixel = pixel_at(native, 36, 40);
         require(item_selected_pixel.r > 80 && item_selected_pixel.r > item_selected_pixel.g * 2,
                 "ItemList did not render its selected row with the accent color");

@@ -43,7 +43,7 @@ void make_icon(const fs::path& assets, const fs::path& target, int width, int he
     auto source = assets / "icon.png";
     if (!fs::is_regular_file(source)) source = assets / "mascot.png";
     if (!fs::is_regular_file(source))
-        throw std::runtime_error("Add assets/icon.png (or assets/mascot.png) before exporting launcher metadata");
+        throw std::runtime_error("Add assets/icon.png (or assets/images/mascot.png) before exporting launcher metadata");
     if (run({"convert", "-version"}, [](const std::string&){}))
         throw std::runtime_error("ImageMagick convert is required to resize the project icon for this launcher format");
     const auto size = std::to_string(width) + "x" + std::to_string(height);

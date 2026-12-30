@@ -11,7 +11,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <stdio.h>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace proteus {
@@ -24,6 +26,14 @@ bool ui_opened_mixer = false;
 
 Uint8 color_channel(real_t value) {
     return static_cast<Uint8>(std::max(0.f, std::min(1.f, value)) * 255.f + 0.5f);
+}
+
+// PS3Dev GCC 7.2/newlib omits std::to_string unless C99 libstdc++ support is
+// enabled. Format cache keys with snprintf so the same UI source builds there.
+std::string decimal_string(unsigned long long value) {
+    char buffer[32];
+    ::snprintf(buffer, sizeof buffer, "%llu", value);
+    return buffer;
 }
 
 void offset_node(const Node& node, Vector2& offset) {
@@ -240,6 +250,15 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 ok = false;
                 return;
 #endif
+            }
+        } else if (const auto* color_rect = node_cast<ColorRect>(&node)) {
+            SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
+                static_cast<int>(child_size.x), static_cast<int>(child_size.y)};
+            SDL_SetRenderDrawColor(renderer, color_channel(color_rect->color.r),
+                color_channel(color_rect->color.g), color_channel(color_rect->color.b),
+                color_channel(color_rect->color.a));
+            if (SDL_RenderFillRect(renderer, &rectangle) != 0) {
+                failure = SDL_GetError(); ok = false; return;
             }
         } else if (const auto* panel = node_cast<Panel>(&node)) {
             SDL_Rect rectangle{static_cast<int>(position.x), static_cast<int>(position.y),
@@ -483,7 +502,7 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                 const int padding = std::max(0, static_cast<int>(active_theme
                     ? active_theme->button_padding : 12.0f));
                 const auto wrap_width = static_cast<uint32_t>(std::max(1, rectangle.w - padding * 2));
-                const auto cache_key = button->text + "\x1f" "button-wrap=" + std::to_string(wrap_width);
+                const auto cache_key = button->text + "\x1f" "button-wrap=" + decimal_string(wrap_width);
                 auto label = labels_.find(cache_key);
                 if (label == labels_.end()) {
                     ProteusImage image{};
@@ -541,8 +560,8 @@ bool Sdl2UiRenderer::draw_display(const Node& root, SceneDisplayTarget display,
                     return;
                 }
                 const auto cache_key = label->autowrap
-                    ? label->text + "\x1fwrap=" + std::to_string(std::max(1,
-                        static_cast<int>(child_size.x))) : label->text;
+                    ? label->text + "\x1fwrap=" + decimal_string(static_cast<unsigned long long>(
+                        std::max(1, static_cast<int>(child_size.x)))) : label->text;
                 auto text_texture = labels_.find(cache_key);
                 if (text_texture == labels_.end()) {
                     ProteusImage image{};

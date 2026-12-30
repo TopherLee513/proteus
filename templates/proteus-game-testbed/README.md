@@ -40,16 +40,16 @@ configure and omitted from this testbed.
 
 ## Run checks
 
-Run the executable without arguments for the bundled sample scene: an SDL2
-window, a brief Proteus Engine mascot startup splash, input events, the mascot
-PNG, sample PCM music, and platform / Engine text when the selected Engine
-build has SDL2_image and SDL2_ttf. Pass `--no-splash` to skip the startup
-screen. Audio
-uses SDL2_mixer when present and falls back to SDL2 queued WAV playback, so the
-WAV probe does not require an MP3 decoder. Build output and installation carry
-`assets/` and `scenes/` beside the executable.
+Run the executable without arguments for the authored NodeUI sample menu. It
+shows the mascot, project title, feature summary, player-name field, music
+toggle, and Start/Exit actions. **Start Sample** enters the small platformer;
+move with A/D or arrows and jump with Space, W, Up, mouse, touch, or controller
+button 0. This no-argument path is also the default for desktop and homebrew
+exports so a launcher opens a visible project screen. `--sample --frames 120`
+keeps the finite feature-probe path for smoke runs. Audio uses SDL2_mixer when
+present and falls back to SDL2 queued WAV playback.
 
-Use `--menu` to run the C++ main-menu sample built from Proteus `Node`,
+Use `--menu` to explicitly run the main-menu sample built from Proteus `Node`,
 `TextureRect`, `AudioStreamPlayer`, `Label`, `LineEdit`, and `Button` nodes. It
 draws the mascot, editable player-name field, and Start/Exit controls; accepts
 mouse/touch, keyboard, and generic joystick button input; forwards SDL text,
@@ -68,7 +68,7 @@ connections in JSON, but the Editor does not yet provide a signal connection
 panel or script methods.
 
 With the Engine's default `PROTEUS_ENGINE_ENABLE_GLTF=ON` build, the sample
-imports `assets/model.gltf` through `Proteus::proteus-gltf` and renders its
+imports `assets/models/model.gltf` through `Proteus::proteus-gltf` and renders its
 textured triangle through `Proteus::proteus-gfx-sdl2`; arrow keys rotate it.
 The same importer accepts `.glb`, external or embedded buffers, node hierarchy
 and local transforms, triangle/strip/fan primitives, positions, normals,
@@ -87,7 +87,7 @@ fixture and limited reader remain available with `--model path/to/model.obj`.
 
 ```sh
 ./_build/game-linux/proteus_game_testbed \
-  --image assets/mascot.png --sound assets/sound.wav --font assets/DejaVuSans.ttf \
+  --image assets/images/mascot.png --sound assets/audio/sound.wav --font assets/fonts/DejaVuSans.ttf \
   --connect 127.0.0.1 12345 --frames 120
 ```
 
@@ -161,7 +161,7 @@ color changes when an event arrives. The program returns failure if
 `--require-input` expires without an event.
 
 The JSON probe uses the Engine's bounded scene JSON loader and loads
-`assets/scenes/main.scene.json` in the sample mode. The Engine finds a target JsonCpp
+`scenes/main.scene.json` in the sample mode. The Engine finds a target JsonCpp
 package or fetches pinned JsonCpp 1.9.6 into its build-local `_deps` directory.
 For offline builds, set `PROTEUS_JSONCPP_SOURCE_DIR` to an existing 1.9.6 source
 checkout. glTF import is provided by the Engine dependency and is enabled by
@@ -170,12 +170,13 @@ the SDL geometry bridge. External resource URIs must be relative and cannot
 contain parent-directory traversal.
 
 The `--sample` switch loads the bundled fixtures while allowing finite frame
-counts for smoke runs. The bundled fixtures in `assets/` include the mascot PNG,
-PCM music and effect cues, DejaVu Sans and Sans Mono fonts plus their license,
-sample JSON, and a textured glTF 2.0
-triangle with embedded geometry data and a sibling PNG. The editable logo
-wordmark is in `assets/brand/`. `scenes/main.scene.json` lists the sample node
-resources. Proteus loads a bounded `.scene.json` subset, but does not implement
+counts for smoke runs. Assets are grouped under `assets/audio`, `assets/data`,
+`assets/fonts`, `assets/images`, and `assets/models`; see `assets/README.md`.
+The glTF fixture contains embedded geometry and references the mascot image in
+`assets/images/`. The editable wordmark is in `assets/brand/`. The authored
+menu is in `scenes/main.scene.json`. Linux/console exports keep it in `scenes/`;
+Android assets also get an `assets/scenes/` copy for SDL's APK asset lookup.
+Proteus loads a bounded `.scene.json` subset, but does not implement
 general Godot scene compatibility, serializable signal connections, or a full
 Node runtime. To use a different target data
 directory, configure `-DPROTEUS_TESTBED_ASSET_DIR=/target/path/to/fixtures`.

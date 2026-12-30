@@ -100,14 +100,16 @@ add_custom_command(TARGET proteus_app POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
     "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:proteus_app>/assets"
   COMMAND ${CMAKE_COMMAND} -E copy_directory
-    "${CMAKE_CURRENT_SOURCE_DIR}/scenes" "$<TARGET_FILE_DIR:proteus_app>/assets/scenes"
-  COMMAND ${CMAKE_COMMAND} -E copy_directory
     "${CMAKE_CURRENT_SOURCE_DIR}/scenes" "$<TARGET_FILE_DIR:proteus_app>/scenes")
+if(ANDROID)
+  add_custom_command(TARGET proteus_app POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+      "${CMAKE_CURRENT_SOURCE_DIR}/scenes" "$<TARGET_FILE_DIR:proteus_app>/assets/scenes")
+endif()
 if(ANDROID)
   install(TARGETS proteus_app LIBRARY DESTINATION lib)
 else()
   install(TARGETS proteus_app RUNTIME DESTINATION bin)
 endif()
 install(DIRECTORY assets/ DESTINATION bin/assets)
-install(DIRECTORY scenes/ DESTINATION bin/assets/scenes)
 install(DIRECTORY scenes/ DESTINATION bin/scenes)

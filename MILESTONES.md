@@ -229,7 +229,7 @@ All items start unchecked. Record commit, commands, logs, SDK versions and test 
 - [ ] Load and save an empty `Node` scene, then add `Node2D`, `Node3D`, and `Control` roots.
 - [ ] Add sprite/texture and audio node/resource vertical slices with portable samples and per-target evidence. Current scene controls include TextureRect/Button/Label; inherited Theme rendering is available through SDL2, GX, GX2, and RSX adapters, with Linux software-render tests and console compile/link evidence. GX, GX2, and RSX draw Button, CheckBox, Label, TextureRect, TabContainer, ScrollBox, and ItemList when image/font dependencies are linked. ItemList has owned rows, bounded selection, JSON loading, selection signals, mouse/touch selection, focused keyboard/gamepad navigation, and Workbench Inspector editing/preview. Full Inspector authoring for other Controls, theme serialization, and console pixel validation remain open; console renderers report an explicit error above 116 visible rows.
 - [ ] Add hierarchy/inspector editing, resource preview, undo/redo, and save/reopen tests.
-- [ ] Make the Editor viewport an interactive scene authoring canvas. Current slice renders a scaled 640×360 Control preview with a grid and click-to-select/drag-to-move for Panel, Button, Label, TextureRect, and Sprite2D; the existing Inspector edits selected nodes. Texture decoding, resize handles, theme editor, and 3D preview remain open.
+- [ ] Make the Editor viewport a complete interactive scene authoring canvas. The Engine-backed Project Editor loads the saved scene into a live 2D NodeUI viewport, resolves project-relative TextureRect assets, supports direct move/resize, project file navigation, typed resource selection, texture Quick Select, ColorRect color editing, add/remove, save, and Undo/Redo. The ImGui frontend has its own scene preview and matching file/asset/color controls but does not yet display decoded TextureRect pixels or use the Engine renderer. A full Godot-style toolbar/grid/zoom, the remaining Control/resource authoring, and a 3D viewport remain open. See `docs/verification.md`.
 
 ## M12 — ProteusSDK v1.0 release candidate
 - [ ] Pass both M10 alpha gates and M11 project/scene acceptance checks.
@@ -259,6 +259,7 @@ runtime support.
 - [x] Limit the Editor target picker to Linux, Android, Wii, Wii U, and PS3; Android APK support is separately gated on Gradle/SDK prerequisites.
 - [x] Split the secondary Managers workspace into SDK Manager and Portlibs tabs.
 - [x] Compile the GUI against the updated pinned dependency.
+- [x] Add an Engine-backed Project Manager configure/build preset and connect its NodeUI viewport directly to the project's serialized scene. The live viewport loads project images, supports selection, drag/resize, Inspector save, Undo/Redo, and basic node insertion/removal; evidence and remaining limits are in `docs/verification.md`.
 - [ ] Interactively verify docking, output collapse/restore, dialog behavior, and layout persistence.
 - [ ] Enable the Portlibs build button only after staged source builds and package ownership are implemented.
 
@@ -918,3 +919,55 @@ See [verification notes](docs/verification.md) for the commands and scope of the
 
 See [Proteus Companion and Debugger](docs/companion-app.md) for architecture,
 protocol boundaries, storage/logging behavior, Bluetooth limits, and gates.
+
+## M23 — Independent Toolchain and Engine repositories (planned)
+
+- [x] Keep Proteus Toolchain independently configureable, installable, and
+  consumable without SDK Manager or Engine source. Preserve explicit platform
+  selection, environment-based SDK discovery, exact vendor toolchain override,
+  and no downloads during CMake evaluation. A standalone CMake install project
+  now installs the platform registry, wrappers, and modules; a separate Linux
+  consumer configured and built through the installed dispatcher.
+- [ ] Publish versioned Toolchain releases from a dedicated GitHub repository;
+  remote repository creation is waiting on valid GitHub authentication and
+  repository naming/visibility.
+- [x] Remove source-checkout parent-directory assumptions from the standalone
+  Toolchain install bundle;
+  make its platform registry, wrappers, and find modules owned by the
+  standalone project and install as one relocatable package. The legacy script
+  continues to serve existing Manager installs.
+- [ ] Make Proteus Engine independently configureable and packageable from its
+  own repository with the Toolchain package selected by version. Keep each
+  target build explicit and record SDK/compiler/ABI/dependency fingerprints.
+- [x] Configure, build, and install a copied Engine source tree using the
+  installed Toolchain bundle and an explicit host dependency prefix, without
+  parent-checkout CMake files. This native Linux probe disabled glTF because
+  the pinned cgltf source was unavailable offline; version locking, console
+  profiles, and source-owned dependency provisioning remain open.
+- [ ] Define separate repository manifests, release tags, changelogs, CI, and
+  issue workflows for Toolchain and Engine. Add pinned development dependencies
+  from the Manager checkout while retaining compatible source-build workflows.
+- [ ] Add GitHub Actions package builds for Linux x86_64 and Android NDK where
+  runners and licenses permit; add console profiles only on authorized,
+  explicitly provisioned self-hosted runners. Publish manifests that separate
+  configure, compile, link, package, emulator, and hardware evidence.
+- [ ] Add SDK Manager release discovery, compatibility selection, download,
+  staged install, integrity/provenance checks, rollback-safe profile switch,
+  offline artifact import, and update flows for Toolchain, Engine, and portlibs.
+  Vendor SDK download is only available through authorized provider workflows.
+- [ ] Keep Project Manager and Project Editor separate components. Project
+  Manager lists/creates/loads Engine Editor projects; Project Editor authors
+  scenes/UI and exports target binaries using the selected profile.
+- [x] Keep both Editor frontends: the ImGui frontend has its own docking,
+  Inspector, project file browser, project-root asset picker, and image Quick
+  Select, with no requirement that its chrome use Engine NodeUI widgets. The
+  ImGui viewport remains a custom scene preview; Engine renderer integration
+  and decoded TextureRect image display remain open.
+- [ ] Validate independently installed toolchain and Engine packages with
+  external CMake consumers before extracting/publishing remote repositories.
+  Never claim a platform build from path discovery or a static archive alone.
+
+The current in-tree `proteus-toolchain/` and `engine/` projects are the
+preparation area for this split. No remote repository creation or publishing
+has happened yet. See
+[`docs/architecture/repository-boundaries-and-engine-artifacts.md`](docs/architecture/repository-boundaries-and-engine-artifacts.md).

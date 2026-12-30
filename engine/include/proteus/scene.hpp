@@ -80,7 +80,7 @@ private:
 enum class NodeType : uint8_t {
     Node, Node2D, Node3D, MeshInstance3D, Camera3D, DirectionalLight3D,
     NodeUI, Control, Panel, BoxContainer, HBoxContainer, VBoxContainer, TabContainer, ScrollBox, ItemList, WiiUGamePadViewport, TextureRect, Button, CheckBox, Label, LineEdit,
-    AudioStreamPlayer, VideoStreamPlayer
+    AudioStreamPlayer, VideoStreamPlayer, ColorRect
 };
 
 enum class BoxMainAlignment : uint8_t { Begin, Center, End, SpaceBetween };
@@ -284,6 +284,15 @@ public:
     Color background_color{0.105f, 0.108f, 0.116f, 1.0f};
     Color border_color{0.28f, 0.29f, 0.31f, 1.0f};
     real_t border_width = 1.0f;
+};
+
+/** Solid-color rectangular UI control with no border or inherited theme fill. */
+class ColorRect : public NodeUI {
+public:
+    using NodeUI::NodeUI;
+    const char* class_name() const override { return "ColorRect"; }
+    bool is_a(NodeType type) const override { return type == NodeType::ColorRect || NodeUI::is_a(type); }
+    Color color{1.0f, 1.0f, 1.0f, 1.0f};
 };
 
 /** Base layout container. Children use their explicit main-axis size and are
@@ -524,6 +533,7 @@ PROTEUS_NODE_CAST(DirectionalLight3D, DirectionalLight3D)
 PROTEUS_NODE_CAST(NodeUI, NodeUI)
 PROTEUS_NODE_CAST(Control, Control)
 PROTEUS_NODE_CAST(Panel, Panel)
+PROTEUS_NODE_CAST(ColorRect, ColorRect)
 PROTEUS_NODE_CAST(BoxContainer, BoxContainer)
 PROTEUS_NODE_CAST(HBoxContainer, HBoxContainer)
 PROTEUS_NODE_CAST(VBoxContainer, VBoxContainer)

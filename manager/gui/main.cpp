@@ -8,6 +8,7 @@
 #include "imgui_internal.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -83,6 +84,8 @@ int main(int argc, char** argv) {
     std::string selectedTab = "Select SDK";
     std::string pending, log, debugLog, status = "Idle", browse, package;
     std::string selectedFile;
+    fs::path projectFilesDirectory;
+    std::string projectFilesFilter;
     std::string verifiedProfile, runningAction, requestedTab = "Select SDK";
     std::string verifiedProjectProfile, verifiedProjectRoot;
     std::string runningProjectBuildProfile, runningProjectBuildRoot;
@@ -90,6 +93,7 @@ int main(int argc, char** argv) {
     std::string requestedMainTab = "Editor";
     std::string* browseTarget = nullptr;
     bool browseStoreProjectRelative = false;
+    bool browseQuickSelect = false;
     std::string browseFilter = "any";
     bool folder = true;
     bool browsePopupRequested = false;
@@ -108,6 +112,7 @@ int main(int argc, char** argv) {
     bool includeLuaRuntime = false;
     bool includeBox2DPhysics = false;
     bool includeBulletPhysics = false;
+    std::string sdl2Provider = "auto";
     bool requestCacheConfirmation = false;
     bool restoreDefaultLayout = false;
     bool showNewScene = false;
@@ -146,6 +151,9 @@ int main(int argc, char** argv) {
     auto openProject = [&](const fs::path& root) {
         projectRoot = fs::absolute(root).lexically_normal();
         projectFolder = projectRoot.string();
+        projectFilesDirectory.clear();
+        projectFilesFilter.clear();
+        selectedFile.clear();
         manifestExists = fs::is_regular_file(projectRoot / "proteus.project");
         projectLoaded = false;
         verifiedProjectProfile.clear();
@@ -269,7 +277,8 @@ int main(int argc, char** argv) {
             operationProject.engine_options =
                 std::string("-DPROTEUS_ENGINE_ENABLE_LUA=") + (includeLuaRuntime ? "ON" : "OFF") + "\n" +
                 "-DPROTEUS_ENGINE_ENABLE_BOX2D=" + (includeBox2DPhysics ? "ON" : "OFF") + "\n" +
-                "-DPROTEUS_ENGINE_ENABLE_BULLET=" + (includeBulletPhysics ? "ON" : "OFF");
+                "-DPROTEUS_ENGINE_ENABLE_BULLET=" + (includeBulletPhysics ? "ON" : "OFF") + "\n" +
+                "-DPROTEUS_SDL2_PROVIDER=" + sdl2Provider;
         }
         runningAction = action;
         const auto verifyKey = profile_key(operationProfile);
@@ -910,26 +919,46 @@ int main(int argc, char** argv) {
                         ImGui::TextDisabled("%s", rootName.empty() ? projectRoot.string().c_str() : rootName.c_str());
                         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", projectRoot.string().c_str());
                         ImGui::Separator();
-                        std::vector<fs::directory_entry> entries;
-                        std::error_code error;
-                        for (fs::directory_iterator it(projectRoot, error), end; !error && it != end; it.increment(error)) {
-                            const auto name = it->path().filename().string();
-                            if (name.empty() || name.front() == '.') continue;
-                            entries.push_back(*it);
+                        ImGui::SetNextItemWidth(-1);
+                        std::array<char, 512> fileFilterBuffer{};
+                        std::strncpy(fileFilterBuffer.data(), projectFilesFilter.c_str(),
+                            fileFilterBuffer.size() - 1);
+                        if (ImGui::InputTextWithHint("##project-files-filter", "Filter this folder…",
+                                fileFilterBuffer.data(), fileFilterBuffer.size()))
+                            projectFilesFilter = fileFilterBuffer.data();
+                        ImGui::BeginDisabled(projectFilesDirectory.empty());
+                        if (ImGui::SmallButton("Up")) projectFilesDirectory = projectFilesDirectory.parent_path();
+                        ImGui::EndDisabled();
+                        ImGui::SameLine();
+                        const auto relativeDirectory = projectFilesDirectory.generic_string();
+                        ImGui::TextDisabled("/%s", relativeDirectory.empty() ? "" : relativeDirectory.c_str());
+                        ImGui::BeginChild("project-files-entries", ImVec2(0, 0), true);
+                        try {
+                            for (const auto& entry : list_project_resources(projectRoot,
+                                     projectFilesDirectory, ProjectResourceFilter::Any)) {
+                                auto folded = entry.name;
+                                std::transform(folded.begin(), folded.end(), folded.begin(),
+                                    [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+                                auto query = projectFilesFilter;
+                                std::transform(query.begin(), query.end(), query.begin(),
+                                    [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+                                if (!query.empty() && folded.find(query) == std::string::npos) continue;
+                                const std::string label = std::string(entry.directory ? "▸  " : "   ") +
+                                    entry.name + (entry.directory ? "/" : "");
+                                if (ImGui::Selectable(label.c_str(), selectedFile == entry.relative_path)) {
+                                    selectedFile = entry.relative_path;
+                                    if (entry.directory) {
+                                        projectFilesDirectory = entry.relative_path;
+                                        projectFilesFilter.clear();
+                                    }
+                                }
+                                if (!entry.directory && ImGui::IsItemHovered())
+                                    ImGui::SetTooltip("%s", entry.relative_path.c_str());
+                            }
+                        } catch (const std::exception& error) {
+                            ImGui::TextWrapped("Cannot list project files: %s", error.what());
                         }
-                        std::sort(entries.begin(), entries.end(), [](const auto& left, const auto& right) {
-                            const auto leftName = folded_name(left.path());
-                            const auto rightName = folded_name(right.path());
-                            return leftName == rightName
-                                ? left.path().filename().string() < right.path().filename().string()
-                                : leftName < rightName;
-                        });
-                        for (const auto& entry : entries) {
-                            const auto name = entry.path().filename().string();
-                            std::error_code entryError;
-                            const auto label = name + (entry.is_directory(entryError) ? "/" : "");
-                            if (ImGui::Selectable(label.c_str(), selectedFile == name)) selectedFile = name;
-                        }
+                        ImGui::EndChild();
                     }
                     ImGui::End();
                 }
@@ -1131,7 +1160,7 @@ int main(int argc, char** argv) {
                     proteus::gui::SceneInspectorContext inspectorContext{
                         showInspector, activeScene, selectedNodePath, markSceneChanged,
                         status, metadata, selectedFile, projectRoot, browseTarget,
-                        browseStoreProjectRelative, browseFilter, folder, browse, browsePopupRequested,
+                        browseStoreProjectRelative, browseQuickSelect, browseFilter, folder, browse, browsePopupRequested,
                         browsePopupOpen, newConnectionSignal, newConnectionTargetPath,
                         showProjectSettings};
                     proteus::gui::draw_scene_inspector(inspectorContext);
@@ -1251,6 +1280,12 @@ int main(int argc, char** argv) {
                             status = "Bullet source will be fetched into the Engine build's _deps directory when Build Engine runs.";
                         }
                         ImGui::TextDisabled("Enables the optional Proteus::proteus-physics3d-bullet target.");
+                        if (ImGui::BeginCombo("SDL2 provider", sdl2Provider.c_str())) {
+                            for (const char* provider : {"auto", "sdk", "overlay"})
+                                if (ImGui::Selectable(provider, sdl2Provider == provider)) sdl2Provider = provider;
+                            ImGui::EndCombo();
+                        }
+                        ImGui::TextDisabled("Auto uses the SDK SDL2 unless it is older than 2.0.18 and a Proteus overlay SDL2 2.0.18+ is staged. PS3 SDK SDL2 is 2.0.13; overlay 2.32.10 provides SDL_RenderGeometry.");
                         if (edit("CMake options (-DNAME=value per line)", project.options, true)) {
                             verifiedProjectProfile.clear();
                             verifiedProjectRoot.clear();
@@ -1640,6 +1675,13 @@ int main(int argc, char** argv) {
                 }
                 ImGui::EndDisabled();
                 ImGui::SameLine();
+                if (browseStoreProjectRelative && browseFilter == "image") {
+                    if (ImGui::SmallButton(browseQuickSelect ? "Browse folders" : "Quick Select textures")) {
+                        browseQuickSelect = !browseQuickSelect;
+                        browse = pickerProjectRoot.string();
+                    }
+                    ImGui::SameLine();
+                }
                 const std::string pickerHint = folder ? "Choose a folder" : browseStoreProjectRelative
                     ? "Choose " + browseFilter + " resource inside the project"
                     : "Choose a file";
@@ -1657,10 +1699,21 @@ int main(int argc, char** argv) {
                     else if (browseFilter == "audio") filter = ProjectResourceFilter::Audio;
                     else if (browseFilter == "video") filter = ProjectResourceFilter::Video;
                     try {
-                        for (const auto& item : list_project_resources(
-                                 pickerProjectRoot, pickerRelativeDirectory, filter))
-                            entries.push_back({pickerProjectRoot / item.relative_path,
-                                item.name, item.relative_path, item.directory});
+                        if (browseQuickSelect && browseFilter == "image") {
+                            const auto collect = [&](auto&& self, const fs::path& relative) -> void {
+                                for (const auto& item : list_project_resources(pickerProjectRoot, relative, filter)) {
+                                    if (item.directory) self(self, item.relative_path);
+                                    else entries.push_back({pickerProjectRoot / item.relative_path,
+                                        item.relative_path, item.relative_path, false});
+                                }
+                            };
+                            collect(collect, fs::path{});
+                        } else {
+                            for (const auto& item : list_project_resources(
+                                     pickerProjectRoot, pickerRelativeDirectory, filter))
+                                entries.push_back({pickerProjectRoot / item.relative_path,
+                                    item.name, item.relative_path, item.directory});
+                        }
                     } catch (const std::exception& exception) {
                         pickerError = exception.what();
                     }
@@ -1693,6 +1746,7 @@ int main(int argc, char** argv) {
                             if (browseStoreProjectRelative) {
                                 *browseTarget = entry.relative_path;
                                 browseStoreProjectRelative = false;
+                                browseQuickSelect = false;
                             } else *browseTarget = path.string();
                             browseTarget = nullptr;
                             browsePopupOpen = false;
@@ -1724,6 +1778,7 @@ int main(int argc, char** argv) {
                 if (ImGui::Button("Cancel")) {
                     browseTarget = nullptr;
                     browseStoreProjectRelative = false;
+                    browseQuickSelect = false;
                     browsePopupOpen = false;
                     ImGui::CloseCurrentPopup();
                 }

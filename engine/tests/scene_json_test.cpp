@@ -122,6 +122,15 @@ int main() {
         require(!load(R"({"schema_version":1,"root":{"type":"Panel","name":"InvalidPanel","border_width":"-1"}})", error) &&
                 error.find("border_width") != std::string::npos,
                 "Panel accepted a negative border width");
+        auto color_rect_scene = load(R"({"schema_version":1,"root":{"type":"ColorRect","name":"Accent","size":"40,30","color":"0.2,0.4,0.8,0.75"}})", error);
+        const auto* color_rect = color_rect_scene ? proteus::node_cast<proteus::ColorRect>(color_rect_scene.get()) : nullptr;
+        require(color_rect && color_rect->size.x == 40 && color_rect->size.y == 30 &&
+                std::abs(color_rect->color.g - 0.4f) < 0.0001f &&
+                std::abs(color_rect->color.a - 0.75f) < 0.0001f,
+                "ColorRect geometry or color values were not loaded");
+        require(!load(R"({"schema_version":1,"root":{"type":"ColorRect","name":"BadColor","color":"1.2,0,0,1"}})", error) &&
+                error.find("color channels") != std::string::npos,
+                "ColorRect accepted an out-of-range color channel");
         auto themed_scene = load(R"({"schema_version":1,"root":{"type":"Control","name":"ThemedRoot","theme_override":"true","theme_panel_background":"0.12,0.13,0.14,1","theme_focus":"0.8,0.1,0.2,1","theme_padding":"10","children":[{"type":"Button","name":"Child","text":"Apply"}]}})", error);
         const auto* themed_root = themed_scene ? proteus::node_cast<proteus::NodeUI>(themed_scene.get()) : nullptr;
         require(themed_root && themed_root->theme &&

@@ -253,7 +253,11 @@ bool RsxUiRenderer::draw(const Node& root, std::string& error) {
             position = rectangle.position; child_size = rectangle.size;
             const auto* label_node = node_cast<Label>(&node);
             if (ui->enabled && ((child_size.x > 0 && child_size.y > 0) || label_node)) {
-                if (const auto* panel = node_cast<Panel>(&node)) {
+                if (const auto* color_rect = node_cast<ColorRect>(&node)) {
+                    seen_meshes.insert(Key{&node, 0});
+                    if (!draw_quad(&node, 0, {position, child_size}, color_rect->color,
+                                   nullptr, nullptr, error)) { ok = false; return; }
+                } else if (const auto* panel = node_cast<Panel>(&node)) {
                     const Color background = theme ? theme->panel_background : panel->background_color;
                     const Color border = theme ? theme->panel_border : panel->border_color;
                     const float border_width = std::max(0.0f, theme ? theme->border_width : panel->border_width);

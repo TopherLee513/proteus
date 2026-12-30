@@ -184,9 +184,44 @@ static void copy_dir(const fs::path& from, const fs::path& to) {
     }
   }
 }
+static bool downloaded_proteus_complete(const fs::path& workspace) {
+  const auto source = workspace / "sources" / "proteus";
+  return fs::is_regular_file(source / "engine" / "CMakeLists.txt") &&
+    fs::is_directory(source / "proteus-toolchain" / "toolchains") &&
+    fs::is_directory(source / "proteus-toolchain" / "modules") &&
+    fs::is_regular_file(source / "proteus-toolchain" / "platform-registry.json");
+}
+static void seed_sdk_environment(const Profile& p, std::map<std::string,std::string>& env) {
+  if (p.sdk.empty()) return;
+  const auto put = [&](const char* key) {
+    if (env.find(key) == env.end()) env[key] = p.sdk;
+  };
+  if (p.platform == "ps3") {
+    put("PS3DEV");
+    if (env.find("PSL1GHT") == env.end() && fs::is_directory(fs::path(p.sdk) / "portlibs" / "ppu"))
+      env["PSL1GHT"] = p.sdk;
+  } else if (p.platform == "gamecube" || p.platform == "wii" || p.platform == "wiiu" ||
+             p.platform == "switch" || p.platform == "3ds") {
+    put("DEVKITPRO");
+  } else if (p.platform == "xbox") {
+    put("NXDK");
+  } else if (p.platform == "psp") {
+    put("PSPDEV");
+  } else if (p.platform == "vita") {
+    put("VITASDK");
+  } else if (p.platform == "android") {
+    put("ANDROID_NDK_ROOT");
+  }
+}
 void Workspace::install_toolchain(Log log) const {
   const fs::path downloaded = root / "sources" / "proteus" / "proteus-toolchain";
-  const fs::path source = fs::is_directory(downloaded) ? downloaded : proteus_data_dir() / "proteus-toolchain";
+  const fs::path bundled = proteus_data_dir() / "proteus-toolchain";
+  const bool downloaded_complete = fs::is_directory(downloaded / "toolchains") &&
+    fs::is_directory(downloaded / "modules") &&
+    fs::is_regular_file(downloaded / "platform-registry.json");
+  const fs::path source = downloaded_complete ? downloaded : bundled;
+  if (!downloaded_complete && fs::is_directory(downloaded))
+    log("Downloaded Proteus toolchain is missing platform-registry.json; using " + source.string() + "\n");
   copy_dir(source/"toolchains", root/"toolchain"/"toolchains");
   copy_dir(source/"modules", root/"toolchain"/"modules");
   const auto registry = source / "platform-registry.json";
@@ -269,7 +304,7 @@ std::vector<InstalledPort> Workspace::installed(const Profile& p) const {
 }
 int Workspace::execute(const std::string& action,const Profile& input,const Project& j,Log log)const{
  auto p=discover(input);
- auto process_env=envs(p.environment);prepare_nxdk_linker_env(p,process_env,log);
+ auto process_env=envs(p.environment);seed_sdk_environment(p,process_env);prepare_nxdk_linker_env(p,process_env,log);
 
  if(action=="sdk-auto-plan"||action=="sdk-auto-install"){
   auto script=proteus_data_dir()/"recipes"/"sdk_engine.py";
@@ -710,7 +745,10 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
  if(action=="engine-build"||action=="engine-sample-build"||action=="engine-project-build"){
   install_toolchain(log);
   const auto downloadedEngine=root/"sources"/"proteus"/"engine";
-  const auto engineSource=fs::is_regular_file(downloadedEngine/"CMakeLists.txt")?downloadedEngine:proteus_data_dir()/"engine";
+  const bool downloaded_complete=downloaded_proteus_complete(root);
+  const auto engineSource=downloaded_complete?downloadedEngine:proteus_data_dir()/"engine";
+  if(!downloaded_complete&&fs::is_directory(downloadedEngine))
+   log("Downloaded Proteus engine checkout is incomplete; using "+engineSource.string()+"\n");
   Project eng=j;eng.name="proteus-engine";eng.source=engineSource.string();eng.options=j.engine_options;
   if(action=="engine-sample-build"||action=="engine-project-build"){
    const auto feature_source=action=="engine-sample-build"
@@ -784,10 +822,13 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/probe-artifact-$<CONFIG>.txt"
      l.rfind("-DPROTEUS_ENGINE_ENABLE_BOX2D=",0)==0||
      l.rfind("-DPROTEUS_ENGINE_ENABLE_BULLET=",0)==0||
      l.rfind("-DPROTEUS_CGLTF_SOURCE_DIR=",0)==0||
-     l.rfind("-DPROTEUS_ENGINE_ENABLE_GLTF=",0)==0);
+     l.rfind("-DPROTEUS_ENGINE_ENABLE_GLTF=",0)==0||
+     l.rfind("-DPROTEUS_SDL2_PROVIDER=",0)==0||
+     l.rfind("-DPROTEUS_SDL2_ROOT=",0)==0||
+     l.rfind("-DPROTEUS_JSONCPP_SOURCE_DIR=",0)==0);
    if(l.rfind("-D",0)!=0||l.find("=")==std::string::npos||
       (l.rfind("-DPROTEUS_",0)==0&&!engine_feature)||l.rfind("-DCMAKE_",0)==0)
-    throw std::runtime_error("Options must be project -DNAME=value entries; only the listed Proteus Engine feature switches are accepted for proteus-engine");
+    throw std::runtime_error("Options must be project -DNAME=value entries; only the listed Proteus Engine feature switches and SDL2 provider options are accepted for proteus-engine");
    a.push_back(l);
   }
   return call(a);

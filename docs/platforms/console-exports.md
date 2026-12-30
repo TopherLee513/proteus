@@ -12,7 +12,7 @@ first, then stages the known executable targets `proteus_app` or
 | PS3 | SELF export folder with project assets and icon | Homebrew PKG via PSL1GHT packager scripts if the selected PS3DEV has all required tools and Python 2 | PKG `ICON0.PNG` |
 
 Wii and GameCube exports require `elf2dol`. All launcher icon exports require
-`assets/icon.png` or the bundled `assets/mascot.png` and ImageMagick `convert`.
+`assets/icon.png` or the bundled `assets/images/mascot.png` and ImageMagick `convert`.
 The PS3 PKG path also requires `make_self_npdrm`, `sfo.py`, `pkg.py`,
 `sfo.xml`, and `package_finalize` under the selected SDK's `bin/` directory.
 The app ID in `proteus.project` must be nine uppercase letters or digits.

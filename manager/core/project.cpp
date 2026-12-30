@@ -273,6 +273,8 @@ SceneNode make_default_scene_node(std::string type, std::string name) {
     else if (node.type == "Panel") {
         set_control("240", "160"); set("background_color", "0.105,0.108,0.116,1");
         set("border_color", "0.28,0.29,0.31,1"); set("border_width", "1");
+    } else if (node.type == "ColorRect") {
+        set_control("160", "64"); set("color", "0.8,0.2,0.25,1");
     }
     else if (node.type == "HBoxContainer" || node.type == "VBoxContainer") {
         set_control("320", "240"); set("separation", "8"); set("padding", "8");
@@ -333,9 +335,10 @@ std::vector<ProjectFeatureStatus> inspect_project_features(
             return found == node.properties.end() ? empty : found->second;
         };
         const bool ui_node = node.type == "Control" || node.type == "Panel" ||
+            node.type == "ColorRect" ||
             node.type == "HBoxContainer" || node.type == "VBoxContainer" ||
             node.type == "TabContainer" || node.type == "ScrollBox" || node.type == "ItemList" ||
-            node.type == "TextureRect" || node.type == "Button" ||
+            node.type == "TextureRect" || node.type == "ColorRect" || node.type == "Button" ||
             node.type == "CheckBox" || node.type == "Label" ||
             node.type == "LineEdit" || node.type == "WiiUGamePadViewport";
         needs_ui = needs_ui || ui_node;
@@ -481,7 +484,7 @@ bool scene_node_type(const std::string& type) {
         // Keep legacy document types in the host model so open/save does not
         // erase them; the runtime Inspector picker exposes only implemented nodes.
         "Node", "Node2D", "Node3D", "Control", "Sprite2D", "MeshInstance3D",
-        "Panel", "HBoxContainer", "VBoxContainer", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit",
+        "Panel", "ColorRect", "HBoxContainer", "VBoxContainer", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit",
         "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport", "Window"};
     return std::find(types.begin(), types.end(), type) != types.end();
 }
@@ -1117,18 +1120,18 @@ void initialize_project(const fs::path& input_root, const ProjectMetadata& metad
         "#if PROTEUS_SAMPLE_HAS_PHYSICS3D || PROTEUS_SAMPLE_HAS_PHYSICS2D\n"
         "    uint64_t physics_clock = proteus_time_monotonic_ns();\n"
         "#endif\n"
-        "    if (scene_tree && !scene_renderer->set_font(sample_asset(\"DejaVuSans.ttf\"), 24, scene_error)) { std::fprintf(stderr, \"Scene font setup failed: %s\\n\", scene_error.c_str()); sample_failed = 1; }\n"
+        "    if (scene_tree && !scene_renderer->set_font(sample_asset(\"fonts/DejaVuSans.ttf\"), 24, scene_error)) { std::fprintf(stderr, \"Scene font setup failed: %s\\n\", scene_error.c_str()); sample_failed = 1; }\n"
         "    if (scene_tree) if (auto *audio = find_autoplay(*scene_tree->root())) { if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { std::fprintf(stderr, \"Scene audio initialization failed: %s\\n\", SDL_GetError()); sample_failed = 1; } else if (!audio->play(scene_error)) { std::fprintf(stderr, \"Scene audio failed: %s\\n\", scene_error.c_str()); sample_failed = 1; } else std::printf(\"Started scene audio: %s\\n\", audio->name.c_str()); }\n"
         "#endif\n"
         "#if PROTEUS_SAMPLE_HAS_IMAGE && !PROTEUS_SAMPLE_HAS_RUNTIME_SCENE\n"
         "    ProteusImage mascot{}; SDL_Texture *image_texture = nullptr;\n"
-        "    if (proteus_image_load(sample_asset(\"mascot.png\").c_str(), &mascot) != 0) { std::fprintf(stderr, \"Sample PNG load failed: %s\\n\", proteus_image_error()); sample_failed = 1; }\n"
+        "    if (proteus_image_load(sample_asset(\"images/mascot.png\").c_str(), &mascot) != 0) { std::fprintf(stderr, \"Sample PNG load failed: %s\\n\", proteus_image_error()); sample_failed = 1; }\n"
         "    else { image_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, mascot.width, mascot.height); if (!image_texture || SDL_UpdateTexture(image_texture, nullptr, mascot.rgba, mascot.width * 4) != 0) { std::fprintf(stderr, \"Sample PNG upload failed: %s\\n\", SDL_GetError()); sample_failed = 1; } }\n"
         "#endif\n"
         "#if PROTEUS_SAMPLE_HAS_TTF && !PROTEUS_SAMPLE_HAS_RUNTIME_SCENE\n"
         "    SDL_Texture *text_texture = nullptr; SDL_Rect text_rect{32, 320, 0, 0};\n"
         "    const std::string label = std::string(\"Proteus Engine \" ) + proteus_version() + \" | \" + SDL_GetPlatform(); ProteusImage text{};\n"
-        "    if (proteus_ttf_open(sample_asset(\"DejaVuSans.ttf\").c_str(), 22) != 0) { std::fprintf(stderr, \"Sample font open failed: %s\\n\", proteus_ttf_error()); sample_failed = 1; }\n"
+        "    if (proteus_ttf_open(sample_asset(\"fonts/DejaVuSans.ttf\").c_str(), 22) != 0) { std::fprintf(stderr, \"Sample font open failed: %s\\n\", proteus_ttf_error()); sample_failed = 1; }\n"
         "    else { if (proteus_ttf_render(label.c_str(), &text) != 0) { std::fprintf(stderr, \"Sample font render failed: %s\\n\", proteus_ttf_error()); sample_failed = 1; } else { text_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, text.width, text.height); if (!text_texture || SDL_UpdateTexture(text_texture, nullptr, text.rgba, text.width * 4) != 0) { std::fprintf(stderr, \"Sample font upload failed: %s\\n\", SDL_GetError()); sample_failed = 1; } else { text_rect.w = text.width; text_rect.h = text.height; } } proteus_image_free(&text); proteus_ttf_close(); }\n"
         "#endif\n"
         "    while (running) {\n"
@@ -1167,10 +1170,10 @@ void initialize_project(const fs::path& input_root, const ProjectMetadata& metad
     starterScene.root.name = metadata.title;
     starterScene.root.properties["size"] = "640,480";
     starterScene.root.children.push_back(SceneNode{"TextureRect", "Mascot", {},
-        {{"texture", "assets/mascot.png"}, {"position", "250,24"},
+        {{"texture", "assets/images/mascot.png"}, {"position", "250,24"},
          {"size", "140,140"}, {"aspect_mode", "centered"}}});
     starterScene.root.children.push_back(SceneNode{"AudioStreamPlayer", "Sample Music", {},
-        {{"stream", "assets/sound.wav"}, {"autoplay", "true"}}});
+        {{"stream", "assets/audio/sound.wav"}, {"autoplay", "true"}}});
     starterScene.root.children.push_back(SceneNode{"Label", "Platform and Engine", {},
         {{"text", "Proteus Engine"}, {"position", "220,174"}, {"size", "200,32"}}});
     starterScene.root.children.push_back(SceneNode{"Button", "Start", {},
@@ -1186,7 +1189,9 @@ void initialize_project(const fs::path& input_root, const ProjectMetadata& metad
         const fs::path sample_assets = proteus_data_dir() / "templates" / "proteus-game-testbed" / "assets";
         if (!fs::is_directory(sample_assets))
             throw std::runtime_error("Proteus sample asset directory is missing: " + sample_assets.string());
-        fs::copy(sample_assets, root / "assets", fs::copy_options::recursive);
+        for (const auto& entry : fs::directory_iterator(sample_assets))
+            fs::copy(entry.path(), root / "assets" / entry.path().filename(),
+                     fs::copy_options::recursive);
         {
             std::ofstream output(root / "CMakeLists.txt");
             output << cmake;

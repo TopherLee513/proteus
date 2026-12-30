@@ -67,7 +67,7 @@ std::vector<ProjectResourceEntry> list_project_resources(
             case ProjectResourceFilter::Image:
                 return one_of({".png", ".jpg", ".jpeg", ".bmp", ".tga", ".webp"});
             case ProjectResourceFilter::Model:
-                return one_of({".gltf", ".glb"});
+                return one_of({".gltf", ".glb", ".obj"});
             case ProjectResourceFilter::Audio:
                 return one_of({".wav", ".mp3", ".ogg", ".flac", ".mod", ".xm", ".it", ".s3m"});
             case ProjectResourceFilter::Video:

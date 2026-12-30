@@ -5100,3 +5100,132 @@ verify runtime rendering or console behavior.
   `gui_helpers` CTest covers sibling movement, indent/outdent, selection path
   updates, and boundary checks; it passed 1/1. No interactive screenshot or
   input session was run.
+
+## PS3 SDL2 provider and console Engine/glTF compile (2026-12-23)
+
+- Inspected PS3Dev SDL2 2.0.13: `ppu-nm` found no `SDL_RenderGeometry`. The
+  staged Proteus PS3 SDL2 2.32.10 archive exports `SDL_RenderGeometry`. The
+  2.0.13 RenderGeometry backport is not implemented.
+- Added `PROTEUS_SDL2_PROVIDER=auto|sdk|overlay` and optional
+  `PROTEUS_SDL2_ROOT`. Auto keeps SDK-first discovery unless SDK SDL2 is
+  missing or older than 2.0.18 and the overlay has SDL2 2.0.18+. The Editor
+  Build Settings combo and `proteus engine-build --engine-option` accept the
+  provider. Cross-compile `find_package` still searches SDK roots first, so
+  FindSDL2 now pins `SDL2_DIR` to the selected package.
+- Focused CTest: `find_sdl2_target_prefix`, `ps3_sdl2_ps3dev_relocation`, and
+  `ps3_sdl2_provider_selection` passed.
+- Staged the existing PS3 SDL2 2.32.10 install plus previously built
+  SDL2_image 2.8.4 and SDL2_ttf 2.24.0 into
+  `~/.local/proteus/platforms/ps3`. Vendor SDK files were not modified.
+- `proteus engine-build` with glTF enabled compiled and installed Engine
+  libraries for GameCube, Wii, Wii U, and PS3. GameCube/Wii/Wii U kept SDK
+  SDL2. PS3 auto-selected overlay SDL2 2.32.10. Each prefix now contains
+  `libproteus-gltf.a` and `libproteus-scene-gltf.a`. This is compile/install
+  evidence only; no console executed a glTF load.
+- PS3 UI compile initially failed because GCC 7.2/newlib lacks
+  `std::to_string` and `std::snprintf`. `engine/src/ui/sdl2.cpp` now formats
+  cache keys with `::snprintf`.
+- GameCube still reports no supported network transport, so
+  `proteus-debug-protocol` is not built there. Raylib was not found on these
+  four console toolchains.
+
+## Engine-backed Editor viewport and Simple Sample export (2026-12-30)
+
+- Added the `host-engine-gui` CMake configure/build preset for the separate
+  Engine-backed Project Manager. It uses the staged native Engine package at
+  `build/proteus-workspace/platforms/linux`, builds the CLI and Project Manager,
+  and keeps the ImGui Workbench frontend off. The preset configure and complete
+  target build passed.
+- The Editor now loads the project's main scene into its NodeUI viewport and
+  edits that same serialized scene. The Scene Tree can add Label, Button,
+  TextureRect, Panel, CheckBox, and LineEdit nodes; Inspector changes, canvas
+  move/resize, save, Undo/Redo, and remove-child operations are covered by
+  `project_editor_scene_tree_inspector_save`. A captured SDL software-rendered
+  viewport showed the sample mascot in its TextureRect.
+- The Simple Sample export initially failed scene parsing because its
+  TextureRect used unsupported `aspect_mode: keep_centered`; the loader's
+  accepted value is `centered`. Fixed the authored scene and Editor default.
+  Also changed no-argument sample startup to the authored menu and aligned its
+  scene path with exported `scenes/main.scene.json`.
+- `proteus export-desktop linux --name simple-sample-alpha-check --source
+  templates/proteus-game-testbed --option
+  -DProteusEngine_DIR=build/proteus-workspace/platforms/linux/lib/cmake/ProteusEngine`
+  configured, built, and created an export folder. Running the exported
+  executable with SDL dummy video/audio and `--menu --frames 2` loaded the
+  scene, selected the software renderer, and started the menu WAV. This is a
+  Linux host smoke only; it does not prove rendered pixels, console execution,
+  or physical-device support.
+- The focused Workbench/sample CTest set passed 5/5:
+  `project_manager_ui_smoke`, `project_manager_engine_editor_handoff`,
+  `project_editor_scene_tree_inspector_save`, `external_cmake_pipeline`, and
+  `project_manifest`. The manifest test explicitly uses the source checkout as
+  `PROTEUS_DATA_DIR` so a stale user-installed Proteus resource tree cannot
+  supply older sample assets.
+- The full 38-test CTest run passed through test 36 (`engine-native-configure`)
+  and started `engine-native-build`, but the runner did not return the final
+  result stream. Tests 37–38 are therefore not recorded as passed. The dual
+  Runtime/Workbench alpha gate remains open; Wii U hardware validation and the
+  remaining Workbench workflows are still required.
+
+### Follow-up
+
+- Add viewport pan/zoom, grid and snapping, selection handles for anchors,
+  keyboard shortcuts, and a clearer node picker; the current canvas is a fixed
+  640×410 2D view with direct move/resize.
+- Add add-node support and Inspector fields for containers, ItemList,
+  TabContainer, ScrollBox, and resource-backed audio/mesh nodes, plus a signal
+  connection editor. Runtime node support alone does not make those nodes
+  editable in the Project Manager.
+- Run the real project export on Wii U and PS3 SDK profiles, then validate
+  scene startup and image decoding in an emulator/device. Keep compile/link,
+  package, emulator, and hardware results separate.
+- Complete the M10 alpha checklists with runtime C ABI/package evidence and
+  Workbench CLI/GUI parity before considering downstream Godot work.
+
+## Editor Inspector, ImGui tools, and standalone Toolchain packaging (2026-12-30)
+
+- Added an Engine `ColorRect` scene node with JSON RGBA parsing and native
+  SDL2/GX/GX2/RSX draw paths. The Engine `linux` preset built and installed its
+  package into the disposable `build/proteus-workspace/platforms/linux`
+  prefix. This is a native compile/package result, not console output evidence.
+- Added Editor-owned Inspector component descriptors for Node, NodeUI, Theme,
+  Panel, ColorRect, Button, CheckBox, Label, LineEdit, TextureRect, and the
+  supported media/mesh resource nodes. Inspector state remains in the Editor;
+  runtime nodes contain authored scene properties only. Added ColorRect RGBA
+  picker/swatch controls, a navigable/filterable project file panel, project
+  root resource browsing, and image-only Quick Select in the Engine-backed
+  Project Editor.
+- Added matching ImGui workflows: project file folder navigation/filtering,
+  TextureRect Quick Select, and ColorRect color editing/preview. ImGui remains
+  the desktop frontend renderer; the Engine-backed Editor uses Engine NodeUI.
+  The ImGui viewport is still its current custom ImDrawList scene preview and
+  does not yet use the Engine renderer or display decoded TextureRect pixels.
+- Built the native ImGui `proteus-gui` target successfully. Built the
+  Engine-backed `proteus-project-manager` and
+  `proteus-project-editor-selection-test` targets successfully after updating
+  and installing the Engine package.
+- Added a standalone CMake project for `proteus-toolchain/`. Configured,
+  installed, then used its installed `toolchains/Proteus.cmake` to configure
+  and build an independent native Linux consumer in `/tmp`; this confirms the
+  initial relocatable bundle and independent configure/build path.
+- Began removing Engine CMake parent-checkout assumptions. `engine/CMakeLists.txt`
+  now resolves modules from an explicit or installed Toolchain root and accepts
+  an SDK Manager supplied native dependency prefix when the Manager checkout's
+  dependency bootstrap file is not present. Copied `engine/` to `/tmp`,
+  configured it against the installed Toolchain and supplied host dependency
+  prefix, built the Engine libraries, and installed the Engine CMake package.
+  glTF was explicitly disabled because the pinned cgltf source was not cached
+  in the copied checkout and network access was unavailable; the failed first
+  attempt tried the ordinary configured FetchContent source step and did not
+  obtain source.
+- The first Engine package rebuild exposed stale consumers because ColorRect
+  was inserted in the middle of the public NodeType enum. Moved the new tag to
+  the end to preserve existing tag values, then rebuilt and reinstalled the
+  Engine and relinked the Project Manager. Reordered Editor component
+  controllers so the existing Inspector field layout remains stable.
+- The focused CTest set then passed 3/3:
+  `project_manager_ui_smoke`, `project_manager_engine_editor_handoff`, and
+  `project_editor_scene_tree_inspector_save`. The ImGui GUI and standalone
+  Toolchain external-consumer builds also passed as recorded above. No remote
+  repositories or GitHub releases were created. The local GitHub CLI reports
+  its saved credential is invalid.

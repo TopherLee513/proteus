@@ -71,7 +71,7 @@
   ],
   "images": [
     {
-      "uri": "mascot.png"
+      "uri": "../images/mascot.png"
     }
   ],
   "buffers": [

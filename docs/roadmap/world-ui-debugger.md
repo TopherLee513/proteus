@@ -2,8 +2,8 @@
 
 This roadmap extends the Engine and Workbench milestones. It records planned
 work separately from the existing compile/link evidence in
-[`ui-node-inspector.md`](ui-node-inspector.md) and
-[`platforms/status.md`](platforms/status.md).
+[`ui-node-inspector.md`](../ui-node-inspector.md) and
+[`platforms/status.md`](../platforms/status.md).
 
 ## NodeUI packaging and Project Manager feature table
 

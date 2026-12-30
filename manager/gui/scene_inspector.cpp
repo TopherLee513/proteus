@@ -133,6 +133,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
     auto& projectRoot = context.project_root;
     auto& browseTarget = context.browse_target;
     auto& browseStoreProjectRelative = context.browse_store_project_relative;
+    auto& browseQuickSelect = context.browse_quick_select;
     auto& browseFilter = context.browse_filter;
     auto& folder = context.folder;
     auto& browse = context.browse;
@@ -186,7 +187,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                 }
                                 const bool rootNode = selectedNodePath.empty();
                                 const char* rootTypes[] = {"Node", "Node2D", "Node3D", "Control", "HBoxContainer", "VBoxContainer"};
-                                const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Panel", "HBoxContainer", "VBoxContainer", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
+                                const char* childTypes[] = {"Node", "Node2D", "Node3D", "Control", "Panel", "ColorRect", "HBoxContainer", "VBoxContainer", "TabContainer", "ScrollBox", "ItemList", "TextureRect", "MeshInstance3D", "AudioStreamPlayer", "VideoStreamPlayer", "Label", "Button", "CheckBox", "LineEdit", "Camera3D", "DirectionalLight3D", "WiiUGamePadViewport"};
                                 const char* preview = node->type.c_str();
                                 if (ImGui::BeginCombo("Type", preview)) {
                                     const auto count = rootNode ? static_cast<int>(std::size(rootTypes)) : static_cast<int>(std::size(childTypes));
@@ -217,6 +218,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     if (!ImGui::Button(button_label)) return;
                                     browseTarget = &node->properties[key];
                                     browseStoreProjectRelative = true;
+                                    browseQuickSelect = false;
                                     browseFilter = resource_filter;
                                     folder = false;
                                     const auto resource = property_or(*node, key);
@@ -266,7 +268,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     }
                                 };
                                 editSceneFlag("Visible", "visible");
-                                if (node->type == "Control" || node->type == "Panel" ||
+                                if (node->type == "Control" || node->type == "Panel" || node->type == "ColorRect" ||
                                     node->type == "HBoxContainer" || node->type == "VBoxContainer" ||
                                     node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" ||
                                     node->type == "TextureRect" || node->type == "Button" ||
@@ -303,7 +305,7 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                         markSceneChanged();
                                     }
                                 };
-                                const bool uiNode = node->type == "Control" || node->type == "Panel" ||
+                                const bool uiNode = node->type == "Control" || node->type == "Panel" || node->type == "ColorRect" ||
                                     node->type == "HBoxContainer" || node->type == "VBoxContainer" ||
                                     node->type == "TabContainer" || node->type == "ScrollBox" || node->type == "ItemList" ||
                                     node->type == "TextureRect" || node->type == "Button" ||
@@ -615,10 +617,35 @@ void draw_scene_inspector(SceneInspectorContext& context) {
                                     }
                                     editSceneFloatRange("Border width", "border_width", 1.0f, 0.0f, 64.0f);
                                 }
+                                if (node->type == "ColorRect") {
+                                    std::string color = property_or(*node, "color", "0.8,0.2,0.25,1");
+                                    float channels[4]{0.8f, 0.2f, 0.25f, 1.0f};
+                                    std::sscanf(color.c_str(), "%f,%f,%f,%f",
+                                        &channels[0], &channels[1], &channels[2], &channels[3]);
+                                    if (ImGui::ColorEdit4("Color", channels,
+                                            ImGuiColorEditFlags_Float | ImGuiColorEditFlags_AlphaBar)) {
+                                        char serialized[128];
+                                        std::snprintf(serialized, sizeof(serialized), "%.5g,%.5g,%.5g,%.5g",
+                                            channels[0], channels[1], channels[2], channels[3]);
+                                        node->properties["color"] = serialized;
+                                        markSceneChanged();
+                                    }
+                                }
                                 if (node->type == "TextureRect") {
                                     editSceneProperty("Texture resource", "texture");
                                     ImGui::SameLine();
                                     chooseProjectResource("texture", "Choose image…", "image");
+                                    ImGui::SameLine();
+                                    if (ImGui::SmallButton("Quick Select…")) {
+                                        browseTarget = &node->properties["texture"];
+                                        browseStoreProjectRelative = true;
+                                        browseQuickSelect = true;
+                                        browseFilter = "image";
+                                        folder = false;
+                                        browse = projectRoot.string();
+                                        browsePopupRequested = true;
+                                        browsePopupOpen = true;
+                                    }
                                     const char* aspectModes[] = {"Ignore aspect", "Keep aspect", "Keep aspect centered", "Keep aspect covered"};
                                     int aspectMode = 0;
                                     const auto aspect = property_or(*node, "aspect_mode", "keep");

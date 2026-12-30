@@ -17,6 +17,21 @@ ctest --test-dir build/proteus-project-manager -R project_manager_ui_smoke --out
 
 The finite `--frames COUNT` mode is intended for smoke tests. The GUI runs the
 same renderer and scene setup with SDL's dummy video/audio drivers in CTest.
+The 2D viewport loads the project's serialized scene and resolves resources
+from that project root, so TextureRect nodes display the same project images
+used by the built application. Select a node in the Scene Tree or click it in
+the viewport; drag to move it and use its lower-right handle to resize it.
+Changes save back to the declared main scene and participate in Undo/Redo.
+The project file browser lists project-root folders and files and supports
+name filtering. The Scene Tree can add Label, Button, TextureRect, Panel,
+CheckBox, LineEdit, and ColorRect nodes and remove a selected child. Inspector
+field definitions live in Editor-owned component controllers; runtime nodes
+hold their scene data and do not contain Inspector presentation state. The
+Inspector edits supported component properties, including vector geometry and
+ColorRect RGBA color. Resource fields open a project-root picker for supported
+texture, audio, and video resources. TextureRect also has Quick Select, which
+lists only image files from the project. A 3D model picker remains unavailable
+until the Editor has a 3D scene graph and renderer-backed viewport.
 `PROTEUS_PROJECT_MANAGER_DATA` can point to an alternate resource directory;
 installed builds otherwise resolve `share/proteus/project-manager` relative to
 the executable. The host project-library root defaults to

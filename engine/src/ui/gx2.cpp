@@ -322,7 +322,13 @@ bool Gx2UiRenderer::draw(const Node& root, SceneDisplayTarget display, std::stri
             if (is_root && rectangle.size.x <= 0 && rectangle.size.y <= 0) child_size = parent_size;
             const auto* label_for_size = node_cast<Label>(&node);
             if (ui->enabled && ((rectangle.size.x > 0 && rectangle.size.y > 0) || label_for_size)) {
-                if (const auto* panel = node_cast<Panel>(&node)) {
+                if (const auto* color_rect = node_cast<ColorRect>(&node)) {
+                    seen_meshes.insert(MeshKey{&node, 0, display});
+                    if (!draw_quad(&node, 0, {position, child_size}, color_rect->color,
+                                   nullptr, nullptr, width, height, display, error)) {
+                        ok = false; return;
+                    }
+                } else if (const auto* panel = node_cast<Panel>(&node)) {
                     const Color background = theme ? theme->panel_background : panel->background_color;
                     const Color border = theme ? theme->panel_border : panel->border_color;
                     const float border_width = std::max(0.0f, theme ? theme->border_width : panel->border_width);
