@@ -347,7 +347,37 @@ int Workspace::execute(const std::string& action,const Profile& input,const Proj
   const std::vector<std::pair<std::string,std::string>> channels{{"editor-v","Editor"},{"toolchain-v","Toolchain"},{"engine-v","Engine"}};
   auto version_key=[](std::string value){std::vector<unsigned long long> parts;std::size_t pos=0;while(pos<value.size()){while(pos<value.size()&&(value[pos]<'0'||value[pos]>'9'))++pos;if(pos==value.size())break;unsigned long long number=0;while(pos<value.size()&&value[pos]>='0'&&value[pos]<='9'){number=number*10+static_cast<unsigned>(value[pos]-'0');++pos;}parts.push_back(number);}return parts;};
   auto newer=[&](const std::string& candidate){const auto lhs=version_key(candidate),rhs=version_key(PROTEUS_RELEASE_VERSION);return std::lexicographical_compare(rhs.begin(),rhs.end(),lhs.begin(),lhs.end());};
-  for(const auto& channel:channels){bool found=false;for(const auto& release:releases){if(!release.isObject())continue;const auto tag=release.get("tag_name","").asString();if(tag.rfind(channel.first,0)!=0)continue;found=true;const auto version=tag.substr(channel.first.size());const auto url=release.get("html_url","").asString();log(channel.second+" release "+tag+(newer(version)?" — update available":" — current or older")+"\n  "+url+"\n");break;}if(!found)log("No "+channel.second+" release found (expected tag prefix "+channel.first+").\n");}
+  for(const auto& channel:channels){
+   bool found=false;
+   for(const auto& release:releases){
+    if(!release.isObject())continue;
+    const auto tag=release.get("tag_name","").asString();
+    if(tag.rfind(channel.first,0)!=0)continue;
+    found=true;
+    const auto version=tag.substr(channel.first.size());
+    const auto url=release.get("html_url","").asString();
+    const std::string version_status=channel.first=="editor-v"
+     ?(newer(version)?" — update available":" — current or older")
+     :" — release found";
+    log(channel.second+" release "+tag+version_status+"\n  "+url+"\n");
+    if(channel.first=="toolchain-v"||channel.first=="engine-v"){
+     bool archive=false,manifest=false,checksum=false;
+     const auto& assets=release["assets"];
+     if(assets.isArray())for(const auto& asset:assets){
+      const auto name=asset.get("name","").asString();
+      if(name.size()>=7&&name.substr(name.size()-7)==".tar.gz")archive=true;
+      if(name.find("manifest.json")!=std::string::npos)manifest=true;
+      if(name.size()>=7&&name.substr(name.size()-7)==".sha256")checksum=true;
+     }
+     log(std::string("  Package assets: ")+(archive?"archive":"missing archive")+", "+
+         (manifest?"manifest":"missing manifest")+", "+(checksum?"SHA256":"missing SHA256")+"\n");
+     if(archive&&manifest&&checksum)
+      log("  Download-ready metadata found; the SDK Manager has not downloaded or verified this package.\n");
+    }
+    break;
+   }
+   if(!found)log("No "+channel.second+" release found (expected tag prefix "+channel.first+").\n");
+  }
   return 0;
  }
  if(action=="engine-deps-plan"||action=="engine-deps-install"){

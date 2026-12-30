@@ -2,6 +2,7 @@
 #include "proteus_icon.hpp"
 #include "imgui.h"
 #include "imgui_impl_sdl2.h"
+#include <SDL_image.h>
 #ifdef PROTEUS_GUI_OPENGL
 #include "imgui_impl_opengl3.h"
 #include <SDL_opengl.h>
@@ -9,9 +10,12 @@
 #include "imgui_impl_sdlrenderer2.h"
 #endif
 #include <cstdio>
+#include <cstdint>
+#include <vector>
 bool GuiBackend::init(){
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER|SDL_INIT_GAMECONTROLLER)!=0)return false;
  sdl=true;
+ image=IMG_Init(IMG_INIT_PNG|IMG_INIT_JPG|IMG_INIT_WEBP)!=0;
  Uint32 flags=SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI;
 #ifdef PROTEUS_GUI_OPENGL
  flags|=SDL_WINDOW_OPENGL;
@@ -61,12 +65,74 @@ void GuiBackend::present(){
 #endif
  SDL_Delay(1);
 }
+ImTextureID GuiBackend::preview_texture(const std::filesystem::path& path){
+ std::error_code error;
+ const auto normalized=std::filesystem::weakly_canonical(path,error);
+ if(error)return {};
+ const std::string key=normalized.string();
+ const auto modified=std::filesystem::last_write_time(normalized,error);
+ if(error)return {};
+ const auto size=std::filesystem::file_size(normalized,error);
+ if(error)return {};
+ auto cached=previewTextures.find(key);
+ if(cached!=previewTextures.end()&&cached->second.modified==modified&&cached->second.size==size)
+  return cached->second.valid?cached->second.id:ImTextureID{};
+ if(cached!=previewTextures.end()){
+#ifdef PROTEUS_GUI_OPENGL
+  const auto old=static_cast<GLuint>(cached->second.id);
+  if(old)glDeleteTextures(1,&old);
+#else
+  if(cached->second.valid)SDL_DestroyTexture(reinterpret_cast<SDL_Texture*>(static_cast<std::uintptr_t>(cached->second.id)));
+#endif
+  previewTextures.erase(cached);
+ }
+ PreviewTexture entry;
+ entry.modified=modified;
+ entry.size=size;
+ SDL_Surface* loaded=IMG_Load(key.c_str());
+ if(!loaded){previewTextures.emplace(key,entry);return {};}
+#ifdef PROTEUS_GUI_OPENGL
+ SDL_Surface* rgba=SDL_ConvertSurfaceFormat(loaded,SDL_PIXELFORMAT_RGBA32,0);
+ SDL_FreeSurface(loaded);
+ if(!rgba){previewTextures.emplace(key,entry);return {};}
+ GLuint texture=0;
+ glGenTextures(1,&texture);
+ glBindTexture(GL_TEXTURE_2D,texture);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+ glPixelStorei(GL_UNPACK_ROW_LENGTH,rgba->pitch/4);
+ glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,rgba->w,rgba->h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba->pixels);
+ glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
+ glBindTexture(GL_TEXTURE_2D,0);
+ SDL_FreeSurface(rgba);
+ if(texture)entry.id=static_cast<ImTextureID>(texture);
+#else
+ SDL_Texture* texture=SDL_CreateTextureFromSurface(renderer,loaded);
+ SDL_FreeSurface(loaded);
+ if(texture)entry.id=static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(texture));
+#endif
+ entry.valid=entry.id!=ImTextureID{};
+ previewTextures.emplace(key,entry);
+ return entry.valid?entry.id:ImTextureID{};
+}
 GuiBackend::~GuiBackend(){
+ for(const auto& item:previewTextures){
+  if(!item.second.valid)continue;
+#ifdef PROTEUS_GUI_OPENGL
+  const auto texture=static_cast<GLuint>(item.second.id);
+  if(texture)glDeleteTextures(1,&texture);
+#else
+  SDL_DestroyTexture(reinterpret_cast<SDL_Texture*>(static_cast<std::uintptr_t>(item.second.id)));
+#endif
+ }
 #ifdef PROTEUS_GUI_OPENGL
  if(render)ImGui_ImplOpenGL3_Shutdown();
 #else
  if(render)ImGui_ImplSDLRenderer2_Shutdown();
 #endif
  if(platform)ImGui_ImplSDL2_Shutdown(); if(imgui)ImGui::DestroyContext();
- if(renderer)SDL_DestroyRenderer(renderer); if(context)SDL_GL_DeleteContext(context); if(window)SDL_DestroyWindow(window); if(sdl)SDL_Quit();
+ if(renderer)SDL_DestroyRenderer(renderer); if(context)SDL_GL_DeleteContext(context); if(window)SDL_DestroyWindow(window); if(image)IMG_Quit(); if(sdl)SDL_Quit();
 }

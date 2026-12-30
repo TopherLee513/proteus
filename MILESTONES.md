@@ -951,6 +951,15 @@ protocol boundaries, storage/logging behavior, Bluetooth limits, and gates.
   runners and licenses permit; add console profiles only on authorized,
   explicitly provisioned self-hosted runners. Publish manifests that separate
   configure, compile, link, package, emulator, and hardware evidence.
+- [ ] Add a tagged/manual artifact workflow for the standalone Toolchain bundle
+  and Linux x86_64 Engine development package, including SHA256 and status
+  manifests validated by `schemas/component-artifact.schema.json`. The workflow
+  is authored and syntax-checked but has not yet run in GitHub Actions; Android
+  and console packages remain open.
+- [ ] Extend SDK Manager's GitHub release check to report whether each
+  Toolchain/Engine release has an archive, manifest, and checksum asset. This is
+  implemented but not yet built; it is metadata discovery only. Download,
+  schema validation, staged install, and selected-version switching remain open.
 - [ ] Add SDK Manager release discovery, compatibility selection, download,
   staged install, integrity/provenance checks, rollback-safe profile switch,
   offline artifact import, and update flows for Toolchain, Engine, and portlibs.
@@ -962,7 +971,10 @@ protocol boundaries, storage/logging behavior, Bluetooth limits, and gates.
   Inspector, project file browser, project-root asset picker, and image Quick
   Select, with no requirement that its chrome use Engine NodeUI widgets. The
   ImGui viewport remains a custom scene preview; Engine renderer integration
-  and decoded TextureRect image display remain open.
+  remains open. Decoded TextureRect image rendering is implemented with cached
+  SDL2_image textures for both ImGui renderer backends; fresh SDLRenderer2 and
+  OpenGL3 Debug builds linked. Actual on-screen image output and CI execution
+  remain unverified.
 - [ ] Validate independently installed toolchain and Engine packages with
   external CMake consumers before extracting/publishing remote repositories.
   Never claim a platform build from path discovery or a static archive alone.

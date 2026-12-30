@@ -1,0 +1,138 @@
+name: Toolchain and Engine artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Component package to build
+        required: true
+        type: choice
+        options: [all, toolchain, engine]
+        default: all
+  push:
+    tags:
+      - "toolchain-v*"
+      - "engine-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  toolchain:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.component == 'all' || inputs.component == 'toolchain')) ||
+      startsWith(github.ref, 'refs/tags/toolchain-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and install standalone Toolchain bundle
+        run: |
+          cmake -S proteus-toolchain -B build/toolchain-package \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/proteus-toolchain"
+          cmake --build build/toolchain-package
+          cmake --install build/toolchain-package
+      - name: Create provenance manifest and archive
+        run: |
+          revision="$(git rev-parse HEAD)"
+          version="$(sed -n 's/^project(ProteusToolchain VERSION \([^ ]*\).*/\1/p' proteus-toolchain/CMakeLists.txt)"
+          tar -C "$RUNNER_TEMP/proteus-toolchain" -czf "$RUNNER_TEMP/proteus-toolchain.tar.gz" .
+          digest="$(sha256sum "$RUNNER_TEMP/proteus-toolchain.tar.gz" | cut -d' ' -f1)"
+          jq -n \
+            --arg version "$version" \
+            --arg revision "$revision" \
+            --arg digest "$digest" \
+            '{schema_version:1,component:"proteus-toolchain",version:$version,source_revision:$revision,platform:"independent-cmake-bundle",status:{configure:"passed",compile:"not_applicable",link:"not_applicable",package:"passed",emulator:"not_applicable",hardware:"not_applicable"},artifact:{name:"proteus-toolchain.tar.gz",sha256:$digest}}' \
+            > "$RUNNER_TEMP/proteus-toolchain-manifest.json"
+          printf '%s  %s\n' "$digest" "proteus-toolchain.tar.gz" > "$RUNNER_TEMP/proteus-toolchain.tar.gz.sha256"
+          if [[ "$GITHUB_REF_NAME" == toolchain-v* && "${GITHUB_REF_NAME#toolchain-v}" != "$version" ]]; then
+            echo "Tag version does not match Toolchain CMake version: $GITHUB_REF_NAME vs $version" >&2
+            exit 1
+          fi
+          python3 -m venv "$RUNNER_TEMP/manifest-venv"
+          "$RUNNER_TEMP/manifest-venv/bin/python" -m pip install --disable-pip-version-check jsonschema==4.23.0
+          "$RUNNER_TEMP/manifest-venv/bin/python" -c 'import json, sys, jsonschema; jsonschema.validate(json.load(open(sys.argv[1])), json.load(open(sys.argv[2])))' \
+            schemas/component-artifact.schema.json "$RUNNER_TEMP/proteus-toolchain-manifest.json"
+          (cd "$RUNNER_TEMP" && sha256sum -c proteus-toolchain.tar.gz.sha256)
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: proteus-toolchain
+          path: |
+            ${{ runner.temp }}/proteus-toolchain.tar.gz
+            ${{ runner.temp }}/proteus-toolchain-manifest.json
+            ${{ runner.temp }}/proteus-toolchain.tar.gz.sha256
+      - name: Publish versioned GitHub release
+        if: startsWith(github.ref, 'refs/tags/toolchain-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/proteus-toolchain.tar.gz" \
+            "$RUNNER_TEMP/proteus-toolchain-manifest.json" \
+            "$RUNNER_TEMP/proteus-toolchain.tar.gz.sha256" \
+            --verify-tag --title "Proteus Toolchain $GITHUB_REF_NAME" \
+            --notes "Standalone Proteus CMake toolchain bundle. See the attached manifest for package provenance."
+
+  engine-linux:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.component == 'all' || inputs.component == 'engine')) ||
+      startsWith(github.ref, 'refs/tags/engine-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libgl1-mesa-dev libx11-dev libxext-dev
+      - name: Build native Engine package
+        run: |
+          cmake --preset host-cli
+          cmake --build --preset host-cli --parallel 2
+          cmake --install build/proteus-cli/engine-native --prefix "$RUNNER_TEMP/proteus-engine"
+      - name: Create provenance manifest and archive
+        run: |
+          revision="$(git rev-parse HEAD)"
+          version="$(sed -n 's/^project(ProteusEngine VERSION \([^ ]*\).*/\1/p' engine/CMakeLists.txt)"
+          cxx_version="$(c++ --version | head -n 1)"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/proteus-engine-linux-x86_64.tar.gz" proteus-engine
+          digest="$(sha256sum "$RUNNER_TEMP/proteus-engine-linux-x86_64.tar.gz" | cut -d' ' -f1)"
+          jq -n \
+            --arg version "$version" \
+            --arg revision "$revision" \
+            --arg compiler "$cxx_version" \
+            --arg digest "$digest" \
+            '{schema_version:1,component:"proteus-engine",version:$version,source_revision:$revision,platform:"linux-x86_64",abi:"x86_64-linux-gnu",compiler:$compiler,dependencies:[{name:"SDL2",version:"release-2.32.0"},{name:"SDL2_image",version:"release-2.8.4"},{name:"SDL2_mixer",version:"release-2.8.0"},{name:"SDL2_ttf",version:"release-2.24.0"},{name:"SDL2_net",version:"release-2.2.0"},{name:"raylib",version:"5.5"},{name:"Dear ImGui",version:"v1.91.9b-docking"},{name:"JsonCpp",version:"1.9.6"},{name:"nlohmann-json",version:"v3.11.3"}],status:{configure:"passed",compile:"passed",link:"passed",package:"passed",emulator:"not_run",hardware:"not_run"},artifact:{name:"proteus-engine-linux-x86_64.tar.gz",sha256:$digest}}' \
+            > "$RUNNER_TEMP/proteus-engine/manifest.json"
+          printf '%s  %s\n' "$digest" "proteus-engine-linux-x86_64.tar.gz" > "$RUNNER_TEMP/proteus-engine-linux-x86_64.tar.gz.sha256"
+          if [[ "$GITHUB_REF_NAME" == engine-v* && "${GITHUB_REF_NAME#engine-v}" != "$version" ]]; then
+            echo "Tag version does not match Engine CMake version: $GITHUB_REF_NAME vs $version" >&2
+            exit 1
+          fi
+          python3 -m venv "$RUNNER_TEMP/manifest-venv"
+          "$RUNNER_TEMP/manifest-venv/bin/python" -m pip install --disable-pip-version-check jsonschema==4.23.0
+          "$RUNNER_TEMP/manifest-venv/bin/python" -c 'import json, sys, jsonschema; jsonschema.validate(json.load(open(sys.argv[1])), json.load(open(sys.argv[2])))' \
+            schemas/component-artifact.schema.json "$RUNNER_TEMP/proteus-engine/manifest.json"
+          (cd "$RUNNER_TEMP" && sha256sum -c proteus-engine-linux-x86_64.tar.gz.sha256)
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: proteus-engine-linux-x86_64
+          path: |
+            ${{ runner.temp }}/proteus-engine-linux-x86_64.tar.gz
+            ${{ runner.temp }}/proteus-engine/manifest.json
+            ${{ runner.temp }}/proteus-engine-linux-x86_64.tar.gz.sha256
+      - name: Publish versioned GitHub release
+        if: startsWith(github.ref, 'refs/tags/engine-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/proteus-engine-linux-x86_64.tar.gz" \
+            "$RUNNER_TEMP/proteus-engine/manifest.json" \
+            "$RUNNER_TEMP/proteus-engine-linux-x86_64.tar.gz.sha256" \
+            --verify-tag --title "Proteus Engine $GITHUB_REF_NAME" \
+            --notes "Linux x86_64 Engine development package. The manifest distinguishes packaging from runtime validation."

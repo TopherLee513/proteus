@@ -1118,7 +1118,8 @@ int main(int argc, char** argv) {
                         canvas->AddLine(ImVec2(canvasMin.x, canvasMin.y + y * scale), ImVec2(canvasMax.x, canvasMin.y + y * scale), IM_COL32(45, 49, 56, 125));
                     std::vector<std::size_t> clickedPath;
                     if (projectLoaded && sceneError.empty())
-                        proteus::gui::draw_scene_preview(activeScene, selectedNodePath, canvasMin, scale, canvas, clickedPath);
+                        proteus::gui::draw_scene_preview(activeScene, selectedNodePath, canvasMin, scale, canvas, clickedPath,
+                                                         projectRoot, backend);
                     else
                         canvas->AddText(ImVec2(canvasMin.x + 16, canvasMin.y + 16), IM_COL32(190, 195, 204, 255), "Open or create a scene to start building UI.");
                     canvas->PopClipRect();

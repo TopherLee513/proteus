@@ -5198,8 +5198,8 @@ verify runtime rendering or console behavior.
 - Added matching ImGui workflows: project file folder navigation/filtering,
   TextureRect Quick Select, and ColorRect color editing/preview. ImGui remains
   the desktop frontend renderer; the Engine-backed Editor uses Engine NodeUI.
-  The ImGui viewport is still its current custom ImDrawList scene preview and
-  does not yet use the Engine renderer or display decoded TextureRect pixels.
+  The ImGui viewport remains a custom ImDrawList scene preview rather than using
+  the Engine renderer.
 - Built the native ImGui `proteus-gui` target successfully. Built the
   Engine-backed `proteus-project-manager` and
   `proteus-project-editor-selection-test` targets successfully after updating
@@ -5229,3 +5229,32 @@ verify runtime rendering or console behavior.
   Toolchain external-consumer builds also passed as recorded above. No remote
   repositories or GitHub releases were created. The local GitHub CLI reports
   its saved credential is invalid.
+
+## ImGui texture viewport, component artifacts, and branch sync (2026-12-30)
+
+- Updated the ImGui viewport to decode project-root `TextureRect` assets with
+  SDL2_image and render cached textures through both SDLRenderer2 and OpenGL3.
+  Resource paths are constrained to the project root after canonicalization;
+  missing or unsupported assets keep the existing placeholder preview. The
+  viewport remains an ImDrawList renderer and does not use the Engine renderer.
+- Added `schemas/component-artifact.schema.json` and
+  `.github/workflows/component-artifacts.yml`. Manual runs package the
+  independent Toolchain bundle and Linux x86_64 Engine development package;
+  version tags publish release assets with SHA256 and status manifests. The
+  workflow has not yet run in GitHub Actions. Android/console packages and
+  SDK Manager artifact download/install are not included yet.
+- Extended the existing SDK Manager release check to show whether Toolchain
+  and Engine releases contain an archive, manifest, and SHA256 asset. This
+  checks GitHub metadata only and does not download or verify the files.
+- `dev` was fast-forwarded to `main` at `6202e76` and pushed to `origin/dev`.
+- A local `ninja` build of `proteus-gui` did not complete within the 120-second
+  command limit on its first attempt. A later 300-second attempt reached
+  `main.cpp` compilation but did not finish before timeout. Standalone
+  `-fsyntax-only` checks passed for the changed SDLRenderer2 backend/viewport,
+  the OpenGL backend branch, `manager/gui/main.cpp`, and
+  `manager/core/host.cpp`. The optimized preset attempts timed out before
+  completion. Fresh Debug builds then completed from `/tmp/proteus-gui-sdl-check`: the
+  SDLRenderer2 configure/build passed, followed by an OpenGL3 reconfigure/build
+  and final link. Ruby parsed the artifact workflow YAML, Python parsed the
+  manifest schema JSON, and `git diff --check` passed. No CTest run or on-screen
+  image inspection was made for this follow-up.

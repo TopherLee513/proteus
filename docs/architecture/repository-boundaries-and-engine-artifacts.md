@@ -51,14 +51,23 @@ link, package, emulator, and hardware evidence must remain distinct.
 
 ## Release artifacts
 
-Once the repositories are split, GitHub Actions can build Engine artifacts
-against toolchain releases. The Engine build matrix should use exact toolchain
-versions and record platform, ABI, compiler and SDK identity, Engine commit,
-configuration options, dependency revisions, and test status in each artifact
-manifest. The initial downloadable artifact should be a relocatable CMake
-package bundle containing headers, libraries, package config files, and
-provenance. Do not publish an artifact as verified for a target unless its
-record states which compile, link, emulator, or hardware checks actually ran.
+`.github/workflows/component-artifacts.yml` now prepares a standalone
+Toolchain bundle and a Linux x86_64 Engine development package. Manual runs
+upload workflow artifacts; `toolchain-v*` and `engine-v*` tags publish GitHub
+releases. Each release uploads the package archive alongside a SHA256 file and
+a JSON manifest separating configure, compile, link, package, emulator, and
+hardware evidence. The Engine package is a relocatable CMake development
+package (headers, libraries, package config, and target metadata), not a
+runnable game binary. Android NDK
+and console artifacts are not configured by this workflow yet. An upload is
+not target runtime validation.
+
+The SDK Manager's current GitHub release check reports whether a Toolchain or
+Engine release has an archive, manifest, and SHA256 asset. The manifest format
+is defined by `schemas/component-artifact.schema.json`. Download, digest
+verification, manifest validation, staged versioned installation, and profile
+switching are still separate implementation work; the release check does not
+claim those actions completed.
 
 CI can build only profiles whose SDK and required dependencies are available
 and legally usable by that runner. User-provided proprietary SDKs stay local;
@@ -91,12 +100,14 @@ workflow; a GitHub release is not a license bypass.
    profiles where SDK terms and runner access permit. Publish package manifests
    with each artifact.
 5. Add Manager release discovery, compatibility checks, staged installation,
-   rollback-safe profile selection, and offline/manual artifact import.
+   rollback-safe profile selection, and offline/manual artifact import. The
+   current artifact workflow does not yet connect releases to Manager updates.
 6. Continue Project Manager and Project Editor as separate components: first
    complete scene authoring and project build/export flows against the selected
    profile, then add platform targets as each Engine/SDK vertical slice is
    validated.
 
-Repository extraction and public release automation are planned work. The
-current in-tree CMake projects and toolchain bundle are not evidence that
-these separate repositories or release workflows already exist.
+Repository extraction remains planned work. The current in-tree workflow can
+prepare and publish component-tagged packages from the Manager repository; it
+does not create the separate repositories or connect package downloads to the
+SDK Manager.

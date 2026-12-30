@@ -46,6 +46,21 @@ ImU32 scene_color(const SceneNode& node, const char* key, ImU32 fallback) {
         static_cast<int>(values[2] * 255), static_cast<int>(values[3] * 255));
 }
 
+bool project_resource_path(const std::filesystem::path& root,
+                           const std::filesystem::path& relative,
+                           std::filesystem::path& resolved) {
+    if (relative.empty() || relative.is_absolute()) return false;
+    const auto normalized = relative.lexically_normal();
+    if (normalized.empty() || *normalized.begin() == "..") return false;
+    std::error_code error;
+    const auto canonical_root = std::filesystem::weakly_canonical(root, error);
+    if (error) return false;
+    resolved = std::filesystem::weakly_canonical(canonical_root / normalized, error);
+    if (error) return false;
+    const auto inside = resolved.lexically_relative(canonical_root);
+    return !inside.empty() && *inside.begin() != "..";
+}
+
 ImVec2 scene_minimum_size(const SceneNode& node) {
     ImVec2 size = scene_vec2(node, "size", ImVec2(0, 0));
     const ImVec2 custom = scene_vec2(node, "custom_minimum_size", ImVec2(0, 0));
@@ -88,7 +103,8 @@ ImVec2 scene_minimum_size(const SceneNode& node) {
 
 void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_t>& selected,
                         ImVec2 origin, float scale, ImDrawList* draw,
-                        std::vector<std::size_t>& clicked) {
+                        std::vector<std::size_t>& clicked,
+                        const std::filesystem::path& project_root, GuiBackend& backend) {
     struct Hit { std::vector<std::size_t> path; ImVec2 min; ImVec2 max; int depth; };
     std::vector<Hit> hits;
     auto color = [](ImU32 c) { return c; };
@@ -127,7 +143,18 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
                 else if (node.type == "Label") fill = IM_COL32(42, 40, 43, 200);
                 else if (node.type == "LineEdit") fill = IM_COL32(28, 30, 35, 255);
                 else if (node.type == "TextureRect" || node.type == "Sprite2D") fill = IM_COL32(50, 76, 91, 255);
-                draw->AddRectFilled(minimum, maximum, color(fill), 3.0f * scale);
+                ImTextureID image{};
+                if(node.type=="TextureRect"){
+                    const auto resource=node.properties.find("texture");
+                    if(resource!=node.properties.end()&&!resource->second.empty()){
+                        std::filesystem::path resolved;
+                        if(project_resource_path(project_root,
+                                std::filesystem::path(resource->second),resolved))
+                            image=backend.preview_texture(resolved);
+                    }
+                }
+                if(image!=ImTextureID{}) draw->AddImage(image,minimum,maximum);
+                else draw->AddRectFilled(minimum, maximum, color(fill), 3.0f * scale);
                 draw->AddRect(minimum, maximum, IM_COL32(191, 63, 68, 230), 3.0f * scale, 0, 1.0f);
                 if (node.type == "TabContainer" && !node.children.empty()) {
                     int current = 0;
@@ -210,7 +237,7 @@ void draw_scene_preview(const SceneDocument& scene, const std::vector<std::size_
                     text_position.y = minimum.y + (size.y * scale - ImGui::GetTextLineHeight()) * 0.5f;
                 }
                 draw->AddText(text_position, IM_COL32(245, 235, 230, 255), title.c_str());
-                if (node.type == "TextureRect" || node.type == "Sprite2D") {
+                if ((node.type == "TextureRect" && image==ImTextureID{}) || node.type == "Sprite2D") {
                     draw->AddLine(minimum, maximum, IM_COL32(150, 192, 206, 190), 1.0f);
                     draw->AddLine(ImVec2(minimum.x, maximum.y), ImVec2(maximum.x, minimum.y), IM_COL32(150, 192, 206, 190), 1.0f);
                 }
