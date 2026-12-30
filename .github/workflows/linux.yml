@@ -5,15 +5,12 @@ on:
     branches:
       - dev
       - main
-    types:
-      - closed
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
