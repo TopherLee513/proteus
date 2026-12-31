@@ -313,6 +313,7 @@ runtime support.
 - [x] Add a WUT VPAD channel-0 GamePad snapshot adapter for button edges, sticks, calibrated touch, SI-converted acceleration/gyro, battery/headphone status, and bounded binary rumble. Wii U devkitPPC build and linked C ABI probe pass; device behavior, transforms, and calibration remain unverified. KPAD/Wiimote and other controller adapters remain open.
 - [x] Add a PSL1GHT `cellPad` adapter for mapped controls, normalized sticks, raw pressure/SIXAXIS values, device capability checks, pressure/sensor mode controls, and capability-checked rumble. PS3Dev PPU compile and C ABI link probe pass; device behavior and SIXAXIS units remain unverified.
 - [x] Add libogc PAD and WPAD channel scans for GameCube and Wii, including button edges, normalized PAD sticks/triggers, calibrated extension axes, Wii expansion type, motion/gravity and IR snapshots, and basic rumble. Wii and GameCube C ABI probes compile/link; pairing, sensor/IR calibration, unit conventions, and output remain unverified.
+- [x] Add the SDL2 Controller Lab diagnostic with startup enumeration and hot-plug capability reporting, normalized button/axis and sensor events, optional mapping-file load, and accept-button rumble gated on reported support. A bounded dummy-driver host startup smoke passes; no physical-device behavior is claimed.
 
 See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for platform capability notes and API references.
 

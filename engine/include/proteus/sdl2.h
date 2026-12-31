@@ -37,6 +37,16 @@ int proteus_sdl2_load_controller_mappings(const char* path);
  */
 ProteusInputDeviceResult proteus_sdl2_update_device_registry(
     ProteusInputDeviceRegistry* registry, const void* sdl_event);
+/**
+ * Poll and translate one event while applying joystick/controller hot-plug
+ * changes to `registry`. Returns 1 for a translated event, 0 when the queue is
+ * empty, or -1 for invalid arguments. `registry_result` receives the first
+ * registry update error observed while draining skipped SDL events; event
+ * delivery is preserved when a registry update fails.
+ */
+int proteus_sdl2_poll_event_with_registry(
+    ProteusInputDeviceRegistry* registry, ProteusInputEvent* event,
+    ProteusInputDeviceResult* registry_result);
 /** Open a mapped SDL GameController by the session-local ID in a CONTROLLER_ADDED event. */
 void* proteus_sdl2_controller_open(int64_t device_id);
 /** Close a handle returned by proteus_sdl2_controller_open. */

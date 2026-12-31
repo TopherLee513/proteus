@@ -1312,6 +1312,9 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../proteus-toolchain/modules/"
 
 if(PROTEUS_ENGINE_BUILD_EXAMPLES)
   add_subdirectory(examples/hello)
+  if(TARGET proteus-sdl2)
+    add_subdirectory(examples/controller-lab)
+  endif()
   if(TARGET proteus-debug-protocol AND NOT CMAKE_CROSSCOMPILING)
     find_package(Threads REQUIRED)
     add_executable(proteus-debug-server examples/debug_server.cpp)

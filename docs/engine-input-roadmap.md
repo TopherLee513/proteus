@@ -27,8 +27,9 @@ connected session and reports duplicate IDs, missing devices, and capacity
 exhaustion explicitly. `proteus_sdl2_update_device_registry()` applies SDL
 joystick/controller add and remove events, ignores duplicate add notifications,
 and reports button, axis, sensor, and rumble capabilities when SDL can query
-them. Native platform adapters still require caller updates; device names,
-persistence, and an integrated polling loop are not included. Applications can now add SDL
+them. `proteus_sdl2_poll_event_with_registry()` applies those updates while
+translating one queued event. Native platform adapters still require caller
+updates; device names and persistence are not included. Applications can now add SDL
 GameController mapping strings or load SDL mapping database files through the
 C bridge; the host virtual-device test verifies an added mapping is recognized.
 The stable session ID on controller-added events can open a mapped
@@ -37,6 +38,14 @@ bridge exposes owned handle lifecycle, instance-ID lookup, sensor capability
 checks/enabling, and basic rumble capability/output. The host virtual
 controller has no motion sensor or rumble output, and the API reports those as
 unsupported. No physical controller or console input hardware was tested.
+
+The optional `proteus-controller-lab` sample enumerates devices already present
+at startup and follows later hot-plug events. It prints capability bits,
+normalized button/axis events, and accelerometer/gyroscope samples. It accepts
+an SDL mapping file and sends a brief rumble only after an accept action and a
+positive rumble capability query. `--duration-ms` bounds smoke runs (default
+15 seconds; `0` runs until quit). This is a diagnostic surface, not a persistent
+profile editor or sensor visualizer.
 
 The independent `Proteus::proteus-input` library now evaluates ordered C
 `ProteusInputBinding` arrays without SDL. Bindings select event type, device,

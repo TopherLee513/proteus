@@ -235,6 +235,34 @@ ProteusInputDeviceResult proteus_sdl2_update_device_registry(
     }
     return PROTEUS_INPUT_DEVICE_OK;
 }
+int proteus_sdl2_poll_event_with_registry(
+    ProteusInputDeviceRegistry* registry, ProteusInputEvent* event,
+    ProteusInputDeviceResult* registry_result) {
+    if (!registry || !event || !registry_result) return -1;
+    std::memset(event, 0, sizeof(*event));
+    *registry_result = PROTEUS_INPUT_DEVICE_OK;
+    SDL_Event source{};
+    ProteusInputEventV2 versioned{};
+    while (SDL_PollEvent(&source)) {
+        const auto update_result = proteus_sdl2_update_device_registry(registry, &source);
+        if (update_result != PROTEUS_INPUT_DEVICE_OK &&
+            *registry_result == PROTEUS_INPUT_DEVICE_OK) {
+            *registry_result = update_result;
+        }
+        if (!translate_event(source, versioned)) continue;
+        event->type = versioned.type;
+        event->device_id = versioned.device_id;
+        event->control = versioned.control;
+        event->modifiers = versioned.modifiers;
+        event->value = versioned.value;
+        event->x = versioned.x;
+        event->y = versioned.y;
+        event->contact_id = versioned.contact_id;
+        event->action = versioned.action;
+        return 1;
+    }
+    return 0;
+}
 void *proteus_sdl2_controller_open(int64_t device_id) {
     if (device_id < 0) return nullptr;
     const int count = SDL_NumJoysticks();

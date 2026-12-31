@@ -5268,8 +5268,9 @@ verify runtime rendering or console behavior.
   results. `proteus_sdl2_update_device_registry()` applies SDL joystick and
   GameController add/remove events, is idempotent across duplicate add events,
   and reports button, axis, sensor, and rumble bits where SDL exposes queries.
-  Native adapters still require caller updates; there is no integrated polling
-  loop, device name, or persisted profile yet.
+  `proteus_sdl2_poll_event_with_registry()` applies registry updates while
+  translating queued events. Native adapters still require caller updates;
+  device names and persisted profiles are not included.
 - Built the native Engine from `engine/` in
   `build/engine/input-device-registry` with Debug configuration and tests
   enabled, with glTF and optional native graphics disabled, installed the Engine
@@ -5303,3 +5304,11 @@ verify runtime rendering or console behavior.
 - These results establish compile/link compatibility only. No generated
   console or Android executable was run, and no native device state, controller
   input, sensors, rumble, pixels, or audio output were validated.
+- After adding `proteus_sdl2_poll_event_with_registry()`, rebuilt the same
+  `proteus-sdl2` targets again on all five profiles. The updated virtual
+  controller integration test exercises queued attach/detach events and passes
+  on Linux; the cross builds remain compile/link evidence only.
+- Built `proteus-controller-lab` in the native Debug Engine build with SDL2 and
+  ran it with SDL's dummy video/audio drivers for a bounded 30 ms startup. It
+  initialized, reported an empty device list, and exited normally. This checks
+  startup and cleanup only; no physical controller or output path was present.

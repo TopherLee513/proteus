@@ -105,9 +105,6 @@ int main() {
         const int virtual_device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_UNKNOWN, 2, 1, 0);
         require(virtual_device >= 0, "SDL could not attach a virtual joystick");
         const SDL_JoystickID virtual_instance = SDL_JoystickGetDeviceInstanceID(virtual_device);
-        require(proteus_sdl2_poll_event(&event) == 1 && event.type == PROTEUS_INPUT_CONTROLLER_ADDED &&
-            event.device_id == virtual_instance,
-            "Controller-added event did not provide its session ID");
         SDL_JoystickGUID virtual_guid = SDL_JoystickGetDeviceGUID(virtual_device);
         char guid_text[33]{};
         SDL_JoystickGetGUIDString(virtual_guid, guid_text, sizeof(guid_text));
@@ -123,12 +120,20 @@ int main() {
                 proteus_sdl2_update_device_registry(registry, nullptr) ==
                     PROTEUS_INPUT_DEVICE_ERROR,
             "SDL device registry bridge accepted null arguments");
-        SDL_Event device_added{};
-        device_added.type = SDL_CONTROLLERDEVICEADDED;
-        device_added.cdevice.which = virtual_device;
-        require(proteus_sdl2_update_device_registry(registry, &device_added) ==
-                    PROTEUS_INPUT_DEVICE_OK &&
-                proteus_input_device_registry_count(registry) == 1,
+        require(proteus_sdl2_poll_event_with_registry(registry, nullptr, nullptr) == -1,
+            "SDL registry polling accepted null outputs");
+        ProteusInputDeviceResult registry_result = PROTEUS_INPUT_DEVICE_ERROR;
+        bool controller_added = false;
+        for (int attempt = 0; attempt < 16 && !controller_added; ++attempt) {
+            const int poll_result = proteus_sdl2_poll_event_with_registry(
+                registry, &event, &registry_result);
+            require(poll_result >= 0 && registry_result == PROTEUS_INPUT_DEVICE_OK,
+                "SDL registry polling failed during controller add");
+            controller_added = poll_result == 1 &&
+                event.type == PROTEUS_INPUT_CONTROLLER_ADDED &&
+                event.device_id == virtual_instance;
+        }
+        require(controller_added && proteus_input_device_registry_count(registry) == 1,
             "SDL controller hot-plug did not register the virtual device");
         ProteusInputDeviceInfo registered_device{};
         registered_device.struct_size = sizeof(registered_device);
@@ -178,15 +183,20 @@ int main() {
         }
         require(axis_seen, "Joystick axis translation or normalization failed");
         SDL_JoystickClose(joystick);
-        SDL_Event device_removed{};
-        device_removed.type = SDL_CONTROLLERDEVICEREMOVED;
-        device_removed.cdevice.which = virtual_instance;
-        require(proteus_sdl2_update_device_registry(registry, &device_removed) ==
-                    PROTEUS_INPUT_DEVICE_OK &&
-                proteus_input_device_registry_count(registry) == 0,
+        SDL_JoystickDetachVirtual(virtual_device);
+        bool controller_removed = false;
+        for (int attempt = 0; attempt < 16 && !controller_removed; ++attempt) {
+            const int poll_result = proteus_sdl2_poll_event_with_registry(
+                registry, &event, &registry_result);
+            require(poll_result >= 0 && registry_result == PROTEUS_INPUT_DEVICE_OK,
+                "SDL registry polling failed during controller removal");
+            controller_removed = poll_result == 1 &&
+                event.type == PROTEUS_INPUT_CONTROLLER_REMOVED &&
+                event.device_id == virtual_instance;
+        }
+        require(controller_removed && proteus_input_device_registry_count(registry) == 0,
             "SDL controller hot-unplug did not remove the device");
         proteus_input_device_registry_destroy(registry);
-        SDL_JoystickDetachVirtual(virtual_device);
         SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
 
         SDL_Event quit{};
