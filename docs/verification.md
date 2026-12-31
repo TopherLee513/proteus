@@ -5287,5 +5287,19 @@ verify runtime rendering or console behavior.
   roots. The UI test now stores each operation result before reading its error
   text and uses the current `assets/fonts` and `assets/audio` paths. The
   affected scene JSON and display UI tests pass in the final run.
-- No physical controller, console SDK, emulator, or hardware behavior was
-  exercised by this work.
+- No physical controller, emulator, or hardware behavior was exercised in the
+  host verification run. Console SDK compile/link evidence is recorded below.
+
+## Cross-target input registry compile/link follow-up (2026-12-31)
+
+- Using the existing SDK-selected Engine build directories, rebuilt the
+  `proteus-sdl2` target for GameCube, Wii, Wii U, PS3, and Android arm64. Each
+  target build recompiled and linked `proteus-input` including the new registry
+  and linked `proteus-sdl2` including the hot-plug registry bridge.
+- Wii/Wii U used devkitPro CMake toolchains and SDK SDL2; PS3 used PS3DEV
+  PPU GCC and SDK SDL2; Android used NDK r30 and the Proteus SDL2 overlay.
+  CMake emitted existing SDK package deprecation/static-library warnings on
+  some console profiles. Builds completed despite those warnings.
+- These results establish compile/link compatibility only. No generated
+  console or Android executable was run, and no native device state, controller
+  input, sensors, rumble, pixels, or audio output were validated.
