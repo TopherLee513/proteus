@@ -27,6 +27,16 @@ uint32_t proteus_sdl2_map_controller_axis_action(int32_t axis, int16_t value);
 int proteus_sdl2_add_controller_mapping(const char* mapping);
 /** Load SDL-compatible mapping database lines from a file; returns mappings added or -1 on error. */
 int proteus_sdl2_load_controller_mappings(const char* path);
+/**
+ * Apply one SDL joystick/controller hot-plug event to a portable registry.
+ * Device-added events open/query the SDL joystick and register its session ID,
+ * type, and queryable capabilities. Removed events delete the session ID.
+ * Other events are ignored and return PROTEUS_INPUT_DEVICE_OK. Repeated add
+ * notifications are idempotent. Returns PROTEUS_INPUT_DEVICE_ERROR for invalid
+ * arguments or an SDL open/query failure.
+ */
+ProteusInputDeviceResult proteus_sdl2_update_device_registry(
+    ProteusInputDeviceRegistry* registry, const void* sdl_event);
 /** Open a mapped SDL GameController by the session-local ID in a CONTROLLER_ADDED event. */
 void* proteus_sdl2_controller_open(int64_t device_id);
 /** Close a handle returned by proteus_sdl2_controller_open. */

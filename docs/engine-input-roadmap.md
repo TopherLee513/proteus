@@ -24,9 +24,11 @@ controller-speaker routing. `proteus-input` now includes a bounded,
 SDL-independent device registry for adapter-reported connections, capability
 bits, and player assignment. The registry preserves adapter-defined IDs for the
 connected session and reports duplicate IDs, missing devices, and capacity
-exhaustion explicitly. It is a model/API slice: platform event loops do not yet
-populate it automatically, device names and persistence are not included, and
-callers must forward hot-plug changes. Applications can now add SDL
+exhaustion explicitly. `proteus_sdl2_update_device_registry()` applies SDL
+joystick/controller add and remove events, ignores duplicate add notifications,
+and reports button, axis, sensor, and rumble capabilities when SDL can query
+them. Native platform adapters still require caller updates; device names,
+persistence, and an integrated polling loop are not included. Applications can now add SDL
 GameController mapping strings or load SDL mapping database files through the
 C bridge; the host virtual-device test verifies an added mapping is recognized.
 The stable session ID on controller-added events can open a mapped

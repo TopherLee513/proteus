@@ -152,6 +152,50 @@ bool translate_event(const SDL_Event& source, ProteusInputEventV2& target) {
         return false;
     }
 }
+
+ProteusInputDeviceResult register_sdl_device(ProteusInputDeviceRegistry* registry,
+                                             int device_index) {
+    if (device_index < 0 || device_index >= SDL_NumJoysticks())
+        return PROTEUS_INPUT_DEVICE_ERROR;
+    const SDL_JoystickID instance_id = SDL_JoystickGetDeviceInstanceID(device_index);
+    if (instance_id < 0) return PROTEUS_INPUT_DEVICE_ERROR;
+
+    ProteusInputDeviceInfo existing{};
+    existing.struct_size = sizeof(existing);
+    if (proteus_input_device_registry_find(registry, instance_id, &existing) ==
+        PROTEUS_INPUT_DEVICE_OK) {
+        return PROTEUS_INPUT_DEVICE_OK;
+    }
+
+    SDL_Joystick* joystick = SDL_JoystickOpen(device_index);
+    if (!joystick) return PROTEUS_INPUT_DEVICE_ERROR;
+    uint64_t capabilities = 0;
+    if (SDL_JoystickNumButtons(joystick) > 0) capabilities |= PROTEUS_INPUT_CAP_BUTTONS;
+    if (SDL_JoystickNumAxes(joystick) > 0) capabilities |= PROTEUS_INPUT_CAP_AXES;
+    if (SDL_JoystickNumHats(joystick) > 0) capabilities |= PROTEUS_INPUT_CAP_BUTTONS;
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+    if (SDL_JoystickHasRumble(joystick) == SDL_TRUE)
+        capabilities |= PROTEUS_INPUT_CAP_RUMBLE;
+#endif
+
+    uint32_t device_type = PROTEUS_INPUT_DEVICE_OTHER;
+    if (SDL_IsGameController(device_index) == SDL_TRUE) {
+        device_type = PROTEUS_INPUT_DEVICE_GAMEPAD;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+        SDL_GameController* controller = SDL_GameControllerOpen(device_index);
+        if (controller) {
+            if (SDL_GameControllerHasSensor(controller, SDL_SENSOR_ACCEL) == SDL_TRUE)
+                capabilities |= PROTEUS_INPUT_CAP_ACCELEROMETER;
+            if (SDL_GameControllerHasSensor(controller, SDL_SENSOR_GYRO) == SDL_TRUE)
+                capabilities |= PROTEUS_INPUT_CAP_GYROSCOPE;
+            SDL_GameControllerClose(controller);
+        }
+#endif
+    }
+    SDL_JoystickClose(joystick);
+    return proteus_input_device_registry_add(registry, instance_id, device_type,
+                                              capabilities);
+}
 }
 
 int proteus_sdl2_init(void) { return SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER); }
@@ -172,6 +216,24 @@ int proteus_sdl2_add_controller_mapping(const char *mapping) {
 int proteus_sdl2_load_controller_mappings(const char *path) {
     if (!path || !*path) return -1;
     return SDL_GameControllerAddMappingsFromFile(path);
+}
+ProteusInputDeviceResult proteus_sdl2_update_device_registry(
+    ProteusInputDeviceRegistry* registry, const void* sdl_event) {
+    if (!registry || !sdl_event) return PROTEUS_INPUT_DEVICE_ERROR;
+    const auto& event = *static_cast<const SDL_Event*>(sdl_event);
+    if (event.type == SDL_CONTROLLERDEVICEADDED)
+        return register_sdl_device(registry, event.cdevice.which);
+    if (event.type == SDL_JOYDEVICEADDED)
+        return register_sdl_device(registry, event.jdevice.which);
+    if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
+        const auto result = proteus_input_device_registry_remove(registry, event.cdevice.which);
+        return result == PROTEUS_INPUT_DEVICE_NOT_FOUND ? PROTEUS_INPUT_DEVICE_OK : result;
+    }
+    if (event.type == SDL_JOYDEVICEREMOVED) {
+        const auto result = proteus_input_device_registry_remove(registry, event.jdevice.which);
+        return result == PROTEUS_INPUT_DEVICE_NOT_FOUND ? PROTEUS_INPUT_DEVICE_OK : result;
+    }
+    return PROTEUS_INPUT_DEVICE_OK;
 }
 void *proteus_sdl2_controller_open(int64_t device_id) {
     if (device_id < 0) return nullptr;

@@ -5265,15 +5265,19 @@ verify runtime rendering or console behavior.
   ABI. A caller reports adapter-defined connection IDs, device class and
   capability bits, assigns a player index, and forwards removals. Duplicate IDs,
   absent IDs, invalid player indexes, and the 64-device limit return explicit
-  results. The API does not discover devices or persist profiles by itself.
+  results. `proteus_sdl2_update_device_registry()` applies SDL joystick and
+  GameController add/remove events, is idempotent across duplicate add events,
+  and reports button, axis, sensor, and rumble bits where SDL exposes queries.
+  Native adapters still require caller updates; there is no integrated polling
+  loop, device name, or persisted profile yet.
 - Built the native Engine from `engine/` in
   `build/engine/input-device-registry` with Debug configuration and tests
   enabled, installed the Engine package into that local prefix, and built and
   ran an independent C consumer using `Proteus::proteus-input`.
 - `ctest --test-dir build/engine/input-device-registry --output-on-failure`
   passed 44 tests; `network_tcp_framing` was explicitly skipped by the
-  sandbox-aware guard. The focused `input_device_registry_c_abi` and installed
-  consumer test both passed.
+  sandbox-aware guard. The focused registry C ABI, virtual SDL controller
+  hot-plug, and installed consumer tests passed.
 - The first full run exposed two existing test issues: runtime JSON rejected a
   `ColorRect` root despite constructing and loading that node, and the SDL UI
   test passed `error.c_str()` in the same call that changed `error`, leaving a

@@ -116,6 +116,39 @@ int main() {
         require(proteus_sdl2_add_controller_mapping(mapping.c_str()) >= 0 &&
             SDL_IsGameController(virtual_device) == SDL_TRUE,
             "SDL controller profile mapping was not installed for the virtual device");
+        ProteusInputDeviceRegistry* registry = proteus_input_device_registry_create();
+        require(registry != nullptr, "Input device registry allocation failed");
+        require(proteus_sdl2_update_device_registry(nullptr, &controller_event) ==
+                    PROTEUS_INPUT_DEVICE_ERROR &&
+                proteus_sdl2_update_device_registry(registry, nullptr) ==
+                    PROTEUS_INPUT_DEVICE_ERROR,
+            "SDL device registry bridge accepted null arguments");
+        SDL_Event device_added{};
+        device_added.type = SDL_CONTROLLERDEVICEADDED;
+        device_added.cdevice.which = virtual_device;
+        require(proteus_sdl2_update_device_registry(registry, &device_added) ==
+                    PROTEUS_INPUT_DEVICE_OK &&
+                proteus_input_device_registry_count(registry) == 1,
+            "SDL controller hot-plug did not register the virtual device");
+        ProteusInputDeviceInfo registered_device{};
+        registered_device.struct_size = sizeof(registered_device);
+        require(proteus_input_device_registry_find(registry, virtual_instance,
+                    &registered_device) == PROTEUS_INPUT_DEVICE_OK &&
+                registered_device.device_type == PROTEUS_INPUT_DEVICE_GAMEPAD &&
+                (registered_device.capabilities & PROTEUS_INPUT_CAP_BUTTONS) &&
+                (registered_device.capabilities & PROTEUS_INPUT_CAP_AXES) &&
+                !(registered_device.capabilities & PROTEUS_INPUT_CAP_RUMBLE),
+            "SDL virtual controller capabilities were not reported accurately");
+        SDL_Event duplicate_device_added{};
+        duplicate_device_added.type = SDL_JOYDEVICEADDED;
+        duplicate_device_added.jdevice.which = virtual_device;
+        require(proteus_sdl2_update_device_registry(registry, &duplicate_device_added) ==
+                    PROTEUS_INPUT_DEVICE_OK &&
+                proteus_input_device_registry_count(registry) == 1,
+            "SDL duplicate hot-plug notification registered a second device");
+        require(proteus_input_device_registry_assign_player(registry, virtual_instance, 0) ==
+                    PROTEUS_INPUT_DEVICE_OK,
+            "SDL-registered controller could not be assigned to a player");
         void* controller = proteus_sdl2_controller_open(virtual_instance);
         require(controller != nullptr &&
             proteus_sdl2_controller_instance_id(controller) == virtual_instance,
@@ -145,6 +178,14 @@ int main() {
         }
         require(axis_seen, "Joystick axis translation or normalization failed");
         SDL_JoystickClose(joystick);
+        SDL_Event device_removed{};
+        device_removed.type = SDL_CONTROLLERDEVICEREMOVED;
+        device_removed.cdevice.which = virtual_instance;
+        require(proteus_sdl2_update_device_registry(registry, &device_removed) ==
+                    PROTEUS_INPUT_DEVICE_OK &&
+                proteus_input_device_registry_count(registry) == 0,
+            "SDL controller hot-unplug did not remove the device");
+        proteus_input_device_registry_destroy(registry);
         SDL_JoystickDetachVirtual(virtual_device);
         SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
 
