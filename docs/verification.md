@@ -5272,8 +5272,10 @@ verify runtime rendering or console behavior.
   loop, device name, or persisted profile yet.
 - Built the native Engine from `engine/` in
   `build/engine/input-device-registry` with Debug configuration and tests
-  enabled, installed the Engine package into that local prefix, and built and
-  ran an independent C consumer using `Proteus::proteus-input`.
+  enabled, with glTF and optional native graphics disabled, installed the Engine
+  package into that local prefix, and built and ran independent C consumers for
+  both `Proteus::proteus-input` and `Proteus::proteus-sdl2`. The SDL consumer
+  confirms the exported SDL target carries the new input registry dependency.
 - `ctest --test-dir build/engine/input-device-registry --output-on-failure`
   passed 44 tests; `network_tcp_framing` was explicitly skipped by the
   sandbox-aware guard. The focused registry C ABI, virtual SDL controller
