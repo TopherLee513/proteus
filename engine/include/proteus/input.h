@@ -135,6 +135,14 @@ typedef enum ProteusInputMapResult {
     PROTEUS_INPUT_MAP_MATCH = 1
 } ProteusInputMapResult;
 
+/** Results for the versioned portable input-profile text codec. */
+typedef enum ProteusInputProfileResult {
+    PROTEUS_INPUT_PROFILE_ERROR = -1,
+    PROTEUS_INPUT_PROFILE_OK = 0,
+    PROTEUS_INPUT_PROFILE_INVALID = 1,
+    PROTEUS_INPUT_PROFILE_BUFFER_TOO_SMALL = 2
+} ProteusInputProfileResult;
+
 /** One ordered binding. `modifiers` must exactly match the event modifiers. */
 typedef struct ProteusInputBinding {
     uint32_t event_type;
@@ -197,6 +205,22 @@ typedef struct ProteusInputEventV2 {
 ProteusInputMapResult proteus_input_action_map_evaluate(
     const ProteusInputBinding* bindings, size_t binding_count,
     const ProteusInputEvent* event, uint32_t* action_id_out, float* value_out);
+
+/**
+ * Decode a versioned UTF-8 profile into caller-owned bindings. The format is
+ * documented in docs/engine-input-roadmap.md. `binding_count_out` is required
+ * and receives the needed count even when the output buffer is too small.
+ */
+ProteusInputProfileResult proteus_input_profile_decode(
+    const char* text, size_t text_size, ProteusInputBinding* bindings,
+    size_t binding_capacity, size_t* binding_count_out);
+/**
+ * Encode bindings as a canonical versioned profile, including the trailing
+ * NUL. A null/zero buffer can be used to query the required byte count.
+ */
+ProteusInputProfileResult proteus_input_profile_encode(
+    const ProteusInputBinding* bindings, size_t binding_count, char* text,
+    size_t text_capacity, size_t* text_size_out);
 
 #ifdef __cplusplus
 }

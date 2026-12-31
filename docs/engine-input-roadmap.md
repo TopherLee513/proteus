@@ -47,6 +47,18 @@ positive rumble capability query. `--duration-ms` bounds smoke runs (default
 15 seconds; `0` runs until quit). This is a diagnostic surface, not a persistent
 profile editor or sensor visualizer.
 
+Portable action bindings also have a dependency-free text codec in
+`proteus/input.h`. Version 1 uses one binding per line after the header
+`PROTEUS_INPUT_PROFILE 1`; each row contains event type, device ID, control,
+modifiers, action ID, dead zone in millionths, scale in millionths, and flags
+separated by whitespace. This integer representation keeps profiles
+locale-independent.
+Blank lines and `#` comments are accepted. Decode validates the same bounds as
+the action-map evaluator and reports the required output count on a small
+buffer. Encode emits a canonical representation and reports the required size
+including NUL. Applications remain responsible for file I/O and persistence
+locations.
+
 The independent `Proteus::proteus-input` library now evaluates ordered C
 `ProteusInputBinding` arrays without SDL. Bindings select event type, device,
 control, and exact modifier chord; controller-axis values support a normalized

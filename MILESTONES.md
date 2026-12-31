@@ -314,6 +314,7 @@ runtime support.
 - [x] Add a PSL1GHT `cellPad` adapter for mapped controls, normalized sticks, raw pressure/SIXAXIS values, device capability checks, pressure/sensor mode controls, and capability-checked rumble. PS3Dev PPU compile and C ABI link probe pass; device behavior and SIXAXIS units remain unverified.
 - [x] Add libogc PAD and WPAD channel scans for GameCube and Wii, including button edges, normalized PAD sticks/triggers, calibrated extension axes, Wii expansion type, motion/gravity and IR snapshots, and basic rumble. Wii and GameCube C ABI probes compile/link; pairing, sensor/IR calibration, unit conventions, and output remain unverified.
 - [x] Add the SDL2 Controller Lab diagnostic with startup enumeration and hot-plug capability reporting, normalized button/axis and sensor events, optional mapping-file load, and accept-button rumble gated on reported support. A bounded dummy-driver host startup smoke passes; no physical-device behavior is claimed.
+- [x] Add a dependency-free versioned text codec for portable action-binding profiles, with caller-owned bounded decode, canonical encode, strict binding validation, and a C ABI round-trip/capacity/version test. Filesystem adapters remain responsible for reading and writing profile files.
 
 See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for platform capability notes and API references.
 

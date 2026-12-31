@@ -314,7 +314,8 @@ target_compile_features(proteus-engine PUBLIC cxx_std_17)
 target_compile_definitions(proteus-engine PRIVATE PROTEUS_ENGINE_VERSION="${PROJECT_VERSION}")
 proteus_engine_library(proteus-input
   src/input/action_map.cpp
-  src/input/device_registry.cpp)
+  src/input/device_registry.cpp
+  src/input/profile.cpp)
 target_compile_features(proteus-input PUBLIC cxx_std_17)
 if(PROTEUS_ENGINE_BUILD_ANDROID_INPUT)
   if(NOT CMAKE_SYSTEM_NAME STREQUAL "Android")

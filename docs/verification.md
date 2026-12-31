@@ -5312,3 +5312,13 @@ verify runtime rendering or console behavior.
   ran it with SDL's dummy video/audio drivers for a bounded 30 ms startup. It
   initialized, reported an empty device list, and exited normally. This checks
   startup and cleanup only; no physical controller or output path was present.
+- Added portable action-profile encode/decode to `proteus-input`; the C ABI
+  test verifies canonical round-trip values, caller-capacity reporting, and
+  rejection of unsupported versions and malformed bindings. Profile file I/O
+  is intentionally left to application filesystem adapters.
+- Rebuilt the updated `proteus-input` archive, including the profile codec, with
+  devkitPPC for GameCube, Wii, and Wii U; PSL1GHT PPU GCC for PS3; and Android
+  NDK r30 arm64. The first PS3 compile exposed older libc++ namespace
+  differences for C parsing/formatting routines; using their global C names
+  fixed it. These are archive compile/link checks, not profile-file runtime
+  validation on the targets.
