@@ -5322,3 +5322,6 @@ verify runtime rendering or console behavior.
   differences for C parsing/formatting routines; using their global C names
   fixed it. These are archive compile/link checks, not profile-file runtime
   validation on the targets.
+- Built the cross-only C input-profile link probe on all five profiles. It
+  references the public encoder from C and links against the target
+  `proteus-input` archive; target execution remains unclaimed.

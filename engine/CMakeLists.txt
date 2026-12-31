@@ -1380,6 +1380,10 @@ if(PROTEUS_ENGINE_BUILD_TESTS AND CMAKE_CROSSCOMPILING AND TARGET proteus-scene-
   target_link_libraries(proteus_scene_json_link_probe PRIVATE proteus-scene-json)
   target_compile_features(proteus_scene_json_link_probe PRIVATE cxx_std_17)
 endif()
+if(PROTEUS_ENGINE_BUILD_TESTS AND CMAKE_CROSSCOMPILING AND TARGET proteus-input)
+  add_executable(proteus_input_profile_link_probe tests/input_profile_link_probe.c)
+  target_link_libraries(proteus_input_profile_link_probe PRIVATE proteus-input)
+endif()
 if(PROTEUS_ENGINE_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
   enable_testing()
   add_executable(proteus_hmac_sha256_test
