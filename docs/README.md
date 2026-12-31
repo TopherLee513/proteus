@@ -9,6 +9,8 @@ status. The documents below group by what you are trying to do:
 - [Verification record](verification.md) — dated commands, results, and gaps.
 - [Dependencies](dependencies.md) — host bundle and target dependency policy.
 - [Release/update behavior](releases.md) — versions and update boundaries.
+- [Branch and release policy](release-and-branch-policy.md) — temporary
+  branches and independent SemVer streams for Toolchain, Engine, and Editor/GUI.
 - [Project Library](project-library.md) — project discovery and metadata.
 - [Engine-backed projects](../projects/README.md) — bundled sample and Project Manager inventory.
 - [CLI feature resolution](cli-feature-resolution.md), [scene validation](cli-scene-validation.md), and [project inspection](cli-project-inspection.md).

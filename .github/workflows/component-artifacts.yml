@@ -1,4 +1,4 @@
-name: Toolchain and Engine artifacts
+name: Proteus component artifacts
 
 on:
   workflow_dispatch:
@@ -7,12 +7,13 @@ on:
         description: Component package to build
         required: true
         type: choice
-        options: [all, toolchain, engine]
+        options: [all, toolchain, engine, editor]
         default: all
   push:
     tags:
       - "toolchain-v*"
       - "engine-v*"
+      - "editor-v*"
 
 permissions:
   contents: read
@@ -27,6 +28,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require release tag to point into main
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Configure and install standalone Toolchain bundle
         run: |
           cmake -S proteus-toolchain -B build/toolchain-package \
@@ -84,6 +92,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require release tag to point into main
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - name: Install build prerequisites
         run: |
           sudo apt-get update
@@ -136,3 +151,86 @@ jobs:
             "$RUNNER_TEMP/proteus-engine-linux-x86_64.tar.gz.sha256" \
             --verify-tag --title "Proteus Engine $GITHUB_REF_NAME" \
             --notes "Linux x86_64 Engine development package. The manifest distinguishes packaging from runtime validation."
+
+  editor-linux:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.component == 'all' || inputs.component == 'editor')) ||
+      startsWith(github.ref, 'refs/tags/editor-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require release tag to point into main
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libgl1-mesa-dev libx11-dev libxext-dev
+      - name: Build and install Editor/GUI suite
+        run: |
+          cmake --preset host-cli
+          cmake --build --preset host-cli --parallel 2
+          cmake --preset linux \
+            -DPROTEUS_NATIVE_DEPS_PREFIX="$PWD/build/host-deps" \
+            -DPROTEUS_ENGINE_ENABLE_GLTF=OFF \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/proteus-engine"
+          cmake --build --preset linux --parallel 2
+          cmake --install build/engine/linux --prefix "$RUNNER_TEMP/proteus-engine"
+          cmake --preset host-engine-gui \
+            -DPROTEUS_BUILD_GUI=ON -DPROTEUS_BUILD_TESTS=OFF \
+            -DPROTEUS_NATIVE_DEPS_PREFIX="$PWD/build/host-deps" \
+            -DProteusEngine_DIR="$RUNNER_TEMP/proteus-engine/lib/cmake/ProteusEngine" \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/proteus-editor"
+          cmake --build --preset host-engine-gui --parallel 2
+          cmake --install build/proteus-engine-gui --prefix "$RUNNER_TEMP/proteus-editor"
+      - name: Create provenance manifest and archive
+        run: |
+          revision="$(git rev-parse HEAD)"
+          version="$(sed -n 's/^project(Proteus VERSION \([^ ]*\).*/\1/p' CMakeLists.txt)"
+          engine_version="$(sed -n 's/^project(ProteusEngine VERSION \([^ ]*\).*/\1/p' engine/CMakeLists.txt)"
+          cxx_version="$(c++ --version | head -n 1)"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/proteus-editor-linux-x86_64.tar.gz" proteus-editor
+          digest="$(sha256sum "$RUNNER_TEMP/proteus-editor-linux-x86_64.tar.gz" | cut -d' ' -f1)"
+          jq -n \
+            --arg version "$version" \
+            --arg revision "$revision" \
+            --arg engine_version "$engine_version" \
+            --arg compiler "$cxx_version" \
+            --arg digest "$digest" \
+            '{schema_version:1,component:"proteus-editor",version:$version,source_revision:$revision,platform:"linux-x86_64",abi:"x86_64-linux-gnu",compiler:$compiler,build_options:["PROTEUS_ENGINE_ENABLE_GLTF=OFF"],dependencies:[{name:"Proteus Engine",version:$engine_version},{name:"SDL2",version:"release-2.32.0"},{name:"SDL2_image",version:"release-2.8.4"},{name:"SDL2_mixer",version:"release-2.8.0"},{name:"SDL2_ttf",version:"release-2.24.0"},{name:"SDL2_net",version:"release-2.2.0"},{name:"Dear ImGui",version:"v1.91.9b-docking"},{name:"JsonCpp",version:"1.9.6"},{name:"nlohmann-json",version:"v3.11.3"}],status:{configure:"passed",compile:"passed",link:"passed",package:"passed",emulator:"not_run",hardware:"not_run"},artifact:{name:"proteus-editor-linux-x86_64.tar.gz",sha256:$digest}}' \
+            > "$RUNNER_TEMP/proteus-editor-manifest.json"
+          printf '%s  %s\n' "$digest" "proteus-editor-linux-x86_64.tar.gz" > "$RUNNER_TEMP/proteus-editor-linux-x86_64.tar.gz.sha256"
+          if [[ "$GITHUB_REF_NAME" == editor-v* && "${GITHUB_REF_NAME#editor-v}" != "$version" ]]; then
+            echo "Tag version does not match Editor/GUI suite CMake version: $GITHUB_REF_NAME vs $version" >&2
+            exit 1
+          fi
+          python3 -m venv "$RUNNER_TEMP/manifest-venv"
+          "$RUNNER_TEMP/manifest-venv/bin/python" -m pip install --disable-pip-version-check jsonschema==4.23.0
+          "$RUNNER_TEMP/manifest-venv/bin/python" -c 'import json, sys, jsonschema; jsonschema.validate(json.load(open(sys.argv[1])), json.load(open(sys.argv[2])))' \
+            schemas/component-artifact.schema.json "$RUNNER_TEMP/proteus-editor-manifest.json"
+          (cd "$RUNNER_TEMP" && sha256sum -c proteus-editor-linux-x86_64.tar.gz.sha256)
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: proteus-editor-linux-x86_64
+          path: |
+            ${{ runner.temp }}/proteus-editor-linux-x86_64.tar.gz
+            ${{ runner.temp }}/proteus-editor-manifest.json
+            ${{ runner.temp }}/proteus-editor-linux-x86_64.tar.gz.sha256
+      - name: Publish versioned GitHub release
+        if: startsWith(github.ref, 'refs/tags/editor-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/proteus-editor-linux-x86_64.tar.gz" \
+            "$RUNNER_TEMP/proteus-editor-manifest.json" \
+            "$RUNNER_TEMP/proteus-editor-linux-x86_64.tar.gz.sha256" \
+            --verify-tag --title "Proteus Editor/GUI $GITHUB_REF_NAME" \
+            --notes "Linux x86_64 Proteus Manager and Editor/GUI suite package. Runtime validation is not implied."

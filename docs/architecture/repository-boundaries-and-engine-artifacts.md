@@ -51,20 +51,22 @@ link, package, emulator, and hardware evidence must remain distinct.
 
 ## Release artifacts
 
-`.github/workflows/component-artifacts.yml` now prepares a standalone
-Toolchain bundle and a Linux x86_64 Engine development package. Manual runs
-upload workflow artifacts; `toolchain-v*` and `engine-v*` tags publish GitHub
-releases. Each release uploads the package archive alongside a SHA256 file and
-a JSON manifest separating configure, compile, link, package, emulator, and
-hardware evidence. The Engine package is a relocatable CMake development
-package (headers, libraries, package config, and target metadata), not a
-runnable game binary. Android NDK
-and console artifacts are not configured by this workflow yet. An upload is
-not target runtime validation.
+`.github/workflows/component-artifacts.yml` prepares a standalone Toolchain
+bundle, a Linux x86_64 Engine development package, and a Linux x86_64
+Editor/GUI suite package. Manual runs upload workflow artifacts;
+`toolchain-v*`, `engine-v*`, and `editor-v*` tags publish GitHub releases.
+Each release uploads the package archive alongside a SHA256 file and a JSON
+manifest separating configure, compile, link, package, emulator, and hardware
+evidence. The Engine package is a relocatable CMake development package
+(headers, libraries, package config, and target metadata), not a runnable game
+binary. The Editor/GUI archive contains the native Manager/Editor applications
+and installed Proteus resources. Android NDK and console artifacts are not
+configured by this workflow yet. An upload is not target runtime validation.
 
-The SDK Manager's current GitHub release check reports whether a Toolchain or
-Engine release has an archive, manifest, and SHA256 asset. The manifest format
-is defined by `schemas/component-artifact.schema.json`. Download, digest
+The SDK Manager's current GitHub release check reports whether a Toolchain,
+Engine, or Editor/GUI release has an archive, manifest, and SHA256 asset. The
+manifest format is defined by `schemas/component-artifact.schema.json`.
+Download, digest
 verification, manifest validation, staged versioned installation, and profile
 switching are still separate implementation work; the release check does not
 claim those actions completed.
@@ -110,4 +112,5 @@ workflow; a GitHub release is not a license bypass.
 Repository extraction remains planned work. The current in-tree workflow can
 prepare and publish component-tagged packages from the Manager repository; it
 does not create the separate repositories or connect package downloads to the
-SDK Manager.
+SDK Manager. See [Branch and release policy](../release-and-branch-policy.md)
+for stable promotion and independent version streams.

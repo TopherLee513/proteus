@@ -7,13 +7,17 @@
   "required": ["schema_version", "component", "version", "source_revision", "platform", "status", "artifact"],
   "properties": {
     "schema_version": { "const": 1 },
-    "component": { "enum": ["proteus-toolchain", "proteus-engine"] },
+    "component": { "enum": ["proteus-toolchain", "proteus-engine", "proteus-editor"] },
     "version": { "type": "string", "minLength": 1 },
     "source_revision": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
     "platform": { "type": "string", "minLength": 1 },
     "abi": { "type": "string" },
     "sdk": { "type": "string" },
     "compiler": { "type": "string" },
+    "build_options": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
     "dependencies": {
       "type": "array",
       "items": {

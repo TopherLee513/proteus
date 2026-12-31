@@ -922,6 +922,15 @@ protocol boundaries, storage/logging behavior, Bluetooth limits, and gates.
 
 ## M23 — Independent Toolchain and Engine repositories (planned)
 
+- [ ] Use temporary feature/fix branches from `dev`, merge after checks pass,
+  and prune each branch after merge. Prepare releases from `dev` on a temporary
+  release branch and promote only a stable snapshot to `main`.
+- [ ] Maintain independent SemVer streams and release tags for Toolchain
+  (`toolchain-vX.Y.Z`), Engine (`engine-vX.Y.Z`), and Editor/GUI
+  (`editor-vX.Y.Z`). The source versions and tag guard are documented in
+  `docs/release-and-branch-policy.md`; the Editor artifact job is authored but
+  the release workflow has not run yet.
+
 - [x] Keep Proteus Toolchain independently configureable, installable, and
   consumable without SDK Manager or Engine source. Preserve explicit platform
   selection, environment-based SDK discovery, exact vendor toolchain override,
