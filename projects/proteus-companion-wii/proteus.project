@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "project": {
+    "title": "Proteus Companion for Wii",
+    "description": "Read-only Wii system and network diagnostics for the Proteus Workbench.",
+    "version": "0.1.0",
+    "author": "Proteus contributors",
+    "license": "MIT",
+    "type": "application",
+    "engine": "ProteusEngine",
+    "engine_version": "0.0.23",
+    "application_id": "P00000022",
+    "language": "C++17",
+    "entry_point": "src/main.cpp",
+    "main_scene": "scenes/companion.scene.json"
+  },
+  "assets": { "roots": [] },
+  "build": { "system": "CMake", "target": "proteus-companion-wii", "default_configuration": "Release" }
+}

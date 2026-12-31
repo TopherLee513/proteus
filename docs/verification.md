@@ -5335,3 +5335,19 @@ verify runtime rendering or console behavior.
   SDK compile/link wiring only; no target filesystem or profile operation ran.
 - The full native Engine CTest run after this addition registered 46 tests:
   45 passed and `network_tcp_framing` was skipped by its sandbox guard.
+
+## Wii Proteus Companion first screen (2026-12-31)
+
+- Added `projects/proteus-companion-wii` as a standalone Engine project with a
+  red libogc console screen, Wii/build diagnostics, network information, and
+  an explicit disconnected desktop session state.
+- Configured with `cmake -S projects/proteus-companion-wii -B
+  build/projects/proteus-companion-wii`, the Proteus Wii toolchain, and the
+  installed Wii Engine package in `build/proteus-workspace`. The build linked
+  a PowerPC Wii ELF and ran `elf2dol` to create
+  `proteus-companion-wii.dol`. `cmake --install` placed the ELF and `bin/boot.dol`
+  in a local staging prefix.
+- Build/package only: no emulator or physical Wii was used. Red pixels, DHCP,
+  the displayed system values, and HOME exit behavior remain unverified on a
+  running target. The desktop-initiated connection/session viewer is not yet
+  implemented.

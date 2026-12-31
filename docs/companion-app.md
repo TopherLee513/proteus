@@ -2,17 +2,19 @@
 
 ## Purpose and status
 
-Proteus Companion is a planned console-side diagnostics application. It will
-run as a separate process from a Proteus game and connect to the desktop
-Workbench over a local network. The first deliverable is a read-only debug
-session: console identity, runtime/build metadata, bounded logs, heartbeat,
-frame timing, memory counters when available, and explicit capability data.
-Remote file installation, process control, and live scene editing are later
-features and must require a user action in the desktop UI.
+Proteus Companion is a console-side diagnostics application, separate from a
+Proteus game. The first Wii project now displays a red read-only diagnostics
+screen with system/build metadata, a DHCP/IP/network/MAC summary, and an
+explicit disconnected SDK session status. Its standalone CMake build emits a
+Wii ELF and packages `boot.dol`. The next connection flow is desktop initiated:
+the user chooses **Connect Companion**, enters the console IP, then the
+Workbench requests diagnostics and displays the session state. Remote file
+installation, process control, and live scene editing remain later features
+and require a separate explicit design and user action.
 
-This is a plan, not an implemented application. The Engine now has a v2
-bounded JSON protocol with a server-generated nonce, HMAC-SHA256 client proof,
-server-authenticated acceptance, and HMAC-protected log/performance frames.
+The Engine now has a v2 bounded JSON protocol with a server-generated nonce,
+HMAC-SHA256 client proof, server-authenticated acceptance, and HMAC-protected
+log/performance frames.
 The local pairing token is not serialized. Linux schema, RFC 4231 HMAC, and
 loopback handshake/telemetry tests pass. Wii, Wii U, and PS3 protocol archives
 compile/link against their current network backends. No console session or
@@ -27,12 +29,14 @@ to the companion application.
 
 ## Target order
 
-1. **Desktop Linux reference host:** shared protocol library, Workbench
-   connection panel, session recorder, log viewer, and a local simulator for
-   protocol and disconnect tests.
-2. **Wii:** a small libogc homebrew executable using its existing network
-   adapter and filesystem support. Start with status, logs, counters, and a
-   manual crash-report export to SD/USB. Keep UI and memory use bounded.
+1. **Wii:** a small libogc homebrew executable using its existing network
+   adapter and filesystem support. The first red diagnostics screen and DOL
+   package now compile/link; emulator and physical behavior remain unverified.
+   Next add bounded logs, counters, manual crash-report export to SD/USB, and
+   the authenticated connection endpoint. Keep UI and memory use bounded.
+2. **Desktop Linux reference host:** shared protocol library, a Workbench
+   **Connect Companion** action that accepts the Wii IP, session recorder, log
+   viewer, and a local simulator for protocol and disconnect tests.
 3. **Wii U:** a WUT executable with TV and GamePad presentation, network
    session, and the same diagnostics schema. Write reports to an app-owned SD
    directory when mounted, with a clear fallback and storage error.
@@ -146,7 +150,8 @@ with system pairing or Wiimote/GamePad operation.
   remove plaintext token exposure with challenge/response HMAC and authenticated
   telemetry, then add redaction, rate/timeout handling, disconnect tests, and a
   simulator.
-- **C1 — desktop viewer:** add a Workbench connection/session panel, log stream,
+- **C1 — desktop viewer:** add a Workbench **Connect Companion** action with a
+  console IP field, then a connection/session panel, log stream,
   capability table, metrics chart, recording, export, and clear disconnect
   state. Use the existing process/network service layer rather than a second
   unrelated socket implementation.

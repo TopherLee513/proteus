@@ -7,6 +7,7 @@ does not become part of the Engine library.
 | Project | Purpose | Build target |
 | --- | --- | --- |
 | [`project-manager/`](project-manager/README.md) | Engine-rendered project library and early NodeUI scene editor | `proteus-project-manager` |
+| [`proteus-companion-wii/`](proteus-companion-wii/README.md) | Wii system/network diagnostics screen and DOL app | `proteus-companion-wii` / `proteus-companion-wii-dol` |
 | [`../templates/proteus-game-testbed/`](../templates/proteus-game-testbed/README.md) | User-facing Simple Sample, asset/runtime probe, and platformer slice | `proteus_app` / `proteus_game_testbed` |
 
 The Simple Sample is the canonical starter project. It owns its authored

@@ -911,11 +911,21 @@ See [verification notes](docs/verification.md) for the commands and scope of the
   protocol fixture, not a desktop viewer or console app. The loopback test also
   confirms an authenticated peer cannot send telemetry without a valid frame
   HMAC.
+- [x] Add a standalone Wii Companion CMake project. The devkitPro Wii profile
+  configures and links `proteus-companion-wii.elf`, then packages the app as a
+  `boot.dol`; its red screen reports Wii system identity, DHCP/IP/network
+  details, MAC address, and an explicit disconnected SDK session state. This
+  is compile/link/package evidence only; no emulator or hardware screen or
+  network result is claimed.
 - [ ] Build a desktop Workbench connection/session viewer with logs, capability
-  reporting, runtime metrics, recording, and report export.
-- [ ] Build minimal Wii/libogc and Wii U/WUT companion apps with bounded local
-  logging, app-owned SD/USB report storage, reconnect behavior, and read-only
-  diagnostics; validate each separately on hardware.
+  reporting, runtime metrics, recording, and report export. Include a
+  `Connect Companion` action that accepts the console IP and shows session
+  status; define and validate the authenticated desktop-initiated connection
+  path before exposing it to a LAN.
+- [ ] Expand the Wii app with bounded local logging, app-owned SD/USB report
+  storage, reconnect behavior, and authenticated desktop connection; add the
+  Wii U/WUT companion app. Validate screen, network, and storage separately on
+  emulator/hardware.
 - [ ] Add opt-in Engine counters and crash-report metadata where platform APIs
   permit. Never perform network or allocation work in a fatal crash context.
 - [ ] Investigate SDK-managed controller visibility first. General Bluetooth
