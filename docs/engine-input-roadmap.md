@@ -19,8 +19,14 @@ accept and cancel actions. `SceneTree` dispatches these actions to enabled UI
 buttons, tracks initial/current focus, and activates on accept; mouse and touch
 events use the same scene dispatch method. The sample menu uses that path.
 This is an initial event/action slice, not a complete input service: there is no gamepad
-profile database, persistent device registry, sensor state sampler, remapping
-UI, advanced haptics API, or controller-speaker routing. Applications can now add SDL
+profile database, sensor state sampler, remapping UI, advanced haptics API, or
+controller-speaker routing. `proteus-input` now includes a bounded,
+SDL-independent device registry for adapter-reported connections, capability
+bits, and player assignment. The registry preserves adapter-defined IDs for the
+connected session and reports duplicate IDs, missing devices, and capacity
+exhaustion explicitly. It is a model/API slice: platform event loops do not yet
+populate it automatically, device names and persistence are not included, and
+callers must forward hot-plug changes. Applications can now add SDL
 GameController mapping strings or load SDL mapping database files through the
 C bridge; the host virtual-device test verifies an added mapping is recognized.
 The stable session ID on controller-added events can open a mapped

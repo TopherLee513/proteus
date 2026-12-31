@@ -46,6 +46,83 @@ typedef enum ProteusControllerSensor {
     PROTEUS_CONTROLLER_SENSOR_GYROSCOPE = 2
 } ProteusControllerSensor;
 
+/** Broad input-device classes exposed by the portable device registry. */
+typedef enum ProteusInputDeviceType {
+    PROTEUS_INPUT_DEVICE_OTHER = 0,
+    PROTEUS_INPUT_DEVICE_GAMEPAD = 1,
+    PROTEUS_INPUT_DEVICE_KEYBOARD = 2,
+    PROTEUS_INPUT_DEVICE_MOUSE = 3,
+    PROTEUS_INPUT_DEVICE_TOUCH = 4,
+    PROTEUS_INPUT_DEVICE_SENSOR = 5
+} ProteusInputDeviceType;
+
+/** Capability bits reported by a device adapter. */
+typedef enum ProteusInputDeviceCapability {
+    PROTEUS_INPUT_CAP_BUTTONS = UINT64_C(1) << 0,
+    PROTEUS_INPUT_CAP_AXES = UINT64_C(1) << 1,
+    PROTEUS_INPUT_CAP_TOUCH = UINT64_C(1) << 2,
+    PROTEUS_INPUT_CAP_ACCELEROMETER = UINT64_C(1) << 3,
+    PROTEUS_INPUT_CAP_GYROSCOPE = UINT64_C(1) << 4,
+    PROTEUS_INPUT_CAP_RUMBLE = UINT64_C(1) << 5,
+    PROTEUS_INPUT_CAP_BATTERY = UINT64_C(1) << 6,
+    PROTEUS_INPUT_CAP_INFRARED = UINT64_C(1) << 7,
+    PROTEUS_INPUT_CAP_SPEAKER = UINT64_C(1) << 8,
+    PROTEUS_INPUT_CAP_PRESSURE = UINT64_C(1) << 9
+} ProteusInputDeviceCapability;
+
+#define PROTEUS_INPUT_MAX_DEVICES UINT32_C(64)
+#define PROTEUS_INPUT_MAX_PLAYERS UINT32_C(8)
+#define PROTEUS_INPUT_PLAYER_UNASSIGNED UINT32_MAX
+
+/** Result codes for the device registry C ABI. */
+typedef enum ProteusInputDeviceResult {
+    PROTEUS_INPUT_DEVICE_ERROR = -1,
+    PROTEUS_INPUT_DEVICE_OK = 0,
+    PROTEUS_INPUT_DEVICE_NOT_FOUND = 1,
+    PROTEUS_INPUT_DEVICE_FULL = 2,
+    PROTEUS_INPUT_DEVICE_DUPLICATE = 3
+} ProteusInputDeviceResult;
+
+/** Versioned snapshot of one connected input device. Initialize struct_size. */
+typedef struct ProteusInputDeviceInfo {
+    uint32_t struct_size;
+    int64_t device_id; /**< Adapter-defined stable ID while connected. */
+    uint32_t device_type;
+    uint64_t capabilities;
+    uint32_t player_index; /**< PROTEUS_INPUT_PLAYER_UNASSIGNED if not assigned. */
+    uint32_t connected; /**< Always 1 for entries in the registry. */
+} ProteusInputDeviceInfo;
+
+/** Opaque, fixed-capacity registry. Mutate and query it from one thread. */
+typedef struct ProteusInputDeviceRegistry ProteusInputDeviceRegistry;
+
+/** Create an empty registry, or return NULL if allocation fails. */
+ProteusInputDeviceRegistry* proteus_input_device_registry_create(void);
+/** Destroy a registry returned by create; NULL is accepted. */
+void proteus_input_device_registry_destroy(ProteusInputDeviceRegistry* registry);
+/** Add a connected device; duplicate IDs and capacity overflow are explicit. */
+ProteusInputDeviceResult proteus_input_device_registry_add(
+    ProteusInputDeviceRegistry* registry, int64_t device_id,
+    uint32_t device_type, uint64_t capabilities);
+/** Remove a connected device by ID. */
+ProteusInputDeviceResult proteus_input_device_registry_remove(
+    ProteusInputDeviceRegistry* registry, int64_t device_id);
+/** Assign a device to player 0..7, or PROTEUS_INPUT_PLAYER_UNASSIGNED. */
+ProteusInputDeviceResult proteus_input_device_registry_assign_player(
+    ProteusInputDeviceRegistry* registry, int64_t device_id,
+    uint32_t player_index);
+/** Return the connected-device count, or zero for a null registry. */
+uint32_t proteus_input_device_registry_count(
+    const ProteusInputDeviceRegistry* registry);
+/** Copy a device snapshot by insertion-order index; caller sets struct_size. */
+ProteusInputDeviceResult proteus_input_device_registry_get(
+    const ProteusInputDeviceRegistry* registry, uint32_t index,
+    ProteusInputDeviceInfo* info);
+/** Copy a device snapshot by ID; caller sets struct_size. */
+ProteusInputDeviceResult proteus_input_device_registry_find(
+    const ProteusInputDeviceRegistry* registry, int64_t device_id,
+    ProteusInputDeviceInfo* info);
+
 /** Action-map wildcard values for device_id and control. */
 #define PROTEUS_INPUT_ANY_DEVICE INT64_C(-1)
 #define PROTEUS_INPUT_ANY_CONTROL INT32_C(-1)

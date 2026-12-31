@@ -636,8 +636,9 @@ std::unique_ptr<Node> load_scene_json(const std::string& json, std::string& erro
         root->class_name() != std::string("Panel") && root->class_name() != std::string("HBoxContainer") &&
         root->class_name() != std::string("VBoxContainer") && root->class_name() != std::string("TabContainer") &&
         root->class_name() != std::string("ScrollBox") &&
+        root->class_name() != std::string("ColorRect") &&
         root->class_name() != std::string("WiiUGamePadViewport")) {
-        set_error(error, "Scene root type must be Node, Node2D, Node3D, Control, Panel, HBoxContainer, VBoxContainer, TabContainer, ScrollBox, or WiiUGamePadViewport");
+        set_error(error, "Scene root type must be Node, Node2D, Node3D, Control, Panel, ColorRect, HBoxContainer, VBoxContainer, TabContainer, ScrollBox, or WiiUGamePadViewport");
         return {};
     }
     error.clear(); return root;

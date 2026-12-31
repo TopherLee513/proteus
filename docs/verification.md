@@ -5258,3 +5258,28 @@ verify runtime rendering or console behavior.
   and final link. Ruby parsed the artifact workflow YAML, Python parsed the
   manifest schema JSON, and `git diff --check` passed. No CTest run or on-screen
   image inspection was made for this follow-up.
+
+## Input device registry and Engine regression follow-up (2026-12-30)
+
+- Added a fixed-capacity SDL-independent device registry to the stable input C
+  ABI. A caller reports adapter-defined connection IDs, device class and
+  capability bits, assigns a player index, and forwards removals. Duplicate IDs,
+  absent IDs, invalid player indexes, and the 64-device limit return explicit
+  results. The API does not discover devices or persist profiles by itself.
+- Built the native Engine from `engine/` in
+  `build/engine/input-device-registry` with Debug configuration and tests
+  enabled, installed the Engine package into that local prefix, and built and
+  ran an independent C consumer using `Proteus::proteus-input`.
+- `ctest --test-dir build/engine/input-device-registry --output-on-failure`
+  passed 44 tests; `network_tcp_framing` was explicitly skipped by the
+  sandbox-aware guard. The focused `input_device_registry_c_abi` and installed
+  consumer test both passed.
+- The first full run exposed two existing test issues: runtime JSON rejected a
+  `ColorRect` root despite constructing and loading that node, and the SDL UI
+  test passed `error.c_str()` in the same call that changed `error`, leaving a
+  dangling diagnostic pointer on failure. The loader now accepts `ColorRect`
+  roots. The UI test now stores each operation result before reading its error
+  text and uses the current `assets/fonts` and `assets/audio` paths. The
+  affected scene JSON and display UI tests pass in the final run.
+- No physical controller, console SDK, emulator, or hardware behavior was
+  exercised by this work.

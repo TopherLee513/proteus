@@ -87,10 +87,12 @@ int main() {
 
         proteus::Sdl2UiRenderer ui(native);
         std::string error;
-        require(ui.set_font(std::string(PROTEUS_TEST_ASSET_DIR) + "/DejaVuSans.ttf", 10, error), error.c_str());
+        const bool font_ready = ui.set_font(std::string(PROTEUS_TEST_ASSET_DIR) + "/fonts/DejaVuSans.ttf", 10, error);
+        require(font_ready, error.c_str());
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);
-        require(ui.draw(*root, error), error.c_str());
+        const bool root_drawn = ui.draw(*root, error);
+        require(root_drawn, error.c_str());
         auto main_pixel = pixel_at(native, 12, 12);
         auto hidden_gamepad_pixel = pixel_at(native, 60, 60);
         require(main_pixel.r > 240 && main_pixel.b < 16,
@@ -128,7 +130,8 @@ int main() {
                 "Tab header click did not select and focus its page");
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);
-        require(ui.draw(*tabs_tree.root(), error), error.c_str());
+        const bool tabs_drawn = ui.draw(*tabs_tree.root(), error);
+        require(tabs_drawn, error.c_str());
         const auto focused_tab_border = pixel_at(native, 33, 3);
         require(focused_tab_border.r > 220 && focused_tab_border.g > 220 && focused_tab_border.b > 210,
                 "Focused tab header did not render a visible focus outline");
@@ -164,7 +167,8 @@ int main() {
         box_root->add_child(std::move(menu));
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);
-        require(ui.draw(*box_root, error), error.c_str());
+        const bool box_drawn = ui.draw(*box_root, error);
+        require(box_drawn, error.c_str());
         const auto first_row_pixel = pixel_at(native, 8, 24);
         const auto second_row_pixel = pixel_at(native, 8, 36);
         require(first_row_pixel.g > 230 && first_row_pixel.r < 20 &&
@@ -228,7 +232,8 @@ int main() {
 
         SDL_SetRenderDrawColor(native, 0, 0, 0, 255);
         SDL_RenderClear(native);
-        require(ui.draw_display(*root, proteus::SceneDisplayTarget::WiiUGamePad, error), error.c_str());
+        const bool gamepad_drawn = ui.draw_display(*root, proteus::SceneDisplayTarget::WiiUGamePad, error);
+        require(gamepad_drawn, error.c_str());
         auto hidden_primary_pixel = pixel_at(native, 12, 12);
         auto gamepad_pixel = pixel_at(native, 44, 44);
         require(hidden_primary_pixel.r < 16 && hidden_primary_pixel.b < 16,
@@ -237,9 +242,10 @@ int main() {
                 "GamePad display did not draw its own button");
 
         proteus::AudioStreamPlayer audio("SampleAudio");
-        audio.stream.path = std::string(PROTEUS_TEST_ASSET_DIR) + "/sound.wav";
+        audio.stream.path = std::string(PROTEUS_TEST_ASSET_DIR) + "/audio/sound.wav";
         require(SDL_InitSubSystem(SDL_INIT_AUDIO) == 0, SDL_GetError());
-        require(audio.play(error), error.c_str());
+        const bool audio_started = audio.play(error);
+        require(audio_started, error.c_str());
         proteus::stop_audio_stream();
 
         proteus::AudioStreamPlayer routed_audio("UnsupportedRoute");
@@ -249,8 +255,8 @@ int main() {
                 "Unsupported audio route did not explain its limitation");
 
         proteus::VideoStreamPlayer video("UnavailableVideo");
-        require(!video.play_to_completion(native, error),
-                "VideoStreamPlayer without a decoder unexpectedly succeeded");
+        const bool video_started = video.play_to_completion(native, error);
+        require(!video_started, "VideoStreamPlayer without a decoder unexpectedly succeeded");
         require(error.find("unavailable") != std::string::npos ||
                     error.find("FFmpeg") != std::string::npos,
                 "Unavailable video decoder did not provide a useful diagnostic");
