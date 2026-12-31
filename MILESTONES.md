@@ -316,6 +316,7 @@ runtime support.
 - [x] Add the SDL2 Controller Lab diagnostic with startup enumeration and hot-plug capability reporting, normalized button/axis and sensor events, optional mapping-file load, and accept-button rumble gated on reported support. A bounded dummy-driver host startup smoke passes; no physical-device behavior is claimed.
 - [x] Add a dependency-free versioned text codec for portable action-binding profiles, with caller-owned bounded decode, canonical encode, strict binding validation, and a C ABI round-trip/capacity/version test. Filesystem adapters remain responsible for reading and writing profile files.
 - [x] Add a C-only profile API link probe and build it for GameCube, Wii, Wii U, PS3, and Android arm64; this verifies public C linkage only, not target profile execution.
+- [x] Add an optional SDL2 file adapter for profile load/save with a 1 MiB input bound, preflight capacity reporting, and malformed-file rejection. Host file round-trip and an independent installed C consumer pass; the adapter and C link probe build for GameCube, Wii, Wii U, PS3, and Android arm64. Overwrite atomicity is left to callers.
 
 See [Engine input and device output roadmap](docs/engine-input-roadmap.md) for platform capability notes and API references.
 

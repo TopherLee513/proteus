@@ -5325,3 +5325,13 @@ verify runtime rendering or console behavior.
 - Built the cross-only C input-profile link probe on all five profiles. It
   references the public encoder from C and links against the target
   `proteus-input` archive; target execution remains unclaimed.
+- Built and ran the SDL2-backed profile file test for valid round-trip,
+  insufficient caller capacity, and malformed format rejection. Installed the
+  Engine package and compiled an independent C consumer against
+  `Proteus::proteus-input-profile-sdl2`, including its transitive filesystem
+  and SDL2 link dependencies.
+- Cross-built the SDL2 profile file adapter and linked its C-only probe on
+  GameCube, Wii, Wii U, PS3, and Android arm64. These results validate selected
+  SDK compile/link wiring only; no target filesystem or profile operation ran.
+- The full native Engine CTest run after this addition registered 46 tests:
+  45 passed and `network_tcp_framing` was skipped by its sandbox guard.

@@ -58,6 +58,11 @@ the action-map evaluator and reports the required output count on a small
 buffer. Encode emits a canonical representation and reports the required size
 including NUL. Applications remain responsible for file I/O and persistence
 locations.
+The optional `Proteus::proteus-input-profile-sdl2` adapter composes that codec
+with the Engine's SDL2 file service to load and save selected files. It rejects
+files over 1 MiB and checks capacity before writing any decoded bindings. Save
+uses the file service's direct write operation, so callers should choose a
+writable path and provide their own atomic replacement policy when needed.
 
 The independent `Proteus::proteus-input` library now evaluates ordered C
 `ProteusInputBinding` arrays without SDL. Bindings select event type, device,
